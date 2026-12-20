@@ -5,8 +5,8 @@ import {lutShaderSource,type CubeLut} from './cubeLut';
 import {lutUniforms,makeLutTexture} from './lutTexture';
 import {spatialShaderSource,spatialUniforms} from './spatialEffects';
 import {compositionShaderSource,compositionUniforms} from './composition';
-import {layerPasses} from './layers';
-import {layerShaderSource} from './layerShader';
+import {layerPasses,type layerUniforms} from './layers';
+import {pointKinds,specializeLayerShader} from './layerShader';
 import React, {useEffect,useMemo} from 'react';
 import {Image, View, ActivityIndicator} from 'react-native';
 import {Canvas, Rect, Shader, ImageShader, Skia, useImage, TileMode, FilterMode, MipmapMode, ImageFormat, processUniforms} from '@shopify/react-native-skia';
@@ -17,11 +17,25 @@ import {C} from './theme';
 import {shaderSource,uniforms} from './shader';
 let runtime:ReturnType<typeof Skia.RuntimeEffect.Make>|undefined;
 function effect(){if(runtime===undefined)runtime=Skia.RuntimeEffect.Make(shaderSource);return runtime;}
-let layerRuntime: ReturnType<typeof Skia.RuntimeEffect.Make> | undefined;
-function layerEffect(){
- if(layerRuntime===undefined)layerRuntime=Skia.RuntimeEffect.Make(layerShaderSource);
- if(!layerRuntime)throw new Error("No se pudo iniciar el motor de capas.");
- return layerRuntime;
+const pointEffects=new Map<string,NonNullable<ReturnType<typeof Skia.RuntimeEffect.Make>>>();
+function layerEffect(values:ReturnType<typeof layerUniforms>){
+ const kinds=pointKinds(values);
+ const key=kinds.join(',');
+ const cached=pointEffects.get(key);
+ if(cached){
+  pointEffects.delete(key);
+  pointEffects.set(key,cached);
+  return cached;
+ }
+ const runtime=Skia.RuntimeEffect.Make(specializeLayerShader(kinds));
+ if(!runtime)throw new Error('Could not initialize the effect layers.');
+ // Shader objects in mounted canvases can outlive cache entries.
+ if(pointEffects.size>=24){
+  const oldest=pointEffects.keys().next().value;
+  if(oldest!==undefined)pointEffects.delete(oldest);
+ }
+ pointEffects.set(key,runtime);
+ return runtime;
 }
 let compositionRuntime:ReturnType<typeof Skia.RuntimeEffect.Make>|undefined;
 function compositionEffect(){
@@ -64,7 +78,7 @@ export function PhotoRender({uri,edit,width,height,sourceW,sourceH}:{uri:string;
  const output=layerPasses(edit.layers??[],width,height).reduce((child,pass)=>pass.kind==='lut'
   ? <LutShader lut={pass.lut} strength={pass.strength}>{child}</LutShader>
   : pass.kind==='point'
-  ? <Shader source={layerEffect()} uniforms={pass.uniforms}>{child}</Shader>
+  ? <Shader source={layerEffect(pass.uniforms)} uniforms={pass.uniforms}>{child}</Shader>
   : pass.kind==='grading'
   ? <Shader source={fx} uniforms={uniforms(gradingEdit(pass.layer),width,height,width,height)}>{child}</Shader>
   : <Shader source={spatialEffect()} uniforms={spatialUniforms(pass.layer,width,height)}>{child}</Shader>,base);
@@ -114,7 +128,7 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?
     const effect=lutEffect();
     return own(effect.makeShaderWithChildren(processUniforms(effect,lutUniforms(pass.lut,pass.strength)),[child,sampler]));
    }
-   const effect=pass.kind==='point'?layerEffect():pass.kind==='grading'?fx:spatialEffect();
+   const effect=pass.kind==='point'?layerEffect(pass.uniforms):pass.kind==='grading'?fx:spatialEffect();
    const values=pass.kind==='point'?pass.uniforms:pass.kind==='grading'?uniforms(gradingEdit(pass.layer),w,h,w,h):spatialUniforms(pass.layer,w,h);
    return own(effect.makeShaderWithChildren(processUniforms(effect,values),[child]));
   },shader);

@@ -3,7 +3,7 @@ import {lutShaderSource,parseCube} from "../src/cubeLut.ts";
 import {spatialShaderSource,spatialUniforms} from "../src/spatialEffects.ts";
 import {layerPasses} from "../src/layers.ts";
 import {blendModes,compositionShaderSource,compositionUniforms,defaultFraming,validateComposition,type Composition} from "../src/composition.ts";
-import {layerShaderSource} from '../src/layerShader.ts';
+import {pointKinds,specializeLayerShader} from '../src/layerShader.ts';
 import {layerUniforms,validateLayers} from '../src/layers.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +15,6 @@ import {freshEdit,type Edit} from '../src/model.ts';
 const require=createRequire(import.meta.url);
 const CK=await CanvasKitInit({locateFile:file=>path.join(path.dirname(require.resolve('canvaskit-wasm')),file)});
 const fx=CK.RuntimeEffect.Make(shaderSource);
-const layerFx=CK.RuntimeEffect.Make(layerShaderSource);
 test('SkSL compiles and every declared uniform is supplied',()=>{
  assert.ok(fx);const u=uniforms(freshEdit(),4,4,4,4);
  const vals=Array.from({length:fx.getUniformCount()},(_,i)=>u[fx.getUniformName(i)]).flat();
@@ -31,12 +30,13 @@ function render(edit:Edit){
  const u=uniforms(edit,4,4,4,4);const packed=Array.from({length:fx.getUniformCount()},(_,i)=>u[fx.getUniformName(i)]).flat();
  const sh=fx.makeShaderWithChildren(packed,[child]);
  const layers=layerUniforms(edit.layers??[],4,4);
- assert.ok(layerFx);
- const composed=layers.count ? layerFx.makeShaderWithChildren(Array.from({length:layerFx.getUniformCount()},(_,i)=>layers[layerFx.getUniformName(i)]).flat(),[sh]) : null;
+ const layerFx=layers.count?CK.RuntimeEffect.Make(specializeLayerShader(pointKinds(layers))):null;
+ if(layers.count)assert.ok(layerFx);
+ const composed=layerFx ? layerFx.makeShaderWithChildren(Array.from({length:layerFx.getUniformCount()},(_,i)=>layers[layerFx.getUniformName(i)]).flat(),[sh]) : null;
  const paint=new CK.Paint();paint.setShader(composed??sh);
  surface.getCanvas().drawRect(CK.XYWHRect(0,0,4,4),paint);surface.flush();
  const result=surface.makeImageSnapshot();const data=result.readPixels(0,0,info) as Uint8Array;
- const arr=Array.from(data.slice(0,4));result.delete();paint.delete();composed?.delete();sh.delete();child.delete();img.delete();surface.delete();return arr;
+ const arr=Array.from(data.slice(0,4));result.delete();paint.delete();composed?.delete();layerFx?.delete();sh.delete();child.delete();img.delete();surface.delete();return arr;
 }
 test('neutral shader preserves input RGB to rounding precision',()=>{
  const [r,g,b,a]=render(freshEdit());assert.ok(Math.abs(r-100)<=2&&Math.abs(g-140)<=2&&Math.abs(b-180)<=2);assert.equal(a,255);

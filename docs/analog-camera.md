@@ -29,3 +29,7 @@ VisionCamera 5 obtiene los fotogramas de la cámara y Skia aplica los shaders de
 Para verificar en iOS y Android, abre la cámara desde el selector analógico. Cambia de perfil antes de disparar, valida que el visor cambie, prueba los temporizadores de 3 y 10 segundos, cambia a la cámara frontal, cancela un temporizador poniendo la app en segundo plano y prueba flash en un dispositivo compatible. Abre el negativo y compara el resultado con el visor para orientación, espejo y encuadre. Este cotejo y las mediciones de FPS y memoria deben realizarse en dispositivos físicos.
 
 El visor se configura únicamente con salida de fotografía y los fotogramas necesarios para la vista previa. La grabación y exportación de video quedan fuera de esta integración.
+
+## Android frame compatibility
+
+Granea requires Android 8.0 (API 26). Android 9 and newer use native camera buffers by default. Android 8.0 and 8.1 use the unfiltered viewfinder and apply the selected profile after capture. Newer Android devices can also select that viewfinder. iOS continues to use native buffers. The original JPEG always comes from the separate still-photo output.

@@ -65,7 +65,8 @@
           ]
         }
       ],
-      "./plugins/with-cmake-job-pools.cjs"
+      "./plugins/with-cmake-job-pools.cjs",
+      "./plugins/with-android-min-sdk.cjs"
     ],
     "icon": "./assets/icon.png",
     "locales": {

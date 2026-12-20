@@ -1,19 +1,22 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Alert,AppState,Image,StyleSheet,View,useWindowDimensions} from 'react-native';
+import {Alert,AppState,Image,Platform,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {Camera,SwitchCamera,Zap,ZapOff} from 'lucide-react-native';
 import {File} from 'expo-file-system';
 import type {ImagePickerAsset} from 'expo-image-picker';
-import {useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-vision-camera';
+import {Camera as NativeCamera,useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-vision-camera';
 import {SkiaCamera} from 'react-native-vision-camera-skia';
 import {cameraEdit,cameras,type CameraLook} from './analogCamera';
 import {freshEdit} from './model';
 import {createLiveFrameRenderer} from './liveCameraRenderer';
 import {Button,IconButton,Txt} from './ui';
 
-const previewSize={width:640,height:480};
+const android=Platform.OS==="android";
+const nativePreview={width:640,height:480};
+const needsCompatibility=android&&Number(Platform.Version)<28;
 const constraints=[{fps:30}];
 
 export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLook;timer:number;alignment?:{uri:string;aspect:number};onCapture:(asset:ImagePickerAsset)=>Promise<void>}){
+ const [compatibility,setCompatibility]=useState(needsCompatibility);
  const [showGuide,setShowGuide]=useState(true);
  const [facing,setFacing]=useState<'back'|'front'>('back');
  const [flash,setFlash]=useState(false);
@@ -62,8 +65,8 @@ export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLoo
    const uri='file://'+photo.filePath;
    try{
     if(valid()){
-     // Let the import pipeline read display dimensions rather than using the sensor orientation.
-     await onCapture({uri,width:0,height:0});
+     const rotated=photo.orientation==="left"||photo.orientation==="right";
+     await onCapture({uri,width:rotated?photo.height:photo.width,height:rotated?photo.width:photo.height});
     }
    }finally{
     try{new File(uri).delete();}catch{}
@@ -83,9 +86,12 @@ export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLoo
 
  return <View style={{gap:6,alignItems:'center',flexShrink:1}}>
   <View style={{width:previewWidth,aspectRatio:aspect,overflow:'hidden',backgroundColor:'#111'}}>
-   <SkiaCamera device={device} isActive={foreground} outputs={outputs} constraints={constraints} targetResolution={previewSize}
-    style={StyleSheet.absoluteFill} onFrame={onFrame} onStarted={()=>setStarted(true)} onStopped={()=>setStarted(false)}
+   {compatibility?<NativeCamera device={device} isActive={foreground} outputs={outputs} constraints={constraints}
+    style={StyleSheet.absoluteFill} onStarted={()=>setStarted(true)} onStopped={()=>setStarted(false)}
     onError={reason=>{generation.current++;setStarted(false);setError(reason.message);}}/>
+   :<SkiaCamera device={device} isActive={foreground} outputs={outputs} constraints={constraints} targetResolution={nativePreview}
+    style={StyleSheet.absoluteFill} onFrame={onFrame} onStarted={()=>setStarted(true)} onStopped={()=>setStarted(false)}
+    onError={reason=>{generation.current++;setStarted(false);setError(reason.message);}}/>}
    {alignment&&showGuide&&<View pointerEvents="none" style={StyleSheet.absoluteFill}>
     <Image source={{uri:alignment.uri}} resizeMode="cover" style={[StyleSheet.absoluteFill,{opacity:.4}]}/>
    </View>}
@@ -95,6 +101,10 @@ export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLoo
    <Button icon={Camera} disabled={!started||busy||!foreground} onPress={()=>void capture()}>{remaining>0?`${remaining} s`:'Capturar foto'}</Button>
    {other&&<IconButton icon={SwitchCamera} label="Cambiar cámara" disabled={busy} onPress={()=>{setStarted(false);setFlash(false);setFacing(facing==='back'?'front':'back');}}/>}
   </View>
+  {compatibility&&<Txt size={12}>The selected profile is applied after capture.</Txt>}
+  {android&&!needsCompatibility&&<Button secondary disabled={busy} onPress={()=>{setStarted(false);setCompatibility(value=>!value);}}>
+   {compatibility?'Enable live filters':'Use unfiltered viewfinder'}
+  </Button>}
   {alignment&&<Button secondary onPress={()=>setShowGuide(value=>!value)}>{showGuide?'Hide alignment guide':'Show alignment guide'}</Button>}
  </View>;
 }
