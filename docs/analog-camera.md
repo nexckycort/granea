@@ -18,7 +18,7 @@ Prueba la combinación de dos capturas, dos imports y una captura con un import.
 
 ## Integración todavía pendiente
 
-- La doble exposición aún no tiene máscara manual.
+- Double exposure supports a bounded paint mask. Choose **Paint blend mask**, draw on the preview, and adjust its radius or softness before saving.
 - Fecha, texto y marcos específicos por formato requieren composición tipográfica y geométrica en el pipeline de exportación.
 - Los lentes ópticos requieren shaders que vuelvan a muestrear la imagen por coordenadas. La exposición y temperatura actuales son ajustes digitales.
 - Wiggle y parallax requieren almacenar perspectivas o mapas de profundidad, editar la alineación y conectar un codificador local de animaciones.

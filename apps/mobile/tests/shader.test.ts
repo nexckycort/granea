@@ -91,6 +91,10 @@ test('the composition shader renders both halves and all blend modes',()=>{
  const expected=[.7,.76,.14,.7,.2,.9,.28];
  blendModes.forEach((blend,i)=>assert.ok(Math.abs(pixel({...composition,blend},0)-expected[i]*255)<=2,blend));
  assert.ok(Math.abs(pixel({...composition,opacity:0},0)-51)<=2);
+ const masked:Composition={...composition,mask:{segments:[[.125,.125,.125,.875]],radius:.15,softness:.3,invert:false}};
+ assert.ok(Math.abs(pixel(masked,0)-178)<=2);
+ assert.ok(Math.abs(pixel(masked,3)-51)<=2);
+ assert.ok(Math.abs(pixel({...masked,mask:{...masked.mask!,invert:true}},3)-178)<=2);
  const half={...composition,kind:'half-frame'} as const;
  assert.ok(pixel(half,0)<pixel(half,3));
  assert.ok(pixel({...half,swapped:true},0)>pixel({...half,swapped:true},3));
