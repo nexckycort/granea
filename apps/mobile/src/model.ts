@@ -1,3 +1,4 @@
+import type {PhotoStamp} from './photoStamp';
 import type {Composition} from './composition';
 import type {CameraLook} from './analogCamera';
 import {layerPresets} from './layerPresets';
@@ -9,6 +10,7 @@ export type Mask = {type:'Radial'|'Degradado'|'Pincel'; x:number;y:number;radius
 export type Edit = {
   layers?: EffectLayer[];
   composition?: Composition;
+  stamp?: PhotoStamp;
   filter:string; intensity:number; exposure:number;contrast:number;highlights:number;shadows:number;whites:number;blacks:number;
   temperature:number;tint:number;vibrance:number;saturation:number;clarity:number;sharpness:number;fade:number;grain:number;vignette:number;blur:number;
   curves:Record<Channel,number[]>; hsl:Record<ColorBand,[number,number,number]>;
@@ -144,9 +146,9 @@ export function addStep(photo:Photo,edit:Edit,name:string):Photo{
 }
 
 export function applyPhotoRecipe(photo:Photo,recipe:Recipe):Photo{
- const {crop,rotation,flip,straighten,perspective,composition}=photo.edit;
+ const {crop,rotation,flip,straighten,perspective,composition,stamp}=photo.edit;
  if(recipe.strength===0)return photo;
- return addStep(photo,{...scaleRecipe(recipe.edit,recipe.strength??100),crop,rotation,flip,straighten,perspective,composition},'Receta · '+recipe.name);
+ return addStep(photo,{...scaleRecipe(recipe.edit,recipe.strength??100),crop,rotation,flip,straighten,perspective,composition,stamp},'Receta · '+recipe.name);
 }
 
 export const recipeNumericKeys=['exposure','contrast','highlights','shadows','whites','blacks','temperature','tint',
