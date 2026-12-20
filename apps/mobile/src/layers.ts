@@ -1,3 +1,4 @@
+import {gradingEffects,validateGrading,type LayerGrading} from './layerGrading';
 import {validateCube,type CubeLut} from './cubeLut';
 import {spatialEffects} from './spatialEffects';
 
@@ -41,10 +42,10 @@ export const pointEffects = [
  {id:'frame-ccd',name:'CCD print frame',min:1,max:18,initial:5},
 ] as const;
 
-export const effects=[...pointEffects,...spatialEffects,{id:'cube-lut',name:'3D LUT',min:0,max:100,initial:100}] as const;
+export const effects=[...pointEffects,...spatialEffects,...gradingEffects,{id:'cube-lut',name:'3D LUT',min:0,max:100,initial:100}] as const;
 
 export type EffectId = typeof effects[number]['id'];
-export type EffectLayer = {id:string; type:EffectId; amount:number; intensity:number; enabled:boolean; radius?:number; threshold?:number; angle?:number; lut?:CubeLut};
+export type EffectLayer = {id:string; type:EffectId; amount:number; intensity:number; enabled:boolean; radius?:number; threshold?:number; angle?:number; lut?:CubeLut; grading?:LayerGrading};
 export const layerLimit = 24;
 
 export function validateLayers(value:unknown):EffectLayer[] {
@@ -69,6 +70,7 @@ export function validateLayers(value:unknown):EffectLayer[] {
    ...('threshold' in item?{threshold:bounded(item.threshold,0,100)}:{}),
    ...('angle' in item?{angle:bounded(item.angle,-180,180)}:{}),
    ...(lut?{lut}:{}),
+   ...(gradingEffects.some(grading=>grading.id===effect.id)&&item.grading!==undefined?{grading:validateGrading(item.grading)}:{}),
   });
  }
  return layers;
@@ -89,7 +91,7 @@ export function layerUniforms(layers:readonly EffectLayer[],width:number,height:
 }
 
 export function layerPasses(layers:readonly EffectLayer[],width:number,height:number){
- const passes:({kind:'point';uniforms:ReturnType<typeof layerUniforms>}|{kind:'spatial';layer:EffectLayer}|{kind:'lut';lut:CubeLut;strength:number})[]=[];
+ const passes:({kind:'point';uniforms:ReturnType<typeof layerUniforms>}|{kind:'spatial';layer:EffectLayer}|{kind:'grading';layer:EffectLayer}|{kind:'lut';lut:CubeLut;strength:number})[]=[];
  let pending:EffectLayer[]=[];
  function flush(){
   if(!pending.length)return;
@@ -102,6 +104,9 @@ export function layerPasses(layers:readonly EffectLayer[],width:number,height:nu
    if(!layer.lut||layer.amount===0)continue;
    flush();
    passes.push({kind:'lut',lut:layer.lut,strength:layer.intensity*layer.amount/100});
+  }else if(gradingEffects.some(effect=>effect.id===layer.type)){
+   flush();
+   passes.push({kind:'grading',layer});
   }else if(spatialEffects.some(effect=>effect.id===layer.type)){
    flush();
    passes.push({kind:'spatial',layer});

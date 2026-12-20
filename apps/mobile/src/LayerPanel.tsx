@@ -1,3 +1,5 @@
+import {LayerGradingControls} from './LayerGradingControls';
+import {gradingEffects} from './layerGrading';
 import * as DocumentPicker from 'expo-document-picker';
 import {File} from 'expo-file-system';
 import {maxCubeFileBytes,parseCube} from './cubeLut';
@@ -69,6 +71,7 @@ export function LayerPanel({layers,onChange}:{layers:EffectLayer[];onChange:(lay
   </View>)}
   {layer&&definition&&<>
    <Txt weight="600">{definition.name}</Txt>
+   {gradingEffects.some(effect=>effect.id===layer.type)&&<LayerGradingControls key={layer.id} layer={layer} onChange={grading=>update(layer.id,{grading})}/>}
    <Control name={definition.name} value={layer.amount} min={definition.min} max={definition.max} resetValue={definition.initial} onChange={amount=>update(layer.id,{amount})}/>
    {['grain','gaussian-blur','directional-blur','bloom','halation','star-filter'].includes(layer.type)&&
     <Control name={layer.type==="grain"?"Tamaño del grano":"Radio"} value={layer.radius??30} min={1} max={100} onChange={radius=>update(layer.id,{radius})}/>}
@@ -78,7 +81,7 @@ export function LayerPanel({layers,onChange}:{layers:EffectLayer[];onChange:(lay
     <Control name="Ángulo" value={layer.angle??0} min={-180} max={180} onChange={angle=>update(layer.id,{angle})}/>}
    <Control name="Intensidad" resetValue={100} value={layer.intensity} min={0} max={100} onChange={intensity=>update(layer.id,{intensity})}/>
    <View style={{flexDirection:'row'}}>
-    <IconButton icon={RotateCcw} label="Restablecer capa" onPress={()=>update(layer.id,{amount:definition.initial,intensity:100,radius:undefined,threshold:undefined,angle:undefined})}/>
+    <IconButton icon={RotateCcw} label="Restablecer capa" onPress={()=>update(layer.id,{amount:definition.initial,intensity:100,radius:undefined,threshold:undefined,angle:undefined,grading:undefined})}/>
     <IconButton icon={Copy} label="Duplicar capa" disabled={layers.length===layerLimit} onPress={()=>{const id=uid();const index=layers.indexOf(layer);onChange([...layers.slice(0,index+1),{...layer,id},...layers.slice(index+1)]);setSelected(id);}}/>
     <IconButton icon={Trash2} label="Eliminar capa" onPress={()=>{onChange(layers.filter(item=>item.id!==layer.id));setSelected(undefined);}}/>
    </View>

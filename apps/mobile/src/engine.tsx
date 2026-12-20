@@ -1,3 +1,4 @@
+import {gradingEdit} from './layerGrading';
 import {checkExportSignal,exportTiles,photoExportPlan} from './exportPlan';
 import {drawPhotoStamp,PhotoStampRender} from './photoStampRender';
 import {lutShaderSource,type CubeLut} from './cubeLut';
@@ -64,6 +65,8 @@ export function PhotoRender({uri,edit,width,height,sourceW,sourceH}:{uri:string;
   ? <LutShader lut={pass.lut} strength={pass.strength}>{child}</LutShader>
   : pass.kind==='point'
   ? <Shader source={layerEffect()} uniforms={pass.uniforms}>{child}</Shader>
+  : pass.kind==='grading'
+  ? <Shader source={fx} uniforms={uniforms(gradingEdit(pass.layer),width,height,width,height)}>{child}</Shader>
   : <Shader source={spatialEffect()} uniforms={spatialUniforms(pass.layer,width,height)}>{child}</Shader>,base);
  return <Canvas style={{width,height}}><Rect x={0} y={0} width={width} height={height}>{output}</Rect>{edit.stamp&&<PhotoStampRender stamp={edit.stamp} width={width} height={height}/>}</Canvas>;
 }
@@ -111,8 +114,8 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?
     const effect=lutEffect();
     return own(effect.makeShaderWithChildren(processUniforms(effect,lutUniforms(pass.lut,pass.strength)),[child,sampler]));
    }
-   const effect=pass.kind==='point'?layerEffect():spatialEffect();
-   const values=pass.kind==='point'?pass.uniforms:spatialUniforms(pass.layer,w,h);
+   const effect=pass.kind==='point'?layerEffect():pass.kind==='grading'?fx:spatialEffect();
+   const values=pass.kind==='point'?pass.uniforms:pass.kind==='grading'?uniforms(gradingEdit(pass.layer),w,h,w,h):spatialUniforms(pass.layer,w,h);
    return own(effect.makeShaderWithChildren(processUniforms(effect,values),[child]));
   },shader);
   const paint=own(Skia.Paint());paint.setShader(composed);

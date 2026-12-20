@@ -1,4 +1,4 @@
-import {type Edit, effective, cropSize, bands} from './model.ts';
+import {line,type Edit, effective, cropSize, bands} from './model.ts';
 export const shaderSource= `
 uniform shader photo;
 uniform float2 size;
@@ -13,6 +13,8 @@ uniform float4 curve1;
 uniform float4 curve2;
 uniform float4 curve3;
 uniform float4 ends;
+uniform float4 curveLuma;
+uniform float lumaEnd;
 uniform float3 hsl0;
 uniform float3 hsl1;
 uniform float3 hsl2;
@@ -89,6 +91,8 @@ half4 main(float2 p){
  c=hslToRgb(h);
  c=float3(curve(c.r,curve0,ends.x),curve(c.g,curve0,ends.x),curve(c.b,curve0,ends.x));
  c=float3(curve(c.r,curve1,ends.y),curve(c.g,curve2,ends.z),curve(c.b,curve3,ends.w));
+ float luminance=lum(c);
+ c+=curve(luminance,curveLuma,lumaEnd)-luminance;
  if(maskA.x>.5){
   float d=length((uv-maskA.yz)*float2(size.x/size.y,1.));
   float m=1.-smoothstep(maskA.w*.45,maskA.w,d);
@@ -117,7 +121,7 @@ export function uniforms(edit:Edit,w:number,h:number,sourceW:number,sourceH:numb
  const m=e.mask;
  const u:Record<string,number[]>={size:[w,h],geom:[r.w/r.sourceW*scale*fillX,r.h/r.sourceH*scale*fillY,a,e.flip?-1:1],geometry:[r.sourceW/r.sourceH,sourceW/sourceH,n(e.perspective),r.sourceH/sourceH],
   light:[n(e.exposure)*2,n(e.contrast),n(e.highlights),n(e.shadows)],tone:[n(e.whites),n(e.blacks),n(e.temperature),n(e.tint)],color:[n(e.vibrance),n(e.saturation),n(e.fade),n(e.grain)],detail:[n(e.vignette),n(e.sharpness),n(e.blur),n(e.clarity)],
-  curve0:cur(e.curves.RGB),curve1:cur(e.curves.R),curve2:cur(e.curves.G),curve3:cur(e.curves.B),ends:[e.curves.RGB[4],e.curves.R[4],e.curves.G[4],e.curves.B[4]],
+  curveLuma:cur(e.luminanceCurve??line),lumaEnd:[(e.luminanceCurve??line)[4]],curve0:cur(e.curves.RGB),curve1:cur(e.curves.R),curve2:cur(e.curves.G),curve3:cur(e.curves.B),ends:[e.curves.RGB[4],e.curves.R[4],e.curves.G[4],e.curves.B[4]],
   maskA:m?[m.type==='Degradado'?2:1,m.x,m.y,m.radius]:[0,.5,.5,.3],
   maskB:m?[n(m.exposure)*2,n(m.contrast),n(m.saturation),m.invert?1:0]:[0,0,0,0]};
  bands.forEach((b,i)=>u['hsl'+i]=e.hsl[b].map(n));
