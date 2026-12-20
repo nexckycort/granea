@@ -13,6 +13,7 @@ export type Edit = {
   stamp?: PhotoStamp;
   filter:string; intensity:number; exposure:number;contrast:number;highlights:number;shadows:number;whites:number;blacks:number;
   temperature:number;tint:number;vibrance:number;saturation:number;clarity:number;sharpness:number;fade:number;grain:number;vignette:number;blur:number;
+  luminanceCurve?:number[];
   curves:Record<Channel,number[]>; hsl:Record<ColorBand,[number,number,number]>;
   crop:string; rotation:number; flip:boolean; straighten:number; perspective:number; mask:Mask|null;
 };
