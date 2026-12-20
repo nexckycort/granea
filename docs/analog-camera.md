@@ -32,4 +32,4 @@ El visor se configura únicamente con salida de fotografía y los fotogramas nec
 
 ## Android frame compatibility
 
-The still-camera preview supports Android builds targeting API 24. Android requests compact RGBA analysis frames and passes a typed view into Skia without JavaScript pixel conversion. This path avoids the hardware-buffer APIs compiled out at that minimum SDK. It incurs a CPU-to-Skia copy and requests 480 × 360; iOS keeps the native-buffer path. The original JPEG comes from the separate still-photo output.
+Granea requires Android 8.0 (API 26). Android 9 and newer use native camera buffers by default. Android 8.0 and 8.1 use compact RGBA analysis frames passed to Skia without JavaScript pixel conversion. The compatibility path is also selectable on newer devices and requests 480 × 360. iOS continues to use native buffers. The original JPEG always comes from the separate still-photo output.

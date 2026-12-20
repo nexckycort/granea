@@ -11,10 +11,13 @@ import {createLiveFrameRenderer} from './liveCameraRenderer';
 import {Button,IconButton,Txt} from './ui';
 
 const android=Platform.OS==="android";
-const previewSize=android?{width:480,height:360}:{width:640,height:480};
+const compatiblePreview={width:480,height:360};
+const nativePreview={width:640,height:480};
+const needsCompatibility=android&&Number(Platform.Version)<28;
 const constraints=[{fps:30}];
 
 export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLook;timer:number;alignment?:{uri:string;aspect:number};onCapture:(asset:ImagePickerAsset)=>Promise<void>}){
+ const [compatibility,setCompatibility]=useState(needsCompatibility);
  const [showGuide,setShowGuide]=useState(true);
  const [facing,setFacing]=useState<'back'|'front'>('back');
  const [flash,setFlash]=useState(false);
@@ -84,7 +87,7 @@ export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLoo
 
  return <View style={{gap:6,alignItems:'center',flexShrink:1}}>
   <View style={{width:previewWidth,aspectRatio:aspect,overflow:'hidden',backgroundColor:'#111'}}>
-   <SkiaCamera device={device} isActive={foreground} outputs={outputs} constraints={constraints} pixelFormat={android?"rgb":undefined} targetResolution={previewSize}
+   <SkiaCamera key={String(compatibility)} device={device} isActive={foreground} outputs={outputs} constraints={constraints} pixelFormat={compatibility?"rgb":undefined} targetResolution={compatibility?compatiblePreview:nativePreview}
     style={StyleSheet.absoluteFill} onFrame={onFrame} onStarted={()=>setStarted(true)} onStopped={()=>setStarted(false)}
     onError={reason=>{generation.current++;setStarted(false);setError(reason.message);}}/>
    {alignment&&showGuide&&<View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -96,6 +99,9 @@ export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLoo
    <Button icon={Camera} disabled={!started||busy||!foreground} onPress={()=>void capture()}>{remaining>0?`${remaining} s`:'Capturar foto'}</Button>
    {other&&<IconButton icon={SwitchCamera} label="Cambiar cámara" disabled={busy} onPress={()=>{setStarted(false);setFlash(false);setFacing(facing==='back'?'front':'back');}}/>}
   </View>
+  {android&&!needsCompatibility&&<Button secondary disabled={busy} onPress={()=>{setStarted(false);setCompatibility(value=>!value);}}>
+   {compatibility?'Switch to native preview':'Use compatibility preview'}
+  </Button>}
   {alignment&&<Button secondary onPress={()=>setShowGuide(value=>!value)}>{showGuide?'Hide alignment guide':'Show alignment guide'}</Button>}
  </View>;
 }

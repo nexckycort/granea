@@ -28,7 +28,9 @@ const layers:EffectLayer[]=[
  {id:'temperature',type:'temperature',amount:20,intensity:100,enabled:true},
  {id:'grain',type:'grain',amount:12,intensity:100,enabled:true},
 ];
-type Result={name:string;width:number;height:number;iterations:number;firstRenderMs:number|undefined;p95RenderMs:number|undefined;encodeMs:number;maxProcessRssKiB:number};
+const layersEffect=ck.RuntimeEffect.Make(specializeLayerShader(pointKinds(layerUniforms(layers,1,1))));
+if(!layersEffect)throw new Error("Could not compile benchmark layers.");
+type Result={fullEditor:boolean;name:string;width:number;height:number;iterations:number;firstRenderMs:number|undefined;p95RenderMs:number|undefined;encodeMs:number;maxProcessRssKiB:number};
 const results:Result[]=[];
 const pack=(effect:typeof base,values:Record<string,number|number[]>)=>
  Array.from({length:effect.getUniformCount()},(_,index)=>values[effect.getUniformName(index)]).flat();
