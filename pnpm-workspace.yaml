@@ -11,6 +11,3 @@ allowBuilds:
 
 catalog:
   typescript: ~6.0.3
-
-patchedDependencies:
-  react-native-vision-camera-skia@5.2.5: patches/react-native-vision-camera-skia@5.2.5.patch

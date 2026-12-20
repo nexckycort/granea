@@ -1,9 +1,6 @@
 ---
 lockfileVersion: '9.0'
 
-patchedDependencies:
-  react-native-vision-camera-skia@5.2.5: 0d97b80ac4be778f0232a1488d3275ae0256a7db699ee2133d3c102fd7eb93dc
-
 importers:
 
   .:
