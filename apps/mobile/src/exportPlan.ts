@@ -7,9 +7,9 @@ export const outputLimit:Record<Exclude<Settings['size'],'Original'>,number>={
  '4K':3840,Alta:2048,Media:1280,'1080 px':1080,
 };
 
-export function photoExportPlan(width:number,height:number,edit:Edit,size:Settings['size']){
+export function photoExportPlan(width:number,height:number,edit:Edit,size:Settings['size'],maxEdge=Infinity){
  const crop=cropSize(width,height,edit);
- const max=size==='Original'?Math.max(crop.w,crop.h):outputLimit[size];
+ const max=Math.min(maxEdge,size==='Original'?Math.max(crop.w,crop.h):outputLimit[size]);
  const ratio=Math.min(1,max/Math.max(crop.w,crop.h));
  const w=Math.max(1,Math.round(crop.w*ratio));
  const h=Math.max(1,Math.round(crop.h*ratio));
