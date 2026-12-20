@@ -18,21 +18,31 @@ export const presets:Preset[]=[
  {id:'F100',name:'F100',category:'Película',description:'Película suave y natural',values:{temperature:12,contrast:8,grain:12,fade:9}},
  {id:'F200',name:'F200',category:'Película',description:'Sombras verdes, luz cálida',values:{temperature:17,tint:-10,shadows:13,grain:22,saturation:-7}},
  {id:'F400',name:'F400',category:'Película',description:'Contraste y grano de película',values:{temperature:8,contrast:19,grain:30,fade:7}},
+ {id:'F500',name:'F500',category:'Película',description:'Nocturna, sombras frías',values:{temperature:-12,shadows:14,contrast:10,grain:34,vignette:8}},
+ {id:'F600',name:'F600',category:'Película',description:'Día nublado, tonos suaves',values:{temperature:-4,highlights:-10,fade:12,grain:16,saturation:-8}},
  {id:'P100',name:'P100',category:'Retrato',description:'Piel natural y tonos delicados',values:{temperature:7,highlights:-15,shadows:15,contrast:-6}},
  {id:'P200',name:'P200',category:'Retrato',description:'Luz suave, retrato cálido',values:{temperature:20,tint:5,fade:7,saturation:-10}},
  {id:'P400',name:'P400',category:'Retrato',description:'Retrato editorial',values:{temperature:9,contrast:10,vibrance:12,grain:15}},
+ {id:'P500',name:'P500',category:'Retrato',description:'Retrato con carácter',values:{contrast:14,highlights:-18,shadows:-8,saturation:-12,grain:9}},
  {id:'V100',name:'V100',category:'Vintage',description:'Recuerdos en papel',values:{fade:24,temperature:22,saturation:-18,grain:18}},
  {id:'V200',name:'V200',category:'Vintage',description:'Color lavado y verde oliva',values:{fade:18,tint:-12,saturation:-23,grain:30}},
  {id:'V300',name:'V300',category:'Vintage',description:'Cálido y nostálgico',values:{temperature:28,highlights:-15,fade:15,grain:27}},
+ {id:'V400',name:'V400',category:'Vintage',description:'Ámbar profundo',values:{temperature:20,fade:26,saturation:-22,grain:34,vignette:14}},
+ {id:'V500',name:'V500',category:'Vintage',description:'Verde oliva deslavado',values:{tint:-18,fade:30,saturation:-30,grain:12,shadows:12}},
  {id:'N100',name:'N100',category:'Natural',description:'Color fiel y luz limpia',values:{vibrance:13,shadows:10,highlights:-12}},
  {id:'N200',name:'N200',category:'Natural',description:'Paisaje de costa',values:{temperature:-10,vibrance:19,contrast:12}},
  {id:'N300',name:'N300',category:'Natural',description:'Luz de montaña',values:{clarity:13,contrast:11,shadows:15}},
+ {id:'N400',name:'N400',category:'Natural',description:'Hora dorada',values:{temperature:14,highlights:-10,vibrance:16,shadows:6}},
  {id:'C100',name:'C100',category:'Cine',description:'Luz dorada y sombras frías',values:{temperature:15,tint:-7,contrast:21,fade:8,vignette:10}},
  {id:'C200',name:'C200',category:'Cine',description:'Cine de autor',values:{contrast:22,saturation:-22,grain:15,temperature:-7}},
  {id:'C400',name:'C400',category:'Cine',description:'Crepúsculo',values:{temperature:18,highlights:-20,shadows:12,vignette:18,fade:12}},
+ {id:'C500',name:'C500',category:'Cine',description:'Contraste de telémetro',values:{contrast:18,saturation:-4,temperature:-4,vignette:12,grain:8}},
+ {id:'C600',name:'C600',category:'Cine',description:'Sombras profundas, rojos vivos',values:{contrast:26,shadows:-10,highlights:-20,vibrance:8,vignette:16,temperature:-6}},
  {id:'BW1',name:'B&W 01',category:'B&N',description:'Blanco y negro clásico',values:{saturation:-100,contrast:23,grain:12}},
  {id:'BW2',name:'B&W 02',category:'B&N',description:'Monocromo suave',values:{saturation:-100,fade:15,shadows:17,grain:27}},
- {id:'BW3',name:'B&W 03',category:'B&N',description:'Contraste profundo',values:{saturation:-100,contrast:40,grain:20,vignette:18}}
+ {id:'BW3',name:'B&W 03',category:'B&N',description:'Contraste profundo',values:{saturation:-100,contrast:40,grain:20,vignette:18}},
+ {id:'BW4',name:'B&W 04',category:'B&N',description:'Contraste de impresión',values:{saturation:-100,contrast:34,clarity:14,vignette:22,grain:18}},
+ {id:'BW5',name:'B&W 05',category:'B&N',description:'Grano grueso, tono cálido',values:{saturation:-100,temperature:8,contrast:14,fade:8,grain:38}}
 ];
 export type Step={name:string;edit:Edit;time:number};
 export type Photo={id:string;uri:string;preview:string;name:string;width:number;height:number;created:number;favorite:boolean;albumId?:string;edit:Edit;history:Step[]};

@@ -19,7 +19,7 @@ Granea asks for camera and photo permissions when needed. Import a photo from yo
 ## Editor features
 
 - Local library with albums, favorites, and batch actions. Import photos from the device picker, files, or camera.
-- Skia preview with 18 looks, a neutral option, and adjustable filter intensity.
+- Skia preview with film looks and a neutral option, plus adjustable filter intensity.
 - Exposure, contrast, highlights, shadows, whites, blacks, temperature, tint, vibrance, saturation, and eight-band HSL.
 - Five-point RGB and per-channel curves with three presets.
 - Clarity, sharpness, blur, grain, fade, and vignette.
