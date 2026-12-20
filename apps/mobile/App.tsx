@@ -1,3 +1,4 @@
+import {exportMotionGif} from './src/exportMotionGif';
 import {exportBatch} from './src/exportBatch';
 import {AnalogCameraScreen} from './src/AnalogCameraScreen';
 import {makeNegative} from './src/analogCamera';
@@ -94,11 +95,12 @@ function Root(){
   Alert.alert(t('Eliminar fotos'),t(selected.length===1?'Se eliminará {count} proyecto de Granea. La foto original se conservará.':'Se eliminarán {count} proyectos de Granea. Las fotos originales se conservarán.',{count:selected.length}),[{text:t('Cancelar'),style:'cancel'},{text:t('Eliminar'),style:'destructive',onPress:()=>{db.photos.filter(p=>selected.includes(p.id)).forEach(deletePhoto);setDB(d=>({...d,photos:d.photos.filter(p=>!selected.includes(p.id))}));finishSelection();setBatchMenu(false);}}]);
  }
  function showExport(ids:string[],photo?:Photo){if(photo)savePhoto(photo);setInitialPanel(undefined);setOpts({...settings});setExportIds(ids);setScreen('export');}
- async function exportPhotos(share=false){
+ async function exportPhotos(share=false,gif=false){
   if(exportJob.current)return;
   const job=new AbortController();exportJob.current=job;setExportBusy(true);setExportProgress(0);
   try{
    const photos=dbRef.current.photos.filter(photo=>exportIds.includes(photo.id));
+   if(gif&&photos.length===1){await exportMotionGif(photos[0],opts,job.signal,setExportProgress);return;}
    const done=await exportBatch({photos,settings:opts,share,signal:job.signal,onProgress:setExportProgress});
    if(!share){buzz();Alert.alert(t('Exportación completada'),t(done===1?'{count} foto guardada en tu dispositivo.':'{count} fotos guardadas en tu dispositivo.',{count:done}));}
   }catch(error){
@@ -114,7 +116,7 @@ function Root(){
  function saveRecipe(edit:Edit){setRecipeDraft({...edit,composition:undefined});setNameModal('recipe');setNewName('');}
  function exportScreen(){
   const p=db.photos.find(x=>x.id===exportIds[0]);const r=p?cropSize(p.width,p.height,p.edit):null;
-  return <View style={s.screen}><Header title={t('Exportar')} back={goBack}/><ScrollView contentContainerStyle={{padding:20,gap:23}}>{p&&<View style={{flexDirection:'row',alignItems:'center',gap:14}}><View style={{borderRadius:8,overflow:'hidden'}}><PhotoRender uri={p.preview} edit={p.edit} width={80} height={100} sourceW={p.width} sourceH={p.height}/></View><View style={{gap:6}}><Txt weight="600">{t(exportIds.length===1?'{count} foto':'{count} fotos',{count:exportIds.length})}</Txt>{r&&exportIds.length===1&&<Txt size={13} color={C.muted}>{Math.round(r.w)} × {Math.round(r.h)} px</Txt>}<Txt size={12} color={C.muted}>{t('Procesamiento local')}</Txt></View></View>}<ExportConfig value={opts} change={v=>setOpts(o=>({...o,...v}))}/><Txt size={12} color={C.muted}>{t('La exportación crea una copia sin modificar el archivo original.')}</Txt>{p&&exportIds.length===1&&<Group><Row title={t('Guardar como receta')} icon={Bookmark} onPress={()=>saveRecipe(p.edit)}/></Group>}</ScrollView><View style={{padding:19,gap:10}}>{exportBusy?<View style={{padding:12,alignItems:'center',gap:8}}><ActivityIndicator color={C.sand}/><Txt color={C.muted}>{t('Procesando imagen…')} {exportProgress}/{exportIds.length}</Txt><Button secondary onPress={()=>exportJob.current?.abort()}>{t('Cancelar')}</Button></View>:<><Button icon={Download} onPress={()=>exportPhotos()}>{t('Guardar en el dispositivo')}</Button>{exportIds.length===1&&<Button secondary icon={Share2} onPress={()=>exportPhotos(true)}>{t('Compartir…')}</Button>}</>}</View></View>;
+  return <View style={s.screen}><Header title={t('Exportar')} back={goBack}/><ScrollView contentContainerStyle={{padding:20,gap:23}}>{p&&<View style={{flexDirection:'row',alignItems:'center',gap:14}}><View style={{borderRadius:8,overflow:'hidden'}}><PhotoRender uri={p.preview} edit={p.edit} width={80} height={100} sourceW={p.width} sourceH={p.height}/></View><View style={{gap:6}}><Txt weight="600">{t(exportIds.length===1?'{count} foto':'{count} fotos',{count:exportIds.length})}</Txt>{r&&exportIds.length===1&&<Txt size={13} color={C.muted}>{Math.round(r.w)} × {Math.round(r.h)} px</Txt>}<Txt size={12} color={C.muted}>{t('Procesamiento local')}</Txt></View></View>}<ExportConfig value={opts} change={v=>setOpts(o=>({...o,...v}))}/><Txt size={12} color={C.muted}>{t('La exportación crea una copia sin modificar el archivo original.')}</Txt>{p&&exportIds.length===1&&<Group><Row title={t('Guardar como receta')} icon={Bookmark} onPress={()=>saveRecipe(p.edit)}/></Group>}</ScrollView><View style={{padding:19,gap:10}}>{exportBusy?<View style={{padding:12,alignItems:'center',gap:8}}><ActivityIndicator color={C.sand}/><Txt color={C.muted}>{t('Procesando imagen…')} {Math.round(exportProgress/exportIds.length*100)}%</Txt><Button secondary onPress={()=>exportJob.current?.abort()}>{t('Cancelar')}</Button></View>:<><Button icon={Download} onPress={()=>exportPhotos()}>{t('Guardar en el dispositivo')}</Button>{exportIds.length===1&&<Button secondary icon={Share2} onPress={()=>exportPhotos(true)}>{t('Compartir…')}</Button>}{exportIds.length===1&&(p?.edit.composition?.kind==='wiggle'||p?.edit.composition?.kind==='parallax')&&<Button secondary onPress={()=>exportPhotos(true,true)}>Share GIF</Button>}</>}</View></View>;
  }
  const libraryView = <LibraryScreen
    db={db}

@@ -67,7 +67,7 @@ export function PhotoRender({uri,edit,width,height,sourceW,sourceH}:{uri:string;
   : <Shader source={spatialEffect()} uniforms={spatialUniforms(pass.layer,width,height)}>{child}</Shader>,base);
  return <Canvas style={{width,height}}><Rect x={0} y={0} width={width} height={height}>{output}</Rect>{edit.stamp&&<PhotoStampRender stamp={edit.stamp} width={width} height={height}/>}</Canvas>;
 }
-export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?:AbortSignal){
+export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?:AbortSignal,maxEdge?:number){
  const fx=effect(); if(!fx)throw new Error('No se pudo iniciar el motor de edición.');
  const resources:{dispose():void}[]=[];
  function own<T extends {dispose():void}>(resource:T):T{
@@ -82,7 +82,7 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?
   if(!decoded)throw new Error('Formato de imagen no compatible. Importa un JPEG o PNG.');
   const img=own(decoded);
   checkExportSignal(signal);
-  const {width:w,height:h,tiled}=photoExportPlan(img.width(),img.height(),edit,settings.size);
+  const {width:w,height:h,tiled}=photoExportPlan(img.width(),img.height(),edit,settings.size,maxEdge);
   const target=tiled?Skia.Surface.Make(w,h):Skia.Surface.MakeOffscreen(w,h)??Skia.Surface.Make(w,h);
   if(!target)throw new Error('Memoria insuficiente. Usa una resolución menor.');
   const surface=own(target);
