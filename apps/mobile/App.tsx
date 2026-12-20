@@ -1,3 +1,5 @@
+import {AnalogCameraScreen} from './src/AnalogCameraScreen';
+import {makeNegative} from './src/analogCamera';
 import {useEffect,useRef,useState} from 'react';
 import {View,Pressable,ScrollView,Alert,TextInput,ActivityIndicator,BackHandler,Platform,Vibration} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
@@ -22,7 +24,7 @@ import { historyLabel } from './src/localization/copy';
 import { LibraryScreen, type LibraryTab } from './src/LibraryScreen';
 import { ImportScreen, WelcomeScreen } from './src/ImportScreens';
 import { ExportConfig, SettingsScreen, type SettingsRoute } from './src/SettingsScreen';
-type Screen='welcome'|'library'|'editor'|'importConfirm'|'importing'|'importDone'|'export'|'history'|SettingsRoute;
+type Screen='welcome'|'analogCamera'|'library'|'editor'|'importConfirm'|'importing'|'importDone'|'export'|'history'|SettingsRoute;
 function Root(){
  const t = useTranslation();
  const err = (error: unknown) => t(error instanceof Error ? error.message : String(error));
@@ -51,7 +53,7 @@ function Root(){
  function savePhoto(photo:Photo){setDB(d=>({...d,photos:d.photos.map(p=>p.id===photo.id?{...photo,favorite:p.favorite,albumId:p.albumId}:p)}));}
  const toggleFavorite=(id:string)=>setDB(d=>({...d,photos:d.photos.map(p=>p.id===id?{...p,favorite:!p.favorite}:p)}));
  const backLibrary=()=>{setScreen('library');setInitialPanel(undefined);};
- const goBack=()=>{switch(screen){case 'editor':return false;case 'export':setScreen(current?'editor':'library');break;case 'history':setScreen('editor');break;case 'preferences':case 'color':case 'exportSettings':case 'about':setScreen('settings');break;case 'license':setScreen('about');break;case 'importConfirm':case 'importDone':case 'settings':backLibrary();break;case 'importing':cancelImport.current=true;break;default:return false;}return true;};
+ const goBack=()=>{switch(screen){case 'editor':return false;case 'export':setScreen(current?'editor':'library');break;case 'history':setScreen('editor');break;case 'preferences':case 'color':case 'exportSettings':case 'about':setScreen('settings');break;case 'license':setScreen('about');break;case 'analogCamera':case 'importConfirm':case 'importDone':case 'settings':backLibrary();break;case 'importing':cancelImport.current=true;break;default:return false;}return true;};
  useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',goBack);return()=>sub.remove();},[screen,current]);
  async function pick(source:string){
   setImportMenu(false);try{
@@ -157,11 +159,16 @@ function Root(){
    onCancel={()=>{cancelImport.current=true;}}
    onOpenLibrary={()=>{setScreen('library');setTab('Fotos');}}
    onImportMore={()=>{setScreen('library');setImportMenu(true);}}
- />:screen==='export'?exportScreen():screen==='history'?historyScreen():screen==='editor'?libraryView:<SettingsScreen
+ />:screen==='analogCamera'?<AnalogCameraScreen back={backLibrary} onCapture={async(asset,profile,exposure,temperature)=>{
+   const imported=await importOne({uri:asset.uri,name:asset.fileName??undefined,width:asset.width,height:asset.height},t);
+   const negative=makeNegative(imported,profile,exposure,temperature);
+   setDB(value=>({...value,photos:[negative,...value.photos]}));
+   openPhoto(negative.id);
+  }}/>:screen==='export'?exportScreen():screen==='history'?historyScreen():screen==='editor'?libraryView:<SettingsScreen
     screen={screen} settings={settings} setPref={setPref} goBack={goBack} setScreen={setScreen}
     openHistory={()=>{if(active)setScreen('history');else Alert.alert(t('Historial de edición'),t('Abre una foto para acceder a su historial.'));}}
  />}
- <Sheet visible={importMenu} title={t('Importar fotos')} onClose={()=>setImportMenu(false)}><Group><Row title={t('Desde el dispositivo')} icon={ImageIcon} onPress={()=>pick('device')}/><Row title={t('Desde un álbum')} icon={Folder} onPress={()=>pick('album')}/><Row title={t('Desde archivos')} icon={FolderOpen} onPress={()=>pick('files')}/><Row title={t('Hacer una foto')} icon={Camera} onPress={()=>pick('camera')}/><Row title={t('Fotos de ejemplo')} icon={Images} onPress={()=>{setImportMenu(false);demo();}} divider={false}/></Group></Sheet>
+ <Sheet visible={importMenu} title={t('Importar fotos')} onClose={()=>setImportMenu(false)}><Group><Row title={t('Desde el dispositivo')} icon={ImageIcon} onPress={()=>pick('device')}/><Row title={t('Desde un álbum')} icon={Folder} onPress={()=>pick('album')}/><Row title={t('Desde archivos')} icon={FolderOpen} onPress={()=>pick('files')}/><Row title="Cámaras analógicas" icon={Camera} onPress={()=>{setImportMenu(false);setScreen('analogCamera');}}/><Row title={t('Hacer una foto')} icon={Camera} onPress={()=>pick('camera')}/><Row title={t('Fotos de ejemplo')} icon={Images} onPress={()=>{setImportMenu(false);demo();}} divider={false}/></Group></Sheet>
  <Sheet visible={batchMenu} title={t(selected.length===1?'{count} foto seleccionada':'{count} fotos seleccionadas',{count:selected.length})} onClose={()=>setBatchMenu(false)}><Group><Row title={t('Exportar lote')} icon={Download} onPress={()=>{setBatchMenu(false);setCurrent(null);showExport(selected);}}/><Row title={t('Añadir a favoritas')} icon={Heart} onPress={()=>{setDB(d=>({...d,photos:d.photos.map(p=>selected.includes(p.id)?{...p,favorite:true}:p)}));setBatchMenu(false);finishSelection();}}/><Row title={t('Mover a álbum')} icon={FolderPlus} onPress={()=>{setBatchMenu(false);setAlbumMenu(true);}}/><Row title={t('Aplicar receta')} icon={Bookmark} onPress={()=>{setBatchMenu(false);setRecipeMenu(true);}}/><Row title={t('Eliminar de Granea')} icon={Trash2} onPress={removeSelected}/></Group></Sheet>
  <Sheet visible={recipeMenu} title={t('Aplicar receta')} onClose={()=>setRecipeMenu(false)}><ScrollView style={{maxHeight:360}}><Group>{recipes.map(r=><Row key={r.id} title={builtInRecipes.includes(r)?t(r.name):r.name} subtitle={t(r.description)} icon={Bookmark} onPress={()=>{setRecipeMenu(false);applyRecipe(r,selected);}}/>)}</Group></ScrollView></Sheet>
  <Sheet visible={albumMenu} title={t('Mover a álbum')} onClose={()=>setAlbumMenu(false)}><Group>{db.albums.map(a=><Row key={a.id} title={a.name} icon={Folder} onPress={()=>{setDB(d=>({...d,photos:d.photos.map(p=>selected.includes(p.id)?{...p,albumId:a.id}:p)}));setAlbumMenu(false);finishSelection();}}/>)}<Row title={t('Sin álbum')} icon={FolderOpen} onPress={()=>{setDB(d=>({...d,photos:d.photos.map(p=>selected.includes(p.id)?{...p,albumId:undefined}:p)}));setAlbumMenu(false);finishSelection();}}/><Row title={t('Crear álbum')} icon={Plus} onPress={()=>{setAlbumMenu(false);setNameModal('album');setNewName('');}}/></Group></Sheet>

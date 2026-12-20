@@ -1,0 +1,63 @@
+import React,{useRef,useState} from 'react';
+import {ScrollView,View} from 'react-native';
+import {Copy,Eye,EyeOff,Layers,Plus,RotateCcw,Trash2} from 'lucide-react-native';
+import {effects,layerLimit,type EffectLayer} from './layers';
+import {clamp,uid} from './model';
+import {Button,Control,IconButton,Row,Txt} from './ui';
+
+let clipboard:EffectLayer[]=[];
+const rowHeight=48;
+
+export function LayerPanel({layers,onChange}:{layers:EffectLayer[];onChange:(layers:EffectLayer[])=>void}){
+ const [selected,setSelected]=useState<string>();
+ const [adding,setAdding]=useState(false);
+ const [copied,setCopied]=useState(false);
+ const [dragging,setDragging]=useState(false);
+ const origin=useRef(0);
+ const layer=layers.find(item=>item.id===selected);
+ const definition=effects.find(item=>item.id===layer?.type);
+ const update=(id:string,values:Partial<EffectLayer>)=>onChange(layers.map(item=>item.id===id?{...item,...values}:item));
+ function move(from:number,to:number){
+  if(from===to)return;
+  const reordered=[...layers];
+  const [item]=reordered.splice(from,1);
+  reordered.splice(to,0,item);
+  onChange(reordered);
+ }
+ return <ScrollView scrollEnabled={!dragging} contentContainerStyle={{paddingBottom:12,gap:6}}>
+  <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
+   <Button secondary onPress={()=>setAdding(value=>!value)}>{adding?'Cerrar biblioteca':'Agregar efecto'}</Button>
+   {layers.length>0&&<Button secondary onPress={()=>{clipboard=layers.map(item=>({...item}));setCopied(true);}}>{copied?"Capas copiadas":"Copiar capas"}</Button>}
+   {clipboard.length>0&&layers.length+clipboard.length<=layerLimit&&<Button secondary onPress={()=>onChange([...layers,...clipboard.map(item=>({...item,id:uid()}))])}>Pegar capas</Button>}
+  </View>
+  {adding&&layers.length<layerLimit&&effects.map(effect=><Row key={effect.id} title={effect.name} icon={Plus} onPress={()=>{
+   const id=uid();
+   onChange([...layers,{id,type:effect.id,amount:effect.initial,intensity:100,enabled:true}]);
+   setSelected(id);
+   setAdding(false);
+  }}/>)}
+  {layers.length===layerLimit&&<Txt size={12}>Límite de {layerLimit} capas</Txt>}
+  {layers.map((item,index)=><View key={item.id} style={{height:rowHeight,flexDirection:'row',alignItems:'center'}}>
+   <View style={{padding:10}} accessible accessibilityLabel="Reordenar capa" accessibilityActions={[{name:'increment'},{name:'decrement'}]}
+    onAccessibilityAction={event=>move(index,clamp(index+(event.nativeEvent.actionName==='increment'?1:-1),0,layers.length-1))}
+    onStartShouldSetResponder={()=>true}
+    onResponderGrant={event=>{origin.current=event.nativeEvent.pageY;setDragging(true);}}
+    onResponderRelease={event=>{setDragging(false);move(index,clamp(index+Math.round((event.nativeEvent.pageY-origin.current)/rowHeight),0,layers.length-1));}}
+    onResponderTerminate={()=>setDragging(false)}>
+    <Layers size={18} color="white"/>
+   </View>
+   <View style={{flex:1}}><Row title={effects.find(effect=>effect.id===item.type)?.name??item.type} onPress={()=>setSelected(item.id)}/></View>
+   <IconButton icon={item.enabled?Eye:EyeOff} label={item.enabled?'Ocultar capa':'Mostrar capa'} onPress={()=>update(item.id,{enabled:!item.enabled})}/>
+  </View>)}
+  {layer&&definition&&<>
+   <Txt weight="600">{definition.name}</Txt>
+   <Control name={definition.name} value={layer.amount} min={definition.min} max={definition.max} onChange={amount=>update(layer.id,{amount})}/>
+   <Control name="Intensidad" value={layer.intensity} min={0} max={100} onChange={intensity=>update(layer.id,{intensity})}/>
+   <View style={{flexDirection:'row'}}>
+    <IconButton icon={RotateCcw} label="Restablecer capa" onPress={()=>update(layer.id,{amount:definition.initial,intensity:100})}/>
+    <IconButton icon={Copy} label="Duplicar capa" disabled={layers.length===layerLimit} onPress={()=>{const id=uid();const index=layers.indexOf(layer);onChange([...layers.slice(0,index+1),{...layer,id},...layers.slice(index+1)]);setSelected(id);}}/>
+    <IconButton icon={Trash2} label="Eliminar capa" onPress={()=>{onChange(layers.filter(item=>item.id!==layer.id));setSelected(undefined);}}/>
+   </View>
+  </>}
+ </ScrollView>;
+}

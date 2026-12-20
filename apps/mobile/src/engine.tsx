@@ -1,3 +1,5 @@
+import {layerUniforms} from './layers';
+import {layerShaderSource} from './layerShader';
 import React, {useMemo} from 'react';
 import {Image, View, ActivityIndicator} from 'react-native';
 import {Canvas, Rect, Shader, ImageShader, Skia, useImage, TileMode, FilterMode, MipmapMode, ImageFormat, processUniforms} from '@shopify/react-native-skia';
@@ -8,36 +10,59 @@ import {C} from './theme';
 import {shaderSource,uniforms} from './shader';
 let runtime:ReturnType<typeof Skia.RuntimeEffect.Make>|undefined;
 function effect(){if(runtime===undefined)runtime=Skia.RuntimeEffect.Make(shaderSource);return runtime;}
+let layerRuntime: ReturnType<typeof Skia.RuntimeEffect.Make> | undefined;
+function layerEffect(){
+ if(layerRuntime===undefined)layerRuntime=Skia.RuntimeEffect.Make(layerShaderSource);
+ if(!layerRuntime)throw new Error("No se pudo iniciar el motor de capas.");
+ return layerRuntime;
+}
 export function PhotoRender({uri,edit,width,height,sourceW,sourceH}:{uri:string;edit:Edit;width:number;height:number;sourceW:number;sourceH:number}){
  const img=useImage(uri);
  const fx=effect();
  const u=useMemo(()=>uniforms(edit,width,height,sourceW,sourceH),[edit,width,height,sourceW,sourceH]);
  if(!img)return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',alignItems:'center'}}><ActivityIndicator color={C.sand}/></View>;
  if(!fx)return <Image source={{uri}} style={{width,height}} resizeMode="contain"/>;
- return <Canvas style={{width,height}}><Rect x={0} y={0} width={width} height={height}><Shader source={fx} uniforms={u}><ImageShader image={img} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/></Shader></Rect></Canvas>;
+ const base=<Shader source={fx} uniforms={u}><ImageShader image={img} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/></Shader>;
+ const layers=layerUniforms(edit.layers??[],width,height);
+ return <Canvas style={{width,height}}><Rect x={0} y={0} width={width} height={height}>{layers.count ? <Shader source={layerEffect()} uniforms={layers}>{base}</Shader> : base}</Rect></Canvas>;
 }
 export async function renderFile(photo:Photo,edit:Edit,settings:Settings){
  const fx=effect(); if(!fx)throw new Error('No se pudo iniciar el motor de edición.');
- const bytes=await new File(photo.uri).bytes();
- const data=Skia.Data.fromBytes(bytes);
- const img=Skia.Image.MakeImageFromEncoded(data);
- if(!img)throw new Error('Formato de imagen no compatible. Importa un JPEG o PNG.');
- const r=cropSize(img.width(),img.height(),edit);
- const max=settings.size==='Alta'?2048:settings.size==='Media'?1280:Math.max(r.w,r.h);
- const ratio=Math.min(1,max/Math.max(r.w,r.h));
- const w=Math.max(1,Math.round(r.w*ratio)),h=Math.max(1,Math.round(r.h*ratio));
- if(w*h>36_000_000)throw new Error('Imagen demasiado grande para esta versión. Selecciona resolución Alta.');
- const surface=Skia.Surface.MakeOffscreen(w,h);
- if(!surface)throw new Error('Memoria gráfica insuficiente. Usa una resolución menor.');
- const matrix=Skia.Matrix();matrix.scale(w/img.width(),h/img.height());
- const child=img.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None,matrix);
- const shader=fx.makeShaderWithChildren(processUniforms(fx,uniforms(edit,w,h,img.width(),img.height())),[child]);
- const paint=Skia.Paint();paint.setShader(shader);
- surface.getCanvas().drawRect(Skia.XYWHRect(0,0,w,h),paint);
- surface.flush();const snapshot=surface.makeImageSnapshot();
- const encoded=snapshot.encodeToBytes(settings.format==='PNG'?ImageFormat.PNG:ImageFormat.JPEG,clamp(settings.quality,1,100));
- if(!encoded?.length)throw new Error('No se pudo codificar la foto.');
- const out=new File(Paths.cache,'granea-'+uid()+(settings.format==='PNG'?'.png':'.jpg'));
- out.create({overwrite:true});out.write(encoded);return out.uri;
+ const resources:{dispose():void}[]=[];
+ function own<T extends {dispose():void}>(resource:T):T{
+  resources.push(resource);
+  return resource;
+ }
+ try{
+  const bytes=await new File(photo.uri).bytes();
+  const data=own(Skia.Data.fromBytes(bytes));
+  const decoded=Skia.Image.MakeImageFromEncoded(data);
+  if(!decoded)throw new Error('Formato de imagen no compatible. Importa un JPEG o PNG.');
+  const img=own(decoded);
+  const r=cropSize(img.width(),img.height(),edit);
+  const limits={Original:Math.max(r.w,r.h),'4K':3840,Alta:2048,Media:1280,'1080 px':1080};
+  const ratio=Math.min(1,limits[settings.size]/Math.max(r.w,r.h));
+  const w=Math.max(1,Math.round(r.w*ratio)),h=Math.max(1,Math.round(r.h*ratio));
+  if(w*h>36_000_000)throw new Error('Imagen demasiado grande para esta versión. Selecciona resolución Alta.');
+  const target=Skia.Surface.MakeOffscreen(w,h)??Skia.Surface.Make(w,h);
+  if(!target)throw new Error('Memoria insuficiente. Usa una resolución menor.');
+  const surface=own(target);
+  const matrix=own(Skia.Matrix());matrix.scale(w/img.width(),h/img.height());
+  const child=own(img.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None,matrix));
+  const shader=own(fx.makeShaderWithChildren(processUniforms(fx,uniforms(edit,w,h,img.width(),img.height())),[child]));
+  const layers=layerUniforms(edit.layers??[],w,h);
+  const fxLayers=layers.count?layerEffect():null;
+  const composed=fxLayers?own(fxLayers.makeShaderWithChildren(processUniforms(fxLayers,layers),[shader])):shader;
+  const paint=own(Skia.Paint());paint.setShader(composed);
+  surface.getCanvas().drawRect(Skia.XYWHRect(0,0,w,h),paint);
+  surface.flush();
+  const snapshot=own(surface.makeImageSnapshot());
+  const encoded=snapshot.encodeToBytes(settings.format==='PNG'?ImageFormat.PNG:ImageFormat.JPEG,clamp(settings.quality,1,100));
+  if(!encoded?.length)throw new Error('No se pudo codificar la foto.');
+  const out=new File(Paths.cache,'granea-'+uid()+(settings.format==='PNG'?'.png':'.jpg'));
+  out.create({overwrite:true});out.write(encoded);return out.uri;
+ }finally{
+  for(const resource of resources.reverse())resource.dispose();
+ }
 }
 export const original=freshEdit();
