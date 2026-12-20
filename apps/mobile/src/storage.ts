@@ -1,9 +1,10 @@
+import {validateLayers} from './layers';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {Asset} from 'expo-asset';
 import {Directory,File,Paths} from 'expo-file-system';
 import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
 import {Image} from 'react-native';
-import {Album,Photo,Recipe,Settings,defaults,freshEdit,uid} from './model';
+import {Album,Edit,Photo,Recipe,Settings,defaults,freshEdit,uid} from './model';
 import { type Translate } from './localization/copy';
 export type Library={photos:Photo[];albums:Album[];recipes:Recipe[];settings:Settings;onboarded:boolean};
 const key='granea.library.1';
@@ -11,8 +12,9 @@ export const blank:Library={photos:[],albums:[],recipes:[],settings:defaults,onb
 export async function load():Promise<Library>{
  const raw=await AsyncStorage.getItem(key);
  if(!raw)return blank;
- const data=JSON.parse(raw);
- return {...blank,...data,settings:{...defaults,...data.settings}};
+ const data:Partial<Library>=JSON.parse(raw);
+ const restore=(edit:Edit):Edit=>edit.layers===undefined?edit:{...edit,layers:validateLayers(edit.layers)};
+ return {...blank,...data,photos:data.photos?.map(photo=>({...photo,edit:restore(photo.edit),history:photo.history.map(step=>({...step,edit:restore(step.edit)}))}))??[],recipes:data.recipes?.map(recipe=>({...recipe,edit:restore(recipe.edit)}))??[],settings:{...defaults,...data.settings}};
 }
 export async function store(value:Library){await AsyncStorage.setItem(key,JSON.stringify(value));}
 export type ImportItem={uri:string;name?:string;width?:number;height?:number};
