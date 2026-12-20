@@ -1,7 +1,7 @@
 import React from 'react';
 import {Skia,Text,useFont,type SkCanvas} from '@shopify/react-native-skia';
-import {Inter_400Regular} from '@expo-google-fonts/inter';
-import {Asset} from 'expo-asset';
+import {Inter_400Regular} from '@expo-google-fonts/inter/400Regular';
+import {assetFile} from './assetFile';
 import {File} from 'expo-file-system';
 import {stampPlacement,stampText,type PhotoStamp} from './photoStamp';
 
@@ -14,22 +14,25 @@ export function PhotoStampRender({stamp,width,height}:{stamp:PhotoStamp;width:nu
  return <Text text={text} font={font} {...placement}/>;
 }
 
-export async function drawPhotoStamp(canvas:SkCanvas,stamp:PhotoStamp,width:number,height:number){
+/**
+ * Prepares the caption for an export of the given size. `draw` paints it in full-image coordinates, so
+ * it can run once per export tile; `dispose` releases the font.
+ */
+export async function preparePhotoStamp(stamp:PhotoStamp,width:number,height:number){
  const text=stampText(stamp);
  if(!text)return;
- const asset=await Asset.fromModule(Inter_400Regular).downloadAsync();
- const data=Skia.Data.fromBytes(await new File(asset.localUri??asset.uri).bytes());
+ const fontFile=await assetFile(Inter_400Regular);
+ const data=Skia.Data.fromBytes(await new File(fontFile.uri).bytes());
  const face=Skia.Typeface.MakeFreeTypeFaceFromData(data);
- if(!face){data.dispose();throw new Error('Could not load the caption font.');}
+ if(!face){data.dispose();throw new Error('No se pudo cargar la fuente del texto.');}
  const size=Math.min(width,height)*.025;
  const font=Skia.Font(face,size);
  const paint=Skia.Paint();
- try{
-  const {x,y,color}=stampPlacement(stamp,width,height,font.measureText(text).width,size);
-  paint.setColor(Skia.Color(color));
-  paint.setAntiAlias(true);
-  canvas.drawText(text,x,y,paint,font);
- }finally{
-  paint.dispose();font.dispose();face.dispose();data.dispose();
- }
+ const {x,y,color}=stampPlacement(stamp,width,height,font.measureText(text).width,size);
+ paint.setColor(Skia.Color(color));
+ paint.setAntiAlias(true);
+ return {
+  draw(canvas:SkCanvas){canvas.drawText(text,x,y,paint,font);},
+  dispose(){paint.dispose();font.dispose();face.dispose();data.dispose();},
+ };
 }

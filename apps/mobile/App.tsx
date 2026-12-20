@@ -104,8 +104,8 @@ function Root(){
   const job=new AbortController();exportJob.current=job;setExportBusy(true);setExportProgress(0);
   try{
    const photos=db.photos.filter(photo=>exportIds.includes(photo.id));
-   if(gif&&photos.length===1){await exportMotionGif(photos[0],opts,job.signal,setExportProgress);return;}
-   const done=await exportBatch({photos,settings:opts,share,signal:job.signal,onProgress:setExportProgress});
+   if(gif&&photos.length===1){await exportMotionGif(photos[0],opts,t('Compartir foto animada'),job.signal,setExportProgress);return;}
+   const done=await exportBatch({photos,settings:opts,share,shareTitle:t('Compartir foto'),signal:job.signal,onProgress:setExportProgress});
    if(!share){buzz();Alert.alert(t('Exportación completada'),t(done===1?'{count} foto guardada en tu dispositivo.':'{count} fotos guardadas en tu dispositivo.',{count:done}));}
   }catch(error){
    if(!job.signal.aborted)Alert.alert(t('No se pudo exportar'),err(error));

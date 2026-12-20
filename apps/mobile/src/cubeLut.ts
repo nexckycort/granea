@@ -5,7 +5,7 @@ type Triple=[number,number,number];
 export type CubeLut={edge:number;data:string;domainMin:Triple;domainMax:Triple};
 
 function triple(values:string[]):Triple{
- if(values.length!==3||values.some(value=>!value.trim()||!Number.isFinite(Number(value))))throw new Error('Invalid .cube color or domain.');
+ if(values.length!==3||values.some(value=>!value.trim()||!Number.isFinite(Number(value))))throw new Error('Color o dominio .cube no válido.');
  return [Number(values[0]),Number(values[1]),Number(values[2])];
 }
 
@@ -20,15 +20,15 @@ export function parseCube(source:string):CubeLut{
   if(head==='TITLE')continue;
   if(head==='LUT_3D_SIZE'){
    edge=Number(parts[0]);
-   if(parts.length!==1||!Number.isInteger(edge)||edge<2||edge>maxCubeEdge)throw new Error('Supported 3D LUT sizes are 2–33.');
+   if(parts.length!==1||!Number.isInteger(edge)||edge<2||edge>maxCubeEdge)throw new Error('Los LUT 3D admitidos tienen tamaños de 2 a 33.');
   }else if(head==='DOMAIN_MIN')domainMin=triple(parts);
   else if(head==='DOMAIN_MAX')domainMax=triple(parts);
   else{
-   if(!edge||entries.length>=edge**3)throw new Error('Invalid .cube table or unsupported LUT type.');
+   if(!edge||entries.length>=edge**3)throw new Error('Tabla .cube no válida o tipo de LUT no admitido.');
    entries.push(triple([head,...parts]));
   }
  }
- if(!edge||entries.length!==edge**3||domainMin.some((minimum,index)=>minimum>=domainMax[index]))throw new Error('Incomplete .cube table or invalid domain.');
+ if(!edge||entries.length!==edge**3||domainMin.some((minimum,index)=>minimum>=domainMax[index]))throw new Error('Tabla .cube incompleta o dominio no válido.');
  const bytes=new Uint8Array(entries.length*4);
  entries.forEach((rgb,index)=>{
   for(let channel=0;channel<3;channel++)bytes[index*4+channel]=Math.round(Math.min(1,Math.max(0,rgb[channel]))*255);
