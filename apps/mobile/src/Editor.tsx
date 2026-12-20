@@ -1,3 +1,4 @@
+import {MotionPhotoPreview} from './MotionPhotoPreview';
 import {PhotoStampPanel} from './PhotoStampPanel';
 import {CompositionBrush} from './CompositionBrush';
 import {CompositionPanel} from './CompositionPanel';
@@ -29,6 +30,7 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
  const t = useTranslation();
  const [edit,setEdit]=useState(photo.edit);const [panel,setPanel]=useState<Panel>(initialPanel??null);const [base,setBase]=useState(photo.edit);
  const [history,setHistory]=useState(photo.history);const [redo,setRedo]=useState<typeof history>([]);
+ const [playing,setPlaying]=useState(false);
  const [painting,setPainting]=useState(false);
  const [category,setCategory]=useState('Todos');const [band,setBand]=useState<ColorBand>('Rojo');const [compare,setCompare]=useState<'off'|'before'|'split'>('off');const [divider,setDivider]=useState(.5);
  const [menu,setMenu]=useState(false);const [previewBox,setBox]=useState({w:320,h:420});
@@ -38,9 +40,9 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
   const next=addStep({...photo,edit:history.at(-1)?.edit??photo.edit,history},edit,name);
   setHistory(next.history);setRedo([]);onSave(next);return next;
  };
- const open=(p:Panel)=>{setPainting(false);if(panel&&panel!==p)flush(panel);setBase(edit);setPanel(p);setCompare('off');};
- const commit=()=>{flush(panel??'Ajustes');setPanel(null);};
- const cancel=()=>{setEdit(base);setPanel(null);};
+ const open=(p:Panel)=>{setPainting(false);setPlaying(false);if(panel&&panel!==p)flush(panel);setBase(edit);setPanel(p);setCompare('off');};
+ const commit=()=>{setPlaying(false);flush(panel??'Ajustes');setPanel(null);};
+ const cancel=()=>{setPlaying(false);setEdit(base);setPanel(null);};
  const savePhoto=()=>flush(panel??'Edición');
  const back=()=>{savePhoto();onBack();};
  useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{if(panel){cancel();return true;}back();return true;});return()=>sub.remove();});
@@ -55,7 +57,7 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
  const sliderBody=(content:React.ReactNode)=><ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{gap:4,paddingBottom:12}}>{content}</ScrollView>;
  function panelBody(){
   if(panel==='Photo stamp')return <PhotoStampPanel stamp={edit.stamp} captured={photo.created} onChange={stamp=>change({stamp})}/>;
-  if(panel==='Composición')return <CompositionPanel photoId={photo.id} value={edit.composition} onChange={composition=>change({composition})} painting={painting} onPainting={setPainting}/>;
+  if(panel==='Composición')return <CompositionPanel photoId={photo.id} value={edit.composition} onChange={composition=>change({composition})} painting={painting} onPainting={setPainting} playing={playing} onPlaying={setPlaying}/>;
   if(panel==='Capas')return <LayerPanel layers={edit.layers??[]} onChange={layers=>change({layers})}/>;
   if(panel==='Filtros')return <><Chips items={categories} value={category} onChange={setCategory}/><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:9,paddingVertical:10}}>{presets.filter(p=>category==='Todos'||p.category===category||p.id==='Original').map(p=><Pressable key={p.id} onPress={()=>change({filter:p.id})} style={{gap:5,alignItems:'center'}}><View style={{borderWidth:1.5,borderColor:edit.filter===p.id?C.sand:'transparent',borderRadius:7,overflow:'hidden',padding:2}}><PhotoRender uri={photo.preview} edit={{...freshEdit(),filter:p.id,intensity:100}} sourceW={photo.width} sourceH={photo.height} width={65} height={78}/></View><Txt size={11} color={edit.filter===p.id?C.ink:C.muted}>{t(p.name)}</Txt></Pressable>)}</ScrollView><Control name={t('Intensidad')} value={edit.intensity} onChange={v=>change({intensity:v})} min={0} max={100} format={v=>''+v}/></>;
   if(panel==='Ajustes'||panel==='Más')return sliderBody(<Group>{tools.filter(tool=>panel==='Ajustes'||['Photo stamp','Composición','Capas','Curvas','HSL','Máscaras','Perspectiva','Efectos','Grano','Viñeta'].includes(tool.name??'')).map(tool=><Row key={tool.name} title={t(tool.name??'')} icon={tool.icon} onPress={()=>open(tool.name)}/>)}</Group>);
@@ -72,7 +74,7 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
  return <View style={s.screen}>
  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:9,height:52}}><IconButton icon={ArrowLeft} label={t('Volver')} onPress={back}/><View style={{flexDirection:'row',gap:3}}><IconButton icon={Undo2} label={t('Deshacer')} onPress={undo} disabled={!panel&&history.length<2}/><IconButton icon={Redo2} label={t('Rehacer')} onPress={redoIt} disabled={!redo.length}/></View><View style={{flexDirection:'row',alignItems:'center'}}><Pressable onPress={()=>onExport(savePhoto())} style={{backgroundColor:C.sand,borderRadius:13,paddingHorizontal:12,paddingVertical:8}}><Txt size={12} weight="600" color={C.black}>{t('Exportar')}</Txt></Pressable><IconButton icon={Ellipsis} label={t('Más opciones')} onPress={()=>setMenu(true)}/></View></View>
  <View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:'#111110',marginHorizontal:panel?0:9,overflow:'hidden'}} onLayout={e=>setBox({w:e.nativeEvent.layout.width,h:e.nativeEvent.layout.height})}>
- <View style={{width:pw,height:ph,overflow:'hidden',borderRadius:4,backgroundColor:C.surface}}><PhotoRender uri={photo.preview} edit={compare==='before'?compareOriginal:edit} width={pw} height={ph} sourceW={photo.width} sourceH={photo.height}/>
+ <View style={{width:pw,height:ph,overflow:'hidden',borderRadius:4,backgroundColor:C.surface}}><MotionPhotoPreview playing={playing&&panel==='Composición'&&compare==='off'} uri={photo.preview} edit={compare==='before'?compareOriginal:edit} width={pw} height={ph} sourceW={photo.width} sourceH={photo.height}/>
  {compare==='split'&&<><View style={{position:'absolute',left:0,top:0,width:pw*divider,height:ph,overflow:'hidden'}}><PhotoRender uri={photo.preview} edit={compareOriginal} width={pw} height={ph} sourceW={photo.width} sourceH={photo.height}/></View><View style={{position:'absolute',top:0,bottom:0,left:pw*divider,width:1,backgroundColor:C.ink}}/><View style={{position:'absolute',top:10,left:10,backgroundColor:'#0009',padding:6,borderRadius:6}}><Txt size={10}>{t('Antes')}</Txt></View><View style={{position:'absolute',top:10,right:10,backgroundColor:'#0009',padding:6,borderRadius:6}}><Txt size={10}>{t('Después')}</Txt></View><View style={StyleSheet.absoluteFill} onStartShouldSetResponder={()=>true} onMoveShouldSetResponder={()=>true} onResponderMove={e=>setDivider(clamp(e.nativeEvent.locationX/pw,.05,.95))} onResponderGrant={e=>setDivider(clamp(e.nativeEvent.locationX/pw,.05,.95))}/></>}
  {panel==='Composición'&&painting&&edit.composition?.kind==='double-exposure'&&edit.composition.mask&&
   <CompositionBrush edit={edit} width={pw} height={ph} sourceWidth={photo.width} sourceHeight={photo.height} onChange={composition=>change({composition})}/>}

@@ -1,3 +1,4 @@
+import {defaultMotion,type PhotoMotion} from './photoMotion';
 import {blankCompositionMask,maxMaskSegments} from './compositionMask';
 import React,{useRef,useState} from 'react';
 import {Alert,ScrollView,View} from 'react-native';
@@ -7,7 +8,7 @@ import {importOne} from './storage';
 import {Button,Chips,Control,Segments,Txt} from './ui';
 import {useTranslation} from './localization/LanguageProvider';
 
-export function CompositionPanel({photoId,value,onChange,painting,onPainting}:{photoId:string;value?:Composition;onChange:(value?:Composition)=>void;painting:boolean;onPainting:(painting:boolean)=>void}){
+export function CompositionPanel({photoId,value,onChange,painting,onPainting,playing,onPlaying}:{photoId:string;value?:Composition;onChange:(value?:Composition)=>void;painting:boolean;onPainting:(painting:boolean)=>void;playing:boolean;onPlaying:(playing:boolean)=>void}){
  const t=useTranslation();
  const [editing,setEditing]=useState<'first'|'second'>('second');
  const [busy,setBusy]=useState(false);
@@ -33,14 +34,32 @@ export function CompositionPanel({photoId,value,onChange,painting,onPainting}:{p
    setBusy(false);
   }
  }
- const modify=(delta:Partial<Framing>)=>{if(value)onChange({...value,[editing]:{...value[editing],...delta}});};
+ const motion=value?.motion??defaultMotion;
+ const modifyMotion=(change:Partial<PhotoMotion>)=>{if(value)onChange({...value,motion:{...motion,...change}});};
+ const modify=(delta:Partial<Framing>)=>{if(value)onChange({...value,[value.kind==='parallax'?'first':editing]:{...value[value.kind==='parallax'?'first':editing],...delta}});};
  return <ScrollView contentContainerStyle={{gap:8,paddingBottom:12}}>
   <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
-   <Button secondary disabled={busy} onPress={()=>void select('library')}>Elegir segunda foto</Button>
-   <Button secondary disabled={busy} onPress={()=>void select('camera')}>Capturar segunda foto</Button>
+   <Button secondary disabled={busy} onPress={()=>void select('library')}>{value?.kind==='parallax'?'Import depth map':'Elegir segunda foto'}</Button>
+   <Button secondary disabled={busy} onPress={()=>void select('camera')}>{value?.kind==='wiggle'?'Capture next perspective':'Capturar segunda foto'}</Button>
   </View>
   {value&&<>
-   <Segments items={['Half Frame','Doble exposición']} value={value.kind==='half-frame'?'Half Frame':'Doble exposición'} onChange={mode=>{onPainting(false);onChange({...value,kind:mode==='Half Frame'?'half-frame':'double-exposure'});}}/>
+   <Chips items={['Half Frame','Doble exposición','Wiggle','Parallax']}
+    value={value.kind==='half-frame'?'Half Frame':value.kind==='wiggle'?'Wiggle':value.kind==='parallax'?'Parallax':'Doble exposición'}
+    onChange={mode=>{
+     onPainting(false);onPlaying(false);
+     onChange({...value,kind:mode==='Half Frame'?'half-frame':mode==='Wiggle'?'wiggle':mode==='Parallax'?'parallax':'double-exposure'});
+    }}/>
+   {(value.kind==='wiggle'||value.kind==='parallax')&&<>
+    <Txt size={12}>{value.kind==='wiggle'?'Use two photos taken from slightly different positions. Align each photo before previewing the loop.':'Use a grayscale depth map aligned to the original photo. Bright regions move differently from dark regions.'}</Txt>
+    <Button secondary onPress={()=>onPlaying(!playing)}>{playing?'Pause motion preview':'Play motion preview'}</Button>
+    <Control name="Speed" value={motion.speed*10} min={2} max={40} format={speed=>(speed/10).toFixed(1)+'×'} onChange={speed=>modifyMotion({speed:speed/10})}/>
+    <Control name="Still export position" value={motion.phase*100} min={0} max={100} onChange={phase=>modifyMotion({phase:phase/100})}/>
+    {value.kind==='wiggle'?<Control name="Transition softness" value={motion.smoothness} min={0} max={100} onChange={smoothness=>modifyMotion({smoothness})}/>:<>
+     <Control name="Depth strength" value={motion.strength} min={0} max={100} onChange={strength=>modifyMotion({strength})}/>
+     <Control name="Direction" value={motion.direction} min={-180} max={180} onChange={direction=>modifyMotion({direction})}/>
+    </>}
+   </>}
+
    {value.kind==='double-exposure'&&<>
     <Chips items={[...blendModes]} value={value.blend} onChange={mode=>{const blend=blendModes.find(item=>item===mode);if(blend)onChange({...value,blend});}}/>
     <Control name="Opacidad" value={value.opacity} min={0} max={100} onChange={opacity=>onChange({...value,opacity})}/>
@@ -62,13 +81,13 @@ export function CompositionPanel({photoId,value,onChange,painting,onPainting}:{p
     </>}
 
    </>}
-   <Segments items={['Foto original','Segunda foto']} value={editing==='first'?'Foto original':'Segunda foto'} onChange={label=>setEditing(label==='Foto original'?'first':'second')}/>
-   <Control name="Encuadre horizontal" value={value[editing].x*100} min={-50} max={50} onChange={x=>modify({x:x/100})}/>
-   <Control name="Encuadre vertical" value={value[editing].y*100} min={-50} max={50} onChange={y=>modify({y:y/100})}/>
-   <Control name="Escala" value={value[editing].zoom*100} min={100} max={300} onChange={zoom=>modify({zoom:zoom/100})}/>
-   <Control name="Rotación" value={value[editing].rotation} min={-180} max={180} onChange={rotation=>modify({rotation})}/>
+   {value.kind!=='parallax'&&<Segments items={['Foto original','Segunda foto']} value={editing==='first'?'Foto original':'Segunda foto'} onChange={label=>setEditing(label==='Foto original'?'first':'second')}/>}
+   <Control name="Encuadre horizontal" value={value[value.kind==='parallax'?'first':editing].x*100} min={-50} max={50} onChange={x=>modify({x:x/100})}/>
+   <Control name="Encuadre vertical" value={value[value.kind==='parallax'?'first':editing].y*100} min={-50} max={50} onChange={y=>modify({y:y/100})}/>
+   <Control name="Escala" value={value[value.kind==='parallax'?'first':editing].zoom*100} min={100} max={300} onChange={zoom=>modify({zoom:zoom/100})}/>
+   <Control name="Rotación" value={value[value.kind==='parallax'?'first':editing].rotation} min={-180} max={180} onChange={rotation=>modify({rotation})}/>
    <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
-    <Button secondary onPress={()=>onChange({...value,swapped:!value.swapped})}>Intercambiar fotos</Button>
+    {value.kind!=='parallax'&&<Button secondary onPress={()=>onChange({...value,swapped:!value.swapped})}>Intercambiar fotos</Button>}
     <Button secondary onPress={()=>modify(defaultFraming)}>Restablecer encuadre</Button>
     <Button secondary onPress={()=>onChange(undefined)}>Quitar composición</Button>
    </View>
