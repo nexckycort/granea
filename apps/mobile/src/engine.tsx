@@ -1,8 +1,10 @@
+import {lutShaderSource,type CubeLut} from './cubeLut';
+import {lutUniforms,makeLutTexture} from './lutTexture';
 import {spatialShaderSource,spatialUniforms} from './spatialEffects';
 import {compositionShaderSource,compositionUniforms} from './composition';
 import {layerPasses} from './layers';
 import {layerShaderSource} from './layerShader';
-import React, {useMemo} from 'react';
+import React, {useEffect,useMemo} from 'react';
 import {Image, View, ActivityIndicator} from 'react-native';
 import {Canvas, Rect, Shader, ImageShader, Skia, useImage, TileMode, FilterMode, MipmapMode, ImageFormat, processUniforms} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
@@ -30,6 +32,21 @@ function spatialEffect(){
  if(!spatialRuntime)throw new Error("No se pudieron iniciar los efectos espaciales.");
  return spatialRuntime;
 }
+let lutRuntime:ReturnType<typeof Skia.RuntimeEffect.Make>|undefined;
+function lutEffect(){
+ if(lutRuntime===undefined)lutRuntime=Skia.RuntimeEffect.Make(lutShaderSource);
+ if(!lutRuntime)throw new Error('Could not initialize the 3D LUT shader.');
+ return lutRuntime;
+}
+function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children:React.ReactNode}){
+ const texture=useMemo(()=>makeLutTexture(lut),[lut]);
+ useEffect(()=>()=>texture?.dispose(),[texture]);
+ if(!texture)return <>{children}</>;
+ return <Shader source={lutEffect()} uniforms={lutUniforms(lut,strength)}>
+  {children}
+  <ImageShader image={texture} tx="clamp" ty="clamp" fit="fill" x={0} y={0} width={lut.edge} height={lut.edge**2} sampling={{filter:FilterMode.Linear,mipmap:MipmapMode.None}}/>
+ </Shader>;
+}
 export function PhotoRender({uri,edit,width,height,sourceW,sourceH}:{uri:string;edit:Edit;width:number;height:number;sourceW:number;sourceH:number}){
  const img=useImage(uri);
  const composition=edit.composition;
@@ -41,7 +58,9 @@ export function PhotoRender({uri,edit,width,height,sourceW,sourceH}:{uri:string;
  const first=<ImageShader image={img} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/>;
  const source=composition&&second?<Shader source={compositionEffect()} uniforms={compositionUniforms(composition,width,height,sourceW/sourceH)}>{first}<ImageShader image={second} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/></Shader>:first;
  const base=<Shader source={fx} uniforms={u}>{source}</Shader>;
- const output=layerPasses(edit.layers??[],width,height).reduce((child,pass)=>pass.kind==='point'
+ const output=layerPasses(edit.layers??[],width,height).reduce((child,pass)=>pass.kind==='lut'
+  ? <LutShader lut={pass.lut} strength={pass.strength}>{child}</LutShader>
+  : pass.kind==='point'
   ? <Shader source={layerEffect()} uniforms={pass.uniforms}>{child}</Shader>
   : <Shader source={spatialEffect()} uniforms={spatialUniforms(pass.layer,width,height)}>{child}</Shader>,base);
  return <Canvas style={{width,height}}><Rect x={0} y={0} width={width} height={height}>{output}</Rect></Canvas>;
@@ -84,6 +103,14 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings){
   }
   const shader=own(fx.makeShaderWithChildren(processUniforms(fx,uniforms(edit,w,h,img.width(),img.height())),[source]));
   const composed=layerPasses(edit.layers??[],w,h).reduce((child,pass)=>{
+   if(pass.kind==='lut'){
+    const texture=makeLutTexture(pass.lut);
+    if(!texture)throw new Error('Could not create the 3D LUT texture.');
+    own(texture);
+    const sampler=own(texture.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None));
+    const effect=lutEffect();
+    return own(effect.makeShaderWithChildren(processUniforms(effect,lutUniforms(pass.lut,pass.strength)),[child,sampler]));
+   }
    const effect=pass.kind==='point'?layerEffect():spatialEffect();
    const values=pass.kind==='point'?pass.uniforms:spatialUniforms(pass.layer,w,h);
    return own(effect.makeShaderWithChildren(processUniforms(effect,values),[child]));

@@ -1,5 +1,8 @@
+import * as DocumentPicker from 'expo-document-picker';
+import {File} from 'expo-file-system';
+import {maxCubeFileBytes,parseCube} from './cubeLut';
 import React,{useRef,useState} from 'react';
-import {ScrollView,View} from 'react-native';
+import {Alert,ScrollView,View} from 'react-native';
 import {Copy,Eye,EyeOff,Layers,Plus,RotateCcw,Trash2} from 'lucide-react-native';
 import {effects,layerLimit,type EffectLayer} from './layers';
 import {clamp,uid} from './model';
@@ -24,13 +27,28 @@ export function LayerPanel({layers,onChange}:{layers:EffectLayer[];onChange:(lay
   reordered.splice(to,0,item);
   onChange(reordered);
  }
+ async function importCube(){
+  try{
+   const result=await DocumentPicker.getDocumentAsync({type:'*/*',copyToCacheDirectory:true});
+   if(result.canceled)return;
+   const asset=result.assets[0];
+   const file=new File(asset.uri);
+   if(!asset.name.toLowerCase().endsWith('.cube')||file.size>maxCubeFileBytes)throw new Error('Choose a .cube file smaller than 2 MB.');
+   const lut=parseCube(await file.text());
+   const id=uid();
+   onChange([...layers,{id,type:'cube-lut',lut,amount:100,intensity:100,enabled:true}]);
+   setSelected(id);
+   setAdding(false);
+  }catch(error){Alert.alert('3D LUT',error instanceof Error?error.message:String(error));}
+ }
  return <ScrollView scrollEnabled={!dragging} contentContainerStyle={{paddingBottom:12,gap:6}}>
   <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
    <Button secondary onPress={()=>setAdding(value=>!value)}>{adding?'Cerrar biblioteca':'Agregar efecto'}</Button>
    {layers.length>0&&<Button secondary onPress={()=>{clipboard=layers.map(item=>({...item}));setCopied(true);}}>{copied?"Capas copiadas":"Copiar capas"}</Button>}
    {clipboard.length>0&&layers.length+clipboard.length<=layerLimit&&<Button secondary onPress={()=>onChange([...layers,...clipboard.map(item=>({...item,id:uid()}))])}>Pegar capas</Button>}
   </View>
-  {adding&&layers.length<layerLimit&&effects.map(effect=><Row key={effect.id} title={effect.name} icon={Plus} onPress={()=>{
+  {adding&&layers.length<layerLimit&&<Button secondary onPress={()=>void importCube()}>Import .cube LUT</Button>}
+  {adding&&layers.length<layerLimit&&effects.filter(effect=>effect.id!=='cube-lut').map(effect=><Row key={effect.id} title={effect.name} icon={Plus} onPress={()=>{
    const id=uid();
    onChange([...layers,{id,type:effect.id,amount:effect.initial,intensity:100,enabled:true}]);
    setSelected(id);

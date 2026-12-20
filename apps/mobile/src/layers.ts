@@ -1,3 +1,4 @@
+import {validateCube,type CubeLut} from './cubeLut';
 import {spatialEffects} from './spatialEffects';
 
 export const pointEffects = [
@@ -36,10 +37,10 @@ export const pointEffects = [
  {id:'shadow-recovery',name:'Recuperación de sombras',min:0,max:100,initial:30},
 ] as const;
 
-export const effects=[...pointEffects,...spatialEffects] as const;
+export const effects=[...pointEffects,...spatialEffects,{id:'cube-lut',name:'3D LUT',min:0,max:100,initial:100}] as const;
 
 export type EffectId = typeof effects[number]['id'];
-export type EffectLayer = {id:string; type:EffectId; amount:number; intensity:number; enabled:boolean; radius?:number; threshold?:number; angle?:number};
+export type EffectLayer = {id:string; type:EffectId; amount:number; intensity:number; enabled:boolean; radius?:number; threshold?:number; angle?:number; lut?:CubeLut};
 export const layerLimit = 24;
 
 export function validateLayers(value:unknown):EffectLayer[] {
@@ -54,6 +55,8 @@ export function validateLayers(value:unknown):EffectLayer[] {
    ? Math.max(effect.min,Math.min(effect.max,item.amount)) : effect.initial;
   const intensity = typeof item.intensity==='number'&&Number.isFinite(item.intensity)
    ? Math.max(0,Math.min(100,item.intensity)) : 100;
+  const lut=effect.id==='cube-lut'?validateCube(item.lut):undefined;
+  if(effect.id==='cube-lut'&&!lut)continue;
   ids.add(item.id);
   const bounded=(value:unknown,min:number,max:number)=>typeof value==='number'&&Number.isFinite(value)
    ? Math.min(max,Math.max(min,value)):undefined;
@@ -61,6 +64,7 @@ export function validateLayers(value:unknown):EffectLayer[] {
    ...('radius' in item?{radius:bounded(item.radius,1,100)}:{}),
    ...('threshold' in item?{threshold:bounded(item.threshold,0,100)}:{}),
    ...('angle' in item?{angle:bounded(item.angle,-180,180)}:{}),
+   ...(lut?{lut}:{}),
   });
  }
  return layers;
@@ -81,7 +85,7 @@ export function layerUniforms(layers:readonly EffectLayer[],width:number,height:
 }
 
 export function layerPasses(layers:readonly EffectLayer[],width:number,height:number){
- const passes:({kind:'point';uniforms:ReturnType<typeof layerUniforms>}|{kind:'spatial';layer:EffectLayer})[]=[];
+ const passes:({kind:'point';uniforms:ReturnType<typeof layerUniforms>}|{kind:'spatial';layer:EffectLayer}|{kind:'lut';lut:CubeLut;strength:number})[]=[];
  let pending:EffectLayer[]=[];
  function flush(){
   if(!pending.length)return;
@@ -90,7 +94,11 @@ export function layerPasses(layers:readonly EffectLayer[],width:number,height:nu
  }
  for(const layer of layers){
   if(!layer.enabled||layer.intensity===0)continue;
-  if(spatialEffects.some(effect=>effect.id===layer.type)){
+  if(layer.type==='cube-lut'){
+   if(!layer.lut||layer.amount===0)continue;
+   flush();
+   passes.push({kind:'lut',lut:layer.lut,strength:layer.intensity*layer.amount/100});
+  }else if(spatialEffects.some(effect=>effect.id===layer.type)){
    flush();
    passes.push({kind:'spatial',layer});
   }else pending.push(layer);
