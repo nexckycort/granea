@@ -133,13 +133,13 @@ function Root(){
    setAlbum={setAlbum}
    setSelected={setSelected}
    setSelection={setSelection}
+   openAnalogCamera={()=>setScreen('analogCamera')}
    setRecipeFor={setRecipeFor}
    setChooseTool={setChooseTool}
    setImportMenu={setImportMenu}
    setBatchMenu={setBatchMenu}
    openSettings={()=>setScreen('settings')}
    createAlbum={()=>{setNameModal('album');setNewName('');}}
-   pick={pick}
    demo={demo}
    openPhoto={openPhoto}
    selectionToggle={selectionToggle}
@@ -158,9 +158,9 @@ function Root(){
    onCancel={()=>{cancelImport.current=true;}}
    onOpenLibrary={()=>{setScreen('library');setTab('Fotos');}}
    onImportMore={()=>{setScreen('library');setImportMenu(true);}}
- />:screen==='analogCamera'?<AnalogCameraScreen back={backLibrary} onCapture={async(asset,profile,exposure,temperature,seed)=>{
+ />:screen==='analogCamera'?<AnalogCameraScreen back={backLibrary} onCapture={async(asset,look)=>{
    const imported=await importOne({uri:asset.uri,name:asset.fileName??undefined,width:asset.width,height:asset.height},t);
-   const negative=makeNegative(imported,profile,exposure,temperature,seed);
+   const negative=makeNegative(imported,look);
    setDB(value=>({...value,photos:[negative,...value.photos]}));
    openPhoto(negative.id);
   }}/>:screen==='export'?exportScreen():screen==='history'?historyScreen():screen==='editor'?libraryView:<SettingsScreen

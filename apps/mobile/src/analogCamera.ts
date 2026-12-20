@@ -23,7 +23,11 @@ export const cameras = [
 ] as const satisfies readonly CameraProfile[];
 
 export type CameraId = typeof cameras[number]['id'];
-export type CameraLook = {profile:CameraId;seed:number;exposure:number;temperature:number};
+export const captureFormats = ['1:1','4:5','9:16','3:4','16:9','3:2','4:3'] as const;
+export type CaptureFormat = typeof captureFormats[number];
+export type CameraLook = {profile:CameraId;seed:number;exposure:number;temperature:number;crop?:CaptureFormat};
+
+export const isCaptureFormat = (value:unknown):value is CaptureFormat => captureFormats.some(format=>format===value);
 
 export function cameraSeed(value:string){
  let hash=2166136261;
@@ -36,7 +40,7 @@ export function cameraEdit(look:CameraLook):Edit{
  const variation=(look.seed%101-50)/50;
  return {
   ...freshEdit(),
-  crop:profile.crop,
+  crop:isCaptureFormat(look.crop)?look.crop:profile.crop,
   exposure:clamp(profile.exposure+look.exposure+variation*3,-100,100),
   temperature:clamp(profile.temperature+look.temperature+variation*4,-100,100),
   layers:profile.effects.map(([type,amount],index)=>({
@@ -46,8 +50,8 @@ export function cameraEdit(look:CameraLook):Edit{
  };
 }
 
-export function makeNegative(photo:Photo,profile:CameraId,exposure:number,temperature:number,seed=cameraSeed(photo.id)):Photo{
- const cameraLook={profile,seed,exposure,temperature};
- const camera=cameras.find(item=>item.id===profile);
+export function makeNegative(photo:Photo,look:Omit<CameraLook,'seed'>&{seed?:number}):Photo{
+ const cameraLook:CameraLook={...look,seed:look.seed??cameraSeed(photo.id)};
+ const camera=cameras.find(item=>item.id===look.profile);
  return {...addStep(photo,cameraEdit(cameraLook),camera?.name??'Cámara analógica'),cameraLook};
 }
