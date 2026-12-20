@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {test} from 'node:test';
+import {test} from 'bun:test';
 import {compositionUniforms,defaultFraming,validateComposition,type Composition} from '../src/composition';
 import {defaultMotion,validateMotion,wiggleMix} from '../src/photoMotion';
 

@@ -1,4 +1,4 @@
-import {test} from 'node:test';
+import {test} from 'bun:test';
 import assert from 'node:assert/strict';
 import {freshEdit,effective,cropSize,addStep,type Photo,presets,bands} from '../src/model.ts';
 test('neutral edit is non-destructive and every curve starts linear',()=>{

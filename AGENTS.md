@@ -10,7 +10,8 @@ Granea is a local photo editor for iOS and Android. Editing should stay responsi
 | `apps/mobile/src/model.ts` | Pure edit model, adjustments, looks, recipes, and history |
 | `apps/mobile/src/shader.ts` | SkSL source and uniforms shared by preview and export |
 | `apps/mobile/src/engine.tsx` | Skia preview and offscreen export |
-| `apps/mobile/src/storage.ts` | Local photo files, previews, and library metadata |
+| `apps/mobile/src/storage.ts` | Local photo files, previews, library file, and other persisted preferences |
+| `apps/mobile/src/libraryCodec.ts` and `apps/mobile/src/editCodec.ts` | Pure validation, migration, and serialization of persisted data |
 | `apps/mobile/src/ui.tsx` and `apps/mobile/src/theme.ts` | Shared controls, typography, colors, and styling |
 | `packages/*` | Workspace libraries when shared code is needed |
 | `docs/adr` | Architecture decisions |
@@ -24,6 +25,15 @@ Use pnpm from the repository root to install dependencies and run workspace scri
 - Keep image decoding and pixel processing in native-backed APIs. Reuse allocations on frequently updated rendering paths.
 - Keep preview and export on the shared shader. Test changes to geometry, parameters, and color math.
 - Preserve photos and saved edits when changing the storage layout. Validate unknown persisted values at the storage boundary.
+- The library lives in `granea-library/library.json`, written to a temporary file and then swapped in, with the previous copy kept as a backup. Stored paths are relative to the document directory because iOS can move the app container on update. 3D LUT tables are stored once and referenced from edits.
+- Never write the library before it has loaded successfully. A failed read must leave the saved data untouched. Keep the orphan-file sweep conservative: it must never run while preserved copies exist or when it would remove most files.
+- Changing the math behind a saved adjustment changes every existing edit. Migrate stored values or keep the old curve.
+- To change the persisted format, bump `libraryVersion`, keep decoding every older version, and add a migration test in `apps/mobile/tests/libraryCodec.test.ts`.
+- Define effect sizes relative to the output, such as `min(size.x,size.y)/360.` or normalized coordinates, never in raw output pixels. Seed noise from image coordinates so grain and dust match between preview, tiles, and export. Cover new spatial effects with a preview-versus-export test in `apps/mobile/tests/imageQuality.test.ts`.
+- Spatial layers re-evaluate every layer below them, so their costs multiply. Give new spatial effects a sample count in `spatialEffects.ts` so the layer budget stays accurate.
+- Decode photos for display with `useSharedImage` so every view of a preview shares one decoded image. Render lists of photo canvases with a virtualized list.
+- Grids and small rows draw `photo.thumb ?? photo.preview`. The editor draws the 1280 px preview and exports decode the original. Every file a photo references must be listed in `referencedFiles` so the orphan sweep keeps it.
+- Open bundled images through `assetFile`. Android release builds embed them as drawable resources that file and Skia APIs cannot read, and development builds hide this because Metro serves them over HTTP.
 
 ### Mobile views
 
@@ -32,8 +42,22 @@ Use the existing theme, icon system, and reusable controls. Apply the [React Nat
 
 ## Testing
 
-Run `pnpm run check` from the root. It runs workspace type checks and unit tests, including the CanvasKit shader tests in `apps/mobile/tests`.
+Run `pnpm run check` from the root. It runs oxlint, workspace type checks, unit tests including the CanvasKit shader tests in `apps/mobile/tests`, and the lint rule tests in `scripts/lint`.
+Enable the pre-commit hooks once per clone with `git config core.hooksPath .githooks`.
 Use Argent on a supported device to investigate UI and performance issues. Follow the relevant [Argent skill](.agents/skills/) for the task.
+
+## Lint rules
+
+`.oxlintrc.json` encodes recurring mistakes as errors. Each project rule has valid and invalid fixtures in `scripts/lint/rules.test.ts`. When the same kind of bug is fixed twice, add a rule there or a type-level guard, in that order of preference, before writing it down here.
+
+- `no-floating-promises`: in Expo SDK 58, `File.copy`, `File.move`, and `File.write` return promises. Unawaited calls raced with the code that read the file.
+- `no-unsafe-*` and `no-explicit-any` in app source: `JSON.parse`, `require`, and `Array.isArray` on `unknown` produce `any`. Parse into `unknown` and validate with the helpers in `validate.ts`.
+- Import boundaries: only `storage.ts` imports AsyncStorage, and the pure core modules listed in the config cannot import React Native, Expo, or Skia, so Bun tests can load them.
+- Fonts are imported one weight at a time. The `@expo-google-fonts/*` package root bundles every weight.
+- Translation keys passed to `t()` must exist in `localization/copy.ts`. A unit test scans the source for missing keys.
+- GitHub Actions are pinned to a commit SHA with the tag in a comment. `scripts/lint/workflows.test.ts` rejects tags and branches.
+- Release builds remove the `INTERNET` and `SYSTEM_ALERT_WINDOW` permissions through `plugins/with-release-permissions.cjs`. Granea must keep working without network access.
+- Do not assign `ref.current` during render. Use `useLatest` or a layout effect.
 
 ## File size limit
 

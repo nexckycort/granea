@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {test} from 'node:test';
+import {test} from 'bun:test';
 import {cameraEdit,cameras,makeNegative} from '../src/analogCamera';
 import {freshEdit,type Photo} from '../src/model';
 

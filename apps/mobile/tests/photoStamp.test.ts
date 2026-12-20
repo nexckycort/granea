@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {test} from 'node:test';
+import {test} from 'bun:test';
 import {stampPlacement,stampText,validateStamp} from '../src/photoStamp';
 
 test('stamps round trip and keep proportional coordinates across render sizes',()=>{

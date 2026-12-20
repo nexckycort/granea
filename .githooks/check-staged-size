@@ -57,7 +57,7 @@ Split each file into smaller modules before committing:
   3. Keep the original path as the public entry point: export the main item
      from it, or turn it into a folder with an index.ts that re-exports the
      pieces, so existing imports keep working.
-  4. Update imports, then run \`bun run tc\` and \`bun lint --fix\` to confirm
+  4. Update imports, then run \`pnpm run check\` to confirm
      nothing broke.
   5. Aim for each new file to stay well under ${MAX_TOKENS} tokens (~$((MAX_BYTES / 1000)) KB);
      don't just move the excess into one more oversized file.

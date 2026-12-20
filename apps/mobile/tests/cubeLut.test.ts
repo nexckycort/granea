@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {test} from 'node:test';
+import {test} from 'bun:test';
 import {parseCube,validateCube} from '../src/cubeLut';
 import {layerPasses,validateLayers} from '../src/layers';
 
@@ -8,7 +8,7 @@ const identity='TITLE "Identity"\nLUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0
 test('parse and restore a bounded .cube table in red-fastest order',()=>{
  const lut=parseCube(identity);
  assert.equal(lut.edge,2);
- assert.deepEqual([...atob(lut.data)].slice(4,8).map(value=>value.charCodeAt(0)),[255,0,0,255]);
+ assert.deepEqual(Array.from(atob(lut.data)).slice(4,8).map(value=>value.charCodeAt(0)),[255,0,0,255]);
  assert.deepEqual(validateCube(JSON.parse(JSON.stringify(lut))),lut);
  assert.throws(()=>parseCube(identity.replace('SIZE 2','SIZE 64')));
  assert.throws(()=>parseCube(identity.replace('1 1 1','')));
