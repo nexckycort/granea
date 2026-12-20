@@ -36,7 +36,7 @@ export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLoo
  const outputs=useMemo(()=>[photoOutput],[photoOutput]);
  const onFrame=useMemo(()=>createLiveFrameRenderer(alignment?freshEdit():cameraEdit(look)),[look,alignment]);
  const profile=cameras.find(camera=>camera.id===look.profile)??cameras[0];
- const [ratioW,ratioH]=profile.crop.split(':').map(Number);
+ const [ratioW,ratioH]=(look.crop??profile.crop).split(':').map(Number);
  const {width:screenWidth}=useWindowDimensions();
  const aspect=alignment?.aspect??ratioW/ratioH;
  const previewWidth=Math.min(screenWidth,380*aspect);
