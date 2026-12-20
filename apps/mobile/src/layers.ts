@@ -35,6 +35,10 @@ export const pointEffects = [
  {id:'white-point',name:'Punto blanco',min:50,max:100,initial:93},
  {id:'rolloff',name:'Compresión de altas luces',min:0,max:100,initial:30},
  {id:'shadow-recovery',name:'Recuperación de sombras',min:0,max:100,initial:30},
+ {id:'frame-35',name:'35 mm frame',min:1,max:18,initial:8},
+ {id:'frame-120',name:'120 film frame',min:1,max:18,initial:6},
+ {id:'frame-slide',name:'Slide mount',min:1,max:18,initial:9},
+ {id:'frame-ccd',name:'CCD print frame',min:1,max:18,initial:5},
 ] as const;
 
 export const effects=[...pointEffects,...spatialEffects,{id:'cube-lut',name:'3D LUT',min:0,max:100,initial:100}] as const;

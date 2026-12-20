@@ -1,3 +1,4 @@
+import {drawPhotoStamp,PhotoStampRender} from './photoStampRender';
 import {lutShaderSource,type CubeLut} from './cubeLut';
 import {lutUniforms,makeLutTexture} from './lutTexture';
 import {spatialShaderSource,spatialUniforms} from './spatialEffects';
@@ -63,7 +64,7 @@ export function PhotoRender({uri,edit,width,height,sourceW,sourceH}:{uri:string;
   : pass.kind==='point'
   ? <Shader source={layerEffect()} uniforms={pass.uniforms}>{child}</Shader>
   : <Shader source={spatialEffect()} uniforms={spatialUniforms(pass.layer,width,height)}>{child}</Shader>,base);
- return <Canvas style={{width,height}}><Rect x={0} y={0} width={width} height={height}>{output}</Rect></Canvas>;
+ return <Canvas style={{width,height}}><Rect x={0} y={0} width={width} height={height}>{output}</Rect>{edit.stamp&&<PhotoStampRender stamp={edit.stamp} width={width} height={height}/>}</Canvas>;
 }
 export async function renderFile(photo:Photo,edit:Edit,settings:Settings){
  const fx=effect(); if(!fx)throw new Error('No se pudo iniciar el motor de edición.');
@@ -117,6 +118,7 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings){
   },shader);
   const paint=own(Skia.Paint());paint.setShader(composed);
   surface.getCanvas().drawRect(Skia.XYWHRect(0,0,w,h),paint);
+  if(edit.stamp)await drawPhotoStamp(surface.getCanvas(),edit.stamp,w,h);
   surface.flush();
   const snapshot=own(surface.makeImageSnapshot());
   const encoded=snapshot.encodeToBytes(settings.format==='PNG'?ImageFormat.PNG:ImageFormat.JPEG,clamp(settings.quality,1,100));

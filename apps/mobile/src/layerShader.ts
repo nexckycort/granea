@@ -7,6 +7,20 @@ uniform float count;
 uniform float2 layerSize;
 float hashCell(float2 cell){return fract(sin(dot(cell,float2(12.9898,78.233)))*43758.5453);}
 
+float3 filmFrame(float3 c,float2 uv,float kind,float amount){
+   float vertical = kind == 34. ? amount * 1.25 : amount;
+   float border = max(max(step(uv.x,amount),step(1.-amount,uv.x)),
+                      max(step(uv.y,vertical),step(1.-vertical,uv.y)));
+   float3 paper = kind == 36. ? float3(.94,.92,.86) :
+                  kind == 37. ? float3(.88,.90,.92) : float3(.055,.046,.038);
+   if(kind==34.){
+    float edge=min(uv.y,1.-uv.y)/vertical;
+    float sprocket=step(.25,fract(uv.x*15.))*step(fract(uv.x*15.),.68)*step(.22,edge)*step(edge,.67);
+    paper=mix(paper,float3(.55,.49,.40),sprocket);
+   }
+   if(kind==36.)paper*=.84+.16*step(.48,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y))/amount);
+   return mix(c,paper,border);
+}
 half4 main(float2 p) {
  float4 inputColor = composed.eval(p);
  float3 c = inputColor.rgb / max(inputColor.a, 0.0001);
@@ -81,6 +95,7 @@ half4 main(float2 p) {
   else if (kind == 31.) next=c/amount;
   else if (kind == 32.) next=c-amount*.32*pow(max(c-.45,0.)/.55,float3(2.));
   else if (kind == 33.) next=c+amount*.32*pow(1.-c,float3(3.));
+  else if (kind >= 34. && kind <= 37.) next=filmFrame(c,uv,kind,amount);
   c = clamp(mix(c,next,op.z),0.,1.);
  }
  return half4(c*inputColor.a,inputColor.a);

@@ -10,7 +10,7 @@ export function portableRecipe(recipe:Recipe){
  return JSON.stringify({
   format:'granea-preset',version:1,name:recipe.name,category:recipe.category,
   description:recipe.description,strength:recipe.strength,
-  edit:{...recipe.edit,composition:undefined,mask:null,crop:'Libre',rotation:0,flip:false,straighten:0,perspective:0},
+  edit:{...recipe.edit,composition:undefined,stamp:undefined,mask:null,crop:'Libre',rotation:0,flip:false,straighten:0,perspective:0},
  },null,2);
 }
 

@@ -1,3 +1,4 @@
+import {validateStamp} from './photoStamp';
 import {validateComposition} from './composition';
 import {validateLayers} from './layers';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -18,6 +19,7 @@ export async function load():Promise<Library>{
   ...edit,
   layers:edit.layers===undefined?undefined:validateLayers(edit.layers),
   composition:validateComposition(edit.composition),
+  stamp:validateStamp(edit.stamp),
  });
  return {...blank,...data,photos:data.photos?.map(photo=>({...photo,edit:restore(photo.edit),history:photo.history.map(step=>({...step,edit:restore(step.edit)}))}))??[],recipes:data.recipes?.map(recipe=>({...recipe,edit:restore(recipe.edit)}))??[],settings:{...defaults,...data.settings}};
 }
