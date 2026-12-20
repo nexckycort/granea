@@ -77,6 +77,8 @@ export const photoTranslations: Readonly<Record<string, string>> = {
   "No se pudieron iniciar los efectos espaciales.": "Could not start the spatial effects.",
   "Memoria insuficiente. Usa una resolución menor.": "Not enough memory. Choose a lower resolution.",
   "Compartir GIF": "Share GIF",
+  "Capas": "Layers",
+  "Recorte": "Crop",
   "Agregar efecto": "Add effect",
   "Cerrar biblioteca": "Close library",
   "Capas copiadas": "Layers copied",

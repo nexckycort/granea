@@ -26,3 +26,10 @@ test('translate effect, camera and color band names shown in the editor', async 
   const names = [...effects.map(effect => effect.name), ...cameras.flatMap(camera => [camera.name, camera.format]), ...bands];
   expect(names.filter(name => !shared.has(name) && translators.en(name) === name)).toEqual([]);
 });
+
+test('translate editor categories and their tools', async () => {
+  const { categories } = await import('../src/editorCategories.ts');
+  const shared = new Set(['Presets', 'Color', 'HSL']);
+  const names = categories.flatMap(category => [category.name, ...category.panels]);
+  expect(names.filter(name => !shared.has(name) && translators.en(name) === name)).toEqual([]);
+});
