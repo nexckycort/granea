@@ -107,6 +107,7 @@ half4 main(float2 p){
 `;
 export function uniforms(edit:Edit,w:number,h:number,sourceW:number,sourceH:number){
  const e=effective(edit), r=cropSize(sourceW,sourceH,e);
+ if(e.composition?.kind==='half-frame'){sourceW=r.sourceW;sourceH=r.sourceH;if(Math.abs(Math.round(e.rotation/90))%2===1)[sourceW,sourceH]=[sourceH,sourceW];}
  const a=(e.rotation+e.straighten)*Math.PI/180;
  const viewRatio=w/h, cropRatio=r.w/r.h;
  const fillX=Math.min(1,viewRatio/cropRatio),fillY=Math.min(1,cropRatio/viewRatio);

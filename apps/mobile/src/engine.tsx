@@ -1,3 +1,4 @@
+import {compositionShaderSource,compositionUniforms} from './composition';
 import {layerUniforms} from './layers';
 import {layerShaderSource} from './layerShader';
 import React, {useMemo} from 'react';
@@ -16,13 +17,23 @@ function layerEffect(){
  if(!layerRuntime)throw new Error("No se pudo iniciar el motor de capas.");
  return layerRuntime;
 }
+let compositionRuntime:ReturnType<typeof Skia.RuntimeEffect.Make>|undefined;
+function compositionEffect(){
+ if(compositionRuntime===undefined)compositionRuntime=Skia.RuntimeEffect.Make(compositionShaderSource);
+ if(!compositionRuntime)throw new Error("No se pudo iniciar la composición.");
+ return compositionRuntime;
+}
 export function PhotoRender({uri,edit,width,height,sourceW,sourceH}:{uri:string;edit:Edit;width:number;height:number;sourceW:number;sourceH:number}){
  const img=useImage(uri);
+ const composition=edit.composition;
+ const second=useImage(composition?.source.preview??null);
  const fx=effect();
  const u=useMemo(()=>uniforms(edit,width,height,sourceW,sourceH),[edit,width,height,sourceW,sourceH]);
- if(!img)return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',alignItems:'center'}}><ActivityIndicator color={C.sand}/></View>;
+ if(!img||(composition&&!second))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',alignItems:'center'}}><ActivityIndicator color={C.sand}/></View>;
  if(!fx)return <Image source={{uri}} style={{width,height}} resizeMode="contain"/>;
- const base=<Shader source={fx} uniforms={u}><ImageShader image={img} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/></Shader>;
+ const first=<ImageShader image={img} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/>;
+ const source=composition&&second?<Shader source={compositionEffect()} uniforms={compositionUniforms(composition,width,height,sourceW/sourceH)}>{first}<ImageShader image={second} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/></Shader>:first;
+ const base=<Shader source={fx} uniforms={u}>{source}</Shader>;
  const layers=layerUniforms(edit.layers??[],width,height);
  return <Canvas style={{width,height}}><Rect x={0} y={0} width={width} height={height}>{layers.count ? <Shader source={layerEffect()} uniforms={layers}>{base}</Shader> : base}</Rect></Canvas>;
 }
@@ -49,7 +60,20 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings){
   const surface=own(target);
   const matrix=own(Skia.Matrix());matrix.scale(w/img.width(),h/img.height());
   const child=own(img.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None,matrix));
-  const shader=own(fx.makeShaderWithChildren(processUniforms(fx,uniforms(edit,w,h,img.width(),img.height())),[child]));
+  let source=child;
+  if(edit.composition){
+   const secondData=own(Skia.Data.fromBytes(await new File(edit.composition.source.uri).bytes()));
+   const secondImage=Skia.Image.MakeImageFromEncoded(secondData);
+   if(!secondImage)throw new Error('No se pudo leer la segunda foto.');
+   const second=own(secondImage);
+   const secondMatrix=own(Skia.Matrix());
+   secondMatrix.scale(w/second.width(),h/second.height());
+   const secondShader=own(second.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None,secondMatrix));
+   const compositor=compositionEffect();
+   const values=compositionUniforms(edit.composition,w,h,photo.width/photo.height);
+   source=own(compositor.makeShaderWithChildren(processUniforms(compositor,values),[child,secondShader]));
+  }
+  const shader=own(fx.makeShaderWithChildren(processUniforms(fx,uniforms(edit,w,h,img.width(),img.height())),[source]));
   const layers=layerUniforms(edit.layers??[],w,h);
   const fxLayers=layers.count?layerEffect():null;
   const composed=fxLayers?own(fxLayers.makeShaderWithChildren(processUniforms(fxLayers,layers),[shader])):shader;
