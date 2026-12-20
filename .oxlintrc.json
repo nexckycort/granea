@@ -2,7 +2,7 @@
   "ignorePatterns": [
     "dist",
     "node_modules",
-    "bun.lock",
+    "pnpm-lock.yaml",
     "*.tsbuildinfo",
     "apps/mobile/android/**",
     "apps/mobile/ios/**",

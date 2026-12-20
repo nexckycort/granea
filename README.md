@@ -4,17 +4,17 @@ Granea is a local, non-destructive photo editor for iOS and Android. It includes
 
 ## Development
 
-Install Node.js 24 and Bun 1.5.0. The repository uses a single Bun lockfile for its workspaces.
+Install Node.js 24, pnpm 12, and Bun 1.5.0. The repository uses pnpm workspaces, with a lockfile per project and Bun as the runtime for the mobile tests.
 
 ```sh
-bun install --frozen-lockfile
-bun run start
+pnpm install --frozen-lockfile
+pnpm start
 ```
 
-Use `bun run android` with Android Studio or `bun run ios` on macOS with Xcode to build and launch the native app.
+Use `pnpm android` with Android Studio or `pnpm ios` on macOS with Xcode to build and launch the native app.
 
 ```sh
-bun run check
+pnpm run check
 ```
 
 The [mobile workspace](apps/mobile/README.md) documents the editor and its rendering pipeline. See [CONTRIBUTING.md](CONTRIBUTING.md) for repository conventions.

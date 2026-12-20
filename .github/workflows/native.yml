@@ -5,7 +5,8 @@ on:
     paths:
       - 'apps/mobile/**'
       - 'package.json'
-      - 'bun.lock'
+      - '**/pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
       - '.github/workflows/native.yml'
   workflow_dispatch:
 
@@ -31,14 +32,15 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/setup@v3
         with:
-          bun-version: 1.5.0
-      - run: bun install --frozen-lockfile
+          cache: true
+          install: false
+      - run: pnpm install --frozen-lockfile
         working-directory: .
-      - run: bun x --no-install expo prebuild --platform "$PLATFORM" --no-install
+      - run: pnpm exec expo prebuild --platform "$PLATFORM" --no-install
         env:
           PLATFORM: ${{ matrix.platform }}
-      - run: bun x --no-install expo export --platform "$PLATFORM"
+      - run: pnpm exec expo export --platform "$PLATFORM"
         env:
           PLATFORM: ${{ matrix.platform }}

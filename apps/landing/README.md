@@ -6,13 +6,17 @@ the GitHub repo.
 
 ## Development
 
+Install Node.js 24, pnpm 12, and Bun 1.5.0. Run these from the repository root:
+
 ```sh
-cd apps/landing
-bun run dev        # Astro dev server
-bun run build      # static build into dist/
-bun run preview    # serve dist/
-bun run typecheck  # astro check
+pnpm install --frozen-lockfile
+pnpm --filter @granea/landing dev     # Astro dev server
+pnpm --filter @granea/landing build   # static build into dist/
+pnpm --filter @granea/landing preview # serve dist/
+pnpm --filter @granea/landing typecheck
 ```
+
+Inside `apps/landing`, the same scripts run with `pnpm run dev`, `pnpm run build`, and so on.
 
 ## Layout
 
@@ -26,4 +30,4 @@ bun run typecheck  # astro check
 
 ## Deploy
 
-`bun run deploy` (Wrangler) deploys the static build to Cloudflare Pages.
+`pnpm --filter @granea/landing deploy` (Wrangler) deploys the static build to Cloudflare Pages.

@@ -15,7 +15,7 @@ Granea is a local photo editor for iOS and Android. Editing should stay responsi
 | `packages/*` | Workspace libraries when shared code is needed |
 | `docs/adr` | Architecture decisions |
 
-Use Bun from the repository root to install dependencies and run workspace scripts. Keep native Expo configuration in the mobile workspace.
+Use pnpm from the repository root to install dependencies and run workspace scripts. Bun stays the runtime for the mobile test suite. Keep native Expo configuration in the mobile workspace.
 
 ### Editing and rendering
 
@@ -32,7 +32,7 @@ Use the existing theme, icon system, and reusable controls. Apply the [React Nat
 
 ## Testing
 
-Run `bun run check` from the root. It runs workspace type checks and unit tests, including the CanvasKit shader tests in `apps/mobile/tests`.
+Run `pnpm run check` from the root. It runs workspace type checks and unit tests, including the CanvasKit shader tests in `apps/mobile/tests`.
 Use Argent on a supported device to investigate UI and performance issues. Follow the relevant [Argent skill](.agents/skills/) for the task.
 
 ## File size limit

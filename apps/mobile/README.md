@@ -4,15 +4,15 @@ Granea is an original photo editor by evuo for iOS and Android. It works locally
 
 ## Run the app
 
-Install Node.js 24 and Bun 1.5.0, plus Android Studio or Xcode for native builds. Run the following from the repository root.
+Install Node.js 24, pnpm 12, and Bun 1.5.0, plus Android Studio or Xcode for native builds. Run the following from the repository root.
 
 ```sh
-bun install --frozen-lockfile
-bun run start
-bun run android
+pnpm install --frozen-lockfile
+pnpm start
+pnpm android
 ```
 
-On macOS, use `bun run ios` to build for iOS. The Expo development server also works with a version of Expo Go that supports the app's SDK and native modules.
+On macOS, use `pnpm ios` to build for iOS. The Expo development server also works with a version of Expo Go that supports the app's SDK and native modules.
 
 Granea asks for camera and photo permissions when needed. Import a photo from your device or use the sample photos available in the empty library.
 
@@ -51,15 +51,15 @@ The dark interface uses Instrument Serif, Inter, and Lucide icons. The five mock
 Run the workspace checks from the repository root.
 
 ```sh
-bun run check
+pnpm run check
 ```
 
 Run the Expo checks from this workspace.
 
 ```sh
-bun run doctor
-bun x expo install --check
-bun x expo export --platform android --platform ios
+pnpm run doctor
+pnpm exec expo install --check
+pnpm exec expo export --platform android --platform ios
 ```
 
 CanvasKit tests check pixel output deterministically. Measure performance on an Android or iOS release build.

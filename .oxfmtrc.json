@@ -14,7 +14,7 @@
   "ignorePatterns": [
     ".agents/**",
     "dist/",
-    "bun.lock",
+    "pnpm-lock.yaml",
     "apps/mobile/assets/**",
     "apps/mobile/android/**",
     "apps/mobile/ios/**",
