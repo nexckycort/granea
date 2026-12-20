@@ -3,12 +3,14 @@ import type {Composition} from './composition';
 import type {CameraLook} from './analogCamera';
 import {layerPresets} from './layerPresets';
 import type {EffectLayer} from './layers';
+import {scaleDevelop,type Develop} from './develop';
 
 export type Channel = 'RGB'|'R'|'G'|'B';
 export type ColorBand = 'Rojo'|'Naranja'|'Amarillo'|'Verde'|'Cian'|'Azul'|'Violeta'|'Magenta';
 export type Mask = {type:'Radial'|'Degradado'|'Pincel'; x:number;y:number;radius:number;exposure:number;contrast:number;saturation:number;invert:boolean};
 export type Edit = {
   layers?: EffectLayer[];
+  develop?: Develop;
   composition?: Composition;
   stamp?: PhotoStamp;
   filter:string; intensity:number; exposure:number;contrast:number;highlights:number;shadows:number;whites:number;blacks:number;
@@ -170,5 +172,6 @@ export function scaleRecipe(edit:Edit,strength:number):Edit{
  }
  if(edit.mask)output.mask={...edit.mask,exposure:edit.mask.exposure*scale,contrast:edit.mask.contrast*scale,saturation:edit.mask.saturation*scale};
  output.layers=edit.layers?.map(layer=>({...layer,intensity:layer.intensity*scale}));
+ output.develop=scaleDevelop(edit.develop,scale);
  return output;
 }
