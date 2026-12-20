@@ -14,4 +14,4 @@ You can remove photos from Granea through its library. Removing a photo from Gra
 
 ## Contact
 
-For questions about Granea's data handling, reach evuo through the [Granea project](https://github.com/nexckycort/granea).
+For questions about Granea's data handling, email evuo at [hello@evuo.cc](mailto:hello@evuo.cc).
