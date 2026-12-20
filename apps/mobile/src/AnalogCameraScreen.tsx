@@ -26,12 +26,16 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
   loadCameraPreferences().then(value=>{if(active.current)setPrefs(value);}).catch(()=>{}).finally(()=>{if(active.current)setReady(true);});
   return ()=>{active.current=false;};
  },[]);
+ const unsaved=useRef<typeof prefs|null>(null);
  useEffect(()=>{
   if(!ready)return;
   // Slider drags change preferences on every tick, so storage writes wait for the value to settle.
-  const timer=setTimeout(()=>{saveCameraPreferences(prefs).catch(()=>{});},500);
+  unsaved.current=prefs;
+  const timer=setTimeout(()=>{unsaved.current=null;saveCameraPreferences(prefs).catch(()=>{});},500);
   return()=>clearTimeout(timer);
  },[prefs,ready]);
+ // Leaving the screen cancels the pending timer, so the last change is written immediately instead.
+ useEffect(()=>()=>{if(unsaved.current)saveCameraPreferences(unsaved.current).catch(()=>{});},[]);
  const profile=cameras.find(item=>item.id===prefs.profile)??cameras[0];
  const ordered=useMemo(()=>[...cameras].sort((a,b)=>Number(prefs.favorites.includes(b.id))-Number(prefs.favorites.includes(a.id))),[prefs.favorites]);
  const favorite=prefs.favorites.includes(profile.id);
