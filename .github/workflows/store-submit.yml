@@ -1,0 +1,61 @@
+name: Submit mobile build
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Store destination
+        required: true
+        type: choice
+        options: [android, ios]
+      build_id:
+        description: EAS build ID
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-store-submit-${{ inputs.platform }}
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+        working-directory: .
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: 28.5.0
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Configure App Store Connect app
+        if: inputs.platform == 'ios'
+        env:
+          ASC_APP_ID: ${{ vars.ASC_APP_ID }}
+        run: |
+          if [[ ! "$ASC_APP_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::Set the ASC_APP_ID repository variable to Granea's numeric Apple ID."
+            exit 1
+          fi
+          jq --arg id "$ASC_APP_ID" '.submit.production.ios.ascAppId = $id' eas.json > "$RUNNER_TEMP/eas.json"
+          mv "$RUNNER_TEMP/eas.json" eas.json
+      - run: eas submit --platform "$PLATFORM" --profile production --id "$BUILD_ID" --non-interactive --wait
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          BUILD_ID: ${{ inputs.build_id }}

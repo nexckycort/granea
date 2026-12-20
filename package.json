@@ -1,0 +1,18 @@
+{
+  "name": "granea",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.5.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "start": "bun --filter @granea/mobile start",
+    "android": "bun --filter @granea/mobile android",
+    "ios": "bun --filter @granea/mobile ios",
+    "tc": "bun run --workspaces --if-present typecheck",
+    "test": "bun run --workspaces --if-present test",
+    "check": "bun run tc && bun run test"
+  }
+}

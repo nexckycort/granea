@@ -1,7 +1,19 @@
 node_modules/
-.expo/
 dist/
+.env
+coverage/
+.npmrc
+.expo/
 android/
 ios/
 *.log
 .DS_Store
+.claude/worktrees/
+
+# Store signing credentials
+credentials.json
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision

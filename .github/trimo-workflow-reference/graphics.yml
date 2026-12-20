@@ -1,0 +1,25 @@
+name: Motion graphics
+on:
+  push:
+    paths: ['packages/graphics-rs/**', 'packages/core/src/*motion*', 'packages/core/src/vector-scenes*', 'packages/core/src/graphic-shapes*', 'packages/web-engine/src/raster-cache*', 'packages/web-engine/src/visualizer/**', 'apps/mcp/src/graphics/**', 'apps/mcp/src/tools/*visualizer*', 'scripts/motion*', '.github/workflows/graphics.yml']
+  pull_request:
+    paths: ['packages/graphics-rs/**', 'packages/core/src/*motion*', 'packages/core/src/vector-scenes*', 'packages/core/src/graphic-shapes*', 'packages/web-engine/src/raster-cache*', 'packages/web-engine/src/visualizer/**', 'apps/mcp/src/graphics/**', 'apps/mcp/src/tools/*visualizer*', 'scripts/motion*', '.github/workflows/graphics.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@v3
+        with:
+          cache: true
+          install: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.5.0'
+      - run: pnpm install --frozen-lockfile --filter 'trimo-mcp...'
+      - run: bun scripts/motion-advanced-smoke.mjs --raster
+      - run: bun scripts/motion-smoke.mjs --raster

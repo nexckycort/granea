@@ -1,72 +1,73 @@
-# Granea — Editor de fotos
-Aplicación móvil original de evuo para iOS y Android. Editor 100% local, gratuito, sin cuentas, anuncios ni marcas de agua.
+# Granea mobile
 
-## Ejecutar
-Requiere **Node.js 24 LTS** (o una versión de Node compatible con Expo SDK 58), npm y, para compilar nativamente, el entorno Android Studio / Xcode correspondiente.
+Granea is an original photo editor by evuo for iOS and Android. It works locally and provides free editing without accounts, ads, or watermarks.
 
-```bash
-npm ci
-npx expo start
+## Run the app
+
+Install Node.js 24 and Bun 1.5.0, plus Android Studio or Xcode for native builds. Run the following from the repository root.
+
+```sh
+bun install --frozen-lockfile
+bun run start
+bun run android
 ```
 
-Escanea el QR desde una versión de Expo Go compatible con SDK 58, si está disponible para tu dispositivo. Para una compilación nativa:
+On macOS, use `bun run ios` to build for iOS. The Expo development server also works with a version of Expo Go that supports the app's SDK and native modules.
 
-```bash
-npm run android
-# macOS con Xcode:
-npm run ios
+Granea asks for camera and photo permissions when needed. Import a photo from your device or use the sample photos available in the empty library.
+
+## Editor features
+
+- Local library with albums, favorites, and batch actions. Import photos from the device picker, files, or camera.
+- Skia preview with 18 looks, a neutral option, and adjustable filter intensity.
+- Exposure, contrast, highlights, shadows, whites, blacks, temperature, tint, vibrance, saturation, and eight-band HSL.
+- Five-point RGB and per-channel curves with three presets.
+- Clarity, sharpness, blur, grain, fade, and vignette.
+- Centered crop by aspect ratio, rotation, horizontal flip, straightening, and basic perspective adjustment.
+- Manual radial, gradient, and circular point masks.
+- Before-and-after comparison, edit history, undo, and redo.
+- Built-in and custom recipes, with batch application.
+- JPEG and PNG export at the original size or with a 2,048 or 1,280 pixel limit. JPEG quality is configurable.
+
+## Rendering and storage
+
+| Path | Responsibility |
+| --- | --- |
+| `App.tsx` | Navigation, import, library, recipes, export, and preferences |
+| `src/Editor.tsx` | Interactive editor and tools |
+| `src/model.ts` | Edit parameters, looks, history, and recipes |
+| `src/shader.ts` | Shared SkSL shader, geometry, and uniforms |
+| `src/engine.tsx` | Skia preview and offscreen export |
+| `src/storage.ts` | Photos and previews in app-private storage, metadata and recipes in AsyncStorage |
+| `src/ui.tsx` and `src/theme.ts` | Shared components and visual tokens |
+| `tests/` | Edit model and CanvasKit pixel tests |
+
+The editor stores parameters separately from the original image. It limits previews to 1,280 pixels on the longest side and processes the source image again during export. Original-size exports are capped at 36 megapixels to limit memory use.
+
+The dark interface uses Instrument Serif, Inter, and Lucide icons. The five mockups in `design/` informed the React Native UI and provided small sample image crops.
+
+## Checks
+
+Run the workspace checks from the repository root.
+
+```sh
+bun run check
 ```
 
-La app no necesita claves, servidor, variables de entorno ni cuenta externa. El acceso a cámara/fotos requiere los permisos normales del sistema. En la pantalla inicial puedes importar tus fotografías o, desde la biblioteca vacía, explorar las fotos de ejemplo.
+Run the Expo checks from this workspace.
 
-## Diseño
-La implementación toma como referencia las cinco propuestas de **Analog Minimalism** incluidas en `design/`. Color base #111110, acento arena #D6C7B1, tipografía Instrument Serif para la marca e Inter para la interfaz, iconos Lucide. No se usan capturas como componentes: toda la interfaz está construida en React Native.
-Se han extraído pequeños recortes fotográficos de los diseños proporcionados para la portada y la biblioteca de ejemplo; son demostrativos, no fotografías de resolución completa.
-
-## Funcionalidades
-- Inicio, galería local, álbumes, favoritas, selección múltiple, acciones por lote, importación desde el selector del dispositivo, archivos y cámara.
-- Confirmación, progreso, cancelación entre fotografías y resultado de la importación.
-- Editor con vista previa Skia, 18 looks originales más imagen neutra e intensidad de filtro.
-- Luz: exposición, contraste, altas luces, sombras, blancos y negros.
-- Color: temperatura, matiz, intensidad y saturación. HSL de ocho bandas.
-- Curvas RGB/R/G/B (cinco puntos ajustables y tres perfiles).
-- Claridad, nitidez, desenfoque, grano, desvanecido y viñeta.
-- Recorte centrado por relación de aspecto, rotación, inversión horizontal, enderezado y ajuste de perspectiva simplificado.
-- Máscaras manuales radial, degradado y pincel circular (un punto ajustable). No hay segmentación automática.
-- Alternancia antes/después y comparación dividida con separador desplazable.
-- Historial por proyecto, deshacer/rehacer dentro de la edición, restauración.
-- Recetas originales y personalizadas, aplicación a una foto o a un lote.
-- Exportación JPEG/PNG, tamaño original/2048/1280, calidad JPEG, guardado en galería del sistema y compartir por el sistema. Sin marca de agua.
-- Preferencias, información de la foto, gestión de color informativa, configuración de exportación, acerca de y licencia MIT.
-
-## Arquitectura
-- Expo SDK 58.1.4 / React Native 0.88.2 / React 19.3.
-- `App.tsx`: navegación, importación, biblioteca, recetas, exportación y preferencias.
-- `src/Editor.tsx`: herramientas y edición interactiva.
-- `src/model.ts`: modelo tipado, looks, parámetros, historial, recetas.
-- `src/shader.ts`: shader SkSL compartido y uniformes, lógica de geometría.
-- `src/engine.tsx`: render de previsualización y exportación offscreen Skia.
-- `src/storage.ts`: archivos originales y previews en el directorio privado de la app; metadata y recetas en AsyncStorage.
-- `src/ui.tsx` y `src/theme.ts`: componentes y sistema visual.
-- `tests/`: pruebas del modelo y de píxeles reales con CanvasKit.
-
-La edición es no destructiva: los parámetros se guardan por proyecto; se limita la vista previa a un máximo de 1280 px y se vuelve a procesar la imagen de origen al exportar. Los filtros no son LUTs de otras marcas. La exportación sin reducir resolución está limitada a 36 megapíxeles para evitar picos de memoria. No hay un servicio de subida de imágenes, telemetría ni solicitud de login.
-
-## Verificaciones
-
-```bash
-npm run typecheck
-npm test
-npx expo install --check
-npx expo export --platform android --platform ios
+```sh
+bun run doctor
+bun x expo install --check
+bun x expo export --platform android --platform ios
 ```
 
-Se verificaron los tipos, la resolución de dependencias Expo y el shader SkSL: la edición neutral conserva los píxeles y los ajustes producen cambios. Las pruebas de CanvasKit verifican la lógica, no equivalen a un test de rendimiento en un teléfono. No se compiló ni instaló un APK/IPA ni se verificaron permisos, cámara, exportación y gestos en hardware real en este entorno.
+CanvasKit tests check pixel output deterministically. Measure performance on an Android or iOS release build.
 
-## Alcance y siguientes pasos
-Esta entrega es una primera implementación del sistema visual y un motor fotográfico funcional, no una app lista para publicar. No incluye RAW, TIFF, HEIC de salida, 16-bit, perfiles ICC avanzados, histograma real, metadatos EXIF de exportación, máscaras de IA (sujeto/cielo/fondo), pincel de trazo libre, recorte libre arrastrable ni corrección completa de perspectiva. HEIC de entrada se normaliza a JPEG si el sistema lo puede decodificar. Los formatos y funciones no soportados no se presentan como disponibles. Deben probarse las fotos de alta resolución, consumos de memoria y permisos en Android e iOS antes de lanzar.
+## Format support
 
-La lengua y apariencia disponibles en esta versión son español y modo oscuro; los identificadores de aplicación cc.evuo.granea son propuestas, revisa su disponibilidad antes de distribuir.
+Granea exports JPEG and PNG. The import path can normalize HEIC to JPEG when the operating system decodes it. Granea supports English and Spanish. It follows the preferred supported language in your device settings. On Android and iOS versions with per-app language settings, you can change Granea’s language there.
 
-## Licencia
-MIT para el código de Granea; las dependencias, fuentes y recursos de diseño conservan sus licencias respectivas. Consulta `LICENSE`.
+## License
+
+Granea's code uses the [MIT license](LICENSE). Dependencies, fonts, and design assets retain their respective licenses.

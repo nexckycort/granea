@@ -8,35 +8,72 @@
     "scheme": "granea",
     "ios": {
       "bundleIdentifier": "cc.evuo.granea",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleLocalizations": [
+          "en",
+          "es",
+          "en",
+          "es"
+        ],
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "cc.evuo.granea",
       "adaptiveIcon": {
         "backgroundColor": "#121210",
         "foregroundImage": "./assets/adaptive-icon.png"
-      }
+      },
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+      ],
+      "permissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+      ]
     },
     "plugins": [
       [
         "expo-image-picker",
         {
-          "photosPermission": "Granea usa tus fotos para editarlas localmente.",
-          "cameraPermission": "Granea usa la cámara para tomar fotografías.",
+          "photosPermission": "Granea lets you choose photos to edit on your device.",
+          "cameraPermission": "Granea uses the camera to take photos for editing.",
           "microphonePermission": false
         }
       ],
       [
         "expo-media-library",
         {
-          "photosPermission": "Granea necesita acceder a tus fotos.",
-          "savePhotosPermission": "Granea guarda las fotografías que exportas.",
-          "granularPermissions": [
-            "photo"
+          "photosPermission": false,
+          "savePhotosPermission": "Granea saves the photos you export to your photo library.",
+          "granularPermissions": []
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": [
+            "en",
+            "es"
           ]
         }
       ]
     ],
-    "icon": "./assets/icon.png"
+    "icon": "./assets/icon.png",
+    "locales": {
+      "es": "./locales/es.json"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "fe9091fb-04d6-4e31-b52b-5148b0d85f3e"
+      }
+    },
+    "owner": "nexckycort"
   }
 }

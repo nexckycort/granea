@@ -1,0 +1,35 @@
+import { Alert, Linking, ScrollView, View } from 'react-native';
+import { Check, Code2, Download, History, Info, Palette, SettingsIcon } from 'lucide-react-native';
+import { C } from './theme';
+import { type Settings } from './model';
+import { Brand, Control, Group, Header, Row, Segments, Toggle, Txt, s } from './ui';
+import { useLanguage, useTranslation } from './localization/LanguageProvider';
+
+export type SettingsRoute = 'settings' | 'preferences' | 'color' | 'exportSettings' | 'about' | 'license';
+
+export function SettingsScreen(props: {
+  screen: SettingsRoute;
+  settings: Settings;
+  setPref: (value: Partial<Settings>) => void;
+  goBack: () => void;
+  setScreen: (screen: SettingsRoute) => void;
+  openHistory: () => void;
+}) {
+ const t = useTranslation();
+ const language = useLanguage();
+ const { screen, settings, setPref, goBack, setScreen, openHistory } = props;
+  const title={settings:'Configuración',preferences:'Preferencias',color:'Gestión del color',exportSettings:'Exportación',about:'Acerca de Granea',license:'Código abierto'}[screen];
+  return <View style={s.screen}><Header title={t(title)} back={goBack}/><ScrollView contentContainerStyle={{padding:18,gap:17}}>
+  {screen==='settings'&&<><Group><Row title={t('Preferencias')} icon={SettingsIcon} onPress={()=>setScreen('preferences')}/><Row title={t('Gestión del color')} icon={Palette} onPress={()=>setScreen('color')}/><Row title={t('Exportación')} icon={Download} onPress={()=>setScreen('exportSettings')}/><Row title={t('Historial de edición')} icon={History} onPress={openHistory}/><Row title={t('Acerca de Granea')} icon={Info} onPress={()=>setScreen('about')}/><Row title={t('Código abierto')} icon={Code2} onPress={()=>setScreen('license')} divider={false}/></Group><View style={{marginTop:30}}><Brand size={27}/><Txt size={12} color={C.muted}>{t('v0.1.0 · De evuo.')}</Txt></View></>}
+  {screen==='preferences'&&<><Txt weight="600">{t('Apariencia')}</Txt><Group><Row title={t('Modo oscuro')} right={<Check size={18} color={C.sand}/>}/></Group><Group><Row title={t('Idioma')} right={<Txt color={C.muted}>{language==='es'?'Español':'English'}</Txt>} onPress={()=>{void Linking.openSettings();}}/><Row title={t('Mostrar información de la foto')} right={<Toggle value={settings.info} onChange={info=>setPref({info})}/>}/><Row title={t('Vibración al editar')} right={<Toggle value={settings.haptics} onChange={haptics=>setPref({haptics})}/>}/></Group><Txt size={12} color={C.muted}>{t('Las fotos y las recetas se guardan en este dispositivo.')}</Txt></>}
+  {screen==='color'&&<><Txt weight="600">{t('Perfil de color')}</Txt><Group><Row title={t('sRGB (recomendado)')} right={<Check size={18} color={C.sand}/>}/></Group><Txt size={13} color={C.muted}>{t('El motor de esta versión trabaja en sRGB con exportación de 8 bits. Display P3, Adobe RGB y 16 bits aún no están disponibles.')}</Txt><Txt weight="600">{t('Profundidad de color')}</Txt><Group><Row title={t('8 bits por canal')} right={<Check size={18} color={C.sand}/>}/></Group></>}
+  {screen==='exportSettings'&&<ExportConfig value={settings} change={setPref}/>}
+  {screen==='about'&&<><View style={{alignItems:'center',gap:12,padding:24}}><Brand size={54}/><Txt>v0.1.0</Txt><Txt color={C.muted} style={{textAlign:'center'}}>{t('Editor de fotos libre y de código abierto. Sin suscripción, sin anuncios y sin marca de agua.')}</Txt></View><Group><Row title={t('Licencia')} icon={Code2} right={<Txt color={C.muted}>MIT</Txt>} onPress={()=>setScreen('license')}/><Row title={t('Privacidad')} icon={Info} onPress={()=>Alert.alert(t('Privacidad'),t('Granea no tiene backend, cuenta, anuncios ni telemetría. Tus fotos se guardan localmente.'))}/></Group></>}
+  {screen==='license'&&<><Brand size={33}/><Txt weight="600">{t('Licencia MIT')}</Txt><Txt color={C.muted}>{t('El código fuente de Granea se entrega bajo la licencia MIT. Conserva el aviso de copyright y la licencia cuando redistribuyas el software. Las dependencias conservan sus propias licencias.')}</Txt><Group><Row title="Expo + React Native"/><Row title="React Native Skia"/><Row title="Lucide Icons"/><Row title="React Native SVG"/></Group></>}
+  </ScrollView></View>;
+ }
+
+export function ExportConfig({ value, change }: { value: Settings; change: (value: Partial<Settings>) => void }) {
+ const t = useTranslation();
+ return <View style={{gap:19}}><View style={{gap:9}}><Txt weight="600" size={14}>{t('Formato')}</Txt><Segments items={['JPEG','PNG']} value={value.format} onChange={v=>change({format:v as Settings['format']})}/></View><View style={{gap:9}}><Txt weight="600" size={14}>{t('Resolución')}</Txt><Segments items={['Original','Alta','Media']} value={value.size} onChange={v=>change({size:v as Settings['size']})}/><Txt size={12} color={C.muted}>{value.size==='Alta'?t('Hasta 2048 px'):value.size==='Media'?t('Hasta 1280 px'):t('Conservar dimensiones de origen, tras el recorte.')}</Txt></View>{value.format==='JPEG'&&<Control name={t('Calidad')} value={value.quality} onChange={quality=>change({quality})} min={1} max={100} format={v=>v+'%'}/>}<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderTopWidth:1,borderColor:C.line,paddingVertical:13}}><Txt>{t('Marca de agua')}</Txt><Txt color={C.sand}>{t('Nunca')}</Txt></View></View>;
+}

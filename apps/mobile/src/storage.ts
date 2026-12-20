@@ -4,6 +4,7 @@ import {Directory,File,Paths} from 'expo-file-system';
 import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
 import {Image} from 'react-native';
 import {Album,Photo,Recipe,Settings,defaults,freshEdit,uid} from './model';
+import { type Translate } from './localization/copy';
 export type Library={photos:Photo[];albums:Album[];recipes:Recipe[];settings:Settings;onboarded:boolean};
 const key='granea.library.1';
 export const blank:Library={photos:[],albums:[],recipes:[],settings:defaults,onboarded:false};
@@ -17,7 +18,7 @@ export async function store(value:Library){await AsyncStorage.setItem(key,JSON.s
 export type ImportItem={uri:string;name?:string;width?:number;height?:number};
 const getSize=(uri:string)=>new Promise<{width:number;height:number}>((resolve,reject)=>Image.getSize(uri,(width,height)=>resolve({width,height}),reject));
 const root=()=>{const dir=new Directory(Paths.document,'granea-photos');dir.create({idempotent:true,intermediates:true});return dir;};
-export async function importOne(item:ImportItem):Promise<Photo>{
+export async function importOne(item:ImportItem,t:Translate):Promise<Photo>{
  const id=uid();const d=root();
  const ext=(item.name??item.uri).split('?')[0].match(/\.(jpe?g|png|webp|heic|heif)$/i)?.[1]??'jpg';
  let original=new File(d,id+'.'+ext);
@@ -55,7 +56,7 @@ export async function importOne(item:ImportItem):Promise<Photo>{
   const jpg=new File(d,id+'-normalized.jpg');new File(local.uri).copy(jpg);
   original.delete();original=jpg;
  }
- const edit=freshEdit();return {id,uri:original.uri,preview:preview.uri,name:item.name??'Foto '+id,width:dim.width,height:dim.height,created:Date.now(),favorite:false,edit,history:[{name:'Original',edit,time:Date.now()}]};
+ const edit=freshEdit();return {id,uri:original.uri,preview:preview.uri,name:item.name??t('Foto')+' '+id,width:dim.width,height:dim.height,created:Date.now(),favorite:false,edit,history:[{name:'Original',edit,time:Date.now()}]};
 }
 export const demoAssets=[
  {asset:require('../assets/portrait.jpg'),name:'Retrato'},
@@ -69,5 +70,5 @@ export const demoAssets=[
  {asset:require('../assets/hills.jpg'),name:'Colinas'},
  {asset:require('../assets/shadow.jpg'),name:'Luz'}
 ];
-export async function demoItems(){return Promise.all(demoAssets.map(async a=>{const asset=Asset.fromModule(a.asset);await asset.downloadAsync();return {uri:asset.localUri??asset.uri,name:a.name+'.jpg',width:asset.width??undefined,height:asset.height??undefined};}));}
+export async function demoItems(t:Translate){return Promise.all(demoAssets.map(async a=>{const asset=Asset.fromModule(a.asset);await asset.downloadAsync();return {uri:asset.localUri??asset.uri,name:t(a.name)+'.jpg',width:asset.width??undefined,height:asset.height??undefined};}));}
 export function deletePhoto(p:Photo){for(const uri of [p.uri,p.preview]){try{const f=new File(uri);if(f.exists)f.delete();}catch{}}}
