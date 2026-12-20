@@ -1,5 +1,6 @@
 import {validateComposition} from './composition';
 import {validateLayers} from './layers';
+import {validateDevelop} from './develop';
 import {bands,freshEdit,line,presets,recipeNumericKeys,type Channel,type Edit,type Mask} from './model';
 import {validateStamp} from './photoStamp';
 import {bounded,isObject,oneOf} from './validate';
@@ -48,6 +49,8 @@ export function decodeEdit(value:unknown):Edit|undefined{
  edit.perspective=bounded(value.perspective,-45,45,0);
  edit.mask=mask(value.mask);
  if(value.layers!==undefined)edit.layers=validateLayers(value.layers);
+ const develop=validateDevelop(value.develop);
+ if(develop)edit.develop=develop;
  const composition=validateComposition(value.composition);
  if(composition)edit.composition=composition;
  const stamp=validateStamp(value.stamp);
