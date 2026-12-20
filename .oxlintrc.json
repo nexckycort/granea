@@ -68,7 +68,16 @@
       }
     ],
     "react-in-jsx-scope": "off",
-    "react-hooks/exhaustive-deps": "warn"
+    "react-hooks/exhaustive-deps": "warn",
+    "typescript/await-thenable": "error",
+    "typescript/no-misused-promises": [
+      "error",
+      {
+        "checksVoidReturn": {
+          "attributes": false
+        }
+      }
+    ]
   },
   "overrides": [
     {
@@ -95,11 +104,202 @@
     },
     {
       "files": [
+        "apps/mobile/src/**",
+        "apps/mobile/App.tsx"
+      ],
+      "rules": {
+        "typescript/no-explicit-any": "error",
+        "typescript/no-unsafe-assignment": "error",
+        "typescript/no-unsafe-member-access": "error",
+        "typescript/no-unsafe-argument": "error",
+        "typescript/no-unsafe-return": "error",
+        "typescript/no-unsafe-call": "error"
+      }
+    },
+    {
+      "files": [
         "**/*.test.ts"
       ],
       "rules": {
         "eslint/no-restricted-properties": "off",
         "eslint/no-restricted-globals": "off"
+      }
+    },
+    {
+      "files": [
+        "apps/mobile/src/**",
+        "apps/mobile/App.tsx"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@react-native-async-storage/async-storage",
+                "message": "Persist data through src/storage.ts, which validates what it reads."
+              },
+              {
+                "name": "expo-asset",
+                "message": "Open bundled files through src/assetFile.ts. Android release builds embed images as resources that Asset reports under a name file APIs cannot read."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "**/packages/**",
+                  "**/apps/**"
+                ],
+                "message": "Import workspace packages by name (@granea/...), not by relative path."
+              },
+              {
+                "group": [
+                  "@expo-google-fonts/*",
+                  "!@expo-google-fonts/*/*"
+                ],
+                "message": "Import one font weight by subpath (e.g. @expo-google-fonts/inter/400Regular). The package root bundles every weight."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "apps/mobile/src/storage.ts"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/packages/**",
+                  "**/apps/**"
+                ],
+                "message": "Import workspace packages by name (@granea/...), not by relative path."
+              },
+              {
+                "group": [
+                  "@expo-google-fonts/*",
+                  "!@expo-google-fonts/*/*"
+                ],
+                "message": "Import one font weight by subpath (e.g. @expo-google-fonts/inter/400Regular). The package root bundles every weight."
+              }
+            ],
+            "paths": [
+              {
+                "name": "expo-asset",
+                "message": "Open bundled files through src/assetFile.ts. Android release builds embed images as resources that Asset reports under a name file APIs cannot read."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "apps/mobile/src/assetFile.ts"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/packages/**",
+                  "**/apps/**"
+                ],
+                "message": "Import workspace packages by name (@granea/...), not by relative path."
+              },
+              {
+                "group": [
+                  "@expo-google-fonts/*",
+                  "!@expo-google-fonts/*/*"
+                ],
+                "message": "Import one font weight by subpath (e.g. @expo-google-fonts/inter/400Regular). The package root bundles every weight."
+              }
+            ],
+            "paths": [
+              {
+                "name": "@react-native-async-storage/async-storage",
+                "message": "Persist data through src/storage.ts, which validates what it reads."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "apps/mobile/src/model.ts",
+        "apps/mobile/src/shader.ts",
+        "apps/mobile/src/layers.ts",
+        "apps/mobile/src/layerShader.ts",
+        "apps/mobile/src/layerPresets.ts",
+        "apps/mobile/src/layerGrading.ts",
+        "apps/mobile/src/spatialEffects.ts",
+        "apps/mobile/src/composition.ts",
+        "apps/mobile/src/compositionMask.ts",
+        "apps/mobile/src/cubeLut.ts",
+        "apps/mobile/src/photoMotion.ts",
+        "apps/mobile/src/photoStamp.ts",
+        "apps/mobile/src/recipeFile.ts",
+        "apps/mobile/src/exportPlan.ts",
+        "apps/mobile/src/analogCamera.ts",
+        "apps/mobile/src/editCodec.ts",
+        "apps/mobile/src/libraryCodec.ts",
+        "apps/mobile/src/validate.ts",
+        "apps/mobile/src/localization/copy.ts"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@react-native-async-storage/async-storage",
+                "message": "Persist data through src/storage.ts, which validates what it reads."
+              },
+              {
+                "name": "expo-asset",
+                "message": "Open bundled files through src/assetFile.ts. Android release builds embed images as resources that Asset reports under a name file APIs cannot read."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "**/packages/**",
+                  "**/apps/**"
+                ],
+                "message": "Import workspace packages by name (@granea/...), not by relative path."
+              },
+              {
+                "group": [
+                  "react",
+                  "react-native",
+                  "react-native-*",
+                  "expo",
+                  "expo-*",
+                  "@shopify/*",
+                  "@react-native-*/*",
+                  "@expo/*",
+                  "lucide-react-native"
+                ],
+                "message": "Core modules stay independent of React Native so Bun tests can run them. Move platform code to a view, hook or storage module."
+              },
+              {
+                "group": [
+                  "@expo-google-fonts/*",
+                  "!@expo-google-fonts/*/*"
+                ],
+                "message": "Import one font weight by subpath (e.g. @expo-google-fonts/inter/400Regular). The package root bundles every weight."
+              }
+            ]
+          }
+        ]
       }
     }
   ],

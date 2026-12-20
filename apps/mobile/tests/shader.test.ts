@@ -1,11 +1,10 @@
 import {exportTiles} from "../src/exportPlan.ts";
 import {lutShaderSource,parseCube} from "../src/cubeLut.ts";
 import {spatialShaderSource,spatialUniforms} from "../src/spatialEffects.ts";
-import {layerPasses} from "../src/layers.ts";
 import {blendModes,compositionShaderSource,compositionUniforms,defaultFraming,validateComposition,type Composition} from "../src/composition.ts";
 import {pointKinds,specializeLayerShader} from '../src/layerShader.ts';
-import {layerUniforms,validateLayers} from '../src/layers.ts';
-import {test} from 'node:test';
+import {layerPasses,layerUniforms,validateLayers} from '../src/layers.ts';
+import {test} from 'bun:test';
 import assert from 'node:assert/strict';
 import CanvasKitInit from 'canvaskit-wasm';
 import {createRequire} from 'node:module';
@@ -32,7 +31,7 @@ function render(edit:Edit){
  const layers=layerUniforms(edit.layers??[],4,4);
  const layerFx=layers.count?CK.RuntimeEffect.Make(specializeLayerShader(pointKinds(layers))):null;
  if(layers.count)assert.ok(layerFx);
- const composed=layerFx ? layerFx.makeShaderWithChildren(Array.from({length:layerFx.getUniformCount()},(_,i)=>layers[layerFx.getUniformName(i)]).flat(),[sh]) : null;
+ const composed=layerFx ? layerFx.makeShaderWithChildren(Array.from({length:layerFx.getUniformCount()},(_,i)=>(layers as unknown as Record<string,number[]>)[layerFx.getUniformName(i)]!).flat(),[sh]) : null;
  const paint=new CK.Paint();paint.setShader(composed??sh);
  surface.getCanvas().drawRect(CK.XYWHRect(0,0,4,4),paint);surface.flush();
  const result=surface.makeImageSnapshot();const data=result.readPixels(0,0,info) as Uint8Array;
@@ -65,8 +64,9 @@ test('the instant frame changes border pixels and can be hidden for export',()=>
 });
 
 test('the composition shader renders both halves and all blend modes',()=>{
- const fx=CK.RuntimeEffect.Make(compositionShaderSource);
- assert.ok(fx);
+ const compiled=CK.RuntimeEffect.Make(compositionShaderSource);
+ assert.ok(compiled);
+ const fx=compiled;
  const a=CK.RuntimeEffect.Make('half4 main(float2 p){return half4(.2,.4,.8,1.);}')!;
  const b=CK.RuntimeEffect.Make('half4 main(float2 p){return half4(.7,.3,.5,1.);}')!;
  const first=a.makeShader([]);

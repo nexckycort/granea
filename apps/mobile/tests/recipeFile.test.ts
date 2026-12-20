@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {test} from 'node:test';
+import {test} from 'bun:test';
 import {applyPhotoRecipe,freshEdit,scaleRecipe,type Photo,type Recipe} from '../src/model';
 import {decodeRecipe,portableRecipe} from '../src/recipeFile';
 

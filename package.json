@@ -8,7 +8,13 @@
     "ios": "pnpm --filter @granea/mobile ios",
     "tc": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
-    "check": "pnpm run tc && pnpm run test"
+    "check": "pnpm run lint && pnpm run tc && pnpm run test && pnpm run test:lint",
+    "lint": "oxlint --quiet",
+    "test:lint": "bun test scripts/lint"
   },
-  "packageManager": "pnpm@12.30.1"
+  "packageManager": "pnpm@12.30.1",
+  "devDependencies": {
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.1.2000"
+  }
 }
