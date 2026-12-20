@@ -58,7 +58,7 @@ export function RecipeLibrary({recipes,onChange,onApply}:{recipes:Recipe[];onCha
    renderItem={({item,index})=><Pressable onPress={()=>onApply(item)} onLongPress={()=>setDraft(item)}
     style={{flexDirection:'row',backgroundColor:C.surface,borderRadius:11,padding:7,gap:13,alignItems:'center'}}>
     <Image source={item.image?{uri:item.image}:thumbnails[index%thumbnails.length]} style={{width:64,height:64,borderRadius:7}}/>
-    <View style={{flex:1,gap:4}}><Txt weight="600">{item.name}</Txt><Txt size={12} color={C.muted}>{item.category??item.description}</Txt></View>
+    <View style={{flex:1,gap:4}}><Txt weight="600">{item.name}</Txt><Txt size={12} color={C.muted}>{item.category??t(item.description)}</Txt></View>
     {item.favorite&&<Heart color={C.sand} size={15} fill={C.sand}/>}
     <IconButton icon={Ellipsis} label={t('Opciones del preset')} onPress={()=>setDraft(item)}/>
    </Pressable>}/>

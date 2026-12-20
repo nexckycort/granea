@@ -153,7 +153,7 @@ export function photoRecipeEdit(current:Edit,recipe:Recipe):Edit{
 
 export function applyPhotoRecipe(photo:Photo,recipe:Recipe):Photo{
  if(recipe.strength===0)return photo;
- return addStep(photo,photoRecipeEdit(photo.edit,recipe),'Receta · '+recipe.name);
+ return addStep(photo,photoRecipeEdit(photo.edit,recipe),'Preset · '+recipe.name);
 }
 
 export const recipeNumericKeys=['exposure','contrast','highlights','shadows','whites','blacks','temperature','tint',
