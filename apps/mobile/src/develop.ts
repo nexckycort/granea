@@ -1,6 +1,7 @@
 export const toneNodes=17;
 export type Triple=[number,number,number];
-export type ToneCurves={r:number[];g:number[];b:number[]};
+/** `master` is applied preserving hue, as Lightroom does, and then each channel curve on its own. */
+export type ToneCurves={master:number[];r:number[];g:number[];b:number[]};
 export type ColorGrade={shadow:Triple;midtone:Triple;highlight:Triple;global:Triple;blending:number;balance:number};
 export type Calibration={shadowTint:number;red:[number,number];green:[number,number];blue:[number,number]};
 export type Sharpen={amount:number;radius:number;detail:number;masking:number};
@@ -10,10 +11,14 @@ export type DevelopGrain={amount:number;size:number;roughness:number};
 export type Develop={
  amount:number;
  tone?:ToneCurves;
+ /** Linear ProPhoto channel gains for Lightroom's white balance, applied before every other step. */
+ balance?:Triple;
  grade?:ColorGrade;
  calibration?:Calibration;
  /** Lightroom HSL as hue, saturation and luminance per band, Red to Magenta, each ±100. */
  hsl?:number[];
+ /** Lightroom vibrance and saturation, each ±100, rendered with HSL in ProPhoto RGB. */
+ presence?:{vibrance:number;saturation:number};
  mixer?:number[];
  texture:number;clarity:number;dehaze:number;
  noise:{luminance:number;color:number};
@@ -43,8 +48,10 @@ export function validateDevelop(value:unknown):Develop|undefined{
  };
  if(isObject(value.tone)){
   const r=samples(value.tone.r),g=samples(value.tone.g),b=samples(value.tone.b);
-  if(r&&g&&b)develop.tone={r,g,b};
+  const master=samples(value.tone.master)??Array.from({length:toneNodes},(_,index)=>index/(toneNodes-1));
+  if(r&&g&&b)develop.tone={master,r,g,b};
  }
+ if(Array.isArray(value.balance)&&value.balance.length===3)develop.balance=value.balance.map(gain=>num(gain,.05,8,1)) as Triple;
  if(isObject(value.grade)){
   const grade=value.grade;
   develop.grade={shadow:triple(grade.shadow),midtone:triple(grade.midtone),highlight:triple(grade.highlight),global:triple(grade.global),
@@ -55,6 +62,7 @@ export function validateDevelop(value:unknown):Develop|undefined{
   develop.calibration={shadowTint:num(calibration.shadowTint,-100,100,0),red:pair(calibration.red),green:pair(calibration.green),blue:pair(calibration.blue)};
  }
  if(Array.isArray(value.hsl)&&value.hsl.length===24)develop.hsl=value.hsl.map(entry=>num(entry,-100,100,0));
+ if(isObject(value.presence))develop.presence={vibrance:num(value.presence.vibrance,-100,100,0),saturation:num(value.presence.saturation,-100,100,0)};
  if(Array.isArray(value.mixer)&&value.mixer.length===8)develop.mixer=value.mixer.map(weight=>num(weight,-200,300,0));
  if(isObject(value.sharpen)){
   const sharpen=value.sharpen;
@@ -82,11 +90,12 @@ export function developFeatures(develop:Develop|undefined):DevelopFeatures{
  const on=!!develop&&develop.amount>0;
  const calibration=develop?.calibration;
  return {
-  calibration:on&&!!calibration&&(calibration.shadowTint!==0||[calibration.red,calibration.green,calibration.blue].some(([hue,sat])=>hue!==0||sat!==0)),
+  calibration:on&&(!!develop.balance?.some(gain=>gain!==1)||
+   !!calibration&&(calibration.shadowTint!==0||[calibration.red,calibration.green,calibration.blue].some(([hue,sat])=>hue!==0||sat!==0))),
   sharpen:on&&!!develop.sharpen&&develop.sharpen.amount>0,
   detail:on&&(develop.texture!==0||develop.clarity!==0||develop.dehaze!==0||develop.noise.luminance>0||develop.noise.color>0),
   tone:on&&!!develop.tone,
-  hsl:on&&!!develop.hsl,
+  hsl:on&&(!!develop.hsl||!!develop.presence&&(develop.presence.vibrance!==0||develop.presence.saturation!==0)),
   mixer:on&&!!develop.mixer,
   grade:on&&!!develop.grade,
   vignette:on&&!!develop.vignette&&develop.vignette.amount!==0,

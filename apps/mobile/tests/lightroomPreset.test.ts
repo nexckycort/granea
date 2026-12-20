@@ -5,13 +5,13 @@ import {validateDevelop} from '../src/develop';
 import {extractXmpPacket,parseLightroomPreset,parseLrtemplate,parseXmpPreset} from '../src/lightroomFile';
 import {lightroomRecipe} from '../src/lightroomPreset';
 import {monotoneCurve} from '../src/lightroomCurve';
+import {basicToneCurve,whiteBalanceGains} from '../src/lightroomTone';
 import {scaleRecipe} from '../src/model';
 import {decodeRecipe,portableRecipe} from '../src/recipeFile';
 
 const presets=['retro','film','moody','alpine','beach'];
 const fixture=(name:string)=>readFileSync(new URL(`./fixtures/lightroom/${name}`,import.meta.url),'utf8');
 const imported=(name:string,format='xmp')=>lightroomRecipe(parseLightroomPreset(fixture(`${name}.${format}`)),name);
-const close=(actual:number|undefined,expected:number,tolerance=.01)=>assert.ok(actual!==undefined&&Math.abs(actual-expected)<=tolerance,`${actual} ≉ ${expected}`);
 
 test('XMP and lrtemplate copies of each preset produce the same edit',()=>{
  for(const name of presets){
@@ -26,17 +26,20 @@ test('the retro preset maps its basic tone, curve and split toning',()=>{
  const {edit}=recipe;
  assert.equal(recipe.name,'Retro');
  assert.equal(recipe.category,'Granea test fixtures');
- assert.deepEqual([edit.exposure,edit.contrast,edit.highlights,edit.shadows,edit.whites,edit.blacks],[0,19,-15,-8,23,-17]);
- assert.deepEqual([edit.temperature,edit.tint,edit.vibrance,edit.saturation,edit.clarity],[-10,-23,10,10,0]);
+ // Basic tone, white balance and presence render in the develop stage, so the base sliders stay neutral.
+ assert.ok([edit.exposure,edit.contrast,edit.highlights,edit.shadows,edit.whites,edit.blacks,edit.temperature,edit.tint,edit.vibrance,edit.saturation].every(value=>value===0));
  assert.ok(Object.values(edit.hsl).flat().every(value=>value===0));
  const develop=edit.develop!;
+ assert.deepEqual(develop.balance,whiteBalanceGains(-10,-23));
+ assert.deepEqual(develop.presence,{vibrance:10,saturation:10});
  assert.equal(develop.clarity,17);
  assert.deepEqual(develop.noise,{luminance:83,color:0});
  const tone=develop.tone!;
- assert.ok(tone.r[0]>.15&&tone.r[0]<.25,'lifted black point');
- assert.equal(tone.r[16],1);
- assert.deepEqual(tone.r,tone.g);
- assert.deepEqual(tone.g,tone.b);
+ assert.ok(tone.master[0]>.15&&tone.master[0]<.25,'lifted black point');
+ assert.equal(tone.master[16],1);
+ assert.ok(tone.master.every((value,index)=>index===0||value>=tone.master[index-1]),'master curve keeps rising');
+ const identity=Array.from({length:17},(_,index)=>index/16);
+ assert.deepEqual([tone.r,tone.g,tone.b],[identity,identity,identity]);
  assert.deepEqual(develop.grade?.highlight,[64,43,0]);
  assert.equal(develop.grade?.blending,100);
  assert.equal(develop.calibration,undefined);
@@ -53,14 +56,14 @@ test('The film preset keeps separate channel curves and ignores invisible split 
 
 test('The moody preset maps exposure, calibration and the named strong contrast curve',()=>{
  const {edit}=imported('moody').recipe;
- close(edit.exposure,-2.27);
- assert.equal(edit.contrast,21.5);
+ assert.equal(edit.exposure,0);
+ assert.ok(edit.develop!.tone!.master[8]<.4,'exposure darkens the midtones');
  assert.equal(edit.develop?.clarity,58);
  assert.equal(edit.develop?.calibration?.shadowTint,-44);
  assert.deepEqual(edit.develop?.calibration?.red,[37,-26]);
  assert.deepEqual(edit.develop?.hsl?.slice(18,21),[16,0,61]);
  assert.ok(Object.values(edit.hsl).flat().every(value=>value===0));
- assert.ok(edit.develop!.tone!.r[2]<2/16,'darkened shadows');
+ assert.ok(edit.develop!.tone!.master[2]<2/16,'darkened shadows');
 });
 
 test('The beach preset maps dehaze, sharpening and the shadow and highlight grade',()=>{
@@ -87,10 +90,10 @@ test('unknown settings and features Granea cannot apply are reported, not fatal'
  const {report}=lightroomRecipe(parseXmpPreset(source),'x');
  assert.deepEqual(report.unsupported.sort(),['FutureSlider','Perfil de color']);
  const kelvin=lightroomRecipe(parseXmpPreset(fixture('retro.xmp').replace('crs:IncrementalTemperature="-10"','crs:Temperature="3200"').replace('crs:IncrementalTint="-23"','')),'x');
- assert.equal(kelvin.recipe.edit.temperature,0);
+ assert.equal(kelvin.recipe.edit.develop?.balance,undefined);
  assert.ok(kelvin.report.unsupported.includes('Balance de blancos'));
- const loud=lightroomRecipe(parseXmpPreset(fixture('retro.xmp').replace('crs:Exposure2012="0.00"','crs:Exposure2012="+5.00"')),'x');
- assert.equal(loud.recipe.edit.exposure,100);
+ const loud=lightroomRecipe(parseXmpPreset(fixture('retro.xmp').replace('crs:Exposure2012="0.00"','crs:Exposure2012="+6.00"')),'x');
+ assert.ok(loud.recipe.edit.develop!.tone!.master[4]>.99);
  assert.deepEqual(loud.report.approximated,['Valores fuera del rango de Granea']);
 });
 
@@ -112,7 +115,8 @@ test('element-form XMP, grayscale and DNG packets are read',()=>{
   </rdf:Description></rdf:RDF></x:xmpmeta>`;
  const {recipe}=lightroomRecipe(parseLightroomPreset(source),'fallback');
  assert.equal(recipe.name,'B&W');
- close(recipe.edit.exposure,22.7);
+ assert.equal(recipe.edit.exposure,0);
+ assert.ok(recipe.edit.develop!.tone!.master[8]>.65,'one stop brighter');
  assert.deepEqual(recipe.edit.develop?.mixer,[0,0,0,0,0,-40,0,0]);
  const bytes=new Uint8Array([0x49,0x49,42,0,...new TextEncoder().encode(source),0,0xff]);
  assert.equal(extractXmpPacket(bytes),source);
@@ -128,6 +132,18 @@ test('files that are not presets are rejected',()=>{
  assert.throws(()=>lightroomRecipe(parseLrtemplate('s = { title = "Empty", value = { settings = { Exposure2012 = 0 } } }'),'x'));
 });
 
+test('measured Lightroom tone and white balance curves stay ordered and scale with the slider',()=>{
+ assert.equal(basicToneCurve({exposure:0,contrast:0,highlights:0,shadows:0,whites:0,blacks:0}),undefined);
+ const up=basicToneCurve({exposure:1,contrast:0,highlights:0,shadows:0,whites:0,blacks:0})!,twice=basicToneCurve({exposure:2,contrast:0,highlights:0,shadows:0,whites:0,blacks:0})!;
+ assert.ok(up(.5)>.65&&twice(.5)>up(.5));
+ const contrast=basicToneCurve({exposure:0,contrast:100,highlights:-100,shadows:100,whites:-100,blacks:-100})!;
+ for(let x=0;x<1;x+=.01)assert.ok(contrast(x+.01)>=contrast(x)-.02&&contrast(x)>=0&&contrast(x)<=1);
+ assert.equal(whiteBalanceGains(0,0),undefined);
+ const warm=whiteBalanceGains(50,0)!,mild=whiteBalanceGains(25,0)!,cool=whiteBalanceGains(-50,0)!;
+ assert.ok(warm[0]>warm[2]&&cool[2]>cool[0]);
+ assert.ok(mild[0]>1&&mild[0]<warm[0]);
+});
+
 test('the monotone curve passes through its points without overshoot',()=>{
  const curve=monotoneCurve([[0,0],[.25,.1],[.5,.5],[.75,.9],[1,1]]);
  assert.equal(curve(.25),.1);
@@ -138,7 +154,7 @@ test('the monotone curve passes through its points without overshoot',()=>{
 test('black and white presets ignore leftover colour settings and use the gray mixer',()=>{
  const source=fixture('beach.xmp').replace('crs:ConvertToGrayscale="False"','crs:ConvertToGrayscale="True" crs:GrayMixerBlue="-30"');
  const {edit}=lightroomRecipe(parseXmpPreset(source),'x').recipe;
- assert.deepEqual([edit.saturation,edit.vibrance],[0,0]);
+ assert.equal(edit.develop?.presence,undefined);
  assert.ok(Object.values(edit.hsl).flat().every(value=>value===0));
  assert.equal(edit.develop?.hsl,undefined);
  assert.equal(edit.develop?.mixer?.[5],-30);

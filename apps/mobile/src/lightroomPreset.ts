@@ -1,13 +1,11 @@
 import {composeToneCurves,namedCurves,parametricCurve,pointCurve} from './lightroomCurve';
 import {defaultProfiles,monochromeProfile,type LightroomSettings,type LightroomValue} from './lightroomFile';
+import {basicToneCurve,whiteBalanceGains,type BasicTone} from './lightroomTone';
 import {neutralDevelop,type ColorGrade,type Develop,type Triple} from './develop';
 import {freshEdit,uid,type Edit,type Recipe} from './model';
 
 export type ImportReport={approximated:string[];unsupported:string[]};
 
-/** Granea multiplies gamma-encoded values by 2^(exposure/50), so one stop is about 50/2.2. */
-const exposurePerStop=22.7;
-const contrastScale=.5;
 /** Lightroom applies 25 to raw photos by default, which has no visible effect on JPEG or HEIC. */
 const colorNoiseDefault=25;
 /** Settings older process versions wrote; read only when the 2012 key is absent. */
@@ -46,20 +44,23 @@ export function lightroomRecipe(settings:LightroomSettings,fallbackName:string):
  const exposure=number('Exposure2012')??legacy('Exposure');
  const brightness=number('Exposure2012')===undefined?legacy('Brightness'):undefined;
  const contrast=number('Contrast2012')??((value=>value===undefined?undefined:value-25)(legacy('Contrast')));
- edit.exposure=bounded((exposure??0)*exposurePerStop+((brightness??50)-50)*.4);
- edit.contrast=bounded((contrast??0)*contrastScale);
- edit.highlights=bounded(number('Highlights2012')??-(legacy('HighlightRecovery')??0));
- edit.shadows=bounded(number('Shadows2012')??legacy('FillLight')??0);
- edit.whites=bounded(number('Whites2012')??0);
- edit.blacks=bounded(number('Blacks2012')??((value=>value===undefined?0:-(value-5))(legacy('Shadows'))));
+ // Basic tone renders as Lightroom's measured curves in the develop stage, so the base sliders stay at zero.
+ const basic:BasicTone={
+  exposure:bounded((exposure??0)+((brightness??50)-50)/100,-5,5),
+  contrast:bounded(contrast??0),
+  highlights:bounded(number('Highlights2012')??-(legacy('HighlightRecovery')??0)),
+  shadows:bounded(number('Shadows2012')??legacy('FillLight')??0),
+  whites:bounded(number('Whites2012')??0),
+  blacks:bounded(number('Blacks2012')??((value=>value===undefined?0:-(value-5))(legacy('Shadows')))),
+ };
 
  const whiteBalance=get('WhiteBalance');
  const temperature=number('IncrementalTemperature'),tint=number('IncrementalTint');
  const kelvin=number('Temperature');
  used.add('Tint');
  if(temperature!==undefined||tint!==undefined){
-  edit.temperature=bounded(temperature??0);
-  edit.tint=bounded(tint??0);
+  const balance=whiteBalanceGains(bounded(temperature??0),bounded(tint??0));
+  if(balance)develop.balance=balance;
  }else if(kelvin!==undefined&&whiteBalance!=='As Shot'){
   // An absolute white point belongs to the author's raw photo; Lightroom does not apply it to JPEG or HEIC either.
   unsupported.add('Balance de blancos');
@@ -69,8 +70,8 @@ export function lightroomRecipe(settings:LightroomSettings,fallbackName:string):
  const grayscale=get('ConvertToGrayscale')===true||get('Treatment')==='Black & White'||
   [profile,settings.look].some(name=>typeof name==='string'&&monochromeProfile.test(name));
  // Lightroom ignores saturation, vibrance and HSL in black and white, but presets keep their old values.
- edit.vibrance=grayscale?0:bounded(number('Vibrance')??0);
- edit.saturation=grayscale?0:bounded(number('Saturation')??0);
+ const presence={vibrance:grayscale?0:bounded(number('Vibrance')??0),saturation:grayscale?0:bounded(number('Saturation')??0)};
+ if(presence.vibrance||presence.saturation)develop.presence=presence;
  // Lightroom HSL runs after the tone curve and leaves near-neutral pixels alone, so it renders in the develop stage.
  const hsl=lightroomBands.flatMap(band=>[bounded(number('HueAdjustment'+band)??0),bounded(number('SaturationAdjustment'+band)??0),bounded(number('LuminanceAdjustment'+band)??0)]);
  if(!grayscale&&hsl.some(Boolean))develop.hsl=hsl;
@@ -106,7 +107,7 @@ export function lightroomRecipe(settings:LightroomSettings,fallbackName:string):
  const grain={amount:bounded(number('GrainAmount')??0,0,100),size:bounded(number('GrainSize')??25,0,100),roughness:bounded(number('GrainFrequency')??50,0,100)};
  if(grain.amount)develop.grain=grain;
 
- const tone=toneCurves(get,number),grade=colorGrade(number);
+ const tone=toneCurves(get,number,basicToneCurve(basic)),grade=colorGrade(number);
  if(tone)develop.tone=tone;
  if(grade)develop.grade=grade;
 
@@ -129,14 +130,14 @@ export function lightroomRecipe(settings:LightroomSettings,fallbackName:string):
  };
 }
 
-function toneCurves(get:(key:string)=>LightroomValue|undefined,number:(key:string)=>number|undefined){
+function toneCurves(get:(key:string)=>LightroomValue|undefined,number:(key:string)=>number|undefined,basic:((x:number)=>number)|undefined){
  const list=(key:string)=>{const value=get(key);return Array.isArray(value)?value:undefined;};
  const named=(key:string)=>{const value=get(key);return typeof value==='string'?namedCurves[value]:undefined;};
  const parametric=parametricCurve({shadows:number('ParametricShadows')??0,darks:number('ParametricDarks')??0,
   lights:number('ParametricLights')??0,highlights:number('ParametricHighlights')??0,
   splits:[number('ParametricShadowSplit')??25,number('ParametricMidtoneSplit')??50,number('ParametricHighlightSplit')??75]});
  const master=pointCurve(list('ToneCurvePV2012')??named('ToneCurveName2012')??list('ToneCurve')??named('ToneCurveName'));
- return composeToneCurves(parametric,master,{r:pointCurve(list('ToneCurvePV2012Red')??list('ToneCurveRed')),
+ return composeToneCurves([basic,parametric,master],{r:pointCurve(list('ToneCurvePV2012Red')??list('ToneCurveRed')),
   g:pointCurve(list('ToneCurvePV2012Green')??list('ToneCurveGreen')),b:pointCurve(list('ToneCurvePV2012Blue')??list('ToneCurveBlue'))});
 }
 
