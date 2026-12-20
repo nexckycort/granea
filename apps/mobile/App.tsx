@@ -1,3 +1,4 @@
+import {exportBatch} from './src/exportBatch';
 import {AnalogCameraScreen} from './src/AnalogCameraScreen';
 import {makeNegative} from './src/analogCamera';
 import {useEffect,useRef,useState} from 'react';
@@ -10,13 +11,11 @@ import {Inter_400Regular} from '@expo-google-fonts/inter/400Regular';
 import {Inter_600SemiBold} from '@expo-google-fonts/inter/600SemiBold';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import * as MediaLibrary from 'expo-media-library';
-import * as Sharing from 'expo-sharing';
 import {ImageIcon,Images,Plus,Camera,Folder,FolderOpen,Heart,Check,Download,Share2,Bookmark,Trash2,FolderPlus} from 'lucide-react-native';
 import {C} from './src/theme';
 import {defaults,addStep,applyPhotoRecipe,builtInRecipes,uid,cropSize,type Photo,type Edit,type Settings,type Recipe} from './src/model';
 import {blank,load,store,importOne,demoItems,deletePhoto,type Library,type ImportItem} from './src/storage';
-import {PhotoRender,renderFile} from './src/engine';
+import {PhotoRender} from './src/engine';
 import {Editor, type Panel} from './src/Editor';
 import {Brand,Txt,Button,Header,Row,Group,Sheet,s} from './src/ui';
 import { LanguageProvider, useTranslation } from './src/localization/LanguageProvider';
@@ -37,7 +36,7 @@ function Root(){
  const [current,setCurrent]=useState<string|null>(null);const [initialPanel,setInitialPanel]=useState<Panel>();
  const [editorVersion,setEditorVersion]=useState(0);const [recipeDraft,setRecipeDraft]=useState<Edit|null>(null);const [recipeFor,setRecipeFor]=useState<Recipe|null>(null);
  const [recipeMenu,setRecipeMenu]=useState(false);const [nameModal,setNameModal]=useState<'album'|'recipe'|null>(null);const [newName,setNewName]=useState('');
- const [opts,setOpts]=useState<Settings>(defaults);const [exportIds,setExportIds]=useState<string[]>([]);const [exportBusy,setExportBusy]=useState(false);
+ const [opts,setOpts]=useState<Settings>(defaults);const [exportIds,setExportIds]=useState<string[]>([]);const [exportBusy,setExportBusy]=useState(false);const [exportProgress,setExportProgress]=useState(0);const exportJob=useRef<AbortController|null>(null);
  const [historyIndex,setHistoryIndex]=useState<number|null>(null);const [chooseTool,setChooseTool]=useState<Panel>(null);
  const [busyDemo,setBusyDemo]=useState(false);
  const active=db.photos.find(p=>p.id===current);
@@ -53,7 +52,7 @@ function Root(){
  function savePhoto(photo:Photo){setDB(d=>({...d,photos:d.photos.map(p=>p.id===photo.id?{...photo,favorite:p.favorite,albumId:p.albumId}:p)}));}
  const toggleFavorite=(id:string)=>setDB(d=>({...d,photos:d.photos.map(p=>p.id===id?{...p,favorite:!p.favorite}:p)}));
  const backLibrary=()=>{setScreen('library');setInitialPanel(undefined);};
- const goBack=()=>{switch(screen){case 'editor':return false;case 'export':setScreen(current?'editor':'library');break;case 'history':setScreen('editor');break;case 'preferences':case 'color':case 'exportSettings':case 'about':setScreen('settings');break;case 'license':setScreen('about');break;case 'analogCamera':case 'importConfirm':case 'importDone':case 'settings':backLibrary();break;case 'importing':cancelImport.current=true;break;default:return false;}return true;};
+ const goBack=()=>{switch(screen){case 'editor':return false;case 'export':if(exportJob.current){exportJob.current.abort();break;}setScreen(current?'editor':'library');break;case 'history':setScreen('editor');break;case 'preferences':case 'color':case 'exportSettings':case 'about':setScreen('settings');break;case 'license':setScreen('about');break;case 'analogCamera':case 'importConfirm':case 'importDone':case 'settings':backLibrary();break;case 'importing':cancelImport.current=true;break;default:return false;}return true;};
  useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',goBack);return()=>sub.remove();},[screen,current]);
  async function pick(source:string){
   setImportMenu(false);try{
@@ -96,15 +95,15 @@ function Root(){
  }
  function showExport(ids:string[],photo?:Photo){if(photo)savePhoto(photo);setInitialPanel(undefined);setOpts({...settings});setExportIds(ids);setScreen('export');}
  async function exportPhotos(share=false){
-  if(exportBusy)return;setExportBusy(true);try{
-   const photos=dbRef.current.photos.filter(p=>exportIds.includes(p.id));
-   if(!photos.length)throw new Error('No hay fotos seleccionadas.');
-   if(share&&photos.length!==1)throw new Error('Usa Guardar en el dispositivo para exportar varias fotos.');
-   if(!share){const permission=await MediaLibrary.requestPermissionsAsync(true,['photo']);if(!permission.granted)throw new Error('Permite guardar fotos en los ajustes del dispositivo.');}
-   let done=0;
-   for(const photo of photos){const uri=await renderFile(photo,photo.edit,opts);if(share){if(!await Sharing.isAvailableAsync())throw new Error('Compartir no está disponible.');await Sharing.shareAsync(uri,{mimeType:opts.format==='PNG'?'image/png':'image/jpeg',dialogTitle:'Compartir foto'});}else{await MediaLibrary.Asset.create(uri);done++;}}
+  if(exportJob.current)return;
+  const job=new AbortController();exportJob.current=job;setExportBusy(true);setExportProgress(0);
+  try{
+   const photos=dbRef.current.photos.filter(photo=>exportIds.includes(photo.id));
+   const done=await exportBatch({photos,settings:opts,share,signal:job.signal,onProgress:setExportProgress});
    if(!share){buzz();Alert.alert(t('Exportación completada'),t(done===1?'{count} foto guardada en tu dispositivo.':'{count} fotos guardadas en tu dispositivo.',{count:done}));}
-  }catch(e){Alert.alert(t('No se pudo exportar'),err(e));}finally{setExportBusy(false);}
+  }catch(error){
+   if(!job.signal.aborted)Alert.alert(t('No se pudo exportar'),err(error));
+  }finally{exportJob.current=null;setExportBusy(false);}
  }
  function createName(){
   if(!newName.trim())return;const name=newName.trim();
@@ -115,7 +114,7 @@ function Root(){
  function saveRecipe(edit:Edit){setRecipeDraft({...edit,composition:undefined});setNameModal('recipe');setNewName('');}
  function exportScreen(){
   const p=db.photos.find(x=>x.id===exportIds[0]);const r=p?cropSize(p.width,p.height,p.edit):null;
-  return <View style={s.screen}><Header title={t('Exportar')} back={goBack}/><ScrollView contentContainerStyle={{padding:20,gap:23}}>{p&&<View style={{flexDirection:'row',alignItems:'center',gap:14}}><View style={{borderRadius:8,overflow:'hidden'}}><PhotoRender uri={p.preview} edit={p.edit} width={80} height={100} sourceW={p.width} sourceH={p.height}/></View><View style={{gap:6}}><Txt weight="600">{t(exportIds.length===1?'{count} foto':'{count} fotos',{count:exportIds.length})}</Txt>{r&&exportIds.length===1&&<Txt size={13} color={C.muted}>{Math.round(r.w)} × {Math.round(r.h)} px</Txt>}<Txt size={12} color={C.muted}>{t('Procesamiento local')}</Txt></View></View>}<ExportConfig value={opts} change={v=>setOpts(o=>({...o,...v}))}/><Txt size={12} color={C.muted}>{t('La exportación crea una copia sin modificar el archivo original.')}</Txt>{p&&exportIds.length===1&&<Group><Row title={t('Guardar como receta')} icon={Bookmark} onPress={()=>saveRecipe(p.edit)}/></Group>}</ScrollView><View style={{padding:19,gap:10}}>{exportBusy?<View style={{padding:12,alignItems:'center',gap:8}}><ActivityIndicator color={C.sand}/><Txt color={C.muted}>{t('Procesando imagen…')}</Txt></View>:<><Button icon={Download} onPress={()=>exportPhotos()}>{t('Guardar en el dispositivo')}</Button>{exportIds.length===1&&<Button secondary icon={Share2} onPress={()=>exportPhotos(true)}>{t('Compartir…')}</Button>}</>}</View></View>;
+  return <View style={s.screen}><Header title={t('Exportar')} back={goBack}/><ScrollView contentContainerStyle={{padding:20,gap:23}}>{p&&<View style={{flexDirection:'row',alignItems:'center',gap:14}}><View style={{borderRadius:8,overflow:'hidden'}}><PhotoRender uri={p.preview} edit={p.edit} width={80} height={100} sourceW={p.width} sourceH={p.height}/></View><View style={{gap:6}}><Txt weight="600">{t(exportIds.length===1?'{count} foto':'{count} fotos',{count:exportIds.length})}</Txt>{r&&exportIds.length===1&&<Txt size={13} color={C.muted}>{Math.round(r.w)} × {Math.round(r.h)} px</Txt>}<Txt size={12} color={C.muted}>{t('Procesamiento local')}</Txt></View></View>}<ExportConfig value={opts} change={v=>setOpts(o=>({...o,...v}))}/><Txt size={12} color={C.muted}>{t('La exportación crea una copia sin modificar el archivo original.')}</Txt>{p&&exportIds.length===1&&<Group><Row title={t('Guardar como receta')} icon={Bookmark} onPress={()=>saveRecipe(p.edit)}/></Group>}</ScrollView><View style={{padding:19,gap:10}}>{exportBusy?<View style={{padding:12,alignItems:'center',gap:8}}><ActivityIndicator color={C.sand}/><Txt color={C.muted}>{t('Procesando imagen…')} {exportProgress}/{exportIds.length}</Txt><Button secondary onPress={()=>exportJob.current?.abort()}>{t('Cancelar')}</Button></View>:<><Button icon={Download} onPress={()=>exportPhotos()}>{t('Guardar en el dispositivo')}</Button>{exportIds.length===1&&<Button secondary icon={Share2} onPress={()=>exportPhotos(true)}>{t('Compartir…')}</Button>}</>}</View></View>;
  }
  const libraryView = <LibraryScreen
    db={db}

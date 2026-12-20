@@ -1,3 +1,4 @@
+import {exportTiles} from "../src/exportPlan.ts";
 import {lutShaderSource,parseCube} from "../src/cubeLut.ts";
 import {spatialShaderSource,spatialUniforms} from "../src/spatialEffects.ts";
 import {layerPasses} from "../src/layers.ts";
@@ -143,4 +144,28 @@ test('3D LUT trilinear interpolation samples the expected intermediate color',()
  const values=image.readPixels(0,0,info) as Uint8Array;
  [204,153,51].forEach((expected,index)=>assert.ok(Math.abs(values[index]-expected)<=2));
  image.delete();surface.delete();paint.delete();shader.delete();effect.delete();child.delete();input.delete();sampler.delete();texture.delete();
+});
+
+test('region rendering preserves global shader coordinates across a tile boundary',()=>{
+ const width=2052,height=4;
+ const effect=CK.RuntimeEffect.Make('half4 main(float2 p){return half4(fract(p.x/17.),.4,.7,1.);}')!;
+ const shader=effect.makeShader([]);
+ const paint=new CK.Paint();
+ paint.setShader(shader);
+ const flat=CK.MakeSurface(width,height)!;
+ const tiled=CK.MakeSurface(width,height)!;
+ flat.getCanvas().drawRect(CK.XYWHRect(0,0,width,height),paint);
+ for(const tile of exportTiles(width,height)){
+  const patch=CK.MakeSurface(tile.width,tile.height)!;
+  const canvas=patch.getCanvas();
+  canvas.translate(-tile.x,-tile.y);
+  canvas.drawRect(CK.XYWHRect(tile.x,tile.y,tile.width,tile.height),paint);
+  const snapshot=patch.makeImageSnapshot();
+  tiled.getCanvas().drawImage(snapshot,tile.x,tile.y);
+  snapshot.delete();patch.delete();
+ }
+ const sample={...info,width:8};
+ const a=flat.makeImageSnapshot(),b=tiled.makeImageSnapshot();
+ assert.deepEqual(a.readPixels(2044,0,sample),b.readPixels(2044,0,sample));
+ a.delete();b.delete();flat.delete();tiled.delete();paint.delete();shader.delete();effect.delete();
 });
