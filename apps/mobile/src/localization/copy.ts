@@ -136,6 +136,7 @@ const translations: Readonly<Record<string, string>> = {
   "Editor de fotos libre y de código abierto. Sin suscripción, sin anuncios y sin marca de agua.": "A free, open-source photo editor with no subscription, ads, or watermark.",
   "Licencia": "License",
   "Privacidad": "Privacy",
+  "Política de privacidad": "Privacy policy",
   "Granea no tiene backend, cuenta, anuncios ni telemetría. Tus fotos se guardan localmente.": "Granea has no account, ads, or analytics. Your photos are stored on your device.",
   "Licencia MIT": "MIT License",
   "El código fuente de Granea se entrega bajo la licencia MIT. Conserva el aviso de copyright y la licencia cuando redistribuyas el software. Las dependencias conservan sus propias licencias.": "Granea's source code is licensed under the MIT License. Keep the copyright and license notices when redistributing the software. Dependencies retain their own licenses.",

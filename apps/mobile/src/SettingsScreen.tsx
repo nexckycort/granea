@@ -24,7 +24,14 @@ export function SettingsScreen(props: {
   {screen==='preferences'&&<><Txt weight="600">{t('Apariencia')}</Txt><Group><Row title={t('Modo oscuro')} right={<Check size={18} color={C.sand}/>}/></Group><Group><Row title={t('Idioma')} right={<Txt color={C.muted}>{language==='es'?'Español':'English'}</Txt>} onPress={()=>{void Linking.openSettings();}}/><Row title={t('Mostrar información de la foto')} right={<Toggle value={settings.info} onChange={info=>setPref({info})}/>}/><Row title={t('Vibración al editar')} right={<Toggle value={settings.haptics} onChange={haptics=>setPref({haptics})}/>}/></Group><Txt size={12} color={C.muted}>{t('Las fotos y las recetas se guardan en este dispositivo.')}</Txt></>}
   {screen==='color'&&<><Txt weight="600">{t('Perfil de color')}</Txt><Group><Row title={t('sRGB (recomendado)')} right={<Check size={18} color={C.sand}/>}/></Group><Txt size={13} color={C.muted}>{t('El motor de esta versión trabaja en sRGB con exportación de 8 bits. Display P3, Adobe RGB y 16 bits aún no están disponibles.')}</Txt><Txt weight="600">{t('Profundidad de color')}</Txt><Group><Row title={t('8 bits por canal')} right={<Check size={18} color={C.sand}/>}/></Group></>}
   {screen==='exportSettings'&&<ExportConfig value={settings} change={setPref}/>}
-  {screen==='about'&&<><View style={{alignItems:'center',gap:12,padding:24}}><Brand size={54}/><Txt>v0.1.0</Txt><Txt color={C.muted} style={{textAlign:'center'}}>{t('Editor de fotos libre y de código abierto. Sin suscripción, sin anuncios y sin marca de agua.')}</Txt></View><Group><Row title={t('Licencia')} icon={Code2} right={<Txt color={C.muted}>MIT</Txt>} onPress={()=>setScreen('license')}/><Row title={t('Privacidad')} icon={Info} onPress={()=>Alert.alert(t('Privacidad'),t('Granea no tiene backend, cuenta, anuncios ni telemetría. Tus fotos se guardan localmente.'))}/></Group></>}
+  {screen==='about'&&<><View style={{alignItems:'center',gap:12,padding:24}}><Brand size={54}/><Txt>v0.1.0</Txt><Txt color={C.muted} style={{textAlign:'center'}}>{t('Editor de fotos libre y de código abierto. Sin suscripción, sin anuncios y sin marca de agua.')}</Txt></View><Group><Row title={t('Licencia')} icon={Code2} right={<Txt color={C.muted}>MIT</Txt>} onPress={()=>setScreen('license')}/><Row title={t('Privacidad')} icon={Info} onPress={()=>Alert.alert(
+    t('Privacidad'),
+    t('Granea no tiene backend, cuenta, anuncios ni telemetría. Tus fotos se guardan localmente.'),
+    [
+      {text:t('Cerrar'),style:'cancel'},
+      {text:t('Política de privacidad'),onPress:()=>{void Linking.openURL('https://github.com/nexckycort/granea/blob/main/apps/mobile/store/privacy.md');}},
+    ],
+  )}/></Group></>}
   {screen==='license'&&<><Brand size={33}/><Txt weight="600">{t('Licencia MIT')}</Txt><Txt color={C.muted}>{t('El código fuente de Granea se entrega bajo la licencia MIT. Conserva el aviso de copyright y la licencia cuando redistribuyas el software. Las dependencias conservan sus propias licencias.')}</Txt><Group><Row title="Expo + React Native"/><Row title="React Native Skia"/><Row title="Lucide Icons"/><Row title="React Native SVG"/></Group></>}
   </ScrollView></View>;
  }
