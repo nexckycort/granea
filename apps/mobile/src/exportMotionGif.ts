@@ -1,7 +1,7 @@
 import {requireOptionalNativeModule} from 'expo';
 import {File,Paths} from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import {renderFile} from './engine';
+import {disposeImages,renderFile,type DecodedImages} from './engine';
 import {checkExportSignal} from './exportPlan';
 import {uid,type Photo,type Settings} from './model';
 import {defaultMotion} from './photoMotion';
@@ -10,14 +10,18 @@ type PhotoGifModule={encode(frames:string[],outputUri:string,delayCentiseconds:n
 
 const frameCount=12;
 
-export async function exportMotionGif(photo:Photo,settings:Settings,signal:AbortSignal,onProgress:(value:number)=>void){
+export async function exportMotionGif(photo:Photo,settings:Settings,shareTitle:string,signal:AbortSignal,onProgress:(value:number)=>void){
  const composition=photo.edit.composition;
- if(composition?.kind!=='wiggle'&&composition?.kind!=='parallax')throw new Error('Select a photo motion project.');
+ if(composition?.kind!=='wiggle'&&composition?.kind!=='parallax')throw new Error('Selecciona un proyecto de foto en movimiento.');
  const encoder=requireOptionalNativeModule<PhotoGifModule>('GraneaPhotoGif');
- if(!encoder)throw new Error('Rebuild Granea to enable the native GIF encoder.');
- if(!await Sharing.isAvailableAsync())throw new Error('Sharing is unavailable on this device.');
+ if(!encoder)throw new Error('Esta versión de Granea no incluye el codificador GIF.');
+ if(!await Sharing.isAvailableAsync())throw new Error('Compartir no está disponible en este dispositivo.');
 
  const motion=composition.motion??defaultMotion;
+ // Frames are at most 640 px, so the 1280 px previews are sharp enough and decode once for all frames.
+ const source={...photo,uri:photo.preview};
+ const second={...composition.source,uri:composition.source.preview};
+ const images:DecodedImages=new Map();
  const frames:string[]=[];
  const output=new File(Paths.cache,'granea-motion-'+uid()+'.gif');
  let sharing=false;
@@ -25,8 +29,8 @@ export async function exportMotionGif(photo:Photo,settings:Settings,signal:Abort
   for(let frame=0;frame<frameCount;frame++){
    checkExportSignal(signal);
    const phase=frame/frameCount;
-   const edit={...photo.edit,composition:{...composition,motion:{...motion,phase}}};
-   frames.push(await renderFile(photo,edit,{...settings,format:'PNG',size:'Original'},signal,640));
+   const edit={...photo.edit,composition:{...composition,source:second,motion:{...motion,phase}}};
+   frames.push(await renderFile(source,edit,{...settings,format:'PNG',size:'Original'},signal,640,images));
    onProgress((frame+1)/(frameCount+1));
   }
   checkExportSignal(signal);
@@ -35,8 +39,9 @@ export async function exportMotionGif(photo:Photo,settings:Settings,signal:Abort
   checkExportSignal(signal);
   onProgress(1);
   sharing=true;
-  await Sharing.shareAsync(uri,{mimeType:'image/gif',UTI:'com.compuserve.gif',dialogTitle:'Share animated photo'});
+  await Sharing.shareAsync(uri,{mimeType:'image/gif',UTI:'com.compuserve.gif',dialogTitle:shareTitle});
  }finally{
+  disposeImages(images);
   for(const uri of frames){try{new File(uri).delete();}catch{}}
   if(!sharing){try{if(output.exists)output.delete();}catch{}}
  }
