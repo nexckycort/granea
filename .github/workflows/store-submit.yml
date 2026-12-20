@@ -46,16 +46,38 @@ jobs:
           eas-version: 28.5.0
           packager: npm
           token: ${{ secrets.EXPO_TOKEN }}
-      - name: Configure App Store Connect app
+      - name: Configure Google Play submission
+        if: inputs.platform == 'android'
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT }}
+        run: |
+          if ! jq -e . >/dev/null 2>&1 <<< "$GOOGLE_PLAY_SERVICE_ACCOUNT"; then
+            echo "::error::Set the GOOGLE_PLAY_SERVICE_ACCOUNT secret to Granea's Play service account JSON."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/google-play-service-account.json"
+          printf '%s\n' "$GOOGLE_PLAY_SERVICE_ACCOUNT" > "$key"
+          chmod 600 "$key"
+          jq --arg key "$key" '.submit.production.android.serviceAccountKeyPath = $key' eas.json > "$RUNNER_TEMP/eas.json"
+          mv "$RUNNER_TEMP/eas.json" eas.json
+      - name: Configure App Store Connect submission
         if: inputs.platform == 'ios'
         env:
           ASC_APP_ID: ${{ vars.ASC_APP_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
         run: |
           if [[ ! "$ASC_APP_ID" =~ ^[0-9]+$ ]]; then
             echo "::error::Set the ASC_APP_ID repository variable to Granea's numeric Apple ID."
             exit 1
           fi
-          jq --arg id "$ASC_APP_ID" '.submit.production.ios.ascAppId = $id' eas.json > "$RUNNER_TEMP/eas.json"
+          key="$RUNNER_TEMP/AuthKey_Z7X6WNCFJU.p8"
+          printf '%s\n' "$ASC_API_KEY_P8" > "$key"
+          chmod 600 "$key"
+          jq --arg id "$ASC_APP_ID" --arg key "$key" \
+            '.submit.production.ios.ascAppId = $id
+             | .submit.production.ios.ascApiKeyPath = $key
+             | .submit.production.ios.ascApiKeyIssuerId = "d27ac9dc-a627-4efe-9408-d523839c59af"
+             | .submit.production.ios.ascApiKeyId = "Z7X6WNCFJU"' eas.json > "$RUNNER_TEMP/eas.json"
           mv "$RUNNER_TEMP/eas.json" eas.json
       - run: eas submit --platform "$PLATFORM" --profile production --id "$BUILD_ID" --non-interactive --wait
         env:
