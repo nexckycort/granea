@@ -1,10 +1,11 @@
+import {defaultMotion,validateMotion,wiggleMix,type PhotoMotion} from './photoMotion';
 import {maskUniforms,maxMaskSegments,validateCompositionMask,type CompositionMask} from './compositionMask';
 
 export const blendModes=['Normal','Screen','Multiply','Lighten','Darken','Add','Overlay'] as const;
 export type BlendMode=typeof blendModes[number];
 export type Framing={x:number;y:number;zoom:number;rotation:number};
 export type Composition={
- kind:'half-frame'|'double-exposure';
+ kind:'half-frame'|'double-exposure'|'wiggle'|'parallax';
  source:{uri:string;preview:string;width:number;height:number};
  first:Framing;
  second:Framing;
@@ -12,24 +13,31 @@ export type Composition={
  opacity:number;
  swapped:boolean;
  mask?:CompositionMask;
+ motion?:PhotoMotion;
 };
 
 export const defaultFraming:Framing={x:0,y:0,zoom:1,rotation:0};
 
 export function compositionUniforms(value:Composition,width:number,height:number,firstAspect:number){
  const half=value.kind==='half-frame';
+ const motion=value.motion??defaultMotion;
+ const parallax=value.kind==='parallax';
+ const wiggle=value.kind==='wiggle';
+ const radians=motion.direction*Math.PI/180;
+ const offset=Math.sin(motion.phase*Math.PI*2)*motion.strength*.0011;
  const frameAspect=half?1.5*.473/.956:firstAspect;
  const pack=(frame:Framing,sourceAspect:number)=>{
   const ratio=sourceAspect/frameAspect;
   return [Math.min(1,1/ratio)/frame.zoom,Math.min(1,ratio)/frame.zoom,frame.x,frame.y];
  };
  return {
-  ...maskUniforms(value.mask),
+  ...maskUniforms(value.kind==='double-exposure'?value.mask:undefined),
+  depthOffset:parallax?[Math.cos(radians)*offset,Math.sin(radians)*offset]:[0,0],
   size:[width,height],
   firstFrame:pack(value.first,firstAspect),
   secondFrame:pack(value.second,value.source.width/value.source.height),
   angles:[value.first.rotation*Math.PI/180,value.second.rotation*Math.PI/180],
-  compositionMode:[Number(half),Number(value.swapped),blendModes.indexOf(value.blend),value.opacity/100],
+  compositionMode:[half?1:parallax?2:0,Number(!parallax&&value.swapped),wiggle?0:blendModes.indexOf(value.blend),wiggle?wiggleMix(motion.phase,motion.smoothness):value.opacity/100],
  };
 }
 
@@ -41,6 +49,7 @@ uniform float4 firstFrame;
 uniform float4 secondFrame;
 uniform float2 angles;
 uniform float4 compositionMode;
+uniform float2 depthOffset;
 uniform float4 maskSegments[${maxMaskSegments}];
 uniform float4 maskSettings;
 
@@ -71,6 +80,13 @@ float2 framePosition(float2 uv,float4 frame,float angle){
 half4 main(float2 p){
  float2 uv=p/size;
  bool swapped=compositionMode.y>0.;
+ if(compositionMode.x==2.){
+  float3 map=secondImage.eval(uv*size).rgb;
+  float depth=dot(map,float3(.2126,.7152,.0722));
+  float2 inset=.5+(uv-.5)*.88;
+  float2 displaced=inset+depthOffset*(depth-.5);
+  return firstImage.eval(framePosition(displaced,firstFrame,angles.x));
+ }
  if(compositionMode.x>0.){
   if(uv.y<.022 || uv.y>.978 || uv.x<.018 || uv.x>.982 || abs(uv.x-.5)<.009)
    return half4(.09,.077,.063,1.);
@@ -101,7 +117,7 @@ half4 main(float2 p){
 export function validateComposition(value:unknown):Composition|undefined{
  if(typeof value!=='object'||value===null)return;
  const item=value as Record<string,unknown>;
- if(item.kind!=='half-frame'&&item.kind!=='double-exposure')return;
+ if(item.kind!=='half-frame'&&item.kind!=='double-exposure'&&item.kind!=='wiggle'&&item.kind!=='parallax')return;
  if(typeof item.source!=='object'||item.source===null)return;
  const {uri,preview,width,height}=item.source as Record<string,unknown>;
  if(typeof uri!=='string'||!uri||typeof preview!=='string'||!preview||
@@ -119,6 +135,7 @@ export function validateComposition(value:unknown):Composition|undefined{
   first:frame(item.first),second:frame(item.second),
   blend:blendModes.find(blend=>blend===item.blend)??'Normal',
   opacity:number(item.opacity,0,100,65),swapped:item.swapped===true,
+  ...(item.motion===undefined?{}:{motion:validateMotion(item.motion)}),
   ...(item.mask===undefined?{}:{mask:validateCompositionMask(item.mask)}),
  };
 }
