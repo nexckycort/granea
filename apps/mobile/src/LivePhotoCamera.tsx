@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Alert,AppState,Image,StyleSheet,View,useWindowDimensions} from 'react-native';
+import {Alert,AppState,Image,Platform,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {Camera,SwitchCamera,Zap,ZapOff} from 'lucide-react-native';
 import {File} from 'expo-file-system';
 import type {ImagePickerAsset} from 'expo-image-picker';
@@ -10,7 +10,8 @@ import {freshEdit} from './model';
 import {createLiveFrameRenderer} from './liveCameraRenderer';
 import {Button,IconButton,Txt} from './ui';
 
-const previewSize={width:640,height:480};
+const android=Platform.OS==="android";
+const previewSize=android?{width:480,height:360}:{width:640,height:480};
 const constraints=[{fps:30}];
 
 export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLook;timer:number;alignment?:{uri:string;aspect:number};onCapture:(asset:ImagePickerAsset)=>Promise<void>}){
@@ -62,8 +63,8 @@ export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLoo
    const uri='file://'+photo.filePath;
    try{
     if(valid()){
-     // Let the import pipeline read display dimensions rather than using the sensor orientation.
-     await onCapture({uri,width:0,height:0});
+     const rotated=photo.orientation==="left"||photo.orientation==="right";
+     await onCapture({uri,width:rotated?photo.height:photo.width,height:rotated?photo.width:photo.height});
     }
    }finally{
     try{new File(uri).delete();}catch{}
@@ -83,7 +84,7 @@ export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLoo
 
  return <View style={{gap:6,alignItems:'center',flexShrink:1}}>
   <View style={{width:previewWidth,aspectRatio:aspect,overflow:'hidden',backgroundColor:'#111'}}>
-   <SkiaCamera device={device} isActive={foreground} outputs={outputs} constraints={constraints} targetResolution={previewSize}
+   <SkiaCamera device={device} isActive={foreground} outputs={outputs} constraints={constraints} pixelFormat={android?"rgb":undefined} targetResolution={previewSize}
     style={StyleSheet.absoluteFill} onFrame={onFrame} onStarted={()=>setStarted(true)} onStopped={()=>setStarted(false)}
     onError={reason=>{generation.current++;setStarted(false);setError(reason.message);}}/>
    {alignment&&showGuide&&<View pointerEvents="none" style={StyleSheet.absoluteFill}>

@@ -1,0 +1,76 @@
+diff --git a/lib/render.js b/lib/render.js
+index 21ffb255219bb25802cdb4add0e452dec9b19923..f38ec2a807b3e30c74372e96e9f715f2c72d2b45 100644
+--- a/lib/render.js
++++ b/lib/render.js
+@@ -1,4 +1,4 @@
+-import { Skia } from '@shopify/react-native-skia';
++import { AlphaType, ColorType, Skia } from '@shopify/react-native-skia';
+ import { normalizeRotationDegrees, orientationToDegrees, } from './OrientationUtils';
+ import { getSurface } from './SurfacesCache';
+ /**
+@@ -21,8 +21,26 @@ export function renderToTexture(frame, onDraw) {
+         // 2. Get drawable offscreen surface (cached per Thread & Size)
+         const surface = getSurface(outWidth, outHeight);
+         // 3. Make a Texture from the Frame (via NativeBuffer)
+-        nativeBuffer = frame.getNativeBuffer();
+-        frameTexture = Skia.Image.MakeImageFromNativeBuffer(nativeBuffer.pointer);
++        if (frame.pixelFormat === 'rgb-rgba-8-bit' && frame.hasPixelBuffer) {
++            const pixels = Skia.Data.fromBytes(new Uint8Array(frame.getPixelBuffer()));
++            try {
++                frameTexture = Skia.Image.MakeImage({
++                    width: frame.width,
++                    height: frame.height,
++                    colorType: ColorType.RGBA_8888,
++                    alphaType: AlphaType.Opaque,
++                }, pixels, frame.bytesPerRow) ?? undefined;
++            }
++            finally {
++                pixels.dispose();
++            }
++            if (frameTexture == null)
++                throw new Error('Could not read the RGBA camera frame.');
++        }
++        else {
++            nativeBuffer = frame.getNativeBuffer();
++            frameTexture = Skia.Image.MakeImageFromNativeBuffer(nativeBuffer.pointer);
++        }
+         // 4. Prepare a Canvas for drawing
+         const canvas = surface.getCanvas();
+         // 5. Apply any transforms to cancel Frame orientation/mirrored
+diff --git a/src/render.ts b/src/render.ts
+index 199031807e42e630eb3633503755c05461bca8f3..c39437f32909a9eca7dedcab79fd949dba36c1b8 100644
+--- a/src/render.ts
++++ b/src/render.ts
+@@ -1,4 +1,4 @@
+-import { type SkCanvas, type SkImage, Skia } from '@shopify/react-native-skia'
++import { AlphaType, ColorType, type SkCanvas, type SkImage, Skia } from '@shopify/react-native-skia'
+ import type { Frame, NativeBuffer } from 'react-native-vision-camera'
+ import {
+   normalizeRotationDegrees,
+@@ -70,8 +70,24 @@ export function renderToTexture(
+     // 2. Get drawable offscreen surface (cached per Thread & Size)
+     const surface = getSurface(outWidth, outHeight)
+     // 3. Make a Texture from the Frame (via NativeBuffer)
+-    nativeBuffer = frame.getNativeBuffer()
+-    frameTexture = Skia.Image.MakeImageFromNativeBuffer(nativeBuffer.pointer)
++    if (frame.pixelFormat === 'rgb-rgba-8-bit' && frame.hasPixelBuffer) {
++      // A typed view over the camera buffer avoids any per-pixel JavaScript conversion.
++      const pixels = Skia.Data.fromBytes(new Uint8Array(frame.getPixelBuffer()))
++      try {
++        frameTexture = Skia.Image.MakeImage({
++          width: frame.width,
++          height: frame.height,
++          colorType: ColorType.RGBA_8888,
++          alphaType: AlphaType.Opaque,
++        }, pixels, frame.bytesPerRow) ?? undefined
++      } finally {
++        pixels.dispose()
++      }
++      if (frameTexture == null) throw new Error('Could not read the RGBA camera frame.')
++    } else {
++      nativeBuffer = frame.getNativeBuffer()
++      frameTexture = Skia.Image.MakeImageFromNativeBuffer(nativeBuffer.pointer)
++    }
+     // 4. Prepare a Canvas for drawing
+     const canvas = surface.getCanvas()
+ 
