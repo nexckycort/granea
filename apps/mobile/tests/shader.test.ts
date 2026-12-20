@@ -1,3 +1,5 @@
+import {spatialShaderSource,spatialUniforms} from "../src/spatialEffects.ts";
+import {layerPasses} from "../src/layers.ts";
 import {blendModes,compositionShaderSource,compositionUniforms,defaultFraming,validateComposition,type Composition} from "../src/composition.ts";
 import {layerShaderSource} from '../src/layerShader.ts';
 import {layerUniforms,validateLayers} from '../src/layers.ts';
@@ -102,4 +104,19 @@ test('a saved composition restores both framings and clamps invalid values',()=>
  assert.deepEqual(validateComposition(JSON.parse(JSON.stringify(composition))),composition);
  assert.equal(validateComposition({...composition,opacity:1000})?.opacity,100);
  assert.equal(validateComposition({...composition,source:{...composition.source,height:0}}),undefined);
+});
+
+test("spatial shaders compile and keep point effects in stack order",()=>{
+ const effect=CK.RuntimeEffect.Make(spatialShaderSource);
+ assert.ok(effect);
+ const layers=[
+  {id:"1",type:"exposure",amount:20,intensity:100,enabled:true},
+  {id:"2",type:"fisheye",amount:35,intensity:100,enabled:true},
+  {id:"3",type:"grain",amount:18,intensity:100,enabled:true},
+ ] as const;
+ assert.deepEqual(layerPasses(layers,640,480).map(pass=>pass.kind),["point","spatial","point"]);
+ const u:Record<string,number[]>=spatialUniforms(layers[1],640,480);
+ const packed=Array.from({length:effect.getUniformCount()},(_,i)=>u[effect.getUniformName(i)]).flat();
+ assert.equal(packed.length,effect.getUniformFloatCount());
+ effect.delete();
 });

@@ -1,4 +1,6 @@
-export const effects = [
+import {spatialEffects} from './spatialEffects';
+
+export const pointEffects = [
  {id:'exposure', name:'Exposición', min:-100, max:100, initial:15},
  {id:'contrast', name:'Contraste', min:-100, max:100, initial:20},
  {id:'saturation', name:'Saturación', min:-100, max:100, initial:20},
@@ -21,10 +23,23 @@ export const effects = [
  {id:'scanlines', name:'Líneas de barrido', min:0, max:100, initial:30},
  {id:'film-frame', name:'Marco de película', min:1, max:20, initial:5},
  {id:'instant-frame', name:'Marco instantáneo', min:1, max:20, initial:6},
+ {id:'light-leak',name:'Fuga de luz',min:0,max:100,initial:35},
+ {id:'dust',name:'Polvo',min:0,max:100,initial:25},
+ {id:'scratches',name:'Rayas de película',min:0,max:100,initial:25},
+ {id:'split-tone',name:'Virado dividido',min:0,max:100,initial:30},
+ {id:'color-shift',name:'Desplazamiento de tono',min:-180,max:180,initial:25},
+ {id:'color-balance',name:'Balance de color',min:-100,max:100,initial:25},
+ {id:'channel-mixer',name:'Mezclador de canales',min:-100,max:100,initial:30},
+ {id:'black-point',name:'Punto negro',min:0,max:50,initial:8},
+ {id:'white-point',name:'Punto blanco',min:50,max:100,initial:93},
+ {id:'rolloff',name:'Compresión de altas luces',min:0,max:100,initial:30},
+ {id:'shadow-recovery',name:'Recuperación de sombras',min:0,max:100,initial:30},
 ] as const;
 
+export const effects=[...pointEffects,...spatialEffects] as const;
+
 export type EffectId = typeof effects[number]['id'];
-export type EffectLayer = {id:string; type:EffectId; amount:number; intensity:number; enabled:boolean};
+export type EffectLayer = {id:string; type:EffectId; amount:number; intensity:number; enabled:boolean; radius?:number; threshold?:number; angle?:number};
 export const layerLimit = 24;
 
 export function validateLayers(value:unknown):EffectLayer[] {
@@ -40,7 +55,13 @@ export function validateLayers(value:unknown):EffectLayer[] {
   const intensity = typeof item.intensity==='number'&&Number.isFinite(item.intensity)
    ? Math.max(0,Math.min(100,item.intensity)) : 100;
   ids.add(item.id);
-  layers.push({id:item.id,type:effect.id,amount,intensity,enabled:item.enabled!==false});
+  const bounded=(value:unknown,min:number,max:number)=>typeof value==='number'&&Number.isFinite(value)
+   ? Math.min(max,Math.max(min,value)):undefined;
+  layers.push({id:item.id,type:effect.id,amount,intensity,enabled:item.enabled!==false,
+   ...('radius' in item?{radius:bounded(item.radius,1,100)}:{}),
+   ...('threshold' in item?{threshold:bounded(item.threshold,0,100)}:{}),
+   ...('angle' in item?{angle:bounded(item.angle,-180,180)}:{}),
+  });
  }
  return layers;
 }
@@ -50,10 +71,30 @@ export function layerUniforms(layers:readonly EffectLayer[],width:number,height:
  let count=0;
  for (const layer of layers) {
   if (!layer.enabled || layer.intensity===0 || count===layerLimit) continue;
-  operations[count*4]=effects.findIndex(effect=>effect.id===layer.type)+1;
+  operations[count*4]=pointEffects.findIndex(effect=>effect.id===layer.type)+1;
   operations[count*4+1]=layer.amount/100;
   operations[count*4+2]=layer.intensity/100;
+  operations[count*4+3]=(layer.radius??30)/100;
   count++;
  }
  return {operations,count,layerSize:[width,height]};
+}
+
+export function layerPasses(layers:readonly EffectLayer[],width:number,height:number){
+ const passes:({kind:'point';uniforms:ReturnType<typeof layerUniforms>}|{kind:'spatial';layer:EffectLayer})[]=[];
+ let pending:EffectLayer[]=[];
+ function flush(){
+  if(!pending.length)return;
+  passes.push({kind:'point',uniforms:layerUniforms(pending,width,height)});
+  pending=[];
+ }
+ for(const layer of layers){
+  if(!layer.enabled||layer.intensity===0)continue;
+  if(spatialEffects.some(effect=>effect.id===layer.type)){
+   flush();
+   passes.push({kind:'spatial',layer});
+  }else pending.push(layer);
+ }
+ flush();
+ return passes;
 }

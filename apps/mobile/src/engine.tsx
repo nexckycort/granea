@@ -1,5 +1,6 @@
+import {spatialShaderSource,spatialUniforms} from './spatialEffects';
 import {compositionShaderSource,compositionUniforms} from './composition';
-import {layerUniforms} from './layers';
+import {layerPasses} from './layers';
 import {layerShaderSource} from './layerShader';
 import React, {useMemo} from 'react';
 import {Image, View, ActivityIndicator} from 'react-native';
@@ -23,6 +24,12 @@ function compositionEffect(){
  if(!compositionRuntime)throw new Error("No se pudo iniciar la composición.");
  return compositionRuntime;
 }
+let spatialRuntime:ReturnType<typeof Skia.RuntimeEffect.Make>|undefined;
+function spatialEffect(){
+ if(spatialRuntime===undefined)spatialRuntime=Skia.RuntimeEffect.Make(spatialShaderSource);
+ if(!spatialRuntime)throw new Error("No se pudieron iniciar los efectos espaciales.");
+ return spatialRuntime;
+}
 export function PhotoRender({uri,edit,width,height,sourceW,sourceH}:{uri:string;edit:Edit;width:number;height:number;sourceW:number;sourceH:number}){
  const img=useImage(uri);
  const composition=edit.composition;
@@ -34,8 +41,10 @@ export function PhotoRender({uri,edit,width,height,sourceW,sourceH}:{uri:string;
  const first=<ImageShader image={img} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/>;
  const source=composition&&second?<Shader source={compositionEffect()} uniforms={compositionUniforms(composition,width,height,sourceW/sourceH)}>{first}<ImageShader image={second} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/></Shader>:first;
  const base=<Shader source={fx} uniforms={u}>{source}</Shader>;
- const layers=layerUniforms(edit.layers??[],width,height);
- return <Canvas style={{width,height}}><Rect x={0} y={0} width={width} height={height}>{layers.count ? <Shader source={layerEffect()} uniforms={layers}>{base}</Shader> : base}</Rect></Canvas>;
+ const output=layerPasses(edit.layers??[],width,height).reduce((child,pass)=>pass.kind==='point'
+  ? <Shader source={layerEffect()} uniforms={pass.uniforms}>{child}</Shader>
+  : <Shader source={spatialEffect()} uniforms={spatialUniforms(pass.layer,width,height)}>{child}</Shader>,base);
+ return <Canvas style={{width,height}}><Rect x={0} y={0} width={width} height={height}>{output}</Rect></Canvas>;
 }
 export async function renderFile(photo:Photo,edit:Edit,settings:Settings){
  const fx=effect(); if(!fx)throw new Error('No se pudo iniciar el motor de edición.');
@@ -74,9 +83,11 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings){
    source=own(compositor.makeShaderWithChildren(processUniforms(compositor,values),[child,secondShader]));
   }
   const shader=own(fx.makeShaderWithChildren(processUniforms(fx,uniforms(edit,w,h,img.width(),img.height())),[source]));
-  const layers=layerUniforms(edit.layers??[],w,h);
-  const fxLayers=layers.count?layerEffect():null;
-  const composed=fxLayers?own(fxLayers.makeShaderWithChildren(processUniforms(fxLayers,layers),[shader])):shader;
+  const composed=layerPasses(edit.layers??[],w,h).reduce((child,pass)=>{
+   const effect=pass.kind==='point'?layerEffect():spatialEffect();
+   const values=pass.kind==='point'?pass.uniforms:spatialUniforms(pass.layer,w,h);
+   return own(effect.makeShaderWithChildren(processUniforms(effect,values),[child]));
+  },shader);
   const paint=own(Skia.Paint());paint.setShader(composed);
   surface.getCanvas().drawRect(Skia.XYWHRect(0,0,w,h),paint);
   surface.flush();

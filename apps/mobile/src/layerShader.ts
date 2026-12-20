@@ -5,6 +5,7 @@ uniform shader composed;
 uniform float4 operations[${layerLimit}];
 uniform float count;
 uniform float2 layerSize;
+float hashCell(float2 cell){return fract(sin(dot(cell,float2(12.9898,78.233)))*43758.5453);}
 
 half4 main(float2 p) {
  float4 inputColor = composed.eval(p);
@@ -31,8 +32,8 @@ half4 main(float2 p) {
   else if (kind == 9.) next = mix(c,float3(.22),amount*(1.-y));
   else if (kind == 10.) next = c*float3(1.+amount*.24,1.,1.-amount*.27);
   else if (kind == 11.) {
-   float2 cell = floor(uv*1200.);
-   float noise = fract(sin(dot(cell,float2(12.9898,78.233)))*43758.5453)-.5;
+   float2 cell = floor(uv*mix(1600.,240.,op.w));
+   float noise = hashCell(cell)-.5;
    next = c+noise*amount*.28;
   }
   else if (kind == 12.) next = c*(1.-amount*smoothstep(.22,.72,length(uv-.5)));
@@ -51,6 +52,35 @@ half4 main(float2 p) {
    float3 paper = kind == 22. ? float3(.97,.95,.89) : float3(.065,.057,.05);
    next = mix(c,paper,border);
   }
+  else if (kind == 23.) {
+   float leak = exp(-uv.x*7.)*exp(-abs(uv.y-.35)*2.4)*amount;
+   next = 1.-(1.-c)*(1.-leak*float3(1.,.43,.13));
+  }
+  else if (kind == 24.) {
+   float2 grid=uv*180.;
+   float2 cell=floor(grid);
+   float speck=step(1.-amount*.08,hashCell(cell))*(1.-smoothstep(.1,.23,length(fract(grid)-.5)));
+   next=c+speck*(hashCell(cell+17.)-.35);
+  }
+  else if (kind == 25.) {
+   float x=uv.x*320.;
+   float column=floor(x);
+   float scratch=step(1.-amount*.035,hashCell(float2(column,7.)))*step(.87,fract(x));
+   scratch*=smoothstep(.12,.42,1.-abs(uv.y-hashCell(float2(column,26.)))*2.);
+   next=c+scratch*.24;
+  }
+  else if (kind == 26.) next=c+amount*mix(float3(-.12,.03,.16),float3(.12,.04,-.13),y);
+  else if (kind == 27.) {
+   float rad=amount*1.74532925;
+   float3 axis=float3(.57735027);
+   next=c*cos(rad)+cross(axis,c)*sin(rad)+axis*dot(axis,c)*(1.-cos(rad));
+  }
+  else if (kind == 28.) next=c+amount*float3(.12,-.045,-.10)*(.35+.65*y);
+  else if (kind == 29.) next=mix(c,amount>0.?c.gbr:c.brg,abs(amount));
+  else if (kind == 30.) next=(c-amount)/(1.-amount);
+  else if (kind == 31.) next=c/amount;
+  else if (kind == 32.) next=c-amount*.32*pow(max(c-.45,0.)/.55,float3(2.));
+  else if (kind == 33.) next=c+amount*.32*pow(1.-c,float3(3.));
   c = clamp(mix(c,next,op.z),0.,1.);
  }
  return half4(c*inputColor.a,inputColor.a);
