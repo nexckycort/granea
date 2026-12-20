@@ -57,7 +57,7 @@ function pre(develop:Develop,input:RGB,features=developStages(develop,false).pre
 
 const near=(actual:RGB,expected:RGB,tolerance=2)=>assert.ok(actual.every((value,index)=>Math.abs(value-expected[index])<=tolerance),`${actual.join()} ≉ ${expected.join()}`);
 const identity=()=>Array.from({length:toneNodes},(_,index)=>index/(toneNodes-1));
-const neutralAll=():Develop=>({...neutralDevelop(),tone:{r:identity(),g:identity(),b:identity()},hsl:Array(24).fill(0),
+const neutralAll=():Develop=>({...neutralDevelop(),tone:{master:identity(),r:identity(),g:identity(),b:identity()},hsl:Array(24).fill(0),
  grade:{shadow:[0,0,0],midtone:[0,0,0],highlight:[0,0,0],global:[0,0,0],blending:100,balance:0},
  calibration:{shadowTint:0,red:[0,0],green:[0,0],blue:[0,0]},sharpen:{amount:0,radius:1,detail:25,masking:0},
  vignette:{amount:0,midpoint:50,roundness:0,feather:50,highlights:0},grain:{amount:0,size:25,roughness:50}});
@@ -74,7 +74,10 @@ test('neutral develop settings preserve the photo',()=>{
 
 test('tone curves, grading, vignette and grain move pixels the expected way',()=>{
  const lifted=identity().map(value=>.2+value*.8);
- assert.ok(post({...neutralDevelop(),tone:{r:lifted,g:lifted,b:lifted}},[10,10,10])[0]>40);
+ assert.ok(post({...neutralDevelop(),tone:{master:identity(),r:lifted,g:lifted,b:lifted}},[10,10,10])[0]>40);
+ // The master curve keeps hue: the middle channel stays in proportion between the brightest and darkest.
+ const [r,g,b]=post({...neutralDevelop(),tone:{master:identity().map(value=>Math.sqrt(value)),r:identity(),g:identity(),b:identity()}},[200,100,40]);
+ assert.ok(r>200&&b>40&&Math.abs((g-b)/(r-b)-60/160)<.03,`${r},${g},${b}`);
  const warm={...neutralDevelop(),grade:{shadow:[0,0,0] as [number,number,number],midtone:[0,0,0] as [number,number,number],highlight:[60,80,0] as [number,number,number],global:[0,0,0] as [number,number,number],blending:50,balance:0}};
  const bright=post(warm,[200,200,200]);
  assert.ok(bright[0]>bright[2]+10&&bright[1]>bright[2]+10);
@@ -112,8 +115,10 @@ test('calibration keeps white neutral and shifts saturated primaries only',()=>{
  for(const row of calibrationMatrix(develop))assert.ok(Math.abs(row.reduce((a,b)=>a+b,0)-1)<1e-9);
  near(pre(develop,[255,255,255]),[255,255,255]);
  near(pre(develop,[128,128,128]),[128,128,128]);
- const red=pre(develop,[220,30,30]);
- assert.ok(red[1]>40,'red hue moves toward orange');
+ const red=pre({...neutralDevelop(),calibration:{shadowTint:0,red:[60,0],green:[0,0],blue:[0,0]}},[220,30,30]);
+ assert.ok(red[1]>40&&red[2]<30,'red hue moves toward orange');
+ const warm=pre({...neutralDevelop(),balance:[1.5,1.1,.8]},[128,128,128]);
+ assert.ok(warm[0]>warm[1]&&warm[1]>warm[2],'white balance warms grey');
 });
 
 test('detail settings use the blurred copies of the photo',()=>{
