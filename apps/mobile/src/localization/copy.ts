@@ -15,6 +15,40 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Desenfoque": "Blur",
   "Recientes": "Recent",
   "No se pudo leer la biblioteca": "Could not read the library",
+  "Capas": "Layers",
+  "Composición": "Composition",
+  "No se pudieron guardar los cambios": "Could not save your changes",
+  "Libera espacio en el dispositivo e inténtalo de nuevo.": "Free up space on your device and try again.",
+  "Biblioteca recuperada": "Library recovered",
+  "Biblioteca en solo lectura: los cambios no se guardarán.": "Library is read-only: changes will not be saved.",
+  "Eliminar copias de recuperación": "Delete recovery copies",
+  "Granea guardó una copia de datos que no pudo leer y pausó la limpieza de archivos.": "Granea kept a copy of data it could not read and paused file cleanup.",
+  "Revisa tu biblioteca antes de continuar. Esta acción no se puede deshacer.": "Check your library before continuing. This cannot be undone.",
+  "Color o dominio .cube no válido.": "Invalid .cube color or domain.",
+  "Los LUT 3D admitidos tienen tamaños de 2 a 33.": "Supported 3D LUT sizes are 2–33.",
+  "Tabla .cube no válida o tipo de LUT no admitido.": "Invalid .cube table or unsupported LUT type.",
+  "Tabla .cube incompleta o dominio no válido.": "Incomplete .cube table or invalid domain.",
+  "Selecciona un proyecto de foto en movimiento.": "Select a photo motion project.",
+  "Esta versión de Granea no incluye el codificador GIF.": "This version of Granea does not include the GIF encoder.",
+  "Compartir no está disponible en este dispositivo.": "Sharing is unavailable on this device.",
+  "Esta foto supera el límite de memoria a resolución completa (36 MP). Elige 4K o menos.": "This photo exceeds the full-resolution memory limit (36 MP). Choose 4K or smaller.",
+  "Exportación cancelada.": "Export canceled.",
+  "Selecciona al menos una foto para exportar.": "Select at least one photo to export.",
+  "Guarda el lote en tu galería para exportar más de una foto.": "Save the batch to your photo library to export more than one photo.",
+  "Permite que Granea guarde fotos en los ajustes del dispositivo.": "Allow Granea to save photos in your device settings.",
+  "No se pudieron iniciar las capas de efectos.": "Could not initialize the effect layers.",
+  "No se pudo iniciar el shader de LUT 3D.": "Could not initialize the 3D LUT shader.",
+  "No se pudo crear la textura del LUT 3D.": "Could not create the 3D LUT texture.",
+  "Memoria insuficiente para un bloque de exportación. Usa una resolución menor.": "Not enough memory for an export tile. Choose a smaller size.",
+  "No se pudo cargar la fuente del texto.": "Could not load the caption font.",
+  "Archivo de preset de Granea no válido o no admitido.": "Invalid or unsupported Granea preset file.",
+  "El archivo de la biblioteca está dañado.": "The library file is damaged.",
+  "LUT 3D": "3D LUT",
+  "Demasiados efectos espaciales": "Too many spatial effects",
+  "Los desenfoques, brillos y distorsiones se multiplican entre sí. Desactiva uno antes de añadir otro.": "Blurs, glows and distortions multiply each other. Turn one off before adding another.",
+  "Algunos datos dañados no se pudieron recuperar.": "Some damaged data could not be recovered.",
+  "Tus datos se conservan. Los cambios no se guardarán hasta que se pueda leer la biblioteca.": "Your data is kept. Changes will not be saved until the library can be read.",
+  "La foto supera el tamaño máximo admitido (150 MP).": "The photo exceeds the maximum supported size (150 MP).",
   "Puedes importar de nuevo tus fotografías.": "You can import your photos again.",
   "Permite el acceso a la cámara en los ajustes del dispositivo.": "Allow camera access in your device settings.",
   "No se pudieron importar fotos": "Could not import photos",
@@ -33,6 +67,7 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Permite guardar fotos en los ajustes del dispositivo.": "Allow Granea to save photos in your device settings.",
   "Compartir no está disponible.": "Sharing is unavailable.",
   "Compartir foto": "Share photo",
+  "Compartir foto animada": "Share animated photo",
   "No se pudo exportar": "Could not export",
   "Exportación completada": "Export complete",
   "{count} foto guardada en tu dispositivo.": "{count} photo saved to your device.",
@@ -99,8 +134,6 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Hasta 1280 px": "Up to 1,280 px",
   "Conservar dimensiones de origen, tras el recorte.": "Keep the original dimensions after cropping.",
   "Calidad": "Quality",
-  "Marca de agua": "Watermark",
-  "Nunca": "Never",
   "Exportar": "Export",
   "Procesamiento local": "On-device processing",
   "La exportación crea una copia sin modificar el archivo original.": "Exporting creates a copy and preserves the original.",
@@ -118,8 +151,7 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Código abierto": "Open source",
   "Abre una foto para acceder a su historial.": "Open a photo to view its history.",
   "v0.1.0 · De evuo.": "v0.1.0 · By evuo.",
-  "Apariencia": "Appearance",
-  "Modo oscuro": "Dark mode",
+  "Ajustes generales": "General settings",
   "Idioma": "Language",
   "Mostrar información de la foto": "Show photo information",
   "Vibración al editar": "Editing haptics",
@@ -239,6 +271,15 @@ const baseTranslations: Readonly<Record<string, string>> = {
 
 const translations: Readonly<Record<string, string>> = { ...baseTranslations, ...photoTranslations }
 
+/** Keys that were written in English in the source and need a Spanish label. */
+const spanish: Readonly<Record<string, string>> = {
+  "Photo stamp": "Sello de fecha",
+  "Bottom right": "Abajo a la derecha",
+  "Bottom left": "Abajo a la izquierda",
+  "Top right": "Arriba a la derecha",
+  "Top left": "Arriba a la izquierda",
+}
+
 export type Language = 'en' | 'es'
 export type Translate = (source: string, values?: Record<string, string | number>) => string
 
@@ -250,7 +291,7 @@ export function getLanguage(locales: readonly { languageCode: string | null }[])
 
 export const translators: Record<Language, Translate> = {
   en: (source, values) => interpolate(Object.hasOwn(translations, source) ? translations[source] : source, values),
-  es: (source, values) => interpolate(source, values),
+  es: (source, values) => interpolate(Object.hasOwn(spanish, source) ? spanish[source] : source, values),
 }
 
 function interpolate(source: string, values?: Record<string, string | number>) {
@@ -262,3 +303,5 @@ export function historyLabel(name: string, t: Translate): string {
   if (name.startsWith('Restaurar · ')) return t('Restaurar') + ' · ' + historyLabel(name.slice('Restaurar · '.length), t)
   return t(name)
 }
+
+export const hasTranslation = (source: string) => Object.hasOwn(translations, source) || Object.hasOwn(spanish, source)

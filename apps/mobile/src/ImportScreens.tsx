@@ -1,3 +1,4 @@
+import {images} from './images';
 import { Image, ImageBackground, Pressable, StyleSheet, View } from 'react-native';
 import { ArrowRight, Check, ImageIcon } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -8,7 +9,7 @@ import { Brand, Button, Header, Txt, s } from './ui';
 
 export function WelcomeScreen(props: { onStart: () => void; onOpenLibrary: () => void }) {
  const t = useTranslation();
-return <View style={{flex:1,backgroundColor:C.bg}}><ImageBackground source={require('../assets/cover.jpg')} resizeMode="cover" style={{flex:1}}><LinearGradient colors={['#11111025','#11111010','#11111099','#111110']} locations={[0,.45,.72,1]} style={StyleSheet.absoluteFill}/><View style={{flex:1,padding:25,justifyContent:'space-between'}}><View style={{marginTop:80,alignItems:'center',gap:8}}><Brand size={65}/><Txt size={17} color={C.sand}>{t('Editor de fotos.')}</Txt></View><View style={{gap:18,paddingBottom:19}}><Txt size={16} style={{textAlign:'center',lineHeight:24}}>{t('Edición profesional.')}{"\n"}{t('Filtros con carácter.')}{"\n"}{t('Totalmente gratis.')}</Txt><Button icon={ArrowRight} onPress={props.onStart}>{t('Comenzar')}</Button><Pressable onPress={props.onOpenLibrary} style={{alignItems:'center',padding:8}}><Txt color={C.sand}>{t('Ver biblioteca')}</Txt></Pressable><Txt size={11} color={C.muted} style={{textAlign:'center'}}>{t('De evuo.')}</Txt></View></View></ImageBackground></View>}
+return <View style={{flex:1,backgroundColor:C.bg}}><ImageBackground source={images.cover} resizeMode="cover" style={{flex:1}}><LinearGradient colors={['#11111025','#11111010','#11111099','#111110']} locations={[0,.45,.72,1]} style={StyleSheet.absoluteFill}/><View style={{flex:1,padding:25,justifyContent:'space-between'}}><View style={{marginTop:80,alignItems:'center',gap:8}}><Brand size={65}/><Txt size={17} color={C.sand}>{t('Editor de fotos.')}</Txt></View><View style={{gap:18,paddingBottom:19}}><Txt size={16} style={{textAlign:'center',lineHeight:24}}>{t('Edición profesional.')}{"\n"}{t('Filtros con carácter.')}{"\n"}{t('Totalmente gratis.')}</Txt><Button icon={ArrowRight} onPress={props.onStart}>{t('Comenzar')}</Button><Pressable onPress={props.onOpenLibrary} style={{alignItems:'center',padding:8}}><Txt color={C.sand}>{t('Ver biblioteca')}</Txt></Pressable><Txt size={11} color={C.muted} style={{textAlign:'center'}}>{t('De evuo.')}</Txt></View></View></ImageBackground></View>}
 export function ImportScreen(props: {
    screen: 'importConfirm' | 'importing' | 'importDone';
    pending: ImportItem[];

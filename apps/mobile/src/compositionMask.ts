@@ -1,3 +1,4 @@
+import {finite} from './validate';
 export const maxMaskSegments=48;
 export type MaskSegment=[number,number,number,number];
 export type CompositionMask={segments:MaskSegment[];radius:number;softness:number;invert:boolean};
@@ -11,10 +12,10 @@ export function validateCompositionMask(value:unknown):CompositionMask|undefined
  const item=value as Record<string,unknown>;
  if(!Array.isArray(item.segments))return;
  const segments:MaskSegment[]=[];
- for(const segment of item.segments.slice(0,maxMaskSegments)){
-  if(Array.isArray(segment)&&segment.length===4&&segment.every(Number.isFinite)){
-   segments.push([clamp01(segment[0]),clamp01(segment[1]),clamp01(segment[2]),clamp01(segment[3])]);
-  }
+ for(const segment of item.segments.slice(0,maxMaskSegments) as unknown[]){
+  if(!Array.isArray(segment)||segment.length!==4)continue;
+  const [x1,y1,x2,y2]=segment as unknown[];
+  if(finite(x1)&&finite(y1)&&finite(x2)&&finite(y2))segments.push([clamp01(x1),clamp01(y1),clamp01(x2),clamp01(y2)]);
  }
  return {
   segments,

@@ -1,5 +1,6 @@
 import type {EffectId} from './layers';
 import {addStep,clamp,freshEdit,type Edit,type Photo} from './model';
+import {bounded,isObject} from './validate';
 
 type CameraProfile = {
  id:string;
@@ -54,4 +55,21 @@ export function makeNegative(photo:Photo,look:Omit<CameraLook,'seed'>&{seed?:num
  const cameraLook:CameraLook={...look,seed:look.seed??cameraSeed(photo.id)};
  const camera=cameras.find(item=>item.id===look.profile);
  return {...addStep(photo,cameraEdit(cameraLook),camera?.name??'Cámara analógica'),cameraLook};
+}
+
+export type CameraPreferences={profile:CameraId;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
+export const defaultCameraPreferences:CameraPreferences={profile:'field',favorites:[],exposure:0,temperature:0,timer:0};
+const timers=[0,3,10];
+
+export function decodeCameraPreferences(value:unknown):CameraPreferences{
+ if(!isObject(value))return defaultCameraPreferences;
+ const id=(item:unknown)=>cameras.find(camera=>camera.id===item)?.id;
+ return {
+  profile:id(value.profile)??defaultCameraPreferences.profile,
+  favorites:Array.isArray(value.favorites)?value.favorites.flatMap((item:unknown)=>id(item)??[]):[],
+  exposure:bounded(value.exposure,-50,50,0),
+  temperature:bounded(value.temperature,-50,50,0),
+  timer:timers.find(timer=>timer===value.timer)??0,
+  format:isCaptureFormat(value.format)?value.format:undefined,
+ };
 }
