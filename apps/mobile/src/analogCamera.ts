@@ -46,8 +46,8 @@ export function cameraEdit(look:CameraLook):Edit{
  };
 }
 
-export function makeNegative(photo:Photo,profile:CameraId,exposure:number,temperature:number):Photo{
- const cameraLook={profile,seed:cameraSeed(photo.id),exposure,temperature};
+export function makeNegative(photo:Photo,profile:CameraId,exposure:number,temperature:number,seed=cameraSeed(photo.id)):Photo{
+ const cameraLook={profile,seed,exposure,temperature};
  const camera=cameras.find(item=>item.id===profile);
  return {...addStep(photo,cameraEdit(cameraLook),camera?.name??'Cámara analógica'),cameraLook};
 }
