@@ -63,7 +63,8 @@
             "es"
           ]
         }
-      ]
+      ],
+      "./plugins/with-cmake-job-pools.cjs"
     ],
     "icon": "./assets/icon.png",
     "locales": {
