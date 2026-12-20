@@ -106,6 +106,23 @@ function tileWorkspace(){
  return workspace;
 }
 
+/**
+ * Hermes frees large typed arrays only on its next collection, so a fresh buffer per export piles up
+ * 144 MB per 36 MP photo during batches. Back-to-back exports reuse one buffer, released when idle.
+ */
+let pixelBuffer:Uint8Array|undefined;
+let releaseBuffer:ReturnType<typeof setTimeout>|undefined;
+function exportBuffer(size:number){
+ clearTimeout(releaseBuffer);
+ if(pixelBuffer?.length!==size)pixelBuffer=undefined;
+ pixelBuffer??=new Uint8Array(size);
+ return pixelBuffer;
+}
+function releaseExportBuffer(){
+ clearTimeout(releaseBuffer);
+ releaseBuffer=setTimeout(()=>{pixelBuffer=undefined;},5000);
+}
+
 /** Decoded sources shared by several renders of one photo. The owner disposes them with disposeImages. */
 export type DecodedImages=Map<string,SkImage>;
 export function disposeImages(images:DecodedImages){for(const image of images.values())image.dispose();images.clear();}
@@ -175,7 +192,8 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?
   if(stamp)own(stamp);
   const workspace=tileWorkspace();
   const info={width:w,height:h,colorType:ColorType.RGBA_8888,alphaType:AlphaType.Premul};
-  const rgba=new Uint8Array(w*h*4);
+  // Tiles cover every pixel, so a reused buffer needs no clearing.
+  const rgba=exportBuffer(w*h*4);
   // Shaders sample in full-image coordinates, so neighborhoods work across tile edges.
   for(const tile of exportTiles(w,h)){
    await new Promise<void>(resolve=>setTimeout(resolve,0));
@@ -207,6 +225,7 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?
   const out=new File(Paths.cache,'granea-'+uid()+(settings.format==='PNG'?'.png':'.jpg'));
   out.create({overwrite:true});await out.write(encoded);return out.uri;
  }finally{
+  releaseExportBuffer();
   for(const resource of resources.reverse())resource.dispose();
  }
 }
