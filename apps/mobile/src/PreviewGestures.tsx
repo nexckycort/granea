@@ -2,6 +2,7 @@ import React,{useEffect,useRef,type ReactNode} from 'react';
 import {StyleSheet,View,type GestureResponderEvent} from 'react-native';
 import Animated,{useAnimatedStyle,useSharedValue} from 'react-native-reanimated';
 import {clamp} from './model';
+import {useTranslation} from './localization/LanguageProvider';
 
 type Transform={scale:number;x:number;y:number};
 const initial:Transform={scale:1,x:0,y:0};
@@ -16,6 +17,7 @@ function touchGeometry(event:GestureResponderEvent){
 export function PreviewGestures({children,width,height,enabled,onCompare}:{
  children:ReactNode;width:number;height:number;enabled:boolean;onCompare:(active:boolean)=>void;
 }){
+ const t=useTranslation();
  const transform=useSharedValue(initial);
  const current=useRef(initial);
  const start=useRef<{gesture:NonNullable<ReturnType<typeof touchGeometry>>;transform:Transform}|undefined>(undefined);
@@ -38,7 +40,7 @@ export function PreviewGestures({children,width,height,enabled,onCompare}:{
  },[enabled,transform]);
  return <>
   <Animated.View style={[StyleSheet.absoluteFill,animated]}>{children}</Animated.View>
-  {enabled&&<View style={StyleSheet.absoluteFill} accessibilityLabel="Hold to compare, pinch to zoom"
+  {enabled&&<View style={StyleSheet.absoluteFill} accessibilityLabel={t('Mantén pulsado para comparar y pellizca para ampliar')}
    onStartShouldSetResponder={()=>true}
    onResponderGrant={event=>{
     const gesture=touchGeometry(event);

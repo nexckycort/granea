@@ -1,4 +1,6 @@
-const translations: Readonly<Record<string, string>> = {
+import { photoTranslations } from './photoCopy'
+
+const baseTranslations: Readonly<Record<string, string>> = {
   "Fotos": "Photos",
   "Recetas": "Recipes",
   "Herramientas": "Tools",
@@ -240,6 +242,8 @@ const translations: Readonly<Record<string, string>> = {
   "Colinas": "Hills",
   "Foto": "Photo"
 }
+
+const translations: Readonly<Record<string, string>> = { ...baseTranslations, ...photoTranslations }
 
 export type Language = 'en' | 'es'
 export type Translate = (source: string, values?: Record<string, string | number>) => string

@@ -4,10 +4,12 @@ import type {Composition} from './composition';
 import {maxMaskSegments} from './compositionMask';
 import {clamp,type Edit} from './model';
 import {uniforms} from './shader';
+import {useTranslation} from './localization/LanguageProvider';
 
 export function CompositionBrush({edit,width,height,sourceWidth,sourceHeight,onChange}:{
  edit:Edit;width:number;height:number;sourceWidth:number;sourceHeight:number;onChange:(composition:Composition)=>void;
 }){
+ const t=useTranslation();
  const last=useRef<[number,number]|undefined>(undefined);
  const latest=useRef(edit.composition);
  latest.current=edit.composition;
@@ -28,7 +30,7 @@ export function CompositionBrush({edit,width,height,sourceWidth,sourceHeight,onC
   latest.current={...composition,mask:{...composition.mask,segments:[...composition.mask.segments,[...previous,...point]]}};
   onChange(latest.current);
  }
- return <View style={StyleSheet.absoluteFill} accessibilityLabel="Paint the blend mask"
+ return <View style={StyleSheet.absoluteFill} accessibilityLabel={t('Pintar la máscara de mezcla')}
   onStartShouldSetResponder={()=>true}
   onResponderGrant={event=>paint(event.nativeEvent.locationX,event.nativeEvent.locationY,true)}
   onResponderMove={event=>paint(event.nativeEvent.locationX,event.nativeEvent.locationY)}

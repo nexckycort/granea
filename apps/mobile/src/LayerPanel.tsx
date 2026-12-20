@@ -9,11 +9,13 @@ import {Copy,Eye,EyeOff,Layers,Plus,RotateCcw,Trash2} from 'lucide-react-native'
 import {effects,layerLimit,type EffectLayer} from './layers';
 import {clamp,uid} from './model';
 import {Button,Control,IconButton,Row,Txt} from './ui';
+import {useTranslation} from './localization/LanguageProvider';
 
 let clipboard:EffectLayer[]=[];
 const rowHeight=48;
 
 export function LayerPanel({layers,onChange}:{layers:EffectLayer[];onChange:(layers:EffectLayer[])=>void}){
+ const t=useTranslation();
  const [selected,setSelected]=useState<string>();
  const [adding,setAdding]=useState(false);
  const [copied,setCopied]=useState(false);
@@ -35,7 +37,7 @@ export function LayerPanel({layers,onChange}:{layers:EffectLayer[];onChange:(lay
    if(result.canceled)return;
    const asset=result.assets[0];
    const file=new File(asset.uri);
-   if(!asset.name.toLowerCase().endsWith('.cube')||file.size>maxCubeFileBytes)throw new Error('Choose a .cube file smaller than 2 MB.');
+   if(!asset.name.toLowerCase().endsWith('.cube')||file.size>maxCubeFileBytes)throw new Error(t('Elige un archivo .cube de menos de 2 MB.'));
    const lut=parseCube(await file.text());
    const id=uid();
    onChange([...layers,{id,type:'cube-lut',lut,amount:100,intensity:100,enabled:true}]);
@@ -45,20 +47,20 @@ export function LayerPanel({layers,onChange}:{layers:EffectLayer[];onChange:(lay
  }
  return <ScrollView scrollEnabled={!dragging} contentContainerStyle={{paddingBottom:12,gap:6}}>
   <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
-   <Button secondary onPress={()=>setAdding(value=>!value)}>{adding?'Cerrar biblioteca':'Agregar efecto'}</Button>
-   {layers.length>0&&<Button secondary onPress={()=>{clipboard=layers.map(item=>({...item}));setCopied(true);}}>{copied?"Capas copiadas":"Copiar capas"}</Button>}
-   {clipboard.length>0&&layers.length+clipboard.length<=layerLimit&&<Button secondary onPress={()=>onChange([...layers,...clipboard.map(item=>({...item,id:uid()}))])}>Pegar capas</Button>}
+   <Button secondary onPress={()=>setAdding(value=>!value)}>{t(adding?'Cerrar biblioteca':'Agregar efecto')}</Button>
+   {layers.length>0&&<Button secondary onPress={()=>{clipboard=layers.map(item=>({...item}));setCopied(true);}}>{t(copied?'Capas copiadas':'Copiar capas')}</Button>}
+   {clipboard.length>0&&layers.length+clipboard.length<=layerLimit&&<Button secondary onPress={()=>onChange([...layers,...clipboard.map(item=>({...item,id:uid()}))])}>{t('Pegar capas')}</Button>}
   </View>
-  {adding&&layers.length<layerLimit&&<Button secondary onPress={()=>void importCube()}>Import .cube LUT</Button>}
-  {adding&&layers.length<layerLimit&&effects.filter(effect=>effect.id!=='cube-lut').map(effect=><Row key={effect.id} title={effect.name} icon={Plus} onPress={()=>{
+  {adding&&layers.length<layerLimit&&<Button secondary onPress={()=>void importCube()}>{t('Importar LUT .cube')}</Button>}
+  {adding&&layers.length<layerLimit&&effects.filter(effect=>effect.id!=='cube-lut').map(effect=><Row key={effect.id} title={t(effect.name)} icon={Plus} onPress={()=>{
    const id=uid();
    onChange([...layers,{id,type:effect.id,amount:effect.initial,intensity:100,enabled:true}]);
    setSelected(id);
    setAdding(false);
   }}/>)}
-  {layers.length===layerLimit&&<Txt size={12}>Límite de {layerLimit} capas</Txt>}
+  {layers.length===layerLimit&&<Txt size={12}>{t('Límite de {count} capas',{count:layerLimit})}</Txt>}
   {layers.map((item,index)=><View key={item.id} style={{height:rowHeight,flexDirection:'row',alignItems:'center'}}>
-   <View style={{padding:10}} accessible accessibilityLabel="Reordenar capa" accessibilityActions={[{name:'increment'},{name:'decrement'}]}
+   <View style={{padding:10}} accessible accessibilityLabel={t('Reordenar capa')} accessibilityActions={[{name:'increment'},{name:'decrement'}]}
     onAccessibilityAction={event=>move(index,clamp(index+(event.nativeEvent.actionName==='increment'?1:-1),0,layers.length-1))}
     onStartShouldSetResponder={()=>true}
     onResponderGrant={event=>{origin.current=event.nativeEvent.pageY;setDragging(true);}}
@@ -66,24 +68,24 @@ export function LayerPanel({layers,onChange}:{layers:EffectLayer[];onChange:(lay
     onResponderTerminate={()=>setDragging(false)}>
     <Layers size={18} color="white"/>
    </View>
-   <View style={{flex:1}}><Row title={effects.find(effect=>effect.id===item.type)?.name??item.type} onPress={()=>setSelected(item.id)}/></View>
-   <IconButton icon={item.enabled?Eye:EyeOff} label={item.enabled?'Ocultar capa':'Mostrar capa'} onPress={()=>update(item.id,{enabled:!item.enabled})}/>
+   <View style={{flex:1}}><Row title={t(effects.find(effect=>effect.id===item.type)?.name??item.type)} onPress={()=>setSelected(item.id)}/></View>
+   <IconButton icon={item.enabled?Eye:EyeOff} label={t(item.enabled?'Ocultar capa':'Mostrar capa')} onPress={()=>update(item.id,{enabled:!item.enabled})}/>
   </View>)}
   {layer&&definition&&<>
-   <Txt weight="600">{definition.name}</Txt>
+   <Txt weight="600">{t(definition.name)}</Txt>
    {gradingEffects.some(effect=>effect.id===layer.type)&&<LayerGradingControls key={layer.id} layer={layer} onChange={grading=>update(layer.id,{grading})}/>}
-   <Control name={definition.name} value={layer.amount} min={definition.min} max={definition.max} resetValue={definition.initial} onChange={amount=>update(layer.id,{amount})}/>
+   <Control name={t(definition.name)} value={layer.amount} min={definition.min} max={definition.max} resetValue={definition.initial} onChange={amount=>update(layer.id,{amount})}/>
    {['grain','gaussian-blur','directional-blur','bloom','halation','star-filter'].includes(layer.type)&&
-    <Control name={layer.type==="grain"?"Tamaño del grano":"Radio"} value={layer.radius??30} min={1} max={100} onChange={radius=>update(layer.id,{radius})}/>}
+    <Control name={t(layer.type==='grain'?'Tamaño del grano':'Radio')} value={layer.radius??30} min={1} max={100} onChange={radius=>update(layer.id,{radius})}/>}
    {['bloom','halation','star-filter'].includes(layer.type)&&
-    <Control name="Umbral" value={layer.threshold??65} min={0} max={100} onChange={threshold=>update(layer.id,{threshold})}/>}
+    <Control name={t('Umbral')} value={layer.threshold??65} min={0} max={100} onChange={threshold=>update(layer.id,{threshold})}/>}
    {['directional-blur','prism'].includes(layer.type)&&
-    <Control name="Ángulo" value={layer.angle??0} min={-180} max={180} onChange={angle=>update(layer.id,{angle})}/>}
-   <Control name="Intensidad" resetValue={100} value={layer.intensity} min={0} max={100} onChange={intensity=>update(layer.id,{intensity})}/>
+    <Control name={t('Ángulo')} value={layer.angle??0} min={-180} max={180} onChange={angle=>update(layer.id,{angle})}/>}
+   <Control name={t('Intensidad')} resetValue={100} value={layer.intensity} min={0} max={100} onChange={intensity=>update(layer.id,{intensity})}/>
    <View style={{flexDirection:'row'}}>
-    <IconButton icon={RotateCcw} label="Restablecer capa" onPress={()=>update(layer.id,{amount:definition.initial,intensity:100,radius:undefined,threshold:undefined,angle:undefined,grading:undefined})}/>
-    <IconButton icon={Copy} label="Duplicar capa" disabled={layers.length===layerLimit} onPress={()=>{const id=uid();const index=layers.indexOf(layer);onChange([...layers.slice(0,index+1),{...layer,id},...layers.slice(index+1)]);setSelected(id);}}/>
-    <IconButton icon={Trash2} label="Eliminar capa" onPress={()=>{onChange(layers.filter(item=>item.id!==layer.id));setSelected(undefined);}}/>
+    <IconButton icon={RotateCcw} label={t('Restablecer capa')} onPress={()=>update(layer.id,{amount:definition.initial,intensity:100,radius:undefined,threshold:undefined,angle:undefined,grading:undefined})}/>
+    <IconButton icon={Copy} label={t('Duplicar capa')} disabled={layers.length===layerLimit} onPress={()=>{const id=uid();const index=layers.indexOf(layer);onChange([...layers.slice(0,index+1),{...layer,id},...layers.slice(index+1)]);setSelected(id);}}/>
+    <IconButton icon={Trash2} label={t('Eliminar capa')} onPress={()=>{onChange(layers.filter(item=>item.id!==layer.id));setSelected(undefined);}}/>
    </View>
   </>}
  </ScrollView>;

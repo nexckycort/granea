@@ -2,9 +2,9 @@ import {bands,clamp,freshEdit,line,type Channel,type ColorBand,type Edit} from '
 import type {EffectLayer} from './layers';
 
 export const gradingEffects=[
- {id:'layer-curves',name:'RGB and channel curves',min:0,max:100,initial:100},
- {id:'luminance-curve',name:'Luminance curve',min:0,max:100,initial:100},
- {id:'layer-hsl',name:'Eight-band HSL',min:0,max:100,initial:100},
+ {id:'layer-curves',name:'Curvas RGB y por canal',min:0,max:100,initial:100},
+ {id:'luminance-curve',name:'Curva de luminancia',min:0,max:100,initial:100},
+ {id:'layer-hsl',name:'HSL de ocho rangos',min:0,max:100,initial:100},
 ] as const;
 
 const channels:Channel[]=['RGB','R','G','B'];

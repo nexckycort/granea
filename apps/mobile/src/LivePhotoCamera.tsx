@@ -9,6 +9,7 @@ import {cameraEdit,cameras,type CameraLook} from './analogCamera';
 import {freshEdit} from './model';
 import {createLiveFrameRenderer} from './liveCameraRenderer';
 import {Button,IconButton,Txt} from './ui';
+import {useTranslation} from './localization/LanguageProvider';
 
 const android=Platform.OS==="android";
 const nativePreview={width:640,height:480};
@@ -16,6 +17,7 @@ const needsCompatibility=android&&Number(Platform.Version)<28;
 const constraints=[{fps:30}];
 
 export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLook;timer:number;alignment?:{uri:string;aspect:number};onCapture:(asset:ImagePickerAsset)=>Promise<void>}){
+ const t=useTranslation();
  const [compatibility,setCompatibility]=useState(needsCompatibility);
  const [showGuide,setShowGuide]=useState(true);
  const [facing,setFacing]=useState<'back'|'front'>('back');
@@ -72,17 +74,17 @@ export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLoo
     try{new File(uri).delete();}catch{}
    }
   }catch(reason){
-   if(valid())Alert.alert('No se pudo capturar la foto',reason instanceof Error?reason.message:String(reason));
+   if(valid())Alert.alert(t('No se pudo capturar la foto'),reason instanceof Error?reason.message:String(reason));
   }finally{
    if(active.current){setBusy(false);setRemaining(0);}
   }
  }
 
  if(!permission.hasPermission)return <Button onPress={()=>void permission.requestPermission().then(granted=>{
-  if(!granted)Alert.alert('Cámara', 'Permite el acceso a la cámara en los ajustes del dispositivo.');
- })}>Permitir acceso a la cámara</Button>;
- if(!device)return <Txt>Cámara no disponible en este dispositivo.</Txt>;
- if(error)return <View style={{gap:6}}><Txt>{error}</Txt><Button onPress={()=>{setError(undefined);setStarted(false);}}>Reintentar cámara</Button></View>;
+  if(!granted)Alert.alert(t('Cámara'),t('Permite el acceso a la cámara en los ajustes del dispositivo.'));
+ })}>{t('Permitir acceso a la cámara')}</Button>;
+ if(!device)return <Txt>{t('Cámara no disponible en este dispositivo.')}</Txt>;
+ if(error)return <View style={{gap:6}}><Txt>{error}</Txt><Button onPress={()=>{setError(undefined);setStarted(false);}}>{t('Reintentar cámara')}</Button></View>;
 
  return <View style={{gap:6,alignItems:'center',flexShrink:1}}>
   <View style={{width:previewWidth,aspectRatio:aspect,overflow:'hidden',backgroundColor:'#111'}}>
@@ -97,14 +99,14 @@ export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLoo
    </View>}
   </View>
   <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
-   {device.hasFlash&&<IconButton icon={flash?Zap:ZapOff} label={flash?'Desactivar flash':'Activar flash'} disabled={busy} onPress={()=>setFlash(value=>!value)}/>}
-   <Button icon={Camera} disabled={!started||busy||!foreground} onPress={()=>void capture()}>{remaining>0?`${remaining} s`:'Capturar foto'}</Button>
-   {other&&<IconButton icon={SwitchCamera} label="Cambiar cámara" disabled={busy} onPress={()=>{setStarted(false);setFlash(false);setFacing(facing==='back'?'front':'back');}}/>}
+   {device.hasFlash&&<IconButton icon={flash?Zap:ZapOff} label={t(flash?'Desactivar flash':'Activar flash')} disabled={busy} onPress={()=>setFlash(value=>!value)}/>}
+   <Button icon={Camera} disabled={!started||busy||!foreground} onPress={()=>void capture()}>{remaining>0?`${remaining} s`:t('Capturar foto')}</Button>
+   {other&&<IconButton icon={SwitchCamera} label={t('Cambiar cámara')} disabled={busy} onPress={()=>{setStarted(false);setFlash(false);setFacing(facing==='back'?'front':'back');}}/>}
   </View>
-  {compatibility&&<Txt size={12}>The selected profile is applied after capture.</Txt>}
+  {compatibility&&<Txt size={12}>{t('El perfil elegido se aplica después de capturar.')}</Txt>}
   {android&&!needsCompatibility&&<Button secondary disabled={busy} onPress={()=>{setStarted(false);setCompatibility(value=>!value);}}>
-   {compatibility?'Enable live filters':'Use unfiltered viewfinder'}
+   {t(compatibility?'Activar filtros en vivo':'Usar visor sin filtro')}
   </Button>}
-  {alignment&&<Button secondary onPress={()=>setShowGuide(value=>!value)}>{showGuide?'Hide alignment guide':'Show alignment guide'}</Button>}
+  {alignment&&<Button secondary onPress={()=>setShowGuide(value=>!value)}>{t(showGuide?'Ocultar guía de alineación':'Mostrar guía de alineación')}</Button>}
  </View>;
 }
