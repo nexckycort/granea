@@ -6,7 +6,7 @@ import {maxCubeFileBytes,parseCube} from './cubeLut';
 import React,{useRef,useState} from 'react';
 import {Alert,ScrollView,View} from 'react-native';
 import {Copy,Eye,EyeOff,Layers,Plus,RotateCcw,Trash2} from 'lucide-react-native';
-import {effects,layerLimit,type EffectLayer} from './layers';
+import {effects,fitsSpatialBudget,layerLimit,spatialCost,type EffectLayer} from './layers';
 import {clamp,uid} from './model';
 import {Button,Control,IconButton,Row,Txt} from './ui';
 import {useTranslation} from './localization/LanguageProvider';
@@ -16,6 +16,13 @@ const rowHeight=48;
 
 export function LayerPanel({layers,onChange}:{layers:EffectLayer[];onChange:(layers:EffectLayer[])=>void}){
  const t=useTranslation();
+ const commit=(next:EffectLayer[])=>{
+  if(!fitsSpatialBudget(next)&&spatialCost(next)>spatialCost(layers)){
+   Alert.alert(t('Demasiados efectos espaciales'),t('Los desenfoques, brillos y distorsiones se multiplican entre sí. Desactiva uno antes de añadir otro.'));
+   return;
+  }
+  onChange(next);
+ };
  const [selected,setSelected]=useState<string>();
  const [adding,setAdding]=useState(false);
  const [copied,setCopied]=useState(false);
@@ -23,13 +30,13 @@ export function LayerPanel({layers,onChange}:{layers:EffectLayer[];onChange:(lay
  const origin=useRef(0);
  const layer=layers.find(item=>item.id===selected);
  const definition=effects.find(item=>item.id===layer?.type);
- const update=(id:string,values:Partial<EffectLayer>)=>onChange(layers.map(item=>item.id===id?{...item,...values}:item));
+ const update=(id:string,values:Partial<EffectLayer>)=>commit(layers.map(item=>item.id===id?{...item,...values}:item));
  function move(from:number,to:number){
   if(from===to)return;
   const reordered=[...layers];
   const [item]=reordered.splice(from,1);
   reordered.splice(to,0,item);
-  onChange(reordered);
+  commit(reordered);
  }
  async function importCube(){
   try{
@@ -40,21 +47,21 @@ export function LayerPanel({layers,onChange}:{layers:EffectLayer[];onChange:(lay
    if(!asset.name.toLowerCase().endsWith('.cube')||file.size>maxCubeFileBytes)throw new Error(t('Elige un archivo .cube de menos de 2 MB.'));
    const lut=parseCube(await file.text());
    const id=uid();
-   onChange([...layers,{id,type:'cube-lut',lut,amount:100,intensity:100,enabled:true}]);
+   commit([...layers,{id,type:'cube-lut',lut,amount:100,intensity:100,enabled:true}]);
    setSelected(id);
    setAdding(false);
-  }catch(error){Alert.alert('3D LUT',error instanceof Error?error.message:String(error));}
+  }catch(error){Alert.alert(t('LUT 3D'),t(error instanceof Error?error.message:String(error)));}
  }
  return <ScrollView scrollEnabled={!dragging} contentContainerStyle={{paddingBottom:12,gap:6}}>
   <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
    <Button secondary onPress={()=>setAdding(value=>!value)}>{t(adding?'Cerrar biblioteca':'Agregar efecto')}</Button>
    {layers.length>0&&<Button secondary onPress={()=>{clipboard=layers.map(item=>({...item}));setCopied(true);}}>{t(copied?'Capas copiadas':'Copiar capas')}</Button>}
-   {clipboard.length>0&&layers.length+clipboard.length<=layerLimit&&<Button secondary onPress={()=>onChange([...layers,...clipboard.map(item=>({...item,id:uid()}))])}>{t('Pegar capas')}</Button>}
+   {clipboard.length>0&&layers.length+clipboard.length<=layerLimit&&<Button secondary onPress={()=>commit([...layers,...clipboard.map(item=>({...item,id:uid()}))])}>{t('Pegar capas')}</Button>}
   </View>
   {adding&&layers.length<layerLimit&&<Button secondary onPress={()=>void importCube()}>{t('Importar LUT .cube')}</Button>}
   {adding&&layers.length<layerLimit&&effects.filter(effect=>effect.id!=='cube-lut').map(effect=><Row key={effect.id} title={t(effect.name)} icon={Plus} onPress={()=>{
    const id=uid();
-   onChange([...layers,{id,type:effect.id,amount:effect.initial,intensity:100,enabled:true}]);
+   commit([...layers,{id,type:effect.id,amount:effect.initial,intensity:100,enabled:true}]);
    setSelected(id);
    setAdding(false);
   }}/>)}
@@ -84,8 +91,8 @@ export function LayerPanel({layers,onChange}:{layers:EffectLayer[];onChange:(lay
    <Control name={t('Intensidad')} resetValue={100} value={layer.intensity} min={0} max={100} onChange={intensity=>update(layer.id,{intensity})}/>
    <View style={{flexDirection:'row'}}>
     <IconButton icon={RotateCcw} label={t('Restablecer capa')} onPress={()=>update(layer.id,{amount:definition.initial,intensity:100,radius:undefined,threshold:undefined,angle:undefined,grading:undefined})}/>
-    <IconButton icon={Copy} label={t('Duplicar capa')} disabled={layers.length===layerLimit} onPress={()=>{const id=uid();const index=layers.indexOf(layer);onChange([...layers.slice(0,index+1),{...layer,id},...layers.slice(index+1)]);setSelected(id);}}/>
-    <IconButton icon={Trash2} label={t('Eliminar capa')} onPress={()=>{onChange(layers.filter(item=>item.id!==layer.id));setSelected(undefined);}}/>
+    <IconButton icon={Copy} label={t('Duplicar capa')} disabled={layers.length===layerLimit} onPress={()=>{const id=uid();const index=layers.indexOf(layer);commit([...layers.slice(0,index+1),{...layer,id},...layers.slice(index+1)]);setSelected(id);}}/>
+    <IconButton icon={Trash2} label={t('Eliminar capa')} onPress={()=>{commit(layers.filter(item=>item.id!==layer.id));setSelected(undefined);}}/>
    </View>
   </>}
  </ScrollView>;

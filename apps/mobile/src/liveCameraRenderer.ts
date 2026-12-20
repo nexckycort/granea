@@ -6,28 +6,42 @@ type CameraRuntime = typeof globalThis & {graneaLiveEffects?: {source:string;bas
 import type {Edit} from './model';
 import {shaderSource,uniforms} from './shader';
 
+const layouts=new Map<string,{effect:NonNullable<ReturnType<typeof Skia.RuntimeEffect.Make>>;size:number}>();
+
+/**
+ * Compiling an effect only to read its uniform layout is expensive, and camera sliders rebuild the
+ * renderer on every change. Layouts are compiled once per shader source and reused.
+ */
+function layout(source:string,sizeName:string){
+ const cached=layouts.get(source);
+ if(cached)return cached;
+ const effect=Skia.RuntimeEffect.Make(source);
+ if(!effect)throw new Error('No se pudieron preparar los filtros de cámara.');
+ let size=-1;
+ // Packed SkSL uniforms use slot offsets, including array elements.
+ for(let i=0;i<effect.getUniformCount();i++)if(effect.getUniformName(i)===sizeName)size=effect.getUniform(i).slot;
+ if(layouts.size>=16){
+  const oldest=layouts.keys().next().value;
+  if(oldest!==undefined)layouts.delete(oldest);
+ }
+ const entry={effect,size};
+ layouts.set(source,entry);
+ return entry;
+}
+
+function packUniforms(source:string,layersSource:string,baseValues:Parameters<typeof processUniforms>[1],layerValues:Parameters<typeof processUniforms>[1]){
+ const base=layout(source,'size');
+ const layers=layout(layersSource,'layerSize');
+ return {basePacked:processUniforms(base.effect,baseValues),layerPacked:processUniforms(layers.effect,layerValues),baseSize:base.size,layerSize:layers.size};
+}
+
 export function createLiveFrameRenderer(edit:Edit):SkiaCameraProps['onFrame']{
  const source=shaderSource;
  // The native viewfinder crops to its aspect ratio. Frame coordinates remain uncropped here.
  const baseValues=uniforms({...edit,crop:'Libre'},1,1,1,1);
  const layerValues=layerUniforms(edit.layers??[],1,1);
  const layersSource=specializeLayerShader(pointKinds(layerValues));
- const baseEffect=Skia.RuntimeEffect.Make(source);
- const layerEffect=Skia.RuntimeEffect.Make(layersSource);
- if(!baseEffect||!layerEffect)throw new Error('No se pudieron preparar los filtros de cámara.');
- const basePacked=processUniforms(baseEffect,baseValues);
- const layerPacked=processUniforms(layerEffect,layerValues);
- const sizeOffset=(effect:typeof baseEffect,name:string)=>{
-  for(let i=0;i<effect.getUniformCount();i++){
-   if(effect.getUniformName(i)===name)return effect.getUniform(i).slot;
-  }
-  return -1;
- };
- // Packed SkSL uniforms use slot offsets, including array elements.
- const baseSize=sizeOffset(baseEffect,'size');
- const layerSize=sizeOffset(layerEffect,'layerSize');
- baseEffect.dispose();
- layerEffect.dispose();
+ const {basePacked,layerPacked,baseSize,layerSize}=packUniforms(source,layersSource,baseValues,layerValues);
 
  return (frame,render)=>{
   'worklet';

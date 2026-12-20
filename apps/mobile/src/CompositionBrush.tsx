@@ -1,4 +1,4 @@
-import React,{useRef} from 'react';
+import React,{useLayoutEffect,useRef} from 'react';
 import {StyleSheet,View} from 'react-native';
 import type {Composition} from './composition';
 import {maxMaskSegments} from './compositionMask';
@@ -11,8 +11,9 @@ export function CompositionBrush({edit,width,height,sourceWidth,sourceHeight,onC
 }){
  const t=useTranslation();
  const last=useRef<[number,number]|undefined>(undefined);
+ // Strokes accumulate here between renders so fast moves never drop segments.
  const latest=useRef(edit.composition);
- latest.current=edit.composition;
+ useLayoutEffect(()=>{latest.current=edit.composition;},[edit.composition]);
  const {geom,geometry}=uniforms(edit,width,height,sourceWidth,sourceHeight);
  function paint(x:number,y:number,start=false){
   const composition=latest.current;

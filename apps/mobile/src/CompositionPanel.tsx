@@ -15,12 +15,13 @@ import {useTranslation} from './localization/LanguageProvider';
 const guideLook:CameraLook={profile:'field',seed:0,exposure:0,temperature:0};
 const modes={'Half Frame':'half-frame','Doble exposición':'double-exposure',Wiggle:'wiggle',Parallax:'parallax'} as const;
 type Mode=keyof typeof modes;
+const modeNames:Mode[]=['Half Frame','Doble exposición','Wiggle','Parallax'];
 
 export function CompositionPanel({photoId,alignment,value,onChange,painting,onPainting,playing,onPlaying}:{photoId:string;alignment:{uri:string;aspect:number};value?:Composition;onChange:(value?:Composition)=>void;painting:boolean;onPainting:(painting:boolean)=>void;playing:boolean;onPlaying:(playing:boolean)=>void}){
  const t=useTranslation();
  const [initialMode,setInitialMode]=useState<Mode>('Half Frame');
  const [captureGuide,setCaptureGuide]=useState(false);
- const mode=(Object.keys(modes) as Mode[]).find(key=>modes[key]===value?.kind)??initialMode;
+ const mode=modeNames.find(key=>modes[key]===value?.kind)??initialMode;
  const kind=modes[mode];
  const [editing,setEditing]=useState<'first'|'second'>('second');
  const [busy,setBusy]=useState(false);
@@ -42,7 +43,7 @@ export function CompositionPanel({photoId,alignment,value,onChange,painting,onPa
    if(result.canceled)return;
    await attach(result.assets[0]);
   }catch(error){
-   Alert.alert(t('Segunda foto'),error instanceof Error?error.message:String(error));
+   Alert.alert(t('Segunda foto'),t(error instanceof Error?error.message:String(error)));
   }finally{
    inFlight.current=false;
    setBusy(false);
@@ -52,9 +53,7 @@ export function CompositionPanel({photoId,alignment,value,onChange,painting,onPa
  const modifyMotion=(change:Partial<PhotoMotion>)=>{if(value)onChange({...value,motion:{...motion,...change}});};
  const modify=(delta:Partial<Framing>)=>{if(value)onChange({...value,[value.kind==='parallax'?'first':editing]:{...value[value.kind==='parallax'?'first':editing],...delta}});};
  return <ScrollView contentContainerStyle={{gap:8,paddingBottom:12}}>
-  <Chips items={Object.keys(modes)} value={mode} onChange={selected=>{
-   const next=Object.keys(modes).find(item=>item===selected) as Mode|undefined;
-   if(!next)return;
+  <Chips items={modeNames} value={mode} onChange={next=>{
    onPainting(false);onPlaying(false);setInitialMode(next);
    if(value)onChange({...value,kind:modes[next]});
   }}/>

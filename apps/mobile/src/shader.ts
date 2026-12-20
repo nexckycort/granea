@@ -51,6 +51,21 @@ float3 hslToRgb(float3 h){
  float3 p=clamp(abs(fract(h.x+float3(0.,.6666667,.3333333))*6.-3.)-1.,0.,1.);
  return h.z+(p-.5)*(1.-abs(2.*h.z-1.))*h.y;
 }
+float hash(float2 q){return fract(sin(dot(q,float2(12.9898,78.233)))*43758.5453);}
+// Value noise on a lattice tied to the image, not to output pixels, so grain keeps its size from preview to export.
+float grainNoise(float2 uv){
+ float2 q=uv*float2(size.x/size.y,1.)*720.;
+ float2 i=floor(q),f=fract(q);
+ f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+float2(1.,0.)),f.x),mix(hash(i+float2(0.,1.)),hash(i+float2(1.,1.)),f.x),f.y)-.5;
+}
+float3 ring(float2 k,float r){
+ return (float3(photo.eval(k+float2(r,0.)).rgb)+float3(photo.eval(k-float2(r,0.)).rgb)+float3(photo.eval(k+float2(0.,r)).rgb)+float3(photo.eval(k-float2(0.,r)).rgb))*.25;
+}
+float3 diagonalRing(float2 k,float r){
+ float d=r*.7071;
+ return (float3(photo.eval(k+float2(d,d)).rgb)+float3(photo.eval(k-float2(d,d)).rgb)+float3(photo.eval(k+float2(d,-d)).rgb)+float3(photo.eval(k-float2(d,-d)).rgb))*.25;
+}
 float weight(float h,float center){
  float d=abs(h-center);d=min(d,1.-d);
  return 1.-smoothstep(.0,.13,d);
@@ -70,11 +85,17 @@ half4 main(float2 p){
  float2 uv=p/size;
  float2 k=coords(p);
  float3 c=float3(photo.eval(k).rgb);
- if(detail.y+detail.z+abs(detail.w)>.001){
-  float r=1.+detail.z*6.;
-  float3 avg=(float3(photo.eval(k+float2(r,0.)).rgb)+float3(photo.eval(k-float2(r,0.)).rgb)+float3(photo.eval(k+float2(0.,r)).rgb)+float3(photo.eval(k-float2(0.,r)).rgb))*.25;
-  c=mix(c,avg,detail.z*.9)+(c-avg)*(detail.y+detail.w*.7);
+ // Detail radii scale with the output so a 360 dp preview and a full-size export match.
+ float unit=min(size.x,size.y)/360.;
+ if(detail.z>.001){
+  float r=unit*(1.+detail.z*6.);
+  float3 blurred=(c+ring(k,r*.5)*4.+diagonalRing(k,r*.75)*4.+ring(k,r)*4.)/13.;
+  c=mix(c,blurred,detail.z*.9);
  }
+ if(detail.y>.001)c+=(c-ring(k,unit))*detail.y;
+ if(abs(detail.w)>.001)c+=(c-diagonalRing(k,unit*6.))*detail.w*.5;
+ // Exposure scales encoded values, which saved edits and camera profiles are tuned for. In linear
+ // light, +100 is about 4.4 stops. Changing this curve needs a migration of saved exposure values.
  c*=pow(2.,light.x);
  float l=lum(c);
  c=(c-.5)*(1.+light.y)+.5;
@@ -86,7 +107,8 @@ half4 main(float2 p){
  c=sat(c,max(0.,1.+color.y+color.x*(1.-clamp(ch,0.,1.))));
  c=mix(c,float3(.12)+c*.82,max(0.,color.z));
  float3 h=rgbToHsl(clamp(c,0.,1.));
- float3 a=hsl0*weight(h.x,0.)+hsl1*weight(h.x,.0833)+hsl2*weight(h.x,.1667)+hsl3*weight(h.x,.3333)+hsl4*weight(h.x,.5)+hsl5*weight(h.x,.6667)+hsl6*weight(h.x,.75)+hsl7*weight(h.x,.875);
+ // Neutral pixels have no meaningful hue, so colour bands fade out as saturation approaches zero.
+ float3 a=smoothstep(.02,.15,h.y)*(hsl0*weight(h.x,0.)+hsl1*weight(h.x,.0833)+hsl2*weight(h.x,.1667)+hsl3*weight(h.x,.3333)+hsl4*weight(h.x,.5)+hsl5*weight(h.x,.6667)+hsl6*weight(h.x,.75)+hsl7*weight(h.x,.875));
  h=float3(fract(h.x+a.x*.3),clamp(h.y*(1.+a.y),0.,1.),clamp(h.z+a.z*.22,0.,1.));
  c=hslToRgb(h);
  c=float3(curve(c.r,curve0,ends.x),curve(c.g,curve0,ends.x),curve(c.b,curve0,ends.x));
@@ -95,7 +117,8 @@ half4 main(float2 p){
  c+=curve(luminance,curveLuma,lumaEnd)-luminance;
  if(maskA.x>.5){
   float d=length((uv-maskA.yz)*float2(size.x/size.y,1.));
-  float m=1.-smoothstep(maskA.w*.45,maskA.w,d);
+  // Radial masks feather from 45% of the radius; the circular brush keeps a short, hard edge.
+  float m=1.-smoothstep(maskA.w*(maskA.x>2.5?.92:.45),maskA.w,d);
   if(maskA.x>1.5 && maskA.x<2.5)m=1.-smoothstep(maskA.z-maskA.w,maskA.z+maskA.w,uv.y);
   if(maskB.w>.5)m=1.-m;
   float3 mc=c*pow(2.,maskB.x);
@@ -104,8 +127,7 @@ half4 main(float2 p){
  }
  float edge=smoothstep(.2,.75,length(uv-.5));
  c*=1.-detail.x*edge*.75;
- float n=fract(sin(dot(p,float2(12.9898,78.233)))*43758.5453)-.5;
- c+=n*color.w*.15;
+ c+=grainNoise(uv)*color.w*.24;
  return half4(clamp(c,0.,1.),1.);
 }
 `;
@@ -122,7 +144,7 @@ export function uniforms(edit:Edit,w:number,h:number,sourceW:number,sourceH:numb
  const u:Record<string,number[]>={size:[w,h],geom:[r.w/r.sourceW*scale*fillX,r.h/r.sourceH*scale*fillY,a,e.flip?-1:1],geometry:[r.sourceW/r.sourceH,sourceW/sourceH,n(e.perspective),r.sourceH/sourceH],
   light:[n(e.exposure)*2,n(e.contrast),n(e.highlights),n(e.shadows)],tone:[n(e.whites),n(e.blacks),n(e.temperature),n(e.tint)],color:[n(e.vibrance),n(e.saturation),n(e.fade),n(e.grain)],detail:[n(e.vignette),n(e.sharpness),n(e.blur),n(e.clarity)],
   curveLuma:cur(e.luminanceCurve??line),lumaEnd:[(e.luminanceCurve??line)[4]],curve0:cur(e.curves.RGB),curve1:cur(e.curves.R),curve2:cur(e.curves.G),curve3:cur(e.curves.B),ends:[e.curves.RGB[4],e.curves.R[4],e.curves.G[4],e.curves.B[4]],
-  maskA:m?[m.type==='Degradado'?2:1,m.x,m.y,m.radius]:[0,.5,.5,.3],
+  maskA:m?[m.type==='Degradado'?2:m.type==='Pincel'?3:1,m.x,m.y,m.radius]:[0,.5,.5,.3],
   maskB:m?[n(m.exposure)*2,n(m.contrast),n(m.saturation),m.invert?1:0]:[0,0,0,0]};
  bands.forEach((b,i)=>u['hsl'+i]=e.hsl[b].map(n));
  return u;
