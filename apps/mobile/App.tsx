@@ -133,13 +133,13 @@ function Root(){
    setAlbum={setAlbum}
    setSelected={setSelected}
    setSelection={setSelection}
+   openAnalogCamera={()=>setScreen('analogCamera')}
    setRecipeFor={setRecipeFor}
    setChooseTool={setChooseTool}
    setImportMenu={setImportMenu}
    setBatchMenu={setBatchMenu}
    openSettings={()=>setScreen('settings')}
    createAlbum={()=>{setNameModal('album');setNewName('');}}
-   pick={pick}
    demo={demo}
    openPhoto={openPhoto}
    selectionToggle={selectionToggle}

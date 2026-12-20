@@ -34,7 +34,7 @@ type LibraryScreenProps = {
   setBatchMenu: (show: boolean) => void;
   openSettings: () => void;
   createAlbum: () => void;
-  pick: (source: string) => void;
+  openAnalogCamera: () => void;
   demo: () => void;
   openPhoto: (id: string, panel?: Panel) => void;
   selectionToggle: (id: string) => void;
@@ -69,7 +69,7 @@ export function LibraryScreen(props: LibraryScreenProps) {
    setBatchMenu,
    openSettings,
    createAlbum,
-   pick,
+   openAnalogCamera,
    demo,
    openPhoto,
    selectionToggle,
@@ -95,7 +95,7 @@ export function LibraryScreen(props: LibraryScreenProps) {
    <View style={{paddingHorizontal:17,paddingTop:7,paddingBottom:12,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>{tab==='Fotos'?<Brand size={33}/>:<Txt weight="600" size={24}>{t(tab)}</Txt>}<View style={{flexDirection:'row'}}>{tab==='Fotos'&&<IconButton icon={selection?X:CheckSquare} label={selection?t('Cancelar selección'):t('Seleccionar fotos')} onPress={()=>{if(selection){finishSelection();setRecipeFor(null);}else setSelection(true);}}/>}{tab==='Recetas'?<IconButton icon={Plus} label={t('Crear receta')} onPress={()=>{if(active)saveRecipe(active.edit);else{Alert.alert(t('Crea una receta'),t('Abre una foto, ajusta tus tonos y guarda la edición como receta desde el menú del editor.'));}}}/>:<IconButton icon={SettingsIcon} label={t('Configuración')} onPress={()=>openSettings()}/>}</View></View>
    {tab==='Fotos'?<>
    <View style={{paddingHorizontal:14,gap:12,paddingBottom:12}}>
-    {!selection&&!chooseTool&&<View style={{flexDirection:'row',gap:8}}>{[{name:'Importar',icon:Download,fn:()=>setImportMenu(true)},{name:'Cámara',icon:Camera,fn:()=>pick('camera')},{name:'Lote',icon:Layers,fn:()=>{setSelection(true);}}].map(({name,icon:Icon,fn})=><Pressable key={name} onPress={fn} style={{flex:1,borderRadius:12,borderColor:C.line,borderWidth:1,backgroundColor:C.surface,alignItems:'center',justifyContent:'center',paddingVertical:13,gap:7}}><Icon size={22} color={C.sand} strokeWidth={1.6}/><Txt size={12}>{t(name)}</Txt></Pressable>)}</View>}
+    {!selection&&!chooseTool&&<View style={{flexDirection:'row',gap:8}}>{[{name:'Importar',icon:Download,fn:()=>setImportMenu(true)},{name:'Cámara',icon:Camera,fn:openAnalogCamera},{name:'Lote',icon:Layers,fn:()=>{setSelection(true);}}].map(({name,icon:Icon,fn})=><Pressable key={name} onPress={fn} style={{flex:1,borderRadius:12,borderColor:C.line,borderWidth:1,backgroundColor:C.surface,alignItems:'center',justifyContent:'center',paddingVertical:13,gap:7}}><Icon size={22} color={C.sand} strokeWidth={1.6}/><Txt size={12}>{t(name)}</Txt></Pressable>)}</View>}
     {selection?<View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Txt weight="600">{selectedRecipe?t('Aplicar {recipe}',{recipe:builtInRecipes.includes(selectedRecipe)?t(selectedRecipe.name):selectedRecipe.name}):t(selected.length===1?'{count} foto seleccionada':'{count} fotos seleccionadas',{count:selected.length})}</Txt><Pressable onPress={()=>setSelected(showing.map(p=>p.id))}><Txt color={C.sand} size={13}>{t('Seleccionar todo')}</Txt></Pressable></View>:chooseTool?<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Txt>{t('Elige una foto · {tool}',{tool:t(chooseTool)})}</Txt><IconButton icon={X} label={t('Cancelar herramienta')} onPress={()=>setChooseTool(null)}/></View>:<Segments items={['Recientes','Álbumes','Favoritas']} value={section} onChange={v=>{setSection(v);setAlbum(null);}} underline/>}
    </View>
    {section==='Álbumes'&&!album&&!selection?<ScrollView style={{flex:1}} contentContainerStyle={{padding:14,gap:9}}><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Txt size={18} weight="600">{t('Álbumes')}</Txt><IconButton icon={Plus} label={t('Crear álbum')} onPress={()=>createAlbum()}/></View>{db.albums.length===0?<View style={{padding:24,alignItems:'center',gap:13}}><FolderOpen size={46} color={C.faint}/><Txt color={C.muted}>{t('Organiza tus fotografías en álbumes.')}</Txt><Button onPress={()=>createAlbum()} secondary>{t('Crear álbum')}</Button></View>:db.albums.map(a=>{const photos=db.photos.filter(p=>p.albumId===a.id);return <Pressable key={a.id} onPress={()=>setAlbum(a.id)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:9,backgroundColor:C.surface,borderRadius:12}}>{photos[0]?<Image source={{uri:photos[0].preview}} style={{width:70,height:65,borderRadius:6}}/>:<View style={{width:70,height:65,backgroundColor:C.raised,borderRadius:6,alignItems:'center',justifyContent:'center'}}><Folder size={28} color={C.sand}/></View>}<View style={{flex:1,gap:5}}><Txt weight="600">{a.name}</Txt><Txt size={12} color={C.muted}>{t(photos.length===1?'{count} foto':'{count} fotos',{count:photos.length})}</Txt></View><ChevronRight color={C.muted}/></Pressable>})}</ScrollView>:<>
