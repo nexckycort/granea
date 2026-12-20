@@ -161,6 +161,8 @@ export const photoTranslations: Readonly<Record<string, string>> = {
   "Balance de blancos": "White balance",
   "Ajustes locales": "Local adjustments",
   "Viñeta de lente": "Lens vignette",
+  "No se pudo iniciar el revelado de Lightroom.": "Could not start the Lightroom develop shader.",
+  "No se pudieron preparar las texturas de detalle.": "Could not prepare the detail textures.",
   "No hay presets en esta colección.": "No presets in this collection.",
   "Opciones del preset": "Preset options",
   "Nombre del preset": "Preset name",
