@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Granea",
+    "slug": "granea",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "scheme": "granea",
+    "ios": {
+      "bundleIdentifier": "cc.evuo.granea",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "cc.evuo.granea",
+      "adaptiveIcon": {
+        "backgroundColor": "#121210",
+        "foregroundImage": "./assets/adaptive-icon.png"
+      }
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Granea usa tus fotos para editarlas localmente.",
+          "cameraPermission": "Granea usa la cámara para tomar fotografías.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Granea necesita acceder a tus fotos.",
+          "savePhotosPermission": "Granea guarda las fotografías que exportas.",
+          "granularPermissions": [
+            "photo"
+          ]
+        }
+      ]
+    ],
+    "icon": "./assets/icon.png"
+  }
+}

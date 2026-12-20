@@ -1,0 +1,124 @@
+import {type Edit, effective, cropSize, bands} from './model.ts';
+export const shaderSource= `
+uniform shader photo;
+uniform float2 size;
+uniform float4 geom; // crop source fractions, rotation radians, mirror
+uniform float4 geometry; // rotated aspect, original aspect, perspective, rotated height scale
+uniform float4 light; // exposure, contrast, highlights, shadows
+uniform float4 tone; // whites, blacks, temp, tint
+uniform float4 color; // vibrance, sat, fade, grain
+uniform float4 detail; // vignette, sharp, blur, clarity
+uniform float4 curve0;
+uniform float4 curve1;
+uniform float4 curve2;
+uniform float4 curve3;
+uniform float4 ends;
+uniform float3 hsl0;
+uniform float3 hsl1;
+uniform float3 hsl2;
+uniform float3 hsl3;
+uniform float3 hsl4;
+uniform float3 hsl5;
+uniform float3 hsl6;
+uniform float3 hsl7;
+uniform float4 maskA; // type, center, radius
+uniform float4 maskB; // exposure, contrast, saturation, invert
+
+float lum(float3 c){return dot(c,float3(.2126,.7152,.0722));}
+float3 sat(float3 c,float s){return mix(float3(lum(c)),c,s);}
+float curve(float v,float4 points,float end){
+ v=clamp(v,0.,1.)*4.;
+ if(v<1.)return mix(points.x,points.y,v);
+ if(v<2.)return mix(points.y,points.z,v-1.);
+ if(v<3.)return mix(points.z,points.w,v-2.);
+ return mix(points.w,end,v-3.);
+}
+float3 rgbToHsl(float3 c){
+ float hi=max(c.r,max(c.g,c.b)),lo=min(c.r,min(c.g,c.b)),d=hi-lo,l=(hi+lo)*.5;
+ float h=0.,s=0.;
+ if(d>.00001){
+ s=d/max(.00001,1.-abs(2.*l-1.));
+ if(hi==c.r)h=(c.g-c.b)/d;
+ else if(hi==c.g)h=(c.b-c.r)/d+2.;
+ else h=(c.r-c.g)/d+4.;
+ h=fract(h/6.);
+ }
+ return float3(h,s,l);
+}
+float3 hslToRgb(float3 h){
+ float3 p=clamp(abs(fract(h.x+float3(0.,.6666667,.3333333))*6.-3.)-1.,0.,1.);
+ return h.z+(p-.5)*(1.-abs(2.*h.z-1.))*h.y;
+}
+float weight(float h,float center){
+ float d=abs(h-center);d=min(d,1.-d);
+ return 1.-smoothstep(.0,.13,d);
+}
+float2 coords(float2 p){
+ float2 q=(p/size-.5)*geom.xy;
+ q.x*=1.+geometry.z*q.y;
+ q.x*=geom.w;
+ q.x*=geometry.x;
+ float a=geom.z;
+ q=float2(cos(a)*q.x+sin(a)*q.y,-sin(a)*q.x+cos(a)*q.y);
+ q*=geometry.w;
+ q.x/=geometry.y;
+ return (q+.5)*size;
+}
+half4 main(float2 p){
+ float2 uv=p/size;
+ float2 k=coords(p);
+ float3 c=float3(photo.eval(k).rgb);
+ if(detail.y+detail.z+abs(detail.w)>.001){
+  float r=1.+detail.z*6.;
+  float3 avg=(float3(photo.eval(k+float2(r,0.)).rgb)+float3(photo.eval(k-float2(r,0.)).rgb)+float3(photo.eval(k+float2(0.,r)).rgb)+float3(photo.eval(k-float2(0.,r)).rgb))*.25;
+  c=mix(c,avg,detail.z*.9)+(c-avg)*(detail.y+detail.w*.7);
+ }
+ c*=pow(2.,light.x);
+ float l=lum(c);
+ c=(c-.5)*(1.+light.y)+.5;
+ c+=light.z* smoothstep(.35,1.,l)*.35+light.w*(1.-smoothstep(.0,.7,l))*.35;
+ c+=tone.x*l*.25+tone.y*(1.-clamp(l,0.,1.))*.25;
+ c*=float3(1.+tone.z*.24,1.+tone.w*.13,1.-tone.z*.27);
+ c.g-=tone.w*.12;
+ float ch=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+ c=sat(c,max(0.,1.+color.y+color.x*(1.-clamp(ch,0.,1.))));
+ c=mix(c,float3(.12)+c*.82,max(0.,color.z));
+ float3 h=rgbToHsl(clamp(c,0.,1.));
+ float3 a=hsl0*weight(h.x,0.)+hsl1*weight(h.x,.0833)+hsl2*weight(h.x,.1667)+hsl3*weight(h.x,.3333)+hsl4*weight(h.x,.5)+hsl5*weight(h.x,.6667)+hsl6*weight(h.x,.75)+hsl7*weight(h.x,.875);
+ h=float3(fract(h.x+a.x*.3),clamp(h.y*(1.+a.y),0.,1.),clamp(h.z+a.z*.22,0.,1.));
+ c=hslToRgb(h);
+ c=float3(curve(c.r,curve0,ends.x),curve(c.g,curve0,ends.x),curve(c.b,curve0,ends.x));
+ c=float3(curve(c.r,curve1,ends.y),curve(c.g,curve2,ends.z),curve(c.b,curve3,ends.w));
+ if(maskA.x>.5){
+  float d=length((uv-maskA.yz)*float2(size.x/size.y,1.));
+  float m=1.-smoothstep(maskA.w*.45,maskA.w,d);
+  if(maskA.x>1.5 && maskA.x<2.5)m=1.-smoothstep(maskA.z-maskA.w,maskA.z+maskA.w,uv.y);
+  if(maskB.w>.5)m=1.-m;
+  float3 mc=c*pow(2.,maskB.x);
+  mc=(mc-.5)*(1.+maskB.y)+.5;mc=sat(mc,1.+maskB.z);
+  c=mix(c,mc,m);
+ }
+ float edge=smoothstep(.2,.75,length(uv-.5));
+ c*=1.-detail.x*edge*.75;
+ float n=fract(sin(dot(p,float2(12.9898,78.233)))*43758.5453)-.5;
+ c+=n*color.w*.15;
+ return half4(clamp(c,0.,1.),1.);
+}
+`;
+export function uniforms(edit:Edit,w:number,h:number,sourceW:number,sourceH:number){
+ const e=effective(edit), r=cropSize(sourceW,sourceH,e);
+ const a=(e.rotation+e.straighten)*Math.PI/180;
+ const viewRatio=w/h, cropRatio=r.w/r.h;
+ const fillX=Math.min(1,viewRatio/cropRatio),fillY=Math.min(1,cropRatio/viewRatio);
+ const scale=1/(1+Math.abs(e.straighten)/28+Math.abs(e.perspective)/180);
+ const n=(x:number)=>x/100;
+ const cur=(c:number[])=>c.slice(0,4);
+ const m=e.mask;
+ const u:Record<string,number[]>={size:[w,h],geom:[r.w/r.sourceW*scale*fillX,r.h/r.sourceH*scale*fillY,a,e.flip?-1:1],geometry:[r.sourceW/r.sourceH,sourceW/sourceH,n(e.perspective),r.sourceH/sourceH],
+  light:[n(e.exposure)*2,n(e.contrast),n(e.highlights),n(e.shadows)],tone:[n(e.whites),n(e.blacks),n(e.temperature),n(e.tint)],color:[n(e.vibrance),n(e.saturation),n(e.fade),n(e.grain)],detail:[n(e.vignette),n(e.sharpness),n(e.blur),n(e.clarity)],
+  curve0:cur(e.curves.RGB),curve1:cur(e.curves.R),curve2:cur(e.curves.G),curve3:cur(e.curves.B),ends:[e.curves.RGB[4],e.curves.R[4],e.curves.G[4],e.curves.B[4]],
+  maskA:m?[m.type==='Degradado'?2:1,m.x,m.y,m.radius]:[0,.5,.5,.3],
+  maskB:m?[n(m.exposure)*2,n(m.contrast),n(m.saturation),m.invert?1:0]:[0,0,0,0]};
+ bands.forEach((b,i)=>u['hsl'+i]=e.hsl[b].map(n));
+ return u;
+}
