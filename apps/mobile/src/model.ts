@@ -145,10 +145,14 @@ export function addStep(photo:Photo,edit:Edit,name:string):Photo{
  return {...photo,edit,history:[photo.history[0]??{name:'Original',edit:freshEdit(),time:Date.now()},...[...photo.history.slice(1),{name,edit,time:Date.now()}].slice(-79)]};
 }
 
+export function photoRecipeEdit(current:Edit,recipe:Recipe):Edit{
+ const {crop,rotation,flip,straighten,perspective,composition,stamp}=current;
+ return {...scaleRecipe(recipe.edit,recipe.strength??100),crop,rotation,flip,straighten,perspective,composition,stamp};
+}
+
 export function applyPhotoRecipe(photo:Photo,recipe:Recipe):Photo{
- const {crop,rotation,flip,straighten,perspective,composition,stamp}=photo.edit;
  if(recipe.strength===0)return photo;
- return addStep(photo,{...scaleRecipe(recipe.edit,recipe.strength??100),crop,rotation,flip,straighten,perspective,composition,stamp},'Receta · '+recipe.name);
+ return addStep(photo,photoRecipeEdit(photo.edit,recipe),'Receta · '+recipe.name);
 }
 
 export const recipeNumericKeys=['exposure','contrast','highlights','shadows','whites','blacks','temperature','tint',

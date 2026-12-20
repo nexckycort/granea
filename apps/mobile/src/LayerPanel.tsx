@@ -69,14 +69,14 @@ export function LayerPanel({layers,onChange}:{layers:EffectLayer[];onChange:(lay
   </View>)}
   {layer&&definition&&<>
    <Txt weight="600">{definition.name}</Txt>
-   <Control name={definition.name} value={layer.amount} min={definition.min} max={definition.max} onChange={amount=>update(layer.id,{amount})}/>
+   <Control name={definition.name} value={layer.amount} min={definition.min} max={definition.max} resetValue={definition.initial} onChange={amount=>update(layer.id,{amount})}/>
    {['grain','gaussian-blur','directional-blur','bloom','halation','star-filter'].includes(layer.type)&&
     <Control name={layer.type==="grain"?"Tamaño del grano":"Radio"} value={layer.radius??30} min={1} max={100} onChange={radius=>update(layer.id,{radius})}/>}
    {['bloom','halation','star-filter'].includes(layer.type)&&
     <Control name="Umbral" value={layer.threshold??65} min={0} max={100} onChange={threshold=>update(layer.id,{threshold})}/>}
    {['directional-blur','prism'].includes(layer.type)&&
     <Control name="Ángulo" value={layer.angle??0} min={-180} max={180} onChange={angle=>update(layer.id,{angle})}/>}
-   <Control name="Intensidad" value={layer.intensity} min={0} max={100} onChange={intensity=>update(layer.id,{intensity})}/>
+   <Control name="Intensidad" resetValue={100} value={layer.intensity} min={0} max={100} onChange={intensity=>update(layer.id,{intensity})}/>
    <View style={{flexDirection:'row'}}>
     <IconButton icon={RotateCcw} label="Restablecer capa" onPress={()=>update(layer.id,{amount:definition.initial,intensity:100,radius:undefined,threshold:undefined,angle:undefined})}/>
     <IconButton icon={Copy} label="Duplicar capa" disabled={layers.length===layerLimit} onPress={()=>{const id=uid();const index=layers.indexOf(layer);onChange([...layers.slice(0,index+1),{...layer,id},...layers.slice(index+1)]);setSelected(id);}}/>
