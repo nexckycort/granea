@@ -49,7 +49,7 @@ export function PresetGallery({photo,edit,recipes,onFilter,onRecipe,onIntensity}
   <FlatList key={category} horizontal data={visible} keyExtractor={item=>item.id} style={styles.list}
    initialNumToRender={6} maxToRenderPerBatch={4} windowSize={3} showsHorizontalScrollIndicator={false}
    getItemLayout={(_,index)=>({length:itemWidth,offset:itemWidth*index,index})}
-   renderItem={({item})=><PresetThumbnail item={item} uri={photo.preview} width={photo.width} height={photo.height}
+   renderItem={({item})=><PresetThumbnail item={item} uri={photo.thumb??photo.preview} width={photo.width} height={photo.height}
     selected={item.id===(selection?.id??edit.filter)} onSelect={select}/>}/>
   <Control name={t('Intensidad')} value={selection?.strength??edit.intensity} onChange={strength=>{
    if(selection){setSelection({...selection,strength});onRecipe({...selection.recipe,strength});}

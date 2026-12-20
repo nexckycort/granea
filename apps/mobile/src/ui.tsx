@@ -1,5 +1,4 @@
-import {useRef} from 'react';
-import type {ReactNode} from 'react';
+import {useRef,type ReactNode} from 'react';
 import {View,Text,Pressable,StyleSheet,ScrollView,Modal,Switch,ViewStyle,TextStyle} from 'react-native';
 import Slider from '@react-native-community/slider';
 import {ChevronLeft,ChevronRight,X, type LucideIcon} from 'lucide-react-native';
@@ -19,11 +18,11 @@ export function Header({title,back,right}:{title:string;back?:()=>void;right?:Re
  const t = useTranslation();
  return <View style={s.header}><View style={{width:70,alignItems:'flex-start'}}>{back&&<IconButton icon={ChevronLeft} label={t('Volver')} onPress={back}/>}</View><Txt size={17} weight="600" style={{flex:1,textAlign:'center'}}>{title}</Txt><View style={{width:70,alignItems:'flex-end'}}>{right}</View></View>;
 }
-export function Segments({items,value,onChange,underline=false}:{items:string[];value:string;onChange:(v:string)=>void;underline?:boolean}){
+export function Segments<T extends string>({items,value,onChange,underline=false}:{items:readonly T[];value:T;onChange:(v:T)=>void;underline?:boolean}){
  const t = useTranslation();
  return <View style={{flexDirection:'row',backgroundColor:underline?'transparent':C.surface,borderRadius:10,padding:underline?0:3,gap:3}}>{items.map(i=><Pressable key={i} onPress={()=>onChange(i)} style={{flex:1,paddingVertical:10,alignItems:'center',borderRadius:8,backgroundColor:!underline&&value===i?C.sand:'transparent',borderBottomWidth:underline?(value===i?1.5:0):0,borderBottomColor:C.sand}}><Txt size={13} weight={value===i?'600':'400'} color={value===i?(underline?C.ink:C.black):C.muted}>{t(i)}</Txt></Pressable>)}</View>;
 }
-export function Chips({items,value,onChange}:{items:string[];value:string;onChange:(v:string)=>void}){
+export function Chips<T extends string>({items,value,onChange}:{items:readonly T[];value:T;onChange:(v:T)=>void}){
  const t = useTranslation();
  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:7,paddingVertical:4}}>{items.map(i=><Pressable key={i} onPress={()=>onChange(i)} style={{backgroundColor:value===i?C.sand:C.raised,paddingHorizontal:14,paddingVertical:9,borderRadius:20}}><Txt size={12} color={value===i?C.black:C.muted} weight={value===i?'600':'400'}>{t(i)}</Txt></Pressable>)}</ScrollView>;
 }

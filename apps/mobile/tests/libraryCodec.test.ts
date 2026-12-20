@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import {test} from 'bun:test';
+import {decodeEdit} from '../src/editCodec';
+import {NewerLibraryError,blank,decodeLibrary,encodeLibrary,orphanFiles,referencedFiles,resolvePath,type Library} from '../src/libraryCodec';
+import type {CubeLut} from '../src/cubeLut';
+import {freshEdit,type Edit,type Photo} from '../src/model';
+
+const oldRoot='file:///var/mobile/Containers/Data/Application/OLD-UUID/Documents/';
+const newRoot='file:///var/mobile/Containers/Data/Application/NEW-UUID/Documents/';
+const lut:CubeLut={edge:33,data:Buffer.from(new Uint8Array(33**3*4).map((_,index)=>index%251)).toString('base64'),domainMin:[0,0,0],domainMax:[1,1,1]};
+
+function photo(id:string,edit:Edit=freshEdit()):Photo{
+ return {id,uri:oldRoot+'granea-photos/'+id+'.jpg',preview:oldRoot+'granea-photos/'+id+'-preview.jpg',name:id,
+  width:4000,height:3000,created:1,favorite:false,edit,history:[{name:'Original',edit:freshEdit(),time:1},{name:'Exposure',edit,time:2}]};
+}
+
+test('legacy absolute paths are rebased onto the current app container',()=>{
+ const legacy=JSON.stringify({...blank,onboarded:true,photos:[photo('a')],recipes:[{id:'r',name:'Mine',description:'',edit:freshEdit(),image:oldRoot+'granea-photos/a-preview.jpg'}]});
+ const {library,dropped}=decodeLibrary(legacy,newRoot);
+ assert.equal(dropped,0);
+ assert.equal(library.photos[0]?.uri,newRoot+'granea-photos/a.jpg');
+ assert.equal(library.recipes[0]?.image,newRoot+'granea-photos/a-preview.jpg');
+ assert.equal(resolvePath('file:///elsewhere/picked.jpg',newRoot),'file:///elsewhere/picked.jpg');
+});
+
+test('the library stores relative paths and round-trips through a container move',()=>{
+ const library:Library={...blank,photos:[photo('a')],onboarded:true};
+ const raw=encodeLibrary(library);
+ assert.ok(!raw.includes('OLD-UUID'));
+ const decoded=decodeLibrary(raw,newRoot).library;
+ assert.equal(decoded.photos[0]?.preview,newRoot+'granea-photos/a-preview.jpg');
+ assert.deepEqual(decoded.photos[0]?.edit,library.photos[0]?.edit);
+});
+
+test('a 3D LUT is stored once however many history steps use it',()=>{
+ const edit={...freshEdit(),layers:[{id:'l',type:'cube-lut' as const,amount:100,intensity:100,enabled:true,lut}]};
+ const base=photo('a',edit);
+ const history=Array.from({length:40},(_,index)=>({name:'Step '+index,edit:{...edit,exposure:index},time:index}));
+ const library:Library={...blank,photos:[{...base,history}]};
+ const raw=encodeLibrary(library);
+ assert.ok(raw.length<lut.data.length*1.5,`library serialized to ${raw.length} bytes`);
+ const decoded=decodeLibrary(raw,newRoot).library;
+ assert.equal(decoded.photos[0]?.history.length,40);
+ assert.deepEqual(decoded.photos[0]?.history[39]?.edit.layers?.[0]?.lut,lut);
+});
+
+test('invalid records are dropped one by one and settings are normalized',()=>{
+ const raw=JSON.stringify({
+  photos:[photo('good'),{id:'no-edit',uri:'x',preview:'y',width:1,height:1},{...photo('nan'),width:Number.NaN},photo('good'),null],
+  albums:'not an array',recipes:[{id:'r',name:'No edit'}],
+  settings:{format:'TIFF',quality:400,size:'8K',haptics:'yes'},
+ });
+ const {library,dropped}=decodeLibrary(raw,newRoot);
+ assert.deepEqual(library.photos.map(item=>item.id),['good','no-edit']);
+ assert.deepEqual(library.photos[1]?.edit,freshEdit());
+ assert.equal(dropped,4);
+ assert.deepEqual(library.albums,[]);
+ assert.deepEqual(library.settings,{format:'JPEG',quality:100,size:'Original',info:false,haptics:true});
+ assert.ok(library.onboarded);
+});
+
+test('unreadable or newer library files are rejected instead of being replaced',()=>{
+ assert.throws(()=>decodeLibrary('{"photos":[',newRoot));
+ assert.throws(()=>decodeLibrary('null',newRoot));
+ assert.throws(()=>decodeLibrary('{"version":99}',newRoot),NewerLibraryError);
+});
+
+test('edits are rebuilt with safe values for every renderer input',()=>{
+ const edit=decodeEdit({exposure:Number.NaN,contrast:500,curves:{RGB:[0,1]},hsl:{Rojo:[10,'x',300]},crop:'../../etc',rotation:450,
+  mask:{type:'Laser',x:4,radius:0},layers:[{type:'unknown'}],composition:{kind:'wiggle'}});
+ assert.ok(edit);
+ assert.equal(edit.exposure,0);
+ assert.equal(edit.contrast,100);
+ assert.deepEqual(edit.curves.RGB,freshEdit().curves.RGB);
+ assert.deepEqual(edit.hsl.Rojo,[10,0,100]);
+ assert.equal(edit.crop,'Libre');
+ assert.equal(edit.rotation,90);
+ assert.deepEqual(edit.mask&&[edit.mask.type,edit.mask.x,edit.mask.radius],['Radial',1,.05]);
+ assert.deepEqual(edit.layers,[]);
+ assert.equal(edit.composition,undefined);
+ assert.equal(decodeEdit('edit'),undefined);
+});
+
+test('composition sources and recipe thumbnails are protected from orphan cleanup',()=>{
+ const source={uri:newRoot+'granea-photos/a-sources/b.jpg',preview:newRoot+'granea-photos/a-sources/b-preview.jpg',width:10,height:10};
+ const edit:Edit={...freshEdit(),composition:{kind:'double-exposure',source,first:{x:0,y:0,zoom:1,rotation:0},second:{x:0,y:0,zoom:1,rotation:0},blend:'Screen',opacity:65,swapped:false}};
+ const library:Library={...blank,photos:[photo('a',edit)],recipes:[{id:'r',name:'R',description:'',edit:freshEdit(),image:newRoot+'granea-photos/recipes/r.jpg'}]};
+ const files=referencedFiles(library);
+ for(const path of ['granea-photos/a.jpg','granea-photos/a-preview.jpg','granea-photos/a-sources/b.jpg','granea-photos/a-sources/b-preview.jpg','granea-photos/recipes/r.jpg'])assert.ok(files.has(path),path);
+});
+
+test('orphan cleanup never removes most of the library at once',()=>{
+ const hour=60*60*1000,now=10*hour;
+ const library:Library={...blank,photos:[photo('a'),photo('b')]};
+ const file=(name:string,age=2*hour)=>({path:newRoot+'granea-photos/'+name,lastModified:now-age});
+ const kept=['a.jpg','a-preview.jpg','b.jpg','b-preview.jpg'].map(name=>file(name));
+ assert.deepEqual(orphanFiles(library,[...kept,file('gone.jpg'),file('fresh.jpg',60_000)],now).map(item=>item.path),[newRoot+'granea-photos/gone.jpg']);
+ const many=Array.from({length:6},(_,index)=>file('lost'+index+'.jpg'));
+ assert.deepEqual(orphanFiles(library,[...kept,...many],now),[]);
+ assert.deepEqual(orphanFiles(blank,[file('a.jpg')],now),[]);
+});
+
+test('grid thumbnails round-trip and are protected from orphan cleanup',()=>{
+ const library:Library={...blank,photos:[{...photo('a'),thumb:oldRoot+'granea-photos/a-thumb.jpg'},photo('b')]};
+ const decoded=decodeLibrary(encodeLibrary(library),newRoot).library;
+ assert.equal(decoded.photos[0]?.thumb,newRoot+'granea-photos/a-thumb.jpg');
+ assert.equal(decoded.photos[1]?.thumb,undefined);
+ assert.ok(referencedFiles(decoded).has('granea-photos/a-thumb.jpg'));
+});

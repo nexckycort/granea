@@ -1,17 +1,14 @@
 import {LivePhotoCamera} from './LivePhotoCamera';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,FlatList,Pressable,ScrollView,View} from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import {Heart,ImageIcon,SlidersHorizontal} from 'lucide-react-native';
-import {cameras,captureFormats,isCaptureFormat,type CameraId,type CameraLook,type CaptureFormat} from './analogCamera';
+import {cameras,captureFormats,defaultCameraPreferences as defaults,type CameraLook,type CaptureFormat} from './analogCamera';
+import {loadCameraPreferences,saveCameraPreferences} from './storage';
 import {C} from './theme';
 import {Chips,Control,Header,IconButton,Segments,Txt,s} from './ui';
 import {useTranslation} from './localization/LanguageProvider';
 
-const key='granea.analog-camera.1';
-type Preferences={profile:CameraId;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
-const defaults:Preferences={profile:'field',favorites:[],exposure:0,temperature:0,timer:0};
 const profileFormat='Del perfil';
 const formatLabels:Record<CaptureFormat,string>={'1:1':'1:1','4:5':'4:5 · Feed','9:16':'9:16 · Historia','3:4':'3:4','16:9':'16:9','3:2':'3:2','4:3':'4:3'};
 
@@ -26,22 +23,15 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
  const active=useRef(false);
  useEffect(()=>{
   active.current=true;
-  AsyncStorage.getItem(key).then(raw=>{
-   if(!raw||!active.current)return;
-   const value:Partial<Preferences>=JSON.parse(raw);
-   const ids=cameras.map(camera=>camera.id);
-   setPrefs({
-    profile:value.profile&&ids.includes(value.profile)?value.profile:defaults.profile,
-    favorites:Array.isArray(value.favorites)?value.favorites.filter(id=>ids.includes(id)):[],
-    exposure:typeof value.exposure==='number'&&Math.abs(value.exposure)<=50?value.exposure:0,
-    temperature:typeof value.temperature==='number'&&Math.abs(value.temperature)<=50?value.temperature:0,
-    timer:[0,3,10].includes(value.timer??0)?value.timer??0:0,
-    format:isCaptureFormat(value.format)?value.format:undefined,
-   });
-  }).catch(()=>{}).finally(()=>{if(active.current)setReady(true);});
+  loadCameraPreferences().then(value=>{if(active.current)setPrefs(value);}).catch(()=>{}).finally(()=>{if(active.current)setReady(true);});
   return ()=>{active.current=false;};
  },[]);
- useEffect(()=>{if(ready)AsyncStorage.setItem(key,JSON.stringify(prefs)).catch(()=>{});},[prefs,ready]);
+ useEffect(()=>{
+  if(!ready)return;
+  // Slider drags change preferences on every tick, so storage writes wait for the value to settle.
+  const timer=setTimeout(()=>{saveCameraPreferences(prefs).catch(()=>{});},500);
+  return()=>clearTimeout(timer);
+ },[prefs,ready]);
  const profile=cameras.find(item=>item.id===prefs.profile)??cameras[0];
  const ordered=useMemo(()=>[...cameras].sort((a,b)=>Number(prefs.favorites.includes(b.id))-Number(prefs.favorites.includes(a.id))),[prefs.favorites]);
  const favorite=prefs.favorites.includes(profile.id);
@@ -53,7 +43,7 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
    const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:1});
    if(!result.canceled&&active.current)await onCapture(result.assets[0],{profile:prefs.profile,exposure:prefs.exposure,temperature:prefs.temperature,crop:prefs.format});
   }catch(error){
-   if(active.current)Alert.alert(t('Cámara analógica'),error instanceof Error?error.message:String(error));
+   if(active.current)Alert.alert(t('Cámara analógica'),t(error instanceof Error?error.message:String(error)));
   }finally{
    if(active.current)setBusy(false);
   }

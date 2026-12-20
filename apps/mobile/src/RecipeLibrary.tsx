@@ -1,3 +1,4 @@
+import {images} from './images';
 import React,{useState} from 'react';
 import {Alert,FlatList,Image,Pressable,TextInput,View} from 'react-native';
 import {Download,Ellipsis,Heart,Upload} from 'lucide-react-native';
@@ -11,7 +12,7 @@ import {Button,Chips,Control,IconButton,Segments,Sheet,Txt,s} from './ui';
 import {useTranslation} from './localization/LanguageProvider';
 
 const tabs=['Mis presets','Favoritos','Descubrir'];
-const thumbnails=[require('../assets/coast.jpg'),require('../assets/waves.jpg'),require('../assets/city.jpg'),require('../assets/mountain.jpg')];
+const thumbnails=[images.coast,images.waves,images.city,images.mountain];
 
 export function RecipeLibrary({recipes,onChange,onApply}:{recipes:Recipe[];onChange:(recipes:Recipe[])=>void;onApply:(recipe:Recipe)=>void}){
  const t=useTranslation();
@@ -44,7 +45,8 @@ export function RecipeLibrary({recipes,onChange,onApply}:{recipes:Recipe[];onCha
    if(!await Sharing.isAvailableAsync())throw new Error('Compartir no está disponible en este dispositivo.');
    const file=new File(Paths.cache,'granea-preset-'+uid()+'.json');
    file.create();
-   file.write(portableRecipe(recipe));
+   await file.write(portableRecipe(recipe));
+   // Share targets may read the file after the sheet closes. clearStaleCache removes it a day later.
    await Sharing.shareAsync(file.uri,{mimeType:'application/json',UTI:'public.json'});
   }catch(error){report(error);}
  }

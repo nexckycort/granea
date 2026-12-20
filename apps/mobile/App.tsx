@@ -15,7 +15,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import {ImageIcon,Images,Plus,Camera,Folder,FolderOpen,Heart,Check,Download,Share2,Bookmark,Trash2,FolderPlus} from 'lucide-react-native';
 import {C} from './src/theme';
 import {defaults,addStep,applyPhotoRecipe,builtInRecipes,uid,cropSize,type Photo,type Edit,type Settings,type Recipe} from './src/model';
-import {blank,load,store,importOne,demoItems,deletePhoto,type Library,type ImportItem} from './src/storage';
+import {importOne,demoItems,recipeThumbnail,type Library,type ImportItem} from './src/storage';
+import {useLibrary} from './src/useLibrary';
 import {PhotoRender} from './src/engine';
 import {Editor, type Panel} from './src/Editor';
 import {Brand,Txt,Button,Header,Row,Group,Sheet,s} from './src/ui';
@@ -28,8 +29,8 @@ type Screen='welcome'|'analogCamera'|'library'|'editor'|'importConfirm'|'importi
 function Root(){
  const t = useTranslation();
  const err = (error: unknown) => t(error instanceof Error ? error.message : String(error));
- const [db,setDB]=useState<Library>(blank);const [loaded,setLoaded]=useState(false);
  const [screen,setScreen]=useState<Screen>('welcome');const [tab,setTab]=useState<LibraryTab>('Fotos');
+ const {db,setDB,loaded,readOnly}=useLibrary(t,data=>setScreen(data.onboarded?'library':'welcome'));
  const [section,setSection]=useState('Recientes');const [album,setAlbum]=useState<string|null>(null);
  const [selected,setSelected]=useState<string[]>([]);const [selection,setSelection]=useState(false);
  const [importMenu,setImportMenu]=useState(false);const [batchMenu,setBatchMenu]=useState(false);const [albumMenu,setAlbumMenu]=useState(false);
@@ -43,9 +44,6 @@ function Root(){
  const active=db.photos.find(p=>p.id===current);
  const recipes=[...db.recipes,...builtInRecipes];
  const settings=db.settings;
- const dbRef=useRef(db);dbRef.current=db;
- useEffect(()=>{load().then(data=>{setDB(data);setScreen(data.onboarded?'library':'welcome');setLoaded(true);}).catch(()=>{setLoaded(true);Alert.alert(t('No se pudo leer la biblioteca'),t('Puedes importar de nuevo tus fotografías.'));});},[]);
- useEffect(()=>{if(loaded)store(db).catch(e=>console.warn('Granea: error de persistencia',e));},[db,loaded]);
  const update=(delta:Partial<Library>)=>setDB(d=>({...d,...delta}));
  const markOnboard=()=>{update({onboarded:true});setScreen('library');};
  const buzz=()=>{if(settings.haptics&&Platform.OS==='android')Vibration.vibrate(8);};
@@ -55,8 +53,14 @@ function Root(){
  const backLibrary=()=>{setScreen('library');setInitialPanel(undefined);};
  const goBack=()=>{switch(screen){case 'editor':return false;case 'export':if(exportJob.current){exportJob.current.abort();break;}setScreen(current?'editor':'library');break;case 'history':setScreen('editor');break;case 'preferences':case 'color':case 'exportSettings':case 'about':setScreen('settings');break;case 'license':setScreen('about');break;case 'analogCamera':case 'importConfirm':case 'importDone':case 'settings':backLibrary();break;case 'importing':cancelImport.current=true;break;default:return false;}return true;};
  useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',goBack);return()=>sub.remove();},[screen,current]);
+ function importBlocked(){
+  if(readOnly)Alert.alert(t('No se pudo leer la biblioteca'),t('Tus datos se conservan. Los cambios no se guardarán hasta que se pueda leer la biblioteca.'));
+  return readOnly;
+ }
  async function pick(source:string){
-  setImportMenu(false);try{
+  setImportMenu(false);
+  if(importBlocked())return;
+  try{
    if(source==='files'){
     const r=await DocumentPicker.getDocumentAsync({type:'image/*',multiple:true,copyToCacheDirectory:true});
     if(!r.canceled)confirm(r.assets.map(a=>({uri:a.uri,name:a.name})));
@@ -71,7 +75,7 @@ function Root(){
  }
  function confirm(items:ImportItem[]){if(!items.length)return;setPending(items);setProgress(0);setScreen('importConfirm');}
  async function performImport(items:ImportItem[]=pending){
-  if(!items.length)return;
+  if(!items.length||importBlocked())return;
   update({onboarded:true});setProgress(0);setScreen('importing');cancelImport.current=false;
   const results:Photo[]=[];const failures:string[]=[];
   for(const item of items){
@@ -92,14 +96,14 @@ function Root(){
   setDB(d=>({...d,photos:d.photos.map(p=>ids.includes(p.id)?applyPhotoRecipe(p,recipe):p)}));finishSelection();setRecipeFor(null);setBatchMenu(false);buzz();
  }
  function removeSelected(){
-  Alert.alert(t('Eliminar fotos'),t(selected.length===1?'Se eliminará {count} proyecto de Granea. La foto original se conservará.':'Se eliminarán {count} proyectos de Granea. Las fotos originales se conservarán.',{count:selected.length}),[{text:t('Cancelar'),style:'cancel'},{text:t('Eliminar'),style:'destructive',onPress:()=>{db.photos.filter(p=>selected.includes(p.id)).forEach(deletePhoto);setDB(d=>({...d,photos:d.photos.filter(p=>!selected.includes(p.id))}));finishSelection();setBatchMenu(false);}}]);
+  Alert.alert(t('Eliminar fotos'),t(selected.length===1?'Se eliminará {count} proyecto de Granea. La foto original se conservará.':'Se eliminarán {count} proyectos de Granea. Las fotos originales se conservarán.',{count:selected.length}),[{text:t('Cancelar'),style:'cancel'},{text:t('Eliminar'),style:'destructive',onPress:()=>{setDB(d=>({...d,photos:d.photos.filter(p=>!selected.includes(p.id))}));finishSelection();setBatchMenu(false);}}]);
  }
  function showExport(ids:string[],photo?:Photo){if(photo)savePhoto(photo);setInitialPanel(undefined);setOpts({...settings});setExportIds(ids);setScreen('export');}
  async function exportPhotos(share=false,gif=false){
   if(exportJob.current)return;
   const job=new AbortController();exportJob.current=job;setExportBusy(true);setExportProgress(0);
   try{
-   const photos=dbRef.current.photos.filter(photo=>exportIds.includes(photo.id));
+   const photos=db.photos.filter(photo=>exportIds.includes(photo.id));
    if(gif&&photos.length===1){await exportMotionGif(photos[0],opts,job.signal,setExportProgress);return;}
    const done=await exportBatch({photos,settings:opts,share,signal:job.signal,onProgress:setExportProgress});
    if(!share){buzz();Alert.alert(t('Exportación completada'),t(done===1?'{count} foto guardada en tu dispositivo.':'{count} fotos guardadas en tu dispositivo.',{count:done}));}
@@ -110,7 +114,11 @@ function Root(){
  function createName(){
   if(!newName.trim())return;const name=newName.trim();
   if(nameModal==='album'){const id=uid();setDB(d=>({...d,albums:[...d.albums,{id,name}],photos:d.photos.map(p=>selected.includes(p.id)?{...p,albumId:id}:p)}));setSection('Álbumes');setAlbum(id);finishSelection();}
-  else if(recipeDraft){update({recipes:[{id:uid(),name,description:'Preset personalizado',edit:recipeDraft,image:active?.preview},...db.recipes]});setRecipeDraft(null);}
+  else if(recipeDraft){
+   const recipe:Recipe={id:uid(),name,description:'Preset personalizado',edit:recipeDraft};
+   setDB(d=>({...d,recipes:[recipe,...d.recipes]}));setRecipeDraft(null);
+   if(active)recipeThumbnail(active.preview).then(image=>setDB(d=>({...d,recipes:d.recipes.map(r=>r.id===recipe.id?{...r,image}:r)}))).catch(()=>{});
+  }
   setNameModal(null);setNewName('');buzz();
  }
  function saveRecipe(edit:Edit){setRecipeDraft({...edit,composition:undefined});setNameModal('recipe');setNewName('');}
@@ -151,7 +159,7 @@ function Root(){
  />;
  function historyScreen(){if(!active)return libraryView;const h=[...active.history].reverse();return <View style={s.screen}><Header title={t('Historial de edición')} back={goBack}/><ScrollView contentContainerStyle={{padding:16,gap:6}}>{h.map((step,i)=><Pressable key={step.time+':'+i} onPress={()=>setHistoryIndex(i)} style={{flexDirection:'row',alignItems:'center',padding:10,backgroundColor:(historyIndex??0)===i?C.raised:C.surface,borderRadius:8,gap:12}}><View style={{borderRadius:5,overflow:'hidden'}}><PhotoRender uri={active.preview} edit={step.edit} width={46} height={56} sourceW={active.width} sourceH={active.height}/></View><View style={{flex:1,gap:5}}><Txt>{i===0?t('Estado actual'):historyLabel(step.name,t)}</Txt><Txt color={C.muted} size={12}>{new Date(step.time).toLocaleString()}</Txt></View>{(historyIndex??0)===i&&<Check size={18} color={C.sand}/>}</Pressable>)}</ScrollView><View style={{padding:18}}><Button onPress={()=>{const step=h[historyIndex??0];savePhoto(addStep(active,step.edit,'Restaurar · '+step.name));setHistoryIndex(null);setEditorVersion(v=>v+1);setScreen('editor')}}>{t('Restaurar a este punto')}</Button></View></View>}
  if(!loaded)return <SafeAreaView style={{flex:1,backgroundColor:C.bg,justifyContent:'center',alignItems:'center'}}><Brand size={51}/><ActivityIndicator color={C.sand} style={{marginTop:20}}/></SafeAreaView>;
- return <SafeAreaView style={s.screen} edges={['top','bottom']}><StatusBar style="light"/>
+ return <SafeAreaView style={s.screen} edges={['top','bottom']}><StatusBar style="light"/>{readOnly&&<Txt size={12} color={C.muted} style={{textAlign:'center',padding:6}}>{t('Biblioteca en solo lectura: los cambios no se guardarán.')}</Txt>}
  {screen==='welcome'?<WelcomeScreen onStart={()=>{markOnboard();setImportMenu(true)}} onOpenLibrary={markOnboard}/>:screen==='library'?libraryView:screen==='editor'&&active?<View style={{flex:1}}>{settings.info&&<Txt size={11} color={C.muted} style={{textAlign:'center',paddingVertical:3}}>{active.name} · {active.width} × {active.height}</Txt>}<Editor key={active.id+editorVersion} photo={active} recipes={db.recipes} initialPanel={initialPanel} onSave={savePhoto} onBack={backLibrary} onExport={p=>showExport([p.id],p)} onRecipe={saveRecipe} onHistory={p=>{savePhoto(p);setHistoryIndex(null);setScreen('history')}} onFavorite={()=>toggleFavorite(active.id)}/></View>:(screen==='importConfirm'||screen==='importing'||screen==='importDone')?<ImportScreen
    screen={screen} pending={pending} progress={progress} imported={imported}
    onBack={()=>setScreen('library')} onImport={()=>performImport()}
@@ -159,6 +167,7 @@ function Root(){
    onOpenLibrary={()=>{setScreen('library');setTab('Fotos');}}
    onImportMore={()=>{setScreen('library');setImportMenu(true);}}
  />:screen==='analogCamera'?<AnalogCameraScreen back={backLibrary} onCapture={async(asset,look)=>{
+   if(importBlocked())return;
    const imported=await importOne({uri:asset.uri,name:asset.fileName??undefined,width:asset.width,height:asset.height},t);
    const negative=makeNegative(imported,look);
    setDB(value=>({...value,photos:[negative,...value.photos]}));
@@ -167,7 +176,7 @@ function Root(){
     screen={screen} settings={settings} setPref={setPref} goBack={goBack} setScreen={setScreen}
     openHistory={()=>{if(active)setScreen('history');else Alert.alert(t('Historial de edición'),t('Abre una foto para acceder a su historial.'));}}
  />}
- <Sheet visible={importMenu} title={t('Importar fotos')} onClose={()=>setImportMenu(false)}><Group><Row title={t('Desde el dispositivo')} icon={ImageIcon} onPress={()=>pick('device')}/><Row title={t('Desde un álbum')} icon={Folder} onPress={()=>pick('album')}/><Row title={t('Desde archivos')} icon={FolderOpen} onPress={()=>pick('files')}/><Row title={t('Cámaras analógicas')} icon={Camera} onPress={()=>{setImportMenu(false);setScreen('analogCamera');}}/><Row title={t('Hacer una foto')} icon={Camera} onPress={()=>pick('camera')}/><Row title={t('Fotos de ejemplo')} icon={Images} onPress={()=>{setImportMenu(false);demo();}} divider={false}/></Group></Sheet>
+ <Sheet visible={importMenu} title={t('Importar fotos')} onClose={()=>setImportMenu(false)}><Group><Row title={t('Desde el dispositivo')} icon={ImageIcon} onPress={()=>pick('device')}/><Row title={t('Desde un álbum')} icon={Folder} onPress={()=>pick('album')}/><Row title={t('Desde archivos')} icon={FolderOpen} onPress={()=>pick('files')}/><Row title={t('Cámaras analógicas')} icon={Camera} onPress={()=>{setImportMenu(false);setScreen('analogCamera');}}/><Row title={t('Hacer una foto')} icon={Camera} onPress={()=>pick('camera')}/><Row title={t('Fotos de ejemplo')} icon={Images} onPress={()=>{setImportMenu(false);void demo();}} divider={false}/></Group></Sheet>
  <Sheet visible={batchMenu} title={t(selected.length===1?'{count} foto seleccionada':'{count} fotos seleccionadas',{count:selected.length})} onClose={()=>setBatchMenu(false)}><Group><Row title={t('Exportar lote')} icon={Download} onPress={()=>{setBatchMenu(false);setCurrent(null);showExport(selected);}}/><Row title={t('Añadir a favoritas')} icon={Heart} onPress={()=>{setDB(d=>({...d,photos:d.photos.map(p=>selected.includes(p.id)?{...p,favorite:true}:p)}));setBatchMenu(false);finishSelection();}}/><Row title={t('Mover a álbum')} icon={FolderPlus} onPress={()=>{setBatchMenu(false);setAlbumMenu(true);}}/><Row title={t('Aplicar preset')} icon={Bookmark} onPress={()=>{setBatchMenu(false);setRecipeMenu(true);}}/><Row title={t('Eliminar de Granea')} icon={Trash2} onPress={removeSelected}/></Group></Sheet>
  <Sheet visible={recipeMenu} title={t('Aplicar preset')} onClose={()=>setRecipeMenu(false)}><ScrollView style={{maxHeight:360}}><Group>{recipes.map(r=><Row key={r.id} title={builtInRecipes.includes(r)?t(r.name):r.name} subtitle={t(r.description)} icon={Bookmark} onPress={()=>{setRecipeMenu(false);applyRecipe(r,selected);}}/>)}</Group></ScrollView></Sheet>
  <Sheet visible={albumMenu} title={t('Mover a álbum')} onClose={()=>setAlbumMenu(false)}><Group>{db.albums.map(a=><Row key={a.id} title={a.name} icon={Folder} onPress={()=>{setDB(d=>({...d,photos:d.photos.map(p=>selected.includes(p.id)?{...p,albumId:a.id}:p)}));setAlbumMenu(false);finishSelection();}}/>)}<Row title={t('Sin álbum')} icon={FolderOpen} onPress={()=>{setDB(d=>({...d,photos:d.photos.map(p=>selected.includes(p.id)?{...p,albumId:undefined}:p)}));setAlbumMenu(false);finishSelection();}}/><Row title={t('Crear álbum')} icon={Plus} onPress={()=>{setAlbumMenu(false);setNameModal('album');setNewName('');}}/></Group></Sheet>
