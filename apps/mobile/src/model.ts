@@ -1,3 +1,4 @@
+import type {Composition} from './composition';
 import type {CameraLook} from './analogCamera';
 import {layerPresets} from './layerPresets';
 import type {EffectLayer} from './layers';
@@ -7,6 +8,7 @@ export type ColorBand = 'Rojo'|'Naranja'|'Amarillo'|'Verde'|'Cian'|'Azul'|'Viole
 export type Mask = {type:'Radial'|'Degradado'|'Pincel'; x:number;y:number;radius:number;exposure:number;contrast:number;saturation:number;invert:boolean};
 export type Edit = {
   layers?: EffectLayer[];
+  composition?: Composition;
   filter:string; intensity:number; exposure:number;contrast:number;highlights:number;shadows:number;whites:number;blacks:number;
   temperature:number;tint:number;vibrance:number;saturation:number;clarity:number;sharpness:number;fade:number;grain:number;vignette:number;blur:number;
   curves:Record<Channel,number[]>; hsl:Record<ColorBand,[number,number,number]>;
@@ -125,6 +127,10 @@ export function effective(edit:Edit):Edit{
  return result;
 }
 export function cropSize(width:number,height:number, edit:Edit){
+ if(edit.composition?.kind==='half-frame'){
+  const area=width*height;
+  width=Math.sqrt(area*1.5);height=width/1.5;
+ }
  const rotated=Math.abs(Math.round(edit.rotation/90))%2===1;
  const w=rotated?height:width,h=rotated?width:height;
  const [a,b]=edit.crop.split(':').map(Number); const ratio=a/b;
@@ -135,4 +141,9 @@ export const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,
 export function addStep(photo:Photo,edit:Edit,name:string):Photo{
  if(JSON.stringify(photo.edit)===JSON.stringify(edit))return photo;
  return {...photo,edit,history:[photo.history[0]??{name:'Original',edit:freshEdit(),time:Date.now()},...[...photo.history.slice(1),{name,edit,time:Date.now()}].slice(-79)]};
+}
+
+export function applyPhotoRecipe(photo:Photo,recipe:Recipe):Photo{
+ const {crop,rotation,flip,straighten,perspective,composition}=photo.edit;
+ return addStep(photo,{...recipe.edit,crop,rotation,flip,straighten,perspective,composition},'Receta · '+recipe.name);
 }

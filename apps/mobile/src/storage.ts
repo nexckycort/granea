@@ -1,3 +1,4 @@
+import {validateComposition} from './composition';
 import {validateLayers} from './layers';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {Asset} from 'expo-asset';
@@ -13,15 +14,20 @@ export async function load():Promise<Library>{
  const raw=await AsyncStorage.getItem(key);
  if(!raw)return blank;
  const data:Partial<Library>=JSON.parse(raw);
- const restore=(edit:Edit):Edit=>edit.layers===undefined?edit:{...edit,layers:validateLayers(edit.layers)};
+ const restore=(edit:Edit):Edit=>({
+  ...edit,
+  layers:edit.layers===undefined?undefined:validateLayers(edit.layers),
+  composition:validateComposition(edit.composition),
+ });
  return {...blank,...data,photos:data.photos?.map(photo=>({...photo,edit:restore(photo.edit),history:photo.history.map(step=>({...step,edit:restore(step.edit)}))}))??[],recipes:data.recipes?.map(recipe=>({...recipe,edit:restore(recipe.edit)}))??[],settings:{...defaults,...data.settings}};
 }
 export async function store(value:Library){await AsyncStorage.setItem(key,JSON.stringify(value));}
 export type ImportItem={uri:string;name?:string;width?:number;height?:number};
 const getSize=(uri:string)=>new Promise<{width:number;height:number}>((resolve,reject)=>Image.getSize(uri,(width,height)=>resolve({width,height}),reject));
 const root=()=>{const dir=new Directory(Paths.document,'granea-photos');dir.create({idempotent:true,intermediates:true});return dir;};
-export async function importOne(item:ImportItem,t:Translate):Promise<Photo>{
- const id=uid();const d=root();
+export async function importOne(item:ImportItem,t:Translate,parentId?:string):Promise<Photo>{
+ const id=uid();const d=parentId?new Directory(root(),parentId+"-sources"):root();
+ if(parentId)d.create({idempotent:true});
  const ext=(item.name??item.uri).split('?')[0].match(/\.(jpe?g|png|webp|heic|heif)$/i)?.[1]??'jpg';
  let original=new File(d,id+'.'+ext);
  try{new File(item.uri).copy(original);}
@@ -73,4 +79,6 @@ export const demoAssets=[
  {asset:require('../assets/shadow.jpg'),name:'Luz'}
 ];
 export async function demoItems(t:Translate){return Promise.all(demoAssets.map(async a=>{const asset=Asset.fromModule(a.asset);await asset.downloadAsync();return {uri:asset.localUri??asset.uri,name:t(a.name)+'.jpg',width:asset.width??undefined,height:asset.height??undefined};}));}
-export function deletePhoto(p:Photo){for(const uri of [p.uri,p.preview]){try{const f=new File(uri);if(f.exists)f.delete();}catch{}}}
+export function deletePhoto(p:Photo){
+ try{const sources=new Directory(root(),p.id+"-sources");if(sources.exists)sources.delete();}catch{}
+ for(const uri of [p.uri,p.preview]){try{const f=new File(uri);if(f.exists)f.delete();}catch{}}}

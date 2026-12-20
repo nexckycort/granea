@@ -10,9 +10,15 @@ Desde la raíz, instala con `pnpm install` y ejecuta `pnpm run check`. Para inst
 
 En cada plataforma, importa una foto vertical y una horizontal, captura con la cámara, cierra y vuelve a abrir la app. Comprueba el perfil, la foto original y el encuadre. Abre Capas, ajusta el marco de una instantánea, expórtala y vuelve a exportarla con el marco oculto. Las pruebas automatizadas verifican la reconstrucción del negativo y el procesamiento de capas con CanvasKit.
 
-## Integración pendiente
+## Half Frame y doble exposición
 
-- Half Frame y doble exposición requieren un proyecto que conserve dos fuentes, edición por fuente y un shader de composición compartido por preview y exportación.
+Abre una foto capturada o importada y elige **Ajustes → Composición**. Captura o importa la segunda foto. Half Frame coloca ambas imágenes en un díptico 3:2 con separador. Doble exposición permite elegir el modo de mezcla y la opacidad. Selecciona una foto para ajustar encuadre, escala o rotación, o intercambia su orden. Aplica los cambios para guardarlos en el historial. Al exportar se leen ambas fuentes y se aplica el mismo shader que en la vista previa.
+
+Prueba la combinación de dos capturas, dos imports y una captura con un import. Reabre el proyecto, comprueba que ambos encuadres se conservan y exporta a JPEG o PNG.
+
+## Integración todavía pendiente
+
+- La doble exposición aún no tiene máscara manual.
 - Fecha, texto y marcos específicos por formato requieren composición tipográfica y geométrica en el pipeline de exportación.
 - Los lentes ópticos requieren shaders que vuelvan a muestrear la imagen por coordenadas. La exposición y temperatura actuales son ajustes digitales.
 - Wiggle y parallax requieren almacenar perspectivas o mapas de profundidad, editar la alineación y conectar un codificador local de animaciones.

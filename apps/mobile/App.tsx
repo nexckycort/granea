@@ -14,7 +14,7 @@ import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import {ImageIcon,Images,Plus,Camera,Folder,FolderOpen,Heart,Check,Download,Share2,Bookmark,Trash2,FolderPlus} from 'lucide-react-native';
 import {C} from './src/theme';
-import {defaults,addStep,builtInRecipes,uid,cropSize,type Photo,type Edit,type Settings,type Recipe} from './src/model';
+import {defaults,addStep,applyPhotoRecipe,builtInRecipes,uid,cropSize,type Photo,type Edit,type Settings,type Recipe} from './src/model';
 import {blank,load,store,importOne,demoItems,deletePhoto,type Library,type ImportItem} from './src/storage';
 import {PhotoRender,renderFile} from './src/engine';
 import {Editor, type Panel} from './src/Editor';
@@ -89,7 +89,7 @@ function Root(){
  function finishSelection(){setSelection(false);setSelected([]);}
  function choosePhotosForRecipe(recipe:Recipe){setRecipeFor(recipe);setTab('Fotos');setSection('Recientes');setAlbum(null);setSelection(true);setSelected([]);}
  function applyRecipe(recipe:Recipe,ids:string[]){
-  setDB(d=>({...d,photos:d.photos.map(p=>ids.includes(p.id)?addStep(p,{...recipe.edit,crop:p.edit.crop,rotation:p.edit.rotation,flip:p.edit.flip,straighten:p.edit.straighten,perspective:p.edit.perspective},'Receta · '+recipe.name):p)}));finishSelection();setRecipeFor(null);setBatchMenu(false);buzz();
+  setDB(d=>({...d,photos:d.photos.map(p=>ids.includes(p.id)?applyPhotoRecipe(p,recipe):p)}));finishSelection();setRecipeFor(null);setBatchMenu(false);buzz();
  }
  function removeSelected(){
   Alert.alert(t('Eliminar fotos'),t(selected.length===1?'Se eliminará {count} proyecto de Granea. La foto original se conservará.':'Se eliminarán {count} proyectos de Granea. Las fotos originales se conservarán.',{count:selected.length}),[{text:t('Cancelar'),style:'cancel'},{text:t('Eliminar'),style:'destructive',onPress:()=>{db.photos.filter(p=>selected.includes(p.id)).forEach(deletePhoto);setDB(d=>({...d,photos:d.photos.filter(p=>!selected.includes(p.id))}));finishSelection();setBatchMenu(false);}}]);
@@ -112,7 +112,7 @@ function Root(){
   else if(recipeDraft){update({recipes:[{id:uid(),name,description:'Receta personalizada',edit:recipeDraft,image:active?.preview},...db.recipes]});setRecipeDraft(null);}
   setNameModal(null);setNewName('');buzz();
  }
- function saveRecipe(edit:Edit){setRecipeDraft(edit);setNameModal('recipe');setNewName('');}
+ function saveRecipe(edit:Edit){setRecipeDraft({...edit,composition:undefined});setNameModal('recipe');setNewName('');}
  function exportScreen(){
   const p=db.photos.find(x=>x.id===exportIds[0]);const r=p?cropSize(p.width,p.height,p.edit):null;
   return <View style={s.screen}><Header title={t('Exportar')} back={goBack}/><ScrollView contentContainerStyle={{padding:20,gap:23}}>{p&&<View style={{flexDirection:'row',alignItems:'center',gap:14}}><View style={{borderRadius:8,overflow:'hidden'}}><PhotoRender uri={p.preview} edit={p.edit} width={80} height={100} sourceW={p.width} sourceH={p.height}/></View><View style={{gap:6}}><Txt weight="600">{t(exportIds.length===1?'{count} foto':'{count} fotos',{count:exportIds.length})}</Txt>{r&&exportIds.length===1&&<Txt size={13} color={C.muted}>{Math.round(r.w)} × {Math.round(r.h)} px</Txt>}<Txt size={12} color={C.muted}>{t('Procesamiento local')}</Txt></View></View>}<ExportConfig value={opts} change={v=>setOpts(o=>({...o,...v}))}/><Txt size={12} color={C.muted}>{t('La exportación crea una copia sin modificar el archivo original.')}</Txt>{p&&exportIds.length===1&&<Group><Row title={t('Guardar como receta')} icon={Bookmark} onPress={()=>saveRecipe(p.edit)}/></Group>}</ScrollView><View style={{padding:19,gap:10}}>{exportBusy?<View style={{padding:12,alignItems:'center',gap:8}}><ActivityIndicator color={C.sand}/><Txt color={C.muted}>{t('Procesando imagen…')}</Txt></View>:<><Button icon={Download} onPress={()=>exportPhotos()}>{t('Guardar en el dispositivo')}</Button>{exportIds.length===1&&<Button secondary icon={Share2} onPress={()=>exportPhotos(true)}>{t('Compartir…')}</Button>}</>}</View></View>;
