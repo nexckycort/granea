@@ -10,14 +10,5 @@
     "test": "pnpm -r run test",
     "check": "pnpm run tc && pnpm run test"
   },
-  "devEngines": {
-    "runtime": [
-      {
-        "name": "bun",
-        "version": "^1.5",
-        "onFail": "download"
-      }
-    ]
-  },
   "packageManager": "pnpm@12.30.1"
 }
