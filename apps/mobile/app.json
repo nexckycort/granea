@@ -23,7 +23,7 @@
     "android": {
       "package": "cc.evuo.granea",
       "adaptiveIcon": {
-        "backgroundColor": "#121210",
+        "backgroundColor": "#111110",
         "foregroundImage": "./assets/adaptive-icon.png"
       },
       "blockedPermissions": [

@@ -1,5 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#141311"/>
-  <text x="26" y="47" fill="#D6C7B1" font-family="Georgia, 'Times New Roman', serif" font-size="46" text-anchor="middle">g</text>
-  <circle cx="49" cy="43" r="4" fill="#D6C7B1"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 300 300" role="img" aria-labelledby="title">
+  <title id="title">Granea — símbolo óptico</title>
+  <rect width="300" height="300" fill="#111110"/>
+  <g fill="#D6C7B1" transform="translate(0,-4)">
+    <path d="M79 195 C48 180 37 151 45 116 C54 75 89 47 132 47 C178 47 210 75 220 116 C192 100 165 96 140 106 C104 120 80 153 79 195 Z"/>
+    <path d="M79 195 C117 220 159 210 190 180 C208 162 219 140 220 116 C240 129 252 155 252 184 V213 C252 232 243 249 224 258 V225 C211 249 189 264 163 264 C122 264 91 238 79 195 Z"/>
+  </g>
 </svg>
