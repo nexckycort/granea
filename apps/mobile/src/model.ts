@@ -102,7 +102,7 @@ export const presets:Preset[]=[
 export type Step={name:string;edit:Edit;time:number};
 export type Photo={id:string;uri:string;preview:string;name:string;width:number;height:number;created:number;favorite:boolean;albumId?:string;cameraLook?:CameraLook;edit:Edit;history:Step[]};
 export type Album={id:string;name:string};
-export type Recipe={id:string;name:string;description:string;edit:Edit;image?:string};
+export type Recipe={id:string;name:string;description:string;edit:Edit;image?:string;category?:string;favorite?:boolean;strength?:number};
 export type Settings={format:'JPEG'|'PNG';quality:number;size:'Original'|'4K'|'Alta'|'Media'|'1080 px';info:boolean;haptics:boolean};
 export const defaults:Settings={format:'JPEG',quality:95,size:'Original',info:false,haptics:true};
 export const builtInRecipes:Recipe[]=[
@@ -145,5 +145,23 @@ export function addStep(photo:Photo,edit:Edit,name:string):Photo{
 
 export function applyPhotoRecipe(photo:Photo,recipe:Recipe):Photo{
  const {crop,rotation,flip,straighten,perspective,composition}=photo.edit;
- return addStep(photo,{...recipe.edit,crop,rotation,flip,straighten,perspective,composition},'Receta · '+recipe.name);
+ if(recipe.strength===0)return photo;
+ return addStep(photo,{...scaleRecipe(recipe.edit,recipe.strength??100),crop,rotation,flip,straighten,perspective,composition},'Receta · '+recipe.name);
+}
+
+export const recipeNumericKeys=['exposure','contrast','highlights','shadows','whites','blacks','temperature','tint',
+ 'vibrance','saturation','clarity','sharpness','fade','grain','vignette','blur'] as const;
+export function scaleRecipe(edit:Edit,strength:number):Edit{
+ const scale=clamp(strength,0,100)/100;
+ if(scale===1)return edit;
+ const output={...edit,intensity:edit.intensity*scale,curves:{...edit.curves},hsl:{...edit.hsl}};
+ for(const key of recipeNumericKeys)output[key]=edit[key]*scale;
+ for(const channel of ['RGB','R','G','B'] as const)output.curves[channel]=edit.curves[channel].map((point,index)=>index/4+(point-index/4)*scale);
+ for(const band of bands){
+  const [h,s,l]=edit.hsl[band];
+  output.hsl[band]=[h*scale,s*scale,l*scale];
+ }
+ if(edit.mask)output.mask={...edit.mask,exposure:edit.mask.exposure*scale,contrast:edit.mask.contrast*scale,saturation:edit.mask.saturation*scale};
+ output.layers=edit.layers?.map(layer=>({...layer,intensity:layer.intensity*scale}));
+ return output;
 }

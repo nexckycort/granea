@@ -1,3 +1,4 @@
+import {RecipeLibrary} from './RecipeLibrary';
 import { Alert, FlatList, Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { ArrowLeft, Bookmark, Camera, Check, CheckSquare, ChevronRight, Circle, Crop, Download, Droplets, Ellipsis, Focus, Folder, FolderOpen, Frame, Heart, Images, ImageIcon, Layers, Plus, RotateCcw, ScanLine, SettingsIcon, SlidersHorizontal, Triangle, X, type LucideIcon } from 'lucide-react-native';
 import { C } from './theme';
@@ -10,7 +11,6 @@ import { Brand, Button, IconButton, Segments, TabBar, Txt, s } from './ui';
 
 export type LibraryTab='Fotos'|'Recetas'|'Herramientas';
 const gridGap=5;
-const recipeThumbs=[require('../assets/coast.jpg'),require('../assets/waves.jpg'),require('../assets/city.jpg'),require('../assets/mountain.jpg')];
 const toolItems:{name:string;panel:Panel;icon:LucideIcon}[]=[{name:'Recortar',panel:'Recortar',icon:Crop},{name:'Rotar',panel:'Recortar',icon:RotateCcw},{name:'Perspectiva',panel:'Perspectiva',icon:ScanLine},{name:'Enderezar',panel:'Recortar',icon:Focus},{name:'Grano',panel:'Grano',icon:Circle},{name:'Viñeta',panel:'Viñeta',icon:Frame},{name:'Nitidez',panel:'Detalles',icon:Triangle},{name:'Desenfoque',panel:'Detalles',icon:Droplets}];
 
 type LibraryScreenProps = {
@@ -21,7 +21,6 @@ type LibraryScreenProps = {
   selected: string[];
   selection: boolean;
   recipeFor: Recipe | null;
-  recipeTab: string;
   chooseTool: Panel;
   active: Photo | undefined;
   setTab: (tab: LibraryTab) => void;
@@ -30,7 +29,6 @@ type LibraryScreenProps = {
   setSelected: (selected: string[]) => void;
   setSelection: (selection: boolean) => void;
   setRecipeFor: (recipe: Recipe | null) => void;
-  setRecipeTab: (tab: string) => void;
   setChooseTool: (tool: Panel) => void;
   setImportMenu: (show: boolean) => void;
   setBatchMenu: (show: boolean) => void;
@@ -44,7 +42,7 @@ type LibraryScreenProps = {
   saveRecipe: (edit: Edit) => void;
   applyRecipe: (recipe: Recipe, ids: string[]) => void;
   choosePhotosForRecipe: (recipe: Recipe) => void;
-  deleteRecipe: (id: string) => void;
+  setRecipes: (recipes: Recipe[]) => void;
 };
 
 export function LibraryScreen(props: LibraryScreenProps) {
@@ -58,7 +56,6 @@ export function LibraryScreen(props: LibraryScreenProps) {
    selected,
    selection,
    recipeFor,
-   recipeTab,
    chooseTool,
    active,
    setTab,
@@ -67,7 +64,6 @@ export function LibraryScreen(props: LibraryScreenProps) {
    setSelected,
    setSelection,
    setRecipeFor,
-   setRecipeTab,
    setChooseTool,
    setImportMenu,
    setBatchMenu,
@@ -81,7 +77,7 @@ export function LibraryScreen(props: LibraryScreenProps) {
    saveRecipe,
    applyRecipe,
    choosePhotosForRecipe,
-   deleteRecipe
+   setRecipes
  } = props;
  function photoTile(p:Photo,size:number){
   const checked=selected.includes(p.id);
@@ -106,7 +102,7 @@ export function LibraryScreen(props: LibraryScreenProps) {
    {album&&<View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12}}><IconButton icon={ArrowLeft} label={t('Volver a álbumes')} onPress={()=>setAlbum(null)}/><Txt weight="600">{db.albums.find(a=>a.id===album)?.name}</Txt></View>}
    {showing.length? <><View style={{paddingHorizontal:14,paddingBottom:8,flexDirection:'row',justifyContent:'space-between'}}><Txt size={13} color={C.muted}>{t(showing.length===1?'{count} foto':'{count} fotos',{count:showing.length})}</Txt><Txt size={12} color={C.muted}>{t('Orden: Recientes')}</Txt></View><FlatList data={showing} keyExtractor={p=>p.id} numColumns={3} renderItem={({item})=>photoTile(item,tile)} columnWrapperStyle={{gap:gridGap}} contentContainerStyle={{paddingHorizontal:13,gap:gridGap,paddingBottom:20}} showsVerticalScrollIndicator={false} initialNumToRender={12} maxToRenderPerBatch={9} windowSize={5}/></>:<View style={{flex:1,alignItems:'center',justifyContent:'center',paddingHorizontal:36,gap:15}}><Images color={C.faint} size={58} strokeWidth={1.2}/><Txt size={20} weight="600" style={{textAlign:'center'}}>{section==='Favoritas'?t('Aún no tienes favoritas'):t('Tu biblioteca está vacía')}</Txt><Txt color={C.muted} style={{textAlign:'center',lineHeight:22}}>{t('Importa fotos para empezar a editar y organizarlas.')}</Txt><Button onPress={()=>setImportMenu(true)} style={{alignSelf:'stretch'}} icon={ImageIcon}>{t('Importar fotos')}</Button>{db.photos.length===0&&<Pressable onPress={demo}><Txt color={C.sand} size={13}>{t('Explorar con fotos de ejemplo')}</Txt></Pressable>}</View>}</>}
    {selection&&<View style={{padding:13,flexDirection:'row',gap:9,borderTopWidth:1,borderColor:C.line}}><Button secondary style={{flex:1}} onPress={()=>{finishSelection();setRecipeFor(null)}}>{t('Cancelar')}</Button><Button disabled={!selected.length} style={{flex:1}} onPress={()=>selectedRecipe?applyRecipe(selectedRecipe,selected):setBatchMenu(true)}>{selectedRecipe?t('Aplicar receta'):t('Acciones ({count})',{count:selected.length})}</Button></View>}
-   </>:tab==='Recetas'?<ScrollView contentContainerStyle={{padding:16,gap:12}}><Segments items={['Mis recetas','Descubrir']} value={recipeTab} onChange={setRecipeTab}/>{(recipeTab==='Mis recetas'?db.recipes:builtInRecipes).length===0&&<View style={{padding:25,gap:15,alignItems:'center'}}><Bookmark color={C.faint} size={43}/><Txt weight="600">{t('Tu estilo, guardado.')}</Txt><Txt color={C.muted} style={{textAlign:'center'}}>{t('Guarda una edición como receta para volver a usarla en cualquier foto.')}</Txt><Button secondary onPress={()=>setRecipeTab('Descubrir')}>{t('Descubrir recetas')}</Button></View>}{(recipeTab==='Mis recetas'?db.recipes:builtInRecipes).map((r,i)=><Pressable key={r.id} onPress={()=>choosePhotosForRecipe(r)} style={{flexDirection:'row',backgroundColor:C.surface,borderRadius:11,padding:7,gap:13,alignItems:'center'}}><Image source={r.image?{uri:r.image}:recipeThumbs[i%4]} style={{width:77,height:74,borderRadius:7}} resizeMode="cover"/><View style={{flex:1,gap:6}}><Txt weight="600">{builtInRecipes.includes(r)?t(r.name):r.name}</Txt><Txt size={12} color={C.muted}>{t(r.description)}</Txt></View><IconButton icon={Ellipsis} label={t('Opciones de receta')} onPress={()=>Alert.alert(builtInRecipes.includes(r)?t(r.name):r.name,t('Aplica esta receta a una o varias fotos.'),[{text:t('Cancelar')},{text:t('Usar receta'),onPress:()=>choosePhotosForRecipe(r)},...(db.recipes.some(x=>x.id===r.id)?[{text:t('Eliminar'),style:'destructive' as const,onPress:()=>deleteRecipe(r.id)}]:[])])}/></Pressable>)}</ScrollView>:<ScrollView contentContainerStyle={{padding:16,flexDirection:'row',flexWrap:'wrap',gap:10}}>{toolItems.map(({name,panel,icon:Icon})=><Pressable key={name} onPress={()=>{setChooseTool(panel);setTab('Fotos');setSection('Recientes');setAlbum(null);}} style={{width:(width-42)/2,aspectRatio:1.6,borderRadius:13,borderColor:C.line,borderWidth:1,backgroundColor:C.surface,alignItems:'center',justifyContent:'center',gap:10}}><Icon size={29} strokeWidth={1.5} color={C.sand}/><Txt>{t(name)}</Txt></Pressable>)}</ScrollView>}
+   </>:tab==='Recetas'?<RecipeLibrary recipes={db.recipes} onChange={setRecipes} onApply={choosePhotosForRecipe}/>:<ScrollView contentContainerStyle={{padding:16,flexDirection:'row',flexWrap:'wrap',gap:10}}>{toolItems.map(({name,panel,icon:Icon})=><Pressable key={name} onPress={()=>{setChooseTool(panel);setTab('Fotos');setSection('Recientes');setAlbum(null);}} style={{width:(width-42)/2,aspectRatio:1.6,borderRadius:13,borderColor:C.line,borderWidth:1,backgroundColor:C.surface,alignItems:'center',justifyContent:'center',gap:10}}><Icon size={29} strokeWidth={1.5} color={C.sand}/><Txt>{t(name)}</Txt></Pressable>)}</ScrollView>}
    <TabBar active={tab} items={[{name:'Fotos',icon:ImageIcon},{name:'Importar',icon:Plus,action:true},{name:'Recetas',icon:Bookmark},{name:'Herramientas',icon:SlidersHorizontal}]} onChange={v=>{if(v==='Importar')setImportMenu(true);else{setTab(v as LibraryTab);finishSelection();setRecipeFor(null);setChooseTool(null);}}}/>
   </View>;
 }

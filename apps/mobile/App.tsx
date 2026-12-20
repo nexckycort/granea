@@ -36,7 +36,7 @@ function Root(){
  const [pending,setPending]=useState<ImportItem[]>([]);const [progress,setProgress]=useState(0);const [imported,setImported]=useState(0);const cancelImport=useRef(false);
  const [current,setCurrent]=useState<string|null>(null);const [initialPanel,setInitialPanel]=useState<Panel>();
  const [editorVersion,setEditorVersion]=useState(0);const [recipeDraft,setRecipeDraft]=useState<Edit|null>(null);const [recipeFor,setRecipeFor]=useState<Recipe|null>(null);
- const [recipeTab,setRecipeTab]=useState('Mis recetas');const [recipeMenu,setRecipeMenu]=useState(false);const [nameModal,setNameModal]=useState<'album'|'recipe'|null>(null);const [newName,setNewName]=useState('');
+ const [recipeMenu,setRecipeMenu]=useState(false);const [nameModal,setNameModal]=useState<'album'|'recipe'|null>(null);const [newName,setNewName]=useState('');
  const [opts,setOpts]=useState<Settings>(defaults);const [exportIds,setExportIds]=useState<string[]>([]);const [exportBusy,setExportBusy]=useState(false);
  const [historyIndex,setHistoryIndex]=useState<number|null>(null);const [chooseTool,setChooseTool]=useState<Panel>(null);
  const [busyDemo,setBusyDemo]=useState(false);
@@ -125,7 +125,6 @@ function Root(){
    selected={selected}
    selection={selection}
    recipeFor={recipeFor}
-   recipeTab={recipeTab}
    chooseTool={chooseTool}
    active={active}
    setTab={setTab}
@@ -134,7 +133,6 @@ function Root(){
    setSelected={setSelected}
    setSelection={setSelection}
    setRecipeFor={setRecipeFor}
-   setRecipeTab={setRecipeTab}
    setChooseTool={setChooseTool}
    setImportMenu={setImportMenu}
    setBatchMenu={setBatchMenu}
@@ -148,7 +146,7 @@ function Root(){
    saveRecipe={saveRecipe}
    applyRecipe={applyRecipe}
    choosePhotosForRecipe={choosePhotosForRecipe}
-   deleteRecipe={id=>update({recipes:db.recipes.filter(x=>x.id!==id)})}
+   setRecipes={recipes=>update({recipes})}
  />;
  function historyScreen(){if(!active)return libraryView;const h=[...active.history].reverse();return <View style={s.screen}><Header title={t('Historial de edición')} back={goBack}/><ScrollView contentContainerStyle={{padding:16,gap:6}}>{h.map((step,i)=><Pressable key={step.time+':'+i} onPress={()=>setHistoryIndex(i)} style={{flexDirection:'row',alignItems:'center',padding:10,backgroundColor:(historyIndex??0)===i?C.raised:C.surface,borderRadius:8,gap:12}}><View style={{borderRadius:5,overflow:'hidden'}}><PhotoRender uri={active.preview} edit={step.edit} width={46} height={56} sourceW={active.width} sourceH={active.height}/></View><View style={{flex:1,gap:5}}><Txt>{i===0?t('Estado actual'):historyLabel(step.name,t)}</Txt><Txt color={C.muted} size={12}>{new Date(step.time).toLocaleString()}</Txt></View>{(historyIndex??0)===i&&<Check size={18} color={C.sand}/>}</Pressable>)}</ScrollView><View style={{padding:18}}><Button onPress={()=>{const step=h[historyIndex??0];savePhoto(addStep(active,step.edit,'Restaurar · '+step.name));setHistoryIndex(null);setEditorVersion(v=>v+1);setScreen('editor')}}>{t('Restaurar a este punto')}</Button></View></View>}
  if(!loaded)return <SafeAreaView style={{flex:1,backgroundColor:C.bg,justifyContent:'center',alignItems:'center'}}><Brand size={51}/><ActivityIndicator color={C.sand} style={{marginTop:20}}/></SafeAreaView>;
