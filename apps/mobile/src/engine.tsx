@@ -1,3 +1,4 @@
+import {checkExportSignal,exportTiles,photoExportPlan} from './exportPlan';
 import {drawPhotoStamp,PhotoStampRender} from './photoStampRender';
 import {lutShaderSource,type CubeLut} from './cubeLut';
 import {lutUniforms,makeLutTexture} from './lutTexture';
@@ -66,7 +67,7 @@ export function PhotoRender({uri,edit,width,height,sourceW,sourceH}:{uri:string;
   : <Shader source={spatialEffect()} uniforms={spatialUniforms(pass.layer,width,height)}>{child}</Shader>,base);
  return <Canvas style={{width,height}}><Rect x={0} y={0} width={width} height={height}>{output}</Rect>{edit.stamp&&<PhotoStampRender stamp={edit.stamp} width={width} height={height}/>}</Canvas>;
 }
-export async function renderFile(photo:Photo,edit:Edit,settings:Settings){
+export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?:AbortSignal){
  const fx=effect(); if(!fx)throw new Error('No se pudo iniciar el motor de edición.');
  const resources:{dispose():void}[]=[];
  function own<T extends {dispose():void}>(resource:T):T{
@@ -74,17 +75,15 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings){
   return resource;
  }
  try{
+  checkExportSignal(signal);
   const bytes=await new File(photo.uri).bytes();
   const data=own(Skia.Data.fromBytes(bytes));
   const decoded=Skia.Image.MakeImageFromEncoded(data);
   if(!decoded)throw new Error('Formato de imagen no compatible. Importa un JPEG o PNG.');
   const img=own(decoded);
-  const r=cropSize(img.width(),img.height(),edit);
-  const limits={Original:Math.max(r.w,r.h),'4K':3840,Alta:2048,Media:1280,'1080 px':1080};
-  const ratio=Math.min(1,limits[settings.size]/Math.max(r.w,r.h));
-  const w=Math.max(1,Math.round(r.w*ratio)),h=Math.max(1,Math.round(r.h*ratio));
-  if(w*h>36_000_000)throw new Error('Imagen demasiado grande para esta versión. Selecciona resolución Alta.');
-  const target=Skia.Surface.MakeOffscreen(w,h)??Skia.Surface.Make(w,h);
+  checkExportSignal(signal);
+  const {width:w,height:h,tiled}=photoExportPlan(img.width(),img.height(),edit,settings.size);
+  const target=tiled?Skia.Surface.Make(w,h):Skia.Surface.MakeOffscreen(w,h)??Skia.Surface.Make(w,h);
   if(!target)throw new Error('Memoria insuficiente. Usa una resolución menor.');
   const surface=own(target);
   const matrix=own(Skia.Matrix());matrix.scale(w/img.width(),h/img.height());
@@ -117,10 +116,29 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings){
    return own(effect.makeShaderWithChildren(processUniforms(effect,values),[child]));
   },shader);
   const paint=own(Skia.Paint());paint.setShader(composed);
-  surface.getCanvas().drawRect(Skia.XYWHRect(0,0,w,h),paint);
+  const canvas=surface.getCanvas();
+  if(tiled){
+   // Shaders sample in full-image coordinates, so neighborhoods work across tile edges.
+   for(const tile of exportTiles(w,h)){
+    await new Promise<void>(resolve=>setTimeout(resolve,0));
+    checkExportSignal(signal);
+    const patch=Skia.Surface.MakeOffscreen(tile.width,tile.height)??Skia.Surface.Make(tile.width,tile.height);
+    if(!patch)throw new Error('Could not allocate an export tile.');
+    try{
+     const region=patch.getCanvas();
+     region.translate(-tile.x,-tile.y);
+     region.drawRect(Skia.XYWHRect(tile.x,tile.y,tile.width,tile.height),paint);
+     patch.flush();
+     const pixels=patch.makeImageSnapshot();
+     try{canvas.drawImage(pixels,tile.x,tile.y);}finally{pixels.dispose();}
+    }finally{patch.dispose();}
+   }
+  }else canvas.drawRect(Skia.XYWHRect(0,0,w,h),paint);
+  checkExportSignal(signal);
   if(edit.stamp)await drawPhotoStamp(surface.getCanvas(),edit.stamp,w,h);
   surface.flush();
   const snapshot=own(surface.makeImageSnapshot());
+  checkExportSignal(signal);
   const encoded=snapshot.encodeToBytes(settings.format==='PNG'?ImageFormat.PNG:ImageFormat.JPEG,clamp(settings.quality,1,100));
   if(!encoded?.length)throw new Error('No se pudo codificar la foto.');
   const out=new File(Paths.cache,'granea-'+uid()+(settings.format==='PNG'?'.png':'.jpg'));
