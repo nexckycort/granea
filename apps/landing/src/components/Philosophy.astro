@@ -1,0 +1,112 @@
+---
+const beliefs = [
+  ['El color', 'se siente antes de entenderse.'],
+  ['Tu foto original', 'se queda intacta.'],
+  ['Editar no debería', 'necesitar internet.'],
+  ['El código', 'también es tuyo.'],
+]
+---
+
+<section class='section philosophy' aria-labelledby='philosophy-title'>
+  <div class='wrap'>
+    <p class='eyebrow reveal'>Filosofía</p>
+    <h2 id='philosophy-title' class='sr-only'>Por qué existe Granea</h2>
+
+    <ul class='beliefs'>
+      {
+        beliefs.map((belief) => (
+          <li class='reveal'>
+            {belief[0]} <span>{belief[1]}</span>
+          </li>
+        ))
+      }
+    </ul>
+
+    <div class='why'>
+      <p class='reveal'>
+        Granea no quiere competir con miles de efectos. Quiere devolverle a la
+        foto el placer del revelado: probar un color, mirarlo, ajustarlo y
+        quedarte con lo que sentiste.
+      </p>
+      <p class='reveal' style='--delay: 0.08s'>
+        Por eso es gratis, sin anuncios ni marcas de agua, y su código es
+        abierto bajo licencia MIT: cualquiera puede revisarlo, mejorarlo y
+        confiar en lo que hace con sus fotos.
+      </p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .philosophy {
+    position: relative;
+    overflow: clip;
+    border-top: 1px solid var(--line);
+    background: radial-gradient(50% 40% at 85% 30%, rgb(214 199 177 / 0.09), transparent);
+  }
+
+  .beliefs {
+    display: grid;
+    gap: clamp(1.5rem, 4vw, 2.75rem);
+    margin: clamp(2rem, 5vw, 3.5rem) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    max-width: 17ch;
+    font-family: var(--font-display);
+    font-size: clamp(2.5rem, 9.6vw, 5.8rem);
+    font-weight: 400;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    text-wrap: balance;
+  }
+
+  li span {
+    color: var(--faint);
+    font-style: italic;
+  }
+
+  li:nth-child(2) {
+    margin-left: 12%;
+  }
+
+  li:nth-child(3) {
+    margin-left: 28%;
+  }
+
+  li:nth-child(4) {
+    margin-left: 6%;
+  }
+
+  li:nth-child(4) span {
+    color: var(--sand);
+  }
+
+  .why {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem 3rem;
+    max-width: 52rem;
+    margin: clamp(4rem, 9vw, 7rem) 0 0 auto;
+    padding-top: 2rem;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 1.05rem;
+  }
+
+  @media (max-width: 44rem) {
+    li:nth-child(n) {
+      margin-left: 0;
+    }
+
+    li:nth-child(even) {
+      margin-left: 8%;
+    }
+
+    .why {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

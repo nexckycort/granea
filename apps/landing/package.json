@@ -1,0 +1,24 @@
+{
+  "name": "@granea/landing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun x --bun astro dev",
+    "build": "bun x --bun astro build",
+    "clean": "rm -rf node_modules dist .astro",
+    "preview": "bun x --bun astro preview",
+    "deploy": "bun x --bun astro build && bun x --bun wrangler pages deploy",
+    "typecheck": "bun x --bun astro check"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.0",
+    "astro": "7.1.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.9",
+    "@astrojs/sitemap": "3.7.3",
+    "typescript": "~6.0.3",
+    "wrangler": "^4.115.0"
+  }
+}

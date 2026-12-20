@@ -1,0 +1,27 @@
+---
+import Community from '../components/Community.astro'
+import Craft from '../components/Craft.astro'
+import Features from '../components/Features.astro'
+import FinalCta from '../components/FinalCta.astro'
+import Hero from '../components/Hero.astro'
+import Looks from '../components/Looks.astro'
+import Philosophy from '../components/Philosophy.astro'
+import Privacy from '../components/Privacy.astro'
+import Layout from '../layouts/Layout.astro'
+---
+
+<Layout
+  title='Granea: editor de fotos con color de película'
+  description='Granea es un editor de fotos gratuito y de código abierto: filtros inspirados en la película, curvas de color, HSL, máscaras locales, grano, recetas y exportación JPEG o PNG. Sin cuentas, anuncios ni marca de agua, y todo en tu teléfono.'
+>
+  <main>
+    <Hero />
+    <Looks />
+    <Features />
+    <Craft />
+    <Privacy />
+    <Philosophy />
+    <Community />
+    <FinalCta />
+  </main>
+</Layout>

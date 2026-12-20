@@ -1,0 +1,116 @@
+---
+import Icon from './Icon.astro'
+
+const facts = [
+  ['Sin cuentas', 'Abres la app y editas. No hay registro ni perfil.'],
+  ['Sin anuncios ni rastreo', 'No hay publicidad, analítica ni SDKs de seguimiento.'],
+  ['Sin nube', 'Tus fotos y ajustes se quedan en el almacenamiento privado de tu teléfono.'],
+  ['Tú decides qué sale', 'Solo se comparte una copia cuando tú la exportas o la envías desde el sistema.'],
+]
+---
+
+<section class='section privacy' aria-labelledby='privacy-title'>
+  <div class='wrap layout'>
+    <div class='copy reveal'>
+      <p class='eyebrow'>Privacidad</p>
+      <h2 id='privacy-title' class='title'>Tus fotos no salen de tu teléfono.</h2>
+      <p class='lede'>
+        Granea importa solo las fotos que eliges, guarda una copia propia junto
+        con sus ajustes y procesa todo en el dispositivo. No enviamos tus fotos
+        ni tus ediciones a evuo.
+      </p>
+      <a class='btn btn-ghost' href='/privacidad'>
+        Leer la política de privacidad
+        <Icon name='chevron' />
+      </a>
+    </div>
+
+    <ul class='facts'>
+      {
+        facts.map(([title, text], index) => (
+          <li class='reveal' style={`--delay: ${index * 0.06}s`}>
+            <span class='mark' aria-hidden='true'>
+              <Icon name='chevron' />
+            </span>
+            <div>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
+
+<style>
+  .privacy {
+    border-top: 1px solid var(--line);
+    background:
+      radial-gradient(50% 40% at 15% 20%, rgb(214 199 177 / 0.07), transparent),
+      var(--bg-deep);
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(3rem, 8vw, 7rem);
+  }
+
+  .copy {
+    display: grid;
+    justify-items: start;
+    gap: 1.5rem;
+  }
+
+  .facts {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--line);
+  }
+
+  .facts li {
+    display: flex;
+    gap: 1rem;
+    padding-block: 1.25rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    margin-top: 0.15rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    color: var(--sand);
+  }
+
+  .mark :global(svg) {
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+
+  h3 {
+    font-size: 1.05rem;
+    letter-spacing: -0.02em;
+  }
+
+  .facts p {
+    margin-top: 0.2rem;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  @media (max-width: 56rem) {
+    .layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

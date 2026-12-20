@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://granea.evuo.cc/sitemap-index.xml
