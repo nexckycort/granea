@@ -7,6 +7,8 @@ import {spatialShaderSource,spatialUniforms} from './spatialEffects';
 import {compositionShaderSource,compositionUniforms} from './composition';
 import {layerPasses,type layerUniforms} from './layers';
 import {pointKinds,specializeLayerShader} from './layerShader';
+import {developStages} from './developShader';
+import {DevelopPost,DevelopPre,developPostShader,developPreShader,useDetailTextures} from './developRender';
 import React, {useEffect,useMemo} from 'react';
 import {Image, View, ActivityIndicator} from 'react-native';
 import {Canvas, Rect, Shader, ImageShader, Skia, TileMode, FilterMode, MipmapMode, ImageFormat, ColorType, AlphaType, processUniforms, type SkCanvas, type SkImage, type SkSurface} from '@shopify/react-native-skia';
@@ -73,11 +75,17 @@ export function PhotoRender({uri,edit,width,height,sourceW,sourceH}:{uri:string;
  const u=useMemo(()=>uniforms(edit,width,height,sourceW,sourceH),[edit,width,height,sourceW,sourceH]);
  const passes=useMemo(()=>layerPasses(edit.layers??[],width,height).map(pass=>pass.kind==='grading'
   ?{...pass,values:uniforms(gradingEdit(pass.layer),width,height,width,height)}:pass),[edit.layers,width,height]);
+ const stages=useMemo(()=>developStages(edit.develop,!!composition),[edit.develop,composition]);
+ const detail=useDetailTextures(uri,img,stages.pre.detail,Math.max(width,height));
  if(!img||(composition&&!second))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',alignItems:'center'}}><ActivityIndicator color={C.sand}/></View>;
  if(!fx)return <Image source={{uri}} style={{width,height}} resizeMode="contain"/>;
  const first=<ImageShader image={img} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/>;
  const source=composition&&second?<Shader source={compositionEffect()} uniforms={compositionUniforms(composition,width,height,sourceW/sourceH)}>{first}<ImageShader image={second} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/></Shader>:first;
- const base=<Shader source={fx} uniforms={u}>{source}</Shader>;
+ const base=<DevelopPost develop={edit.develop} features={stages.post} width={width} height={height}>
+  <Shader source={fx} uniforms={u}>
+   <DevelopPre develop={edit.develop} features={stages.pre} textures={detail} scale={Math.max(width,height)/Math.max(sourceW,sourceH)} width={width} height={height}>{source}</DevelopPre>
+  </Shader>
+ </DevelopPost>;
  let output=base;
  try{
   output=passes.reduce((child,pass)=>pass.kind==='lut'
@@ -173,7 +181,10 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?
    const values=compositionUniforms(edit.composition,w,h,photo.width/photo.height);
    source=own(compositor.makeShaderWithChildren(processUniforms(compositor,values),[child,secondShader]));
   }
-  const shader=own(fx.makeShaderWithChildren(processUniforms(fx,uniforms(edit,w,h,img.width(),img.height())),[source]));
+  const stages=developStages(edit.develop,!!edit.composition);
+  const developed=developPreShader(edit.develop,stages.pre,img,source,w,h,own);
+  const base=own(fx.makeShaderWithChildren(processUniforms(fx,uniforms(edit,w,h,img.width(),img.height())),[developed]));
+  const shader=developPostShader(edit.develop,stages.post,base,w,h,own);
   const composed=layerPasses(edit.layers??[],w,h).reduce((child,pass)=>{
    if(pass.kind==='lut'){
     const texture=makeLutTexture(pass.lut);
