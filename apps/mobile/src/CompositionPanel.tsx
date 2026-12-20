@@ -1,18 +1,36 @@
+import {LivePhotoCamera} from './LivePhotoCamera';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {defaultMotion,type PhotoMotion} from './photoMotion';
 import {blankCompositionMask,maxMaskSegments} from './compositionMask';
 import React,{useRef,useState} from 'react';
-import {Alert,ScrollView,View} from 'react-native';
+import {Alert,Modal,ScrollView,View} from 'react-native';
+import type {CameraLook} from './analogCamera';
+import {C} from './theme';
 import * as ImagePicker from 'expo-image-picker';
 import {blendModes,defaultFraming,type Composition,type Framing} from './composition';
 import {importOne} from './storage';
-import {Button,Chips,Control,Segments,Txt} from './ui';
+import {Button,Chips,Control,Header,Segments,Txt} from './ui';
 import {useTranslation} from './localization/LanguageProvider';
 
-export function CompositionPanel({photoId,value,onChange,painting,onPainting,playing,onPlaying}:{photoId:string;value?:Composition;onChange:(value?:Composition)=>void;painting:boolean;onPainting:(painting:boolean)=>void;playing:boolean;onPlaying:(playing:boolean)=>void}){
+const guideLook:CameraLook={profile:'field',seed:0,exposure:0,temperature:0};
+const modes={'Half Frame':'half-frame','Doble exposición':'double-exposure',Wiggle:'wiggle',Parallax:'parallax'} as const;
+type Mode=keyof typeof modes;
+
+export function CompositionPanel({photoId,alignment,value,onChange,painting,onPainting,playing,onPlaying}:{photoId:string;alignment:{uri:string;aspect:number};value?:Composition;onChange:(value?:Composition)=>void;painting:boolean;onPainting:(painting:boolean)=>void;playing:boolean;onPlaying:(playing:boolean)=>void}){
  const t=useTranslation();
+ const [initialMode,setInitialMode]=useState<Mode>('Half Frame');
+ const [captureGuide,setCaptureGuide]=useState(false);
+ const mode=(Object.keys(modes) as Mode[]).find(key=>modes[key]===value?.kind)??initialMode;
+ const kind=modes[mode];
  const [editing,setEditing]=useState<'first'|'second'>('second');
  const [busy,setBusy]=useState(false);
  const inFlight=useRef(false);
+ async function attach(item:ImagePicker.ImagePickerAsset){
+  const {uri,preview,width,height}=await importOne(item,t,photoId);
+  onChange(value?{...value,source:{uri,preview,width,height}}:{
+   source:{uri,preview,width,height},kind,first:defaultFraming,second:defaultFraming,blend:'Screen',opacity:65,swapped:false,
+  });
+ }
  async function select(source:'camera'|'library'){
   if(inFlight.current)return;
   inFlight.current=true;
@@ -22,11 +40,7 @@ export function CompositionPanel({photoId,value,onChange,painting,onPainting,pla
    const options={mediaTypes:['images'] as ['images'],quality:1};
    const result=source==='camera'?await ImagePicker.launchCameraAsync(options):await ImagePicker.launchImageLibraryAsync(options);
    if(result.canceled)return;
-   const item=result.assets[0];
-   const {uri,preview,width,height}=await importOne(item,t,photoId);
-   onChange(value?{...value,source:{uri,preview,width,height}}:{
-    source:{uri,preview,width,height},kind:'half-frame',first:defaultFraming,second:defaultFraming,blend:'Screen',opacity:65,swapped:false,
-   });
+   await attach(result.assets[0]);
   }catch(error){
    Alert.alert('Segunda foto',error instanceof Error?error.message:String(error));
   }finally{
@@ -38,17 +52,29 @@ export function CompositionPanel({photoId,value,onChange,painting,onPainting,pla
  const modifyMotion=(change:Partial<PhotoMotion>)=>{if(value)onChange({...value,motion:{...motion,...change}});};
  const modify=(delta:Partial<Framing>)=>{if(value)onChange({...value,[value.kind==='parallax'?'first':editing]:{...value[value.kind==='parallax'?'first':editing],...delta}});};
  return <ScrollView contentContainerStyle={{gap:8,paddingBottom:12}}>
+  <Chips items={Object.keys(modes)} value={mode} onChange={selected=>{
+   const next=Object.keys(modes).find(item=>item===selected) as Mode|undefined;
+   if(!next)return;
+   onPainting(false);onPlaying(false);setInitialMode(next);
+   if(value)onChange({...value,kind:modes[next]});
+  }}/>
   <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
-   <Button secondary disabled={busy} onPress={()=>void select('library')}>{value?.kind==='parallax'?'Import depth map':'Elegir segunda foto'}</Button>
-   <Button secondary disabled={busy} onPress={()=>void select('camera')}>{value?.kind==='wiggle'?'Capture next perspective':'Capturar segunda foto'}</Button>
+   <Button secondary disabled={busy} onPress={()=>void select('library')}>{kind==='parallax'?'Import depth map':'Elegir segunda foto'}</Button>
+   {kind!=='parallax'&&<Button secondary disabled={busy} onPress={()=>{
+    if(kind==='wiggle'){onPlaying(false);setCaptureGuide(true);}
+    else void select('camera');
+   }}>{kind==='wiggle'?'Capture next perspective':'Capturar segunda foto'}</Button>}
   </View>
+  <Modal visible={captureGuide} animationType="slide" onRequestClose={()=>setCaptureGuide(false)}>
+   <SafeAreaView style={{flex:1,backgroundColor:C.bg,gap:16}}>
+    <Header title="Align second perspective" back={()=>setCaptureGuide(false)}/>
+    <Txt style={{paddingHorizontal:16}}>Move the phone slightly sideways and use the first photo to align the scene.</Txt>
+    {captureGuide&&<LivePhotoCamera look={guideLook} timer={0} alignment={alignment} onCapture={async item=>{
+     await attach(item);setCaptureGuide(false);
+    }}/>}
+   </SafeAreaView>
+  </Modal>
   {value&&<>
-   <Chips items={['Half Frame','Doble exposición','Wiggle','Parallax']}
-    value={value.kind==='half-frame'?'Half Frame':value.kind==='wiggle'?'Wiggle':value.kind==='parallax'?'Parallax':'Doble exposición'}
-    onChange={mode=>{
-     onPainting(false);onPlaying(false);
-     onChange({...value,kind:mode==='Half Frame'?'half-frame':mode==='Wiggle'?'wiggle':mode==='Parallax'?'parallax':'double-exposure'});
-    }}/>
    {(value.kind==='wiggle'||value.kind==='parallax')&&<>
     <Txt size={12}>{value.kind==='wiggle'?'Use two photos taken from slightly different positions. Align each photo before previewing the loop.':'Use a grayscale depth map aligned to the original photo. Bright regions move differently from dark regions.'}</Txt>
     <Button secondary onPress={()=>onPlaying(!playing)}>{playing?'Pause motion preview':'Play motion preview'}</Button>
