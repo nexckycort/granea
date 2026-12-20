@@ -1,3 +1,4 @@
+import {blendModes,compositionShaderSource,compositionUniforms,defaultFraming,validateComposition,type Composition} from "../src/composition.ts";
 import {layerShaderSource} from '../src/layerShader.ts';
 import {layerUniforms,validateLayers} from '../src/layers.ts';
 import {test} from 'node:test';
@@ -57,4 +58,48 @@ test('the instant frame changes border pixels and can be hidden for export',()=>
  const frame={id:'frame',type:'instant-frame',amount:20,intensity:100,enabled:true} as const;
  assert.notDeepEqual(render({...base,layers:[frame]}),render(base));
  assert.deepEqual(render({...base,layers:[{...frame,enabled:false}]}),render(base));
+});
+
+test('the composition shader renders both halves and all blend modes',()=>{
+ const fx=CK.RuntimeEffect.Make(compositionShaderSource);
+ assert.ok(fx);
+ const a=CK.RuntimeEffect.Make('half4 main(float2 p){return half4(.2,.4,.8,1.);}')!;
+ const b=CK.RuntimeEffect.Make('half4 main(float2 p){return half4(.7,.3,.5,1.);}')!;
+ const first=a.makeShader([]);
+ const second=b.makeShader([]);
+ const surface=CK.MakeSurface(4,4)!;
+ const paint=new CK.Paint();
+ const composition:Composition={
+  kind:'double-exposure',source:{uri:'second',preview:'second',width:4,height:4},
+  first:defaultFraming,second:defaultFraming,blend:'Normal',opacity:100,swapped:false,
+ };
+ function pixel(value:Composition,x:number){
+  const u:Record<string,number[]>=compositionUniforms(value,4,4,1);
+  const packed=Array.from({length:fx.getUniformCount()},(_,i)=>u[fx.getUniformName(i)]).flat();
+  const shader=fx.makeShaderWithChildren(packed,[first,second]);
+  paint.setShader(shader);
+  surface.getCanvas().drawRect(CK.XYWHRect(0,0,4,4),paint);
+  const image=surface.makeImageSnapshot();
+  const bytes=image.readPixels(0,0,info) as Uint8Array;
+  const red=bytes[x*4];
+  image.delete();shader.delete();
+  return red;
+ }
+ const expected=[.7,.76,.14,.7,.2,.9,.28];
+ blendModes.forEach((blend,i)=>assert.ok(Math.abs(pixel({...composition,blend},0)-expected[i]*255)<=2,blend));
+ assert.ok(Math.abs(pixel({...composition,opacity:0},0)-51)<=2);
+ const half={...composition,kind:'half-frame'} as const;
+ assert.ok(pixel(half,0)<pixel(half,3));
+ assert.ok(pixel({...half,swapped:true},0)>pixel({...half,swapped:true},3));
+ paint.delete();surface.delete();first.delete();second.delete();a.delete();b.delete();fx.delete();
+});
+
+test('a saved composition restores both framings and clamps invalid values',()=>{
+ const composition:Composition={
+  kind:'half-frame',source:{uri:'capture.jpg',preview:'preview.jpg',width:3024,height:4032},
+  first:{x:.1,y:-.2,zoom:1.6,rotation:12},second:defaultFraming,blend:'Normal',opacity:70,swapped:true,
+ };
+ assert.deepEqual(validateComposition(JSON.parse(JSON.stringify(composition))),composition);
+ assert.equal(validateComposition({...composition,opacity:1000})?.opacity,100);
+ assert.equal(validateComposition({...composition,source:{...composition.source,height:0}}),undefined);
 });
