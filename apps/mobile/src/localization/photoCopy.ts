@@ -5,6 +5,8 @@ export const photoTranslations: Readonly<Record<string, string>> = {
   "Exposición digital": "Digital exposure",
   "Temperatura digital": "Digital temperature",
   "Temporizador de captura": "Capture timer",
+  "Mostrar ajustes digitales": "Show digital adjustments",
+  "Ocultar ajustes digitales": "Hide digital adjustments",
   "Abrir cámara": "Open camera",
   "Elegir foto": "Choose photo",
   "Capturar foto": "Take photo",
