@@ -12,7 +12,7 @@ export function LayerGradingControls({layer,onChange}:{layer:EffectLayer;onChang
  const [band,setBand]=useState<ColorBand>('Rojo');
  const grading=layer.grading??validateGrading(undefined);
  if(layer.type==='layer-hsl')return <View>
-  <Chips items={bands} value={band} onChange={value=>setBand(value as ColorBand)}/>
+  <Chips items={bands} value={band} onChange={setBand}/>
   {['Tono','Saturación','Luminosidad'].map((label,index)=><Control key={label} name={t(label)} value={grading.hsl[band][index]} onChange={value=>{
    const next:[number,number,number]=[...grading.hsl[band]];
    next[index]=value;
@@ -22,7 +22,7 @@ export function LayerGradingControls({layer,onChange}:{layer:EffectLayer;onChang
  const luminance=layer.type==='luminance-curve';
  const points=luminance?grading.luminance:grading.curves[channel];
  return <View>
-  {!luminance&&<Segments items={['RGB','R','G','B']} value={channel} onChange={value=>setChannel(value as Channel)}/>}
+  {!luminance&&<Segments items={['RGB','R','G','B']} value={channel} onChange={setChannel}/>}
   {points.map((point,index)=><Control key={index} name={t(['Negro','Sombras','Medios tonos','Altas luces','Blanco'][index])}
    value={point*100} min={0} max={100} resetValue={line[index]*100} onChange={value=>{
     const next=[...points];next[index]=value/100;

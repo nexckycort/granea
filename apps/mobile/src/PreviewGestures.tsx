@@ -35,7 +35,7 @@ export function PreviewGestures({children,width,height,enabled,onCompare}:{
  },[]);
  useEffect(()=>{
   if(enabled)return;
-  transform.value=initial;
+  transform.set(initial);
   current.current=initial;
  },[enabled,transform]);
  return <>
@@ -61,7 +61,7 @@ export function PreviewGestures({children,width,height,enabled,onCompare}:{
     const xBound=width*(scale-1)/2,yBound=height*(scale-1)/2;
     const value={scale,x:clamp(first.transform.x+dx,-xBound,xBound),y:clamp(first.transform.y+dy,-yBound,yBound)};
     current.current=value;
-    transform.value=value;
+    transform.set(value);
    }}
    onResponderRelease={endHold}
    onResponderTerminate={endHold}/>}

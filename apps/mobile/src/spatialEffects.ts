@@ -15,6 +15,14 @@ export const spatialEffects=[
  {id:'star-filter',name:'Destellos de estrella',min:0,max:100,initial:25},
 ] as const;
 
+/** Upstream evaluations per output pixel. Spatial passes nest, so their costs multiply. */
+const sampleCounts:Record<string,number>={
+ 'gaussian-blur':9,'directional-blur':5,bloom:5,halation:6,'detail-sharpen':5,mirror:2,pixelate:2,
+ aberration:3,fisheye:2,'radial-distortion':2,prism:3,'star-filter':7,
+};
+export const spatialSampleBudget=100;
+export const spatialSamples=(type:string)=>sampleCounts[type]??1;
+
 export function spatialUniforms(layer:EffectLayer,width:number,height:number){
  return {size:[width,height],parameters:[
   spatialEffects.findIndex(effect=>effect.id===layer.type)+1,

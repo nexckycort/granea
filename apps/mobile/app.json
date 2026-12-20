@@ -34,9 +34,7 @@
       ],
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ]
     },
     "plugins": [
@@ -66,7 +64,8 @@
         }
       ],
       "./plugins/with-cmake-job-pools.cjs",
-      "./plugins/with-android-min-sdk.cjs"
+      "./plugins/with-android-min-sdk.cjs",
+      "./plugins/with-release-permissions.cjs"
     ],
     "icon": "./assets/icon.png",
     "locales": {

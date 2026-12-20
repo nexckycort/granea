@@ -3,7 +3,7 @@ import {exportBatch} from './src/exportBatch';
 import {AnalogCameraScreen} from './src/AnalogCameraScreen';
 import {makeNegative} from './src/analogCamera';
 import {useEffect,useRef,useState} from 'react';
-import {View,Pressable,ScrollView,Alert,TextInput,ActivityIndicator,BackHandler,Platform,Vibration} from 'react-native';
+import {View,ScrollView,Alert,TextInput,ActivityIndicator,BackHandler,Platform,Vibration} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {StatusBar} from 'expo-status-bar';
 import {useFonts} from 'expo-font';
@@ -12,7 +12,7 @@ import {Inter_400Regular} from '@expo-google-fonts/inter/400Regular';
 import {Inter_600SemiBold} from '@expo-google-fonts/inter/600SemiBold';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import {ImageIcon,Images,Plus,Camera,Folder,FolderOpen,Heart,Check,Download,Share2,Bookmark,Trash2,FolderPlus} from 'lucide-react-native';
+import {ImageIcon,Images,Plus,Camera,Folder,FolderOpen,Heart,Download,Share2,Bookmark,Trash2,FolderPlus} from 'lucide-react-native';
 import {C} from './src/theme';
 import {defaults,addStep,applyPhotoRecipe,builtInRecipes,uid,cropSize,type Photo,type Edit,type Settings,type Recipe} from './src/model';
 import {importOne,demoItems,recipeThumbnail,type Library,type ImportItem} from './src/storage';
@@ -21,25 +21,24 @@ import {PhotoRender} from './src/engine';
 import {Editor, type Panel} from './src/Editor';
 import {Brand,Txt,Button,Header,Row,Group,Sheet,s} from './src/ui';
 import { LanguageProvider, useTranslation } from './src/localization/LanguageProvider';
-import { historyLabel } from './src/localization/copy';
-import { LibraryScreen, type LibraryTab } from './src/LibraryScreen';
+import {HistoryScreen} from './src/HistoryScreen';
+import { LibraryScreen } from './src/LibraryScreen';
+import { useLibraryBrowser } from './src/useLibraryBrowser';
 import { ImportScreen, WelcomeScreen } from './src/ImportScreens';
 import { ExportConfig, SettingsScreen, type SettingsRoute } from './src/SettingsScreen';
 type Screen='welcome'|'analogCamera'|'library'|'editor'|'importConfirm'|'importing'|'importDone'|'export'|'history'|SettingsRoute;
 function Root(){
  const t = useTranslation();
  const err = (error: unknown) => t(error instanceof Error ? error.message : String(error));
- const [screen,setScreen]=useState<Screen>('welcome');const [tab,setTab]=useState<LibraryTab>('Fotos');
+ const [screen,setScreen]=useState<Screen>('welcome');
  const {db,setDB,loaded,readOnly}=useLibrary(t,data=>setScreen(data.onboarded?'library':'welcome'));
- const [section,setSection]=useState('Recientes');const [album,setAlbum]=useState<string|null>(null);
- const [selected,setSelected]=useState<string[]>([]);const [selection,setSelection]=useState(false);
+ const browser=useLibraryBrowser();const {album,setAlbum,setSection,selected,setRecipeFor,finishSelection}=browser;
  const [importMenu,setImportMenu]=useState(false);const [batchMenu,setBatchMenu]=useState(false);const [albumMenu,setAlbumMenu]=useState(false);
  const [pending,setPending]=useState<ImportItem[]>([]);const [progress,setProgress]=useState(0);const [imported,setImported]=useState(0);const cancelImport=useRef(false);
  const [current,setCurrent]=useState<string|null>(null);const [initialPanel,setInitialPanel]=useState<Panel>();
- const [editorVersion,setEditorVersion]=useState(0);const [recipeDraft,setRecipeDraft]=useState<Edit|null>(null);const [recipeFor,setRecipeFor]=useState<Recipe|null>(null);
+ const [editorVersion,setEditorVersion]=useState(0);const [recipeDraft,setRecipeDraft]=useState<Edit|null>(null);
  const [recipeMenu,setRecipeMenu]=useState(false);const [nameModal,setNameModal]=useState<'album'|'recipe'|null>(null);const [newName,setNewName]=useState('');
  const [opts,setOpts]=useState<Settings>(defaults);const [exportIds,setExportIds]=useState<string[]>([]);const [exportBusy,setExportBusy]=useState(false);const [exportProgress,setExportProgress]=useState(0);const exportJob=useRef<AbortController|null>(null);
- const [historyIndex,setHistoryIndex]=useState<number|null>(null);const [chooseTool,setChooseTool]=useState<Panel>(null);
  const [busyDemo,setBusyDemo]=useState(false);
  const active=db.photos.find(p=>p.id===current);
  const recipes=[...db.recipes,...builtInRecipes];
@@ -89,9 +88,6 @@ function Root(){
  }
  async function demo(){if(busyDemo)return;setBusyDemo(true);try{markOnboard();confirm(await demoItems(t));}catch(e){Alert.alert(t('Fotos de ejemplo'),err(e));}finally{setBusyDemo(false);}}
  function setPref(delta:Partial<Settings>){setDB(d=>({...d,settings:{...d.settings,...delta}}));}
- function selectionToggle(id:string){setSelected(a=>a.includes(id)?a.filter(x=>x!==id):[...a,id]);}
- function finishSelection(){setSelection(false);setSelected([]);}
- function choosePhotosForRecipe(recipe:Recipe){setRecipeFor(recipe);setTab('Fotos');setSection('Recientes');setAlbum(null);setSelection(true);setSelected([]);}
  function applyRecipe(recipe:Recipe,ids:string[]){
   setDB(d=>({...d,photos:d.photos.map(p=>ids.includes(p.id)?applyPhotoRecipe(p,recipe):p)}));finishSelection();setRecipeFor(null);setBatchMenu(false);buzz();
  }
@@ -128,43 +124,27 @@ function Root(){
  }
  const libraryView = <LibraryScreen
    db={db}
-   tab={tab}
-   section={section}
-   album={album}
-   selected={selected}
-   selection={selection}
-   recipeFor={recipeFor}
-   chooseTool={chooseTool}
+   browser={browser}
    active={active}
-   setTab={setTab}
-   setSection={setSection}
-   setAlbum={setAlbum}
-   setSelected={setSelected}
-   setSelection={setSelection}
-   openAnalogCamera={()=>setScreen('analogCamera')}
-   setRecipeFor={setRecipeFor}
-   setChooseTool={setChooseTool}
    setImportMenu={setImportMenu}
    setBatchMenu={setBatchMenu}
    openSettings={()=>setScreen('settings')}
    createAlbum={()=>{setNameModal('album');setNewName('');}}
+   openAnalogCamera={()=>setScreen('analogCamera')}
    demo={demo}
    openPhoto={openPhoto}
-   selectionToggle={selectionToggle}
-   finishSelection={finishSelection}
    saveRecipe={saveRecipe}
    applyRecipe={applyRecipe}
-   choosePhotosForRecipe={choosePhotosForRecipe}
    setRecipes={recipes=>update({recipes})}
  />;
- function historyScreen(){if(!active)return libraryView;const h=[...active.history].reverse();return <View style={s.screen}><Header title={t('Historial de edición')} back={goBack}/><ScrollView contentContainerStyle={{padding:16,gap:6}}>{h.map((step,i)=><Pressable key={step.time+':'+i} onPress={()=>setHistoryIndex(i)} style={{flexDirection:'row',alignItems:'center',padding:10,backgroundColor:(historyIndex??0)===i?C.raised:C.surface,borderRadius:8,gap:12}}><View style={{borderRadius:5,overflow:'hidden'}}><PhotoRender uri={active.preview} edit={step.edit} width={46} height={56} sourceW={active.width} sourceH={active.height}/></View><View style={{flex:1,gap:5}}><Txt>{i===0?t('Estado actual'):historyLabel(step.name,t)}</Txt><Txt color={C.muted} size={12}>{new Date(step.time).toLocaleString()}</Txt></View>{(historyIndex??0)===i&&<Check size={18} color={C.sand}/>}</Pressable>)}</ScrollView><View style={{padding:18}}><Button onPress={()=>{const step=h[historyIndex??0];savePhoto(addStep(active,step.edit,'Restaurar · '+step.name));setHistoryIndex(null);setEditorVersion(v=>v+1);setScreen('editor')}}>{t('Restaurar a este punto')}</Button></View></View>}
+ function historyScreen(){if(!active)return libraryView;return <HistoryScreen photo={active} onBack={goBack} onRestore={step=>{savePhoto(addStep(active,step.edit,'Restaurar · '+step.name));setEditorVersion(v=>v+1);setScreen('editor');}}/>;}
  if(!loaded)return <SafeAreaView style={{flex:1,backgroundColor:C.bg,justifyContent:'center',alignItems:'center'}}><Brand size={51}/><ActivityIndicator color={C.sand} style={{marginTop:20}}/></SafeAreaView>;
  return <SafeAreaView style={s.screen} edges={['top','bottom']}><StatusBar style="light"/>{readOnly&&<Txt size={12} color={C.muted} style={{textAlign:'center',padding:6}}>{t('Biblioteca en solo lectura: los cambios no se guardarán.')}</Txt>}
- {screen==='welcome'?<WelcomeScreen onStart={()=>{markOnboard();setImportMenu(true)}} onOpenLibrary={markOnboard}/>:screen==='library'?libraryView:screen==='editor'&&active?<View style={{flex:1}}>{settings.info&&<Txt size={11} color={C.muted} style={{textAlign:'center',paddingVertical:3}}>{active.name} · {active.width} × {active.height}</Txt>}<Editor key={active.id+editorVersion} photo={active} recipes={db.recipes} initialPanel={initialPanel} onSave={savePhoto} onBack={backLibrary} onExport={p=>showExport([p.id],p)} onRecipe={saveRecipe} onHistory={p=>{savePhoto(p);setHistoryIndex(null);setScreen('history')}} onFavorite={()=>toggleFavorite(active.id)}/></View>:(screen==='importConfirm'||screen==='importing'||screen==='importDone')?<ImportScreen
+ {screen==='welcome'?<WelcomeScreen onStart={()=>{markOnboard();setImportMenu(true)}} onOpenLibrary={markOnboard}/>:screen==='library'?libraryView:screen==='editor'&&active?<View style={{flex:1}}>{settings.info&&<Txt size={11} color={C.muted} style={{textAlign:'center',paddingVertical:3}}>{active.name} · {active.width} × {active.height}</Txt>}<Editor key={active.id+editorVersion} photo={active} recipes={db.recipes} initialPanel={initialPanel} onSave={savePhoto} onBack={backLibrary} onExport={p=>showExport([p.id],p)} onRecipe={saveRecipe} onHistory={p=>{savePhoto(p);setScreen('history')}} onFavorite={()=>toggleFavorite(active.id)}/></View>:(screen==='importConfirm'||screen==='importing'||screen==='importDone')?<ImportScreen
    screen={screen} pending={pending} progress={progress} imported={imported}
    onBack={()=>setScreen('library')} onImport={()=>performImport()}
    onCancel={()=>{cancelImport.current=true;}}
-   onOpenLibrary={()=>{setScreen('library');setTab('Fotos');}}
+   onOpenLibrary={()=>{setScreen('library');browser.setTab('Fotos');}}
    onImportMore={()=>{setScreen('library');setImportMenu(true);}}
  />:screen==='analogCamera'?<AnalogCameraScreen back={backLibrary} onCapture={async(asset,look)=>{
    if(importBlocked())return;

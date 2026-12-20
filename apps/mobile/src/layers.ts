@@ -1,6 +1,7 @@
 import {gradingEffects,validateGrading,type LayerGrading} from './layerGrading';
 import {validateCube,type CubeLut} from './cubeLut';
-import {spatialEffects} from './spatialEffects';
+import {spatialEffects,spatialSampleBudget,spatialSamples} from './spatialEffects';
+import {isObject} from './validate';
 
 export const pointEffects = [
  {id:'exposure', name:'Exposición', min:-100, max:100, initial:15},
@@ -48,12 +49,19 @@ export type EffectId = typeof effects[number]['id'];
 export type EffectLayer = {id:string; type:EffectId; amount:number; intensity:number; enabled:boolean; radius?:number; threshold?:number; angle?:number; lut?:CubeLut; grading?:LayerGrading};
 export const layerLimit = 24;
 
+/** Each spatial layer re-evaluates every layer below it, so the per-pixel cost is the product of their sample counts. */
+export function spatialCost(layers:EffectLayer[]){
+ return layers.reduce((cost,layer)=>layer.enabled&&spatialEffects.some(effect=>effect.id===layer.type)?cost*spatialSamples(layer.type):cost,1);
+}
+/** Keeps preview and export within what low-end GPUs render without stalling. */
+export const fitsSpatialBudget=(layers:EffectLayer[])=>spatialCost(layers)<=spatialSampleBudget;
+
 export function validateLayers(value:unknown):EffectLayer[] {
  if (!Array.isArray(value)) return [];
  const ids = new Set<string>();
  const layers:EffectLayer[] = [];
  for (const item of value.slice(0,layerLimit)) {
-  if (!item || typeof item !== 'object') continue;
+  if (!isObject(item)) continue;
   const effect = effects.find(entry=>entry.id===item.type);
   if (!effect || typeof item.id!=='string'||!item.id||ids.has(item.id)) continue;
   const amount = typeof item.amount==='number'&&Number.isFinite(item.amount)
