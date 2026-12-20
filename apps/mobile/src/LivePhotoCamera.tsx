@@ -1,0 +1,93 @@
+import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {Alert,AppState,StyleSheet,View,useWindowDimensions} from 'react-native';
+import {Camera,SwitchCamera,Zap,ZapOff} from 'lucide-react-native';
+import {File} from 'expo-file-system';
+import type {ImagePickerAsset} from 'expo-image-picker';
+import {useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-vision-camera';
+import {SkiaCamera} from 'react-native-vision-camera-skia';
+import {cameraEdit,cameras,type CameraLook} from './analogCamera';
+import {createLiveFrameRenderer} from './liveCameraRenderer';
+import {Button,IconButton,Txt} from './ui';
+
+const previewSize={width:640,height:480};
+const constraints=[{fps:30}];
+
+export function LivePhotoCamera({look,timer,onCapture}:{look:CameraLook;timer:number;onCapture:(asset:ImagePickerAsset)=>Promise<void>}){
+ const [facing,setFacing]=useState<'back'|'front'>('back');
+ const [flash,setFlash]=useState(false);
+ const [started,setStarted]=useState(false);
+ const [busy,setBusy]=useState(false);
+ const [remaining,setRemaining]=useState(0);
+ const [error,setError]=useState<string>();
+ const [foreground,setForeground]=useState(AppState.currentState!=='background'&&AppState.currentState!=='inactive');
+ const active=useRef(false);
+ const generation=useRef(0);
+ const device=useCameraDevice(facing);
+ const other=useCameraDevice(facing==='back'?'front':'back');
+ const permission=useCameraPermission();
+ const photoOutput=usePhotoOutput({containerFormat:'jpeg',quality:1});
+ const outputs=useMemo(()=>[photoOutput],[photoOutput]);
+ const onFrame=useMemo(()=>createLiveFrameRenderer(cameraEdit(look)),[look]);
+ const profile=cameras.find(camera=>camera.id===look.profile)??cameras[0];
+ const [ratioW,ratioH]=profile.crop.split(':').map(Number);
+ const {width:screenWidth}=useWindowDimensions();
+ const previewWidth=Math.min(screenWidth,300*ratioW/ratioH);
+
+ useEffect(()=>{
+  active.current=true;
+  const subscription=AppState.addEventListener('change',state=>{
+   setForeground(state==='active');
+   if(state!=='active'){generation.current++;setStarted(false);setRemaining(0);}
+  });
+  return ()=>{active.current=false;generation.current++;subscription.remove();};
+ },[]);
+
+ async function capture(){
+  if(!started||busy)return;
+  const token=++generation.current;
+  const valid=()=>active.current&&generation.current===token;
+  setBusy(true);
+  try{
+   for(let seconds=timer;seconds>0;seconds--){
+    if(!valid())return;
+    setRemaining(seconds);
+    await new Promise(resolve=>setTimeout(resolve,1000));
+   }
+   if(!valid())return;
+   setRemaining(0);
+   const photo=await photoOutput.capturePhotoToFile({flashMode:flash&&device?.hasFlash?'on':'off'},{});
+   const uri='file://'+photo.filePath;
+   try{
+    if(valid()){
+     // Let the import pipeline read display dimensions rather than using the sensor orientation.
+     await onCapture({uri,width:0,height:0});
+    }
+   }finally{
+    try{new File(uri).delete();}catch{}
+   }
+  }catch(reason){
+   if(valid())Alert.alert('No se pudo capturar la foto',reason instanceof Error?reason.message:String(reason));
+  }finally{
+   if(active.current){setBusy(false);setRemaining(0);}
+  }
+ }
+
+ if(!permission.hasPermission)return <Button onPress={()=>void permission.requestPermission().then(granted=>{
+  if(!granted)Alert.alert('Cámara', 'Permite el acceso a la cámara en los ajustes del dispositivo.');
+ })}>Permitir acceso a la cámara</Button>;
+ if(!device)return <Txt>Cámara no disponible en este dispositivo.</Txt>;
+ if(error)return <View style={{gap:6}}><Txt>{error}</Txt><Button onPress={()=>{setError(undefined);setStarted(false);}}>Reintentar cámara</Button></View>;
+
+ return <View style={{gap:6,alignItems:'center',flexShrink:1}}>
+  <View style={{width:previewWidth,aspectRatio:ratioW/ratioH,overflow:'hidden',backgroundColor:'#111'}}>
+   <SkiaCamera device={device} isActive={foreground} outputs={outputs} constraints={constraints} targetResolution={previewSize}
+    style={StyleSheet.absoluteFill} onFrame={onFrame} onStarted={()=>setStarted(true)} onStopped={()=>setStarted(false)}
+    onError={reason=>{generation.current++;setStarted(false);setError(reason.message);}}/>
+  </View>
+  <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+   {device.hasFlash&&<IconButton icon={flash?Zap:ZapOff} label={flash?'Desactivar flash':'Activar flash'} disabled={busy} onPress={()=>setFlash(value=>!value)}/>}
+   <Button icon={Camera} disabled={!started||busy||!foreground} onPress={()=>void capture()}>{remaining>0?`${remaining} s`:'Capturar foto'}</Button>
+   {other&&<IconButton icon={SwitchCamera} label="Cambiar cámara" disabled={busy} onPress={()=>{setStarted(false);setFlash(false);setFacing(facing==='back'?'front':'back');}}/>}
+  </View>
+ </View>;
+}

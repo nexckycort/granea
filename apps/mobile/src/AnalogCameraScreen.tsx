@@ -1,4 +1,5 @@
-import React,{useEffect,useRef,useState} from 'react';
+import {LivePhotoCamera} from './LivePhotoCamera';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,FlatList,Pressable,View} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
@@ -14,12 +15,14 @@ type Preferences={profile:CameraId;favorites:CameraId[];exposure:number;temperat
 const defaults:Preferences={profile:'field',favorites:[],exposure:0,temperature:0,timer:0};
 const testImage=require('../assets/portrait.jpg');
 
-export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(asset:ImagePicker.ImagePickerAsset,profile:CameraId,exposure:number,temperature:number)=>Promise<void>}){
+export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(asset:ImagePicker.ImagePickerAsset,profile:CameraId,exposure:number,temperature:number,seed?:number)=>Promise<void>}){
  const [prefs,setPrefs]=useState(defaults);
  const [ready,setReady]=useState(false);
  const [uri,setUri]=useState<string>();
  const [busy,setBusy]=useState(false);
- const [remaining,setRemaining]=useState(0);
+ const [live,setLive]=useState(false);
+ const [seed]=useState(()=>Math.floor(Math.random()*0x100000000));
+ const look=useMemo(()=>({profile:prefs.profile,seed,exposure:prefs.exposure,temperature:prefs.temperature}),[prefs.profile,prefs.exposure,prefs.temperature,seed]);
  const active=useRef(false);
  useEffect(()=>{
   active.current=true;
@@ -40,24 +43,11 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
  },[]);
  useEffect(()=>{if(ready)AsyncStorage.setItem(key,JSON.stringify(prefs)).catch(()=>{});},[prefs,ready]);
  const profile=cameras.find(item=>item.id===prefs.profile)??cameras[0];
- async function acquire(source:'camera'|'library'){
+ async function acquire(){
   if(busy)return;
   setBusy(true);
   try{
-   if(source==='camera'){
-    const permission=await ImagePicker.requestCameraPermissionsAsync();
-    if(!permission.granted)throw new Error('Permite el acceso a la cámara en los ajustes del dispositivo.');
-    for(let time=prefs.timer;time>0;time--){
-     if(!active.current)return;
-     setRemaining(time);
-     await new Promise(resolve=>setTimeout(resolve,1000));
-    }
-    setRemaining(0);
-   }
-   if(!active.current)return;
-   const result=source==='camera'
-    ? await ImagePicker.launchCameraAsync({mediaTypes:['images'],quality:1})
-    : await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:1});
+   const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:1});
    if(!result.canceled&&active.current)await onCapture(result.assets[0],prefs.profile,prefs.exposure,prefs.temperature);
   }catch(error){
    if(active.current)Alert.alert('Cámara analógica',error instanceof Error?error.message:String(error));
@@ -66,7 +56,8 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
   }
  }
  return <View style={s.screen}>
-  <Header title="Cámaras analógicas" back={back}/>
+  <Header title="Cámaras analógicas" back={live?()=>setLive(false):back}/>
+  {live&&<LivePhotoCamera look={look} timer={prefs.timer} onCapture={asset=>onCapture(asset,look.profile,look.exposure,look.temperature,look.seed)}/>}
   <FlatList
    data={cameras}
    horizontal
@@ -74,7 +65,7 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
    style={{flexGrow:0}}
    contentContainerStyle={{gap:12,padding:16}}
    renderItem={({item})=><Pressable accessibilityRole="button" accessibilityState={{selected:item.id===prefs.profile}} onPress={()=>setPrefs(value=>({...value,profile:item.id}))} style={{width:125,gap:5}}>
-    {uri&&<PhotoRender uri={uri} edit={cameraEdit({profile:item.id,seed:50,exposure:0,temperature:0})} width={125} height={100} sourceW={125} sourceH={100}/>}
+    {!live&&uri&&<PhotoRender uri={uri} edit={cameraEdit({profile:item.id,seed:50,exposure:0,temperature:0})} width={125} height={100} sourceW={125} sourceH={100}/>}
     <Txt color={item.id===prefs.profile?C.sand:C.ink}>{item.name}</Txt>
     <Txt size={11} color={C.muted}>{item.format}{prefs.favorites.includes(item.id)?' ♥':''}</Txt>
    </Pressable>}
@@ -87,10 +78,12 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
    </View>
    <Control name="Exposición digital" value={prefs.exposure} min={-50} max={50} onChange={exposure=>setPrefs(value=>({...value,exposure}))}/>
    <Control name="Temperatura digital" value={prefs.temperature} min={-50} max={50} onChange={temperature=>setPrefs(value=>({...value,temperature}))}/>
-   <Txt size={12} color={C.muted}>Temporizador para abrir la cámara</Txt>
+   <Txt size={12} color={C.muted}>Temporizador de captura</Txt>
    <Segments items={['0 s','3 s','10 s']} value={prefs.timer+' s'} onChange={value=>setPrefs(p=>({...p,timer:parseInt(value,10)}))}/>
-   <Button icon={Camera} disabled={busy||!ready} onPress={()=>void acquire('camera')}>{remaining>0?`${remaining} s`:'Abrir cámara'}</Button>
-   <Button secondary disabled={busy||!ready} onPress={()=>void acquire('library')}>Elegir foto</Button>
+   {!live&&<>
+    <Button icon={Camera} disabled={busy||!ready} onPress={()=>setLive(true)}>Abrir cámara</Button>
+    <Button secondary disabled={busy||!ready} onPress={()=>void acquire()}>Elegir foto</Button>
+   </>}
   </View>
  </View>;
 }
