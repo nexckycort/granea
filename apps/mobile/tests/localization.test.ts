@@ -10,6 +10,7 @@ test('choose the first supported language and default to English', () => {
 test('translate count messages and keep custom recipe names in saved history', () => {
   expect(translators.en('{count} foto importada', { count: 1 })).toBe('1 photo imported');
   expect(translators.es('{count} fotos importadas', { count: 2 })).toBe('2 fotos importadas');
-  expect(historyLabel('Restaurar · Receta · Luz', translators.en)).toBe('Restore · Recipe · Luz');
+  expect(historyLabel('Restaurar · Receta · Luz', translators.en)).toBe('Restore · Preset · Luz');
+  expect(historyLabel('Preset · Luz', translators.es)).toBe('Preset · Luz');
   expect(historyLabel('Restaurar · Curvas', translators.en)).toBe('Restore · Curves');
 });
