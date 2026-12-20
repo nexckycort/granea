@@ -1,18 +1,20 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Alert,AppState,StyleSheet,View,useWindowDimensions} from 'react-native';
+import {Alert,AppState,Image,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {Camera,SwitchCamera,Zap,ZapOff} from 'lucide-react-native';
 import {File} from 'expo-file-system';
 import type {ImagePickerAsset} from 'expo-image-picker';
 import {useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-vision-camera';
 import {SkiaCamera} from 'react-native-vision-camera-skia';
 import {cameraEdit,cameras,type CameraLook} from './analogCamera';
+import {freshEdit} from './model';
 import {createLiveFrameRenderer} from './liveCameraRenderer';
 import {Button,IconButton,Txt} from './ui';
 
 const previewSize={width:640,height:480};
 const constraints=[{fps:30}];
 
-export function LivePhotoCamera({look,timer,onCapture}:{look:CameraLook;timer:number;onCapture:(asset:ImagePickerAsset)=>Promise<void>}){
+export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLook;timer:number;alignment?:{uri:string;aspect:number};onCapture:(asset:ImagePickerAsset)=>Promise<void>}){
+ const [showGuide,setShowGuide]=useState(true);
  const [facing,setFacing]=useState<'back'|'front'>('back');
  const [flash,setFlash]=useState(false);
  const [started,setStarted]=useState(false);
@@ -27,11 +29,12 @@ export function LivePhotoCamera({look,timer,onCapture}:{look:CameraLook;timer:nu
  const permission=useCameraPermission();
  const photoOutput=usePhotoOutput({containerFormat:'jpeg',quality:1});
  const outputs=useMemo(()=>[photoOutput],[photoOutput]);
- const onFrame=useMemo(()=>createLiveFrameRenderer(cameraEdit(look)),[look]);
+ const onFrame=useMemo(()=>createLiveFrameRenderer(alignment?freshEdit():cameraEdit(look)),[look,alignment]);
  const profile=cameras.find(camera=>camera.id===look.profile)??cameras[0];
  const [ratioW,ratioH]=profile.crop.split(':').map(Number);
  const {width:screenWidth}=useWindowDimensions();
- const previewWidth=Math.min(screenWidth,300*ratioW/ratioH);
+ const aspect=alignment?.aspect??ratioW/ratioH;
+ const previewWidth=Math.min(screenWidth,380*aspect);
 
  useEffect(()=>{
   active.current=true;
@@ -79,15 +82,19 @@ export function LivePhotoCamera({look,timer,onCapture}:{look:CameraLook;timer:nu
  if(error)return <View style={{gap:6}}><Txt>{error}</Txt><Button onPress={()=>{setError(undefined);setStarted(false);}}>Reintentar cámara</Button></View>;
 
  return <View style={{gap:6,alignItems:'center',flexShrink:1}}>
-  <View style={{width:previewWidth,aspectRatio:ratioW/ratioH,overflow:'hidden',backgroundColor:'#111'}}>
+  <View style={{width:previewWidth,aspectRatio:aspect,overflow:'hidden',backgroundColor:'#111'}}>
    <SkiaCamera device={device} isActive={foreground} outputs={outputs} constraints={constraints} targetResolution={previewSize}
     style={StyleSheet.absoluteFill} onFrame={onFrame} onStarted={()=>setStarted(true)} onStopped={()=>setStarted(false)}
     onError={reason=>{generation.current++;setStarted(false);setError(reason.message);}}/>
+   {alignment&&showGuide&&<View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <Image source={{uri:alignment.uri}} resizeMode="cover" style={[StyleSheet.absoluteFill,{opacity:.4}]}/>
+   </View>}
   </View>
   <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
    {device.hasFlash&&<IconButton icon={flash?Zap:ZapOff} label={flash?'Desactivar flash':'Activar flash'} disabled={busy} onPress={()=>setFlash(value=>!value)}/>}
    <Button icon={Camera} disabled={!started||busy||!foreground} onPress={()=>void capture()}>{remaining>0?`${remaining} s`:'Capturar foto'}</Button>
    {other&&<IconButton icon={SwitchCamera} label="Cambiar cámara" disabled={busy} onPress={()=>{setStarted(false);setFlash(false);setFacing(facing==='back'?'front':'back');}}/>}
   </View>
+  {alignment&&<Button secondary onPress={()=>setShowGuide(value=>!value)}>{showGuide?'Hide alignment guide':'Show alignment guide'}</Button>}
  </View>;
 }
