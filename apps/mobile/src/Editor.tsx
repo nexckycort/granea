@@ -1,3 +1,4 @@
+import {CompositionBrush} from './CompositionBrush';
 import {CompositionPanel} from './CompositionPanel';
 import {LayerPanel} from './LayerPanel';
 import React,{useEffect,useState} from 'react';
@@ -27,6 +28,7 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
  const t = useTranslation();
  const [edit,setEdit]=useState(photo.edit);const [panel,setPanel]=useState<Panel>(initialPanel??null);const [base,setBase]=useState(photo.edit);
  const [history,setHistory]=useState(photo.history);const [redo,setRedo]=useState<typeof history>([]);
+ const [painting,setPainting]=useState(false);
  const [category,setCategory]=useState('Todos');const [band,setBand]=useState<ColorBand>('Rojo');const [compare,setCompare]=useState<'off'|'before'|'split'>('off');const [divider,setDivider]=useState(.5);
  const [menu,setMenu]=useState(false);const [previewBox,setBox]=useState({w:320,h:420});
  const {height:screenH}=useWindowDimensions();
@@ -35,7 +37,7 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
   const next=addStep({...photo,edit:history.at(-1)?.edit??photo.edit,history},edit,name);
   setHistory(next.history);setRedo([]);onSave(next);return next;
  };
- const open=(p:Panel)=>{if(panel&&panel!==p)flush(panel);setBase(edit);setPanel(p);setCompare('off');};
+ const open=(p:Panel)=>{setPainting(false);if(panel&&panel!==p)flush(panel);setBase(edit);setPanel(p);setCompare('off');};
  const commit=()=>{flush(panel??'Ajustes');setPanel(null);};
  const cancel=()=>{setEdit(base);setPanel(null);};
  const savePhoto=()=>flush(panel??'Edición');
@@ -51,7 +53,7 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
  const compareOriginal={...original,crop:edit.crop,rotation:edit.rotation,flip:edit.flip,straighten:edit.straighten,perspective:edit.perspective};
  const sliderBody=(content:React.ReactNode)=><ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{gap:4,paddingBottom:12}}>{content}</ScrollView>;
  function panelBody(){
-  if(panel==='Composición')return <CompositionPanel photoId={photo.id} value={edit.composition} onChange={composition=>change({composition})}/>;
+  if(panel==='Composición')return <CompositionPanel photoId={photo.id} value={edit.composition} onChange={composition=>change({composition})} painting={painting} onPainting={setPainting}/>;
   if(panel==='Capas')return <LayerPanel layers={edit.layers??[]} onChange={layers=>change({layers})}/>;
   if(panel==='Filtros')return <><Chips items={categories} value={category} onChange={setCategory}/><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:9,paddingVertical:10}}>{presets.filter(p=>category==='Todos'||p.category===category||p.id==='Original').map(p=><Pressable key={p.id} onPress={()=>change({filter:p.id})} style={{gap:5,alignItems:'center'}}><View style={{borderWidth:1.5,borderColor:edit.filter===p.id?C.sand:'transparent',borderRadius:7,overflow:'hidden',padding:2}}><PhotoRender uri={photo.preview} edit={{...freshEdit(),filter:p.id,intensity:100}} sourceW={photo.width} sourceH={photo.height} width={65} height={78}/></View><Txt size={11} color={edit.filter===p.id?C.ink:C.muted}>{t(p.name)}</Txt></Pressable>)}</ScrollView><Control name={t('Intensidad')} value={edit.intensity} onChange={v=>change({intensity:v})} min={0} max={100} format={v=>''+v}/></>;
   if(panel==='Ajustes'||panel==='Más')return sliderBody(<Group>{tools.filter(tool=>panel==='Ajustes'||['Composición','Capas','Curvas','HSL','Máscaras','Perspectiva','Efectos','Grano','Viñeta'].includes(tool.name??'')).map(tool=><Row key={tool.name} title={t(tool.name??'')} icon={tool.icon} onPress={()=>open(tool.name)}/>)}</Group>);
@@ -70,6 +72,8 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
  <View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:'#111110',marginHorizontal:panel?0:9,overflow:'hidden'}} onLayout={e=>setBox({w:e.nativeEvent.layout.width,h:e.nativeEvent.layout.height})}>
  <View style={{width:pw,height:ph,overflow:'hidden',borderRadius:4,backgroundColor:C.surface}}><PhotoRender uri={photo.preview} edit={compare==='before'?compareOriginal:edit} width={pw} height={ph} sourceW={photo.width} sourceH={photo.height}/>
  {compare==='split'&&<><View style={{position:'absolute',left:0,top:0,width:pw*divider,height:ph,overflow:'hidden'}}><PhotoRender uri={photo.preview} edit={compareOriginal} width={pw} height={ph} sourceW={photo.width} sourceH={photo.height}/></View><View style={{position:'absolute',top:0,bottom:0,left:pw*divider,width:1,backgroundColor:C.ink}}/><View style={{position:'absolute',top:10,left:10,backgroundColor:'#0009',padding:6,borderRadius:6}}><Txt size={10}>{t('Antes')}</Txt></View><View style={{position:'absolute',top:10,right:10,backgroundColor:'#0009',padding:6,borderRadius:6}}><Txt size={10}>{t('Después')}</Txt></View><View style={StyleSheet.absoluteFill} onStartShouldSetResponder={()=>true} onMoveShouldSetResponder={()=>true} onResponderMove={e=>setDivider(clamp(e.nativeEvent.locationX/pw,.05,.95))} onResponderGrant={e=>setDivider(clamp(e.nativeEvent.locationX/pw,.05,.95))}/></>}
+ {panel==='Composición'&&painting&&edit.composition?.kind==='double-exposure'&&edit.composition.mask&&
+  <CompositionBrush edit={edit} width={pw} height={ph} sourceWidth={photo.width} sourceHeight={photo.height} onChange={composition=>change({composition})}/>}
  {(panel==='Recortar'||panel==='Perspectiva')&&<Svg width={pw} height={ph} style={StyleSheet.absoluteFill} pointerEvents="none"><SvgRect x={1} y={1} width={pw-2} height={ph-2} stroke={C.ink} fill="transparent" strokeWidth={1.5}/>{[1,2].map(i=><React.Fragment key={i}><Line x1={pw*i/3} y1={0} x2={pw*i/3} y2={ph} stroke="#ffffff80"/><Line x1={0} y1={ph*i/3} x2={pw} y2={ph*i/3} stroke="#ffffff80"/></React.Fragment>)}</Svg>}
  {panel==='Máscaras'&&mask&&<><Svg width={pw} height={ph} style={StyleSheet.absoluteFill} pointerEvents="none">{mask.type==='Degradado'?<><Line x1={0} y1={ph*mask.y} x2={pw} y2={ph*mask.y} stroke={C.ink} strokeWidth={2}/><Line x1={0} y1={ph*(mask.y-mask.radius)} x2={pw} y2={ph*(mask.y-mask.radius)} stroke="#ffffff80"/></>:<Dot cx={mask.x*pw} cy={mask.y*ph} r={mask.radius*ph} fill="#ffffff08" stroke={C.ink} strokeWidth={1.2}/>}<Dot cx={mask.x*pw} cy={mask.y*ph} r={5} fill={C.ink}/></Svg><View style={StyleSheet.absoluteFill} onStartShouldSetResponder={()=>true} onMoveShouldSetResponder={()=>true} onResponderGrant={e=>change({mask:{...mask,x:clamp(e.nativeEvent.locationX/pw,0,1),y:clamp(e.nativeEvent.locationY/ph,0,1)}})} onResponderMove={e=>change({mask:{...mask,x:clamp(e.nativeEvent.locationX/pw,0,1),y:clamp(e.nativeEvent.locationY/ph,0,1)}})}/></>}
  </View></View>

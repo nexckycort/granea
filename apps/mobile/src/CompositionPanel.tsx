@@ -1,12 +1,13 @@
+import {blankCompositionMask,maxMaskSegments} from './compositionMask';
 import React,{useRef,useState} from 'react';
 import {Alert,ScrollView,View} from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import {blendModes,defaultFraming,type Composition,type Framing} from './composition';
 import {importOne} from './storage';
-import {Button,Chips,Control,Segments} from './ui';
+import {Button,Chips,Control,Segments,Txt} from './ui';
 import {useTranslation} from './localization/LanguageProvider';
 
-export function CompositionPanel({photoId,value,onChange}:{photoId:string;value?:Composition;onChange:(value?:Composition)=>void}){
+export function CompositionPanel({photoId,value,onChange,painting,onPainting}:{photoId:string;value?:Composition;onChange:(value?:Composition)=>void;painting:boolean;onPainting:(painting:boolean)=>void}){
  const t=useTranslation();
  const [editing,setEditing]=useState<'first'|'second'>('second');
  const [busy,setBusy]=useState(false);
@@ -39,10 +40,27 @@ export function CompositionPanel({photoId,value,onChange}:{photoId:string;value?
    <Button secondary disabled={busy} onPress={()=>void select('camera')}>Capturar segunda foto</Button>
   </View>
   {value&&<>
-   <Segments items={['Half Frame','Doble exposición']} value={value.kind==='half-frame'?'Half Frame':'Doble exposición'} onChange={mode=>onChange({...value,kind:mode==='Half Frame'?'half-frame':'double-exposure'})}/>
+   <Segments items={['Half Frame','Doble exposición']} value={value.kind==='half-frame'?'Half Frame':'Doble exposición'} onChange={mode=>{onPainting(false);onChange({...value,kind:mode==='Half Frame'?'half-frame':'double-exposure'});}}/>
    {value.kind==='double-exposure'&&<>
     <Chips items={[...blendModes]} value={value.blend} onChange={mode=>{const blend=blendModes.find(item=>item===mode);if(blend)onChange({...value,blend});}}/>
     <Control name="Opacidad" value={value.opacity} min={0} max={100} onChange={opacity=>onChange({...value,opacity})}/>
+    <Button secondary onPress={()=>{
+     if(!value.mask)onChange({...value,mask:blankCompositionMask});
+     onPainting(!painting);
+    }}>{painting?'Finish painting':'Paint blend mask'}</Button>
+    {value.mask&&<>
+     {painting&&<Txt size={12}>{value.mask.segments.length}/{maxMaskSegments} brush segments · Drag on the photo</Txt>}
+     <Control name="Brush radius" min={1} max={45} value={value.mask.radius*100}
+      onChange={radius=>{if(value.mask)onChange({...value,mask:{...value.mask,radius:radius/100}});}}/>
+     <Control name="Brush softness" min={0} max={100} value={value.mask.softness*100}
+      onChange={softness=>{if(value.mask)onChange({...value,mask:{...value.mask,softness:softness/100}});}}/>
+     <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
+      <Button secondary onPress={()=>{if(value.mask)onChange({...value,mask:{...value.mask,invert:!value.mask.invert}});}}>Invert mask</Button>
+      <Button secondary onPress={()=>{if(value.mask)onChange({...value,mask:{...value.mask,segments:[]}});}}>Clear strokes</Button>
+      <Button secondary onPress={()=>{onPainting(false);onChange({...value,mask:undefined});}}>Remove mask</Button>
+     </View>
+    </>}
+
    </>}
    <Segments items={['Foto original','Segunda foto']} value={editing==='first'?'Foto original':'Segunda foto'} onChange={label=>setEditing(label==='Foto original'?'first':'second')}/>
    <Control name="Encuadre horizontal" value={value[editing].x*100} min={-50} max={50} onChange={x=>modify({x:x/100})}/>

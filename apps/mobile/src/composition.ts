@@ -1,3 +1,5 @@
+import {maskUniforms,maxMaskSegments,validateCompositionMask,type CompositionMask} from './compositionMask';
+
 export const blendModes=['Normal','Screen','Multiply','Lighten','Darken','Add','Overlay'] as const;
 export type BlendMode=typeof blendModes[number];
 export type Framing={x:number;y:number;zoom:number;rotation:number};
@@ -9,6 +11,7 @@ export type Composition={
  blend:BlendMode;
  opacity:number;
  swapped:boolean;
+ mask?:CompositionMask;
 };
 
 export const defaultFraming:Framing={x:0,y:0,zoom:1,rotation:0};
@@ -21,6 +24,7 @@ export function compositionUniforms(value:Composition,width:number,height:number
   return [Math.min(1,1/ratio)/frame.zoom,Math.min(1,ratio)/frame.zoom,frame.x,frame.y];
  };
  return {
+  ...maskUniforms(value.mask),
   size:[width,height],
   firstFrame:pack(value.first,firstAspect),
   secondFrame:pack(value.second,value.source.width/value.source.height),
@@ -37,6 +41,26 @@ uniform float4 firstFrame;
 uniform float4 secondFrame;
 uniform float2 angles;
 uniform float4 compositionMode;
+uniform float4 maskSegments[${maxMaskSegments}];
+uniform float4 maskSettings;
+
+float brushCoverage(float2 uv){
+ if(maskSettings.w==0.)return 1.;
+ float2 aspect=size/min(size.x,size.y);
+ float coverage=0.;
+ for(int i=0;i<${maxMaskSegments};++i){
+  if(float(i)>=maskSettings.x)break;
+  float2 a=maskSegments[i].xy*aspect;
+  float2 b=maskSegments[i].zw*aspect;
+  float2 delta=b-a;
+  float2 p=uv*aspect-a;
+  float closest=clamp(dot(p,delta)/max(dot(delta,delta),.000001),0.,1.);
+  float distanceToStroke=length(p-delta*closest);
+  float inner=maskSettings.y*(1.-max(maskSettings.z,.001));
+  coverage=max(coverage,1.-smoothstep(inner,maskSettings.y,distanceToStroke));
+ }
+ return maskSettings.w<0.?1.-coverage:coverage;
+}
 
 float2 framePosition(float2 uv,float4 frame,float angle){
  float2 q=(uv-.5)*frame.xy;
@@ -68,7 +92,7 @@ half4 main(float2 p){
  else if(compositionMode.z==4.)mixed=min(base,top);
  else if(compositionMode.z==5.)mixed=min(base+top,1.);
  else if(compositionMode.z==6.)mixed=mix(2.*base*top,1.-2.*(1.-base)*(1.-top),step(.5,base));
- float alpha=b.a*compositionMode.w;
+ float alpha=b.a*compositionMode.w*brushCoverage(uv);
  float3 overlap=mix(top,mixed,a.a);
  return half4(overlap*alpha+a.rgb*(1.-alpha),alpha+a.a*(1.-alpha));
 }
@@ -95,5 +119,6 @@ export function validateComposition(value:unknown):Composition|undefined{
   first:frame(item.first),second:frame(item.second),
   blend:blendModes.find(blend=>blend===item.blend)??'Normal',
   opacity:number(item.opacity,0,100,65),swapped:item.swapped===true,
+  ...(item.mask===undefined?{}:{mask:validateCompositionMask(item.mask)}),
  };
 }
