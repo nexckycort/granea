@@ -1,12 +1,13 @@
 import {images} from './images';
-import React,{useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {Alert,FlatList,Image,Pressable,TextInput,View} from 'react-native';
 import {Download,Ellipsis,Heart,Upload} from 'lucide-react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
 import {File,Paths} from 'expo-file-system';
 import {builtInRecipes,uid,type Recipe} from './model';
-import {decodeRecipe,portableRecipe} from './recipeFile';
+import {portableRecipe} from './recipeFile';
+import type {ImportReport} from './lightroomPreset';
 import {C} from './theme';
 import {Button,Chips,Control,IconButton,Segments,Sheet,Txt,s} from './ui';
 import {useTranslation} from './localization/LanguageProvider';
@@ -20,6 +21,8 @@ export function RecipeLibrary({recipes,onChange,onApply}:{recipes:Recipe[];onCha
  const [category,setCategory]=useState('Todos');
  const [draft,setDraft]=useState<Recipe>();
  const [busy,setBusy]=useState(false);
+ const latest=useRef(recipes);
+ useEffect(()=>{latest.current=recipes;},[recipes]);
  const displayed=tab==='Descubrir'?builtInRecipes:tab==='Favoritos'?recipes.filter(recipe=>recipe.favorite):recipes;
  const categories=['Todos',...new Set(displayed.flatMap(recipe=>recipe.category?[recipe.category]:[]))];
  const items=displayed.filter(recipe=>category==='Todos'||recipe.category===category);
@@ -30,13 +33,29 @@ export function RecipeLibrary({recipes,onChange,onApply}:{recipes:Recipe[];onCha
   if(busy)return;
   setBusy(true);
   try{
-   const result=await DocumentPicker.getDocumentAsync({type:['application/json','text/plain'],copyToCacheDirectory:true});
+   // Android hides .xmp, .lrtemplate and .dng files behind narrower MIME filters.
+   const result=await DocumentPicker.getDocumentAsync({type:'*/*',multiple:true,copyToCacheDirectory:true});
    if(result.canceled)return;
-   const asset=result.assets[0];
-   const file=new File(asset.uri);
-   if(file.size>8*1024*1024)throw new Error('El archivo de preset es demasiado grande.');
-   onChange([decodeRecipe(await file.text()),...recipes]);
-   changes('Mis presets');
+   const {importPresetFile,mergeReports}=await import('./presetImport');
+   const imported:Recipe[]=[],reports:ImportReport[]=[],failures:string[]=[];
+   for(const asset of result.assets){
+    try{
+     const {recipe,report}=await importPresetFile(asset);
+     imported.push(recipe);
+     if(report)reports.push(report);
+    }catch(error){failures.push(asset.name+': '+t(error instanceof Error?error.message:String(error)));}
+   }
+   // Importing awaits file reads, so merge into the newest list rather than the one captured at the start.
+   if(imported.length){onChange([...imported,...latest.current]);changes('Mis presets');}
+   const {approximated,unsupported}=mergeReports(reports);
+   if(!failures.length&&!approximated.length&&!unsupported.length)return;
+   Alert.alert(t('Presets importados'),[
+    imported.length===1?t('1 preset importado.'):t('{count} presets importados.',{count:imported.length}),
+    approximated.length?t('Aproximados: {items}',{items:approximated.map(item=>t(item)).join(', ')}):'',
+    unsupported.length?t('No compatibles: {items}',{items:unsupported.map(item=>t(item)).join(', ')}):'',
+    ...failures.slice(0,5),
+    failures.length>5?t('Y {count} archivos más con errores.',{count:failures.length-5}):'',
+   ].filter(Boolean).join('\n\n'));
   }catch(error){report(error);}
   finally{setBusy(false);}
  }
@@ -54,7 +73,7 @@ export function RecipeLibrary({recipes,onChange,onApply}:{recipes:Recipe[];onCha
  return <View style={{flex:1,paddingHorizontal:16,gap:8}}>
   <Segments items={tabs.map(item=>t(item))} value={t(tab)} onChange={label=>changes(tabs.find(item=>t(item)===label)??tabs[0])}/>
   {categories.length>1&&<Chips items={categories} value={category} onChange={setCategory}/>}
-  <Button secondary icon={Download} disabled={busy} onPress={()=>void importRecipe()}>{t('Importar preset JSON')}</Button>
+  <Button secondary icon={Download} disabled={busy} onPress={()=>void importRecipe()}>{t('Importar preset')}</Button>
   <FlatList data={items} keyExtractor={item=>item.id} contentContainerStyle={{gap:8,paddingBottom:12}}
    ListEmptyComponent={<Txt color={C.muted}>{t('No hay presets en esta colección.')}</Txt>}
    renderItem={({item,index})=><Pressable onPress={()=>onApply(item)} onLongPress={()=>setDraft(item)}
