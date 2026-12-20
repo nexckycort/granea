@@ -1,3 +1,4 @@
+import {lutShaderSource,parseCube} from "../src/cubeLut.ts";
 import {spatialShaderSource,spatialUniforms} from "../src/spatialEffects.ts";
 import {layerPasses} from "../src/layers.ts";
 import {blendModes,compositionShaderSource,compositionUniforms,defaultFraming,validateComposition,type Composition} from "../src/composition.ts";
@@ -119,4 +120,23 @@ test("spatial shaders compile and keep point effects in stack order",()=>{
  const packed=Array.from({length:effect.getUniformCount()},(_,i)=>u[effect.getUniformName(i)]).flat();
  assert.equal(packed.length,effect.getUniformFloatCount());
  effect.delete();
+});
+
+test('3D LUT trilinear interpolation samples the expected intermediate color',()=>{
+ const lut=parseCube('LUT_3D_SIZE 2\n1 1 1\n0 1 1\n1 0 1\n0 0 1\n1 1 0\n0 1 0\n1 0 0\n0 0 0');
+ const texture=CK.MakeImage({...info,width:2,height:4},Uint8Array.from(atob(lut.data),value=>value.charCodeAt(0)),8)!;
+ const sampler=texture.makeShaderOptions(CK.TileMode.Clamp,CK.TileMode.Clamp,CK.FilterMode.Linear,CK.MipmapMode.None);
+ const input=CK.RuntimeEffect.Make('half4 main(float2 p){return half4(.2,.4,.8,1.);}')!;
+ const child=input.makeShader([]);
+ const effect=CK.RuntimeEffect.Make(lutShaderSource);
+ assert.ok(effect);
+ const shader=effect.makeShaderWithChildren([2,1,0,0,0,1,1,1],[child,sampler]);
+ const paint=new CK.Paint();
+ const surface=CK.MakeSurface(4,4)!;
+ paint.setShader(shader);
+ surface.getCanvas().drawRect(CK.XYWHRect(0,0,4,4),paint);
+ const image=surface.makeImageSnapshot();
+ const values=image.readPixels(0,0,info) as Uint8Array;
+ [204,153,51].forEach((expected,index)=>assert.ok(Math.abs(values[index]-expected)<=2));
+ image.delete();surface.delete();paint.delete();shader.delete();effect.delete();child.delete();input.delete();sampler.delete();texture.delete();
 });

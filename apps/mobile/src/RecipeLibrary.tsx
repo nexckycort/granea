@@ -30,7 +30,7 @@ export function RecipeLibrary({recipes,onChange,onApply}:{recipes:Recipe[];onCha
    if(result.canceled)return;
    const asset=result.assets[0];
    const file=new File(asset.uri);
-   if(file.size>512*1024)throw new Error('The preset file is too large.');
+   if(file.size>8*1024*1024)throw new Error('The preset file is too large.');
    onChange([decodeRecipe(await file.text()),...recipes]);
    changes('My presets');
   }catch(error){report(error);}
