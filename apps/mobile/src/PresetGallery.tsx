@@ -37,7 +37,7 @@ export function PresetGallery({photo,edit,recipes,onFilter,onRecipe,onIntensity}
  const [category,setCategory]=useState('Todos');
  const [selection,setSelection]=useState<{id:string;recipe:Recipe;strength:number}>();
  const available=useMemo(()=>[...stock,...[...recipes,...builtInRecipes].map(recipe=>({
-  id:'recipe:'+recipe.id,name:recipe.name,category:'Recipes',recipe,edit:recipe.edit,
+  id:'recipe:'+recipe.id,name:recipe.name,category:'Recetas',recipe,edit:recipe.edit,
  }))],[recipes]);
  const visible=useMemo(()=>available.filter(item=>category==='Todos'||item.category===category||item.id==='Original'),[available,category]);
  const select=useCallback((item:Item)=>{
@@ -45,7 +45,7 @@ export function PresetGallery({photo,edit,recipes,onFilter,onRecipe,onIntensity}
   else{setSelection(undefined);onFilter(item.id);}
  },[onFilter,onRecipe]);
  return <>
-  <Chips items={[...categories,'Recipes']} value={category} onChange={setCategory}/>
+  <Chips items={[...categories,'Recetas']} value={category} onChange={setCategory}/>
   <FlatList key={category} horizontal data={visible} keyExtractor={item=>item.id} style={styles.list}
    initialNumToRender={6} maxToRenderPerBatch={4} windowSize={3} showsHorizontalScrollIndicator={false}
    getItemLayout={(_,index)=>({length:itemWidth,offset:itemWidth*index,index})}

@@ -36,13 +36,13 @@ export function CompositionPanel({photoId,alignment,value,onChange,painting,onPa
   inFlight.current=true;
   setBusy(true);
   try{
-   if(source==='camera'&&!(await ImagePicker.requestCameraPermissionsAsync()).granted)throw new Error('Permite el acceso a la cámara en los ajustes del dispositivo.');
+   if(source==='camera'&&!(await ImagePicker.requestCameraPermissionsAsync()).granted)throw new Error(t('Permite el acceso a la cámara en los ajustes del dispositivo.'));
    const options={mediaTypes:['images'] as ['images'],quality:1};
    const result=source==='camera'?await ImagePicker.launchCameraAsync(options):await ImagePicker.launchImageLibraryAsync(options);
    if(result.canceled)return;
    await attach(result.assets[0]);
   }catch(error){
-   Alert.alert('Segunda foto',error instanceof Error?error.message:String(error));
+   Alert.alert(t('Segunda foto'),error instanceof Error?error.message:String(error));
   }finally{
    inFlight.current=false;
    setBusy(false);
@@ -59,16 +59,16 @@ export function CompositionPanel({photoId,alignment,value,onChange,painting,onPa
    if(value)onChange({...value,kind:modes[next]});
   }}/>
   <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
-   <Button secondary disabled={busy} onPress={()=>void select('library')}>{kind==='parallax'?'Import depth map':'Elegir segunda foto'}</Button>
+   <Button secondary disabled={busy} onPress={()=>void select('library')}>{t(kind==='parallax'?'Importar mapa de profundidad':'Elegir segunda foto')}</Button>
    {kind!=='parallax'&&<Button secondary disabled={busy} onPress={()=>{
     if(kind==='wiggle'){onPlaying(false);setCaptureGuide(true);}
     else void select('camera');
-   }}>{kind==='wiggle'?'Capture next perspective':'Capturar segunda foto'}</Button>}
+   }}>{t(kind==='wiggle'?'Capturar siguiente perspectiva':'Capturar segunda foto')}</Button>}
   </View>
   <Modal visible={captureGuide} animationType="slide" onRequestClose={()=>setCaptureGuide(false)}>
    <SafeAreaView style={{flex:1,backgroundColor:C.bg,gap:16}}>
-    <Header title="Align second perspective" back={()=>setCaptureGuide(false)}/>
-    <Txt style={{paddingHorizontal:16}}>Move the phone slightly sideways and use the first photo to align the scene.</Txt>
+    <Header title={t('Alinear segunda perspectiva')} back={()=>setCaptureGuide(false)}/>
+    <Txt style={{paddingHorizontal:16}}>{t('Mueve el teléfono un poco hacia un lado y usa la primera foto para alinear la escena.')}</Txt>
     {captureGuide&&<LivePhotoCamera look={guideLook} timer={0} alignment={alignment} onCapture={async item=>{
      await attach(item);setCaptureGuide(false);
     }}/>}
@@ -76,46 +76,46 @@ export function CompositionPanel({photoId,alignment,value,onChange,painting,onPa
   </Modal>
   {value&&<>
    {(value.kind==='wiggle'||value.kind==='parallax')&&<>
-    <Txt size={12}>{value.kind==='wiggle'?'Use two photos taken from slightly different positions. Align each photo before previewing the loop.':'Use a grayscale depth map aligned to the original photo. Bright regions move differently from dark regions.'}</Txt>
-    <Button secondary onPress={()=>onPlaying(!playing)}>{playing?'Pause motion preview':'Play motion preview'}</Button>
-    <Control name="Speed" value={motion.speed*10} min={2} max={40} format={speed=>(speed/10).toFixed(1)+'×'} onChange={speed=>modifyMotion({speed:speed/10})}/>
-    <Control name="Still export position" value={motion.phase*100} min={0} max={100} onChange={phase=>modifyMotion({phase:phase/100})}/>
-    {value.kind==='wiggle'?<Control name="Transition softness" value={motion.smoothness} min={0} max={100} onChange={smoothness=>modifyMotion({smoothness})}/>:<>
-     <Control name="Depth strength" value={motion.strength} min={0} max={100} onChange={strength=>modifyMotion({strength})}/>
-     <Control name="Direction" value={motion.direction} min={-180} max={180} onChange={direction=>modifyMotion({direction})}/>
+    <Txt size={12}>{t(value.kind==='wiggle'?'Usa dos fotos tomadas desde posiciones ligeramente distintas. Alinea cada foto antes de ver el bucle.':'Usa un mapa de profundidad en escala de grises alineado con la foto original. Las zonas claras se mueven distinto de las oscuras.')}</Txt>
+    <Button secondary onPress={()=>onPlaying(!playing)}>{t(playing?'Pausar movimiento':'Reproducir movimiento')}</Button>
+    <Control name={t('Velocidad')} value={motion.speed*10} min={2} max={40} format={speed=>(speed/10).toFixed(1)+'×'} onChange={speed=>modifyMotion({speed:speed/10})}/>
+    <Control name={t('Posición de la exportación fija')} value={motion.phase*100} min={0} max={100} onChange={phase=>modifyMotion({phase:phase/100})}/>
+    {value.kind==='wiggle'?<Control name={t('Suavidad de transición')} value={motion.smoothness} min={0} max={100} onChange={smoothness=>modifyMotion({smoothness})}/>:<>
+     <Control name={t('Intensidad de profundidad')} value={motion.strength} min={0} max={100} onChange={strength=>modifyMotion({strength})}/>
+     <Control name={t('Dirección')} value={motion.direction} min={-180} max={180} onChange={direction=>modifyMotion({direction})}/>
     </>}
    </>}
 
    {value.kind==='double-exposure'&&<>
     <Chips items={[...blendModes]} value={value.blend} onChange={mode=>{const blend=blendModes.find(item=>item===mode);if(blend)onChange({...value,blend});}}/>
-    <Control name="Opacidad" value={value.opacity} min={0} max={100} onChange={opacity=>onChange({...value,opacity})}/>
+    <Control name={t('Opacidad')} value={value.opacity} min={0} max={100} onChange={opacity=>onChange({...value,opacity})}/>
     <Button secondary onPress={()=>{
      if(!value.mask)onChange({...value,mask:blankCompositionMask});
      onPainting(!painting);
-    }}>{painting?'Finish painting':'Paint blend mask'}</Button>
+    }}>{t(painting?'Terminar de pintar':'Pintar máscara de mezcla')}</Button>
     {value.mask&&<>
-     {painting&&<Txt size={12}>{value.mask.segments.length}/{maxMaskSegments} brush segments · Drag on the photo</Txt>}
-     <Control name="Brush radius" min={1} max={45} value={value.mask.radius*100}
+     {painting&&<Txt size={12}>{t('{count}/{max} trazos · Arrastra sobre la foto',{count:value.mask.segments.length,max:maxMaskSegments})}</Txt>}
+     <Control name={t('Radio del pincel')} min={1} max={45} value={value.mask.radius*100}
       onChange={radius=>{if(value.mask)onChange({...value,mask:{...value.mask,radius:radius/100}});}}/>
-     <Control name="Brush softness" min={0} max={100} value={value.mask.softness*100}
+     <Control name={t('Suavidad del pincel')} min={0} max={100} value={value.mask.softness*100}
       onChange={softness=>{if(value.mask)onChange({...value,mask:{...value.mask,softness:softness/100}});}}/>
      <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
-      <Button secondary onPress={()=>{if(value.mask)onChange({...value,mask:{...value.mask,invert:!value.mask.invert}});}}>Invert mask</Button>
-      <Button secondary onPress={()=>{if(value.mask)onChange({...value,mask:{...value.mask,segments:[]}});}}>Clear strokes</Button>
-      <Button secondary onPress={()=>{onPainting(false);onChange({...value,mask:undefined});}}>Remove mask</Button>
+      <Button secondary onPress={()=>{if(value.mask)onChange({...value,mask:{...value.mask,invert:!value.mask.invert}});}}>{t('Invertir máscara')}</Button>
+      <Button secondary onPress={()=>{if(value.mask)onChange({...value,mask:{...value.mask,segments:[]}});}}>{t('Borrar trazos')}</Button>
+      <Button secondary onPress={()=>{onPainting(false);onChange({...value,mask:undefined});}}>{t('Quitar máscara')}</Button>
      </View>
     </>}
 
    </>}
-   {value.kind!=='parallax'&&<Segments items={['Foto original','Segunda foto']} value={editing==='first'?'Foto original':'Segunda foto'} onChange={label=>setEditing(label==='Foto original'?'first':'second')}/>}
-   <Control name="Encuadre horizontal" value={value[value.kind==='parallax'?'first':editing].x*100} min={-50} max={50} onChange={x=>modify({x:x/100})}/>
-   <Control name="Encuadre vertical" value={value[value.kind==='parallax'?'first':editing].y*100} min={-50} max={50} onChange={y=>modify({y:y/100})}/>
-   <Control name="Escala" value={value[value.kind==='parallax'?'first':editing].zoom*100} min={100} max={300} onChange={zoom=>modify({zoom:zoom/100})}/>
-   <Control name="Rotación" value={value[value.kind==='parallax'?'first':editing].rotation} min={-180} max={180} onChange={rotation=>modify({rotation})}/>
+   {value.kind!=='parallax'&&<Segments items={[t('Foto original'),t('Segunda foto')]} value={t(editing==='first'?'Foto original':'Segunda foto')} onChange={label=>setEditing(label===t('Foto original')?'first':'second')}/>}
+   <Control name={t('Encuadre horizontal')} value={value[value.kind==='parallax'?'first':editing].x*100} min={-50} max={50} onChange={x=>modify({x:x/100})}/>
+   <Control name={t('Encuadre vertical')} value={value[value.kind==='parallax'?'first':editing].y*100} min={-50} max={50} onChange={y=>modify({y:y/100})}/>
+   <Control name={t('Escala')} value={value[value.kind==='parallax'?'first':editing].zoom*100} min={100} max={300} onChange={zoom=>modify({zoom:zoom/100})}/>
+   <Control name={t('Rotación')} value={value[value.kind==='parallax'?'first':editing].rotation} min={-180} max={180} onChange={rotation=>modify({rotation})}/>
    <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
-    {value.kind!=='parallax'&&<Button secondary onPress={()=>onChange({...value,swapped:!value.swapped})}>Intercambiar fotos</Button>}
-    <Button secondary onPress={()=>modify(defaultFraming)}>Restablecer encuadre</Button>
-    <Button secondary onPress={()=>onChange(undefined)}>Quitar composición</Button>
+    {value.kind!=='parallax'&&<Button secondary onPress={()=>onChange({...value,swapped:!value.swapped})}>{t('Intercambiar fotos')}</Button>}
+    <Button secondary onPress={()=>modify(defaultFraming)}>{t('Restablecer encuadre')}</Button>
+    <Button secondary onPress={()=>onChange(undefined)}>{t('Quitar composición')}</Button>
    </View>
   </>}
  </ScrollView>;

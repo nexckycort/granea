@@ -14,10 +14,10 @@ import {Edit,Photo,Channel,ColorBand,Mask,bands,bandColors,addStep,photoRecipeEd
 import {PhotoRender,original} from './engine';
 import {Txt,IconButton,Button,Segments,Chips,Control,Group,Row,Sheet,TabBar,s} from './ui';
 import { useTranslation } from './localization/LanguageProvider';
-export type Panel='Filtros'|'Ajustes'|'Luz'|'Color'|'Curvas'|'HSL'|'Máscaras'|'Recortar'|'Detalles'|'Efectos'|'Grano'|'Viñeta'|'Más'|'Perspectiva'|'Capas'|'Composición'|'Photo stamp'|null;
+export type Panel='Filtros'|'Ajustes'|'Luz'|'Color'|'Curvas'|'HSL'|'Máscaras'|'Recortar'|'Detalles'|'Efectos'|'Grano'|'Viñeta'|'Más'|'Perspectiva'|'Capas'|'Composición'|'Fecha y texto'|null;
 type NumKey={ [K in keyof Edit]-?:Edit[K] extends number?K:never}[keyof Edit];
 const lightControls:{name:string;k:NumKey;icon:LucideIcon}[]=[{name:'Exposición',k:'exposure',icon:Sun},{name:'Contraste',k:'contrast',icon:Contrast},{name:'Altas luces',k:'highlights',icon:CloudSun},{name:'Sombras',k:'shadows',icon:CloudMoon},{name:'Blancos',k:'whites',icon:Square},{name:'Negros',k:'blacks',icon:SquareDashed}];
-const tools:{name:Panel;icon:LucideIcon}[]=[{name:'Capas',icon:SquareDashed},{name:'Composición',icon:SplitSquareHorizontal},{name:'Photo stamp',icon:Frame},{name:'Luz',icon:Sun},{name:'Color',icon:Palette},{name:'Detalles',icon:Triangle},{name:'Curvas',icon:ChartSpline},{name:'HSL',icon:Aperture},{name:'Efectos',icon:Scan},{name:'Grano',icon:Circle},{name:'Viñeta',icon:Frame},{name:'Recortar',icon:Crop},{name:'Máscaras',icon:Target},{name:'Perspectiva',icon:ScanLine}];
+const tools:{name:Panel;icon:LucideIcon}[]=[{name:'Capas',icon:SquareDashed},{name:'Composición',icon:SplitSquareHorizontal},{name:'Fecha y texto',icon:Frame},{name:'Luz',icon:Sun},{name:'Color',icon:Palette},{name:'Detalles',icon:Triangle},{name:'Curvas',icon:ChartSpline},{name:'HSL',icon:Aperture},{name:'Efectos',icon:Scan},{name:'Grano',icon:Circle},{name:'Viñeta',icon:Frame},{name:'Recortar',icon:Crop},{name:'Máscaras',icon:Target},{name:'Perspectiva',icon:ScanLine}];
 function Curves({edit,set}:{edit:Edit;set:(value:Partial<Edit>)=>void}){
  const t = useTranslation();
  const [channel,setChannel]=useState<Channel>('RGB');
@@ -62,13 +62,13 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
  const compareOriginal={...original,crop:edit.crop,rotation:edit.rotation,flip:edit.flip,straighten:edit.straighten,perspective:edit.perspective};
  const sliderBody=(content:React.ReactNode)=><ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{gap:4,paddingBottom:12}}>{content}</ScrollView>;
  function panelBody(){
-  if(panel==='Photo stamp')return <PhotoStampPanel stamp={edit.stamp} captured={photo.created} onChange={stamp=>change({stamp})}/>;
+  if(panel==='Fecha y texto')return <PhotoStampPanel stamp={edit.stamp} captured={photo.created} onChange={stamp=>change({stamp})}/>;
   if(panel==='Composición')return <CompositionPanel photoId={photo.id} alignment={{uri:photo.preview,aspect:photo.width/photo.height}} value={edit.composition} onChange={composition=>change({composition})} painting={painting} onPainting={setPainting} playing={playing} onPlaying={setPlaying}/>;
   if(panel==='Capas')return <LayerPanel layers={edit.layers??[]} onChange={layers=>change({layers})}/>;
   if(panel==='Filtros')return <PresetGallery photo={photo} edit={edit} recipes={recipes}
    onFilter={selectFilter} onRecipe={selectRecipe}
    onIntensity={intensity=>change({intensity})}/>;
-  if(panel==='Ajustes'||panel==='Más')return sliderBody(<Group>{tools.filter(tool=>panel==='Ajustes'||['Photo stamp','Composición','Capas','Curvas','HSL','Máscaras','Perspectiva','Efectos','Grano','Viñeta'].includes(tool.name??'')).map(tool=><Row key={tool.name} title={t(tool.name??'')} icon={tool.icon} onPress={()=>open(tool.name)}/>)}</Group>);
+  if(panel==='Ajustes'||panel==='Más')return sliderBody(<Group>{tools.filter(tool=>panel==='Ajustes'||['Fecha y texto','Composición','Capas','Curvas','HSL','Máscaras','Perspectiva','Efectos','Grano','Viñeta'].includes(tool.name??'')).map(tool=><Row key={tool.name} title={t(tool.name??'')} icon={tool.icon} onPress={()=>open(tool.name)}/>)}</Group>);
   if(panel==='Luz')return sliderBody(lightControls.map(({name,k,icon})=>control(k,name,icon,-100,100,k==='exposure'?v=>(v/50).toFixed(2):undefined)));
   if(panel==='Color'||panel==='HSL')return sliderBody(<>{panel==='Color'&&<Segments items={['Básico','HSL']} value="Básico" onChange={v=>v==='HSL'&&open('HSL')}/ >}{panel==='Color'?<>{control('temperature','Temperatura')}{control('tint','Matiz')}{control('vibrance','Intensidad')}{control('saturation','Saturación')}</>:<><View style={{flexDirection:'row',justifyContent:'space-between',paddingVertical:12}}>{bands.map((b,i)=><Pressable key={b} accessibilityLabel={t(b)} onPress={()=>setBand(b)} style={{width:26,height:26,borderRadius:15,borderColor:band===b?C.ink:'transparent',borderWidth:2,padding:3}}><View style={{flex:1,backgroundColor:bandColors[i],borderRadius:12}}/></Pressable>)}</View>{['Tono','Saturación','Luminancia'].map((n,i)=><Control key={n} name={t(n)} value={edit.hsl[band][i]} onChange={v=>{const arr=[...edit.hsl[band]] as [number,number,number];arr[i]=v;change({hsl:{...edit.hsl,[band]:arr}})}}/>)}</>}</>);
   if(panel==='Curvas')return sliderBody(<Curves edit={edit} set={change}/>);
