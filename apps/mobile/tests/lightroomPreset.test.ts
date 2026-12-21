@@ -68,6 +68,10 @@ test('The moody preset maps exposure, calibration and the named strong contrast 
 
 test('The beach preset maps dehaze, sharpening and the shadow and highlight grade',()=>{
  const develop=imported('beach').recipe.edit.develop!;
+ assert.equal(develop.warmHsl,true);
+ assert.equal(imported('film').recipe.edit.develop?.warmHsl,undefined);
+ assert.equal(imported('moody').recipe.edit.develop?.warmHsl,undefined);
+ assert.equal(validateDevelop({...develop,warmHsl:'true'})?.warmHsl,undefined);
  assert.equal(develop.dehaze,8);
  assert.deepEqual(develop.sharpen,{amount:20,radius:1,detail:28,masking:0});
  assert.deepEqual(develop.grade?.shadow,[230,25,0]);

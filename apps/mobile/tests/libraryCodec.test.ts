@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'bun:test';
+import {neutralDevelop} from '../src/develop';
 import {decodeEdit} from '../src/editCodec';
-import {NewerLibraryError,blank,decodeLibrary,encodeLibrary,orphanFiles,referencedFiles,resolvePath,type Library} from '../src/libraryCodec';
+import {libraryVersion,NewerLibraryError,blank,decodeLibrary,encodeLibrary,orphanFiles,referencedFiles,resolvePath,type Library} from '../src/libraryCodec';
 import type {CubeLut} from '../src/cubeLut';
 import {freshEdit,type Edit,type Photo} from '../src/model';
 
@@ -106,4 +107,20 @@ test('grid thumbnails round-trip and are protected from orphan cleanup',()=>{
  assert.equal(decoded.photos[0]?.thumb,newRoot+'granea-photos/a-thumb.jpg');
  assert.equal(decoded.photos[1]?.thumb,undefined);
  assert.ok(referencedFiles(decoded).has('granea-photos/a-thumb.jpg'));
+});
+
+test('older Lightroom edits keep legacy HSL when saved alongside warm imports',()=>{
+ const develop={...neutralDevelop(),hsl:Array.from({length:24},()=>-10)};
+ const original=photo('old',{...freshEdit(),develop});
+ for(const version of [1,2]){
+  const {library}=decodeLibrary(JSON.stringify({...blank,version,photos:[original]}),newRoot);
+  assert.deepEqual(library.photos[0].edit.develop,develop);
+  const warm={...develop,warmHsl:true as const};
+  library.photos.push(photo('new',{...freshEdit(),develop:warm}));
+  const raw=encodeLibrary(library);
+  assert.equal(libraryVersion,3);
+  const saved=decodeLibrary(raw,newRoot).library.photos;
+  assert.deepEqual(saved.map(item=>item.edit.develop),[develop,warm]);
+  assert.deepEqual(saved[1].history[1].edit.develop,warm);
+ }
 });
