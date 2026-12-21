@@ -240,6 +240,7 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Restablecer edición": "Reset edit",
   "Copiar edición": "Copy edit",
   "Pegar edición": "Paste edit",
+  "Edición copiada. Selecciona las fotos donde quieres pegarla.": "Edit copied. Select the photos to paste it onto.",
   "Se creará un nuevo estado sin ajustes.": "This adds an unedited state to the edit history.",
   "Restablecer": "Reset",
   "Cerrar": "Close",

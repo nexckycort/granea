@@ -12,7 +12,7 @@ import {Inter_400Regular} from '@expo-google-fonts/inter/400Regular';
 import {Inter_600SemiBold} from '@expo-google-fonts/inter/600SemiBold';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import {ImageIcon,Images,Plus,Camera,Folder,FolderOpen,Heart,Download,Share2,Bookmark,Trash2,FolderPlus,Copy,ClipboardPaste} from 'lucide-react-native';
+import {ImageIcon,Images,Plus,Camera,Folder,FolderOpen,Heart,Download,Share2,Bookmark,Trash2,FolderPlus} from 'lucide-react-native';
 import {C} from './src/theme';
 import {defaults,addStep,applyPhotoRecipe,pastePhotoEdit,builtInRecipes,uid,cropSize,type Photo,type Edit,type Settings,type Recipe} from './src/model';
 import {importOne,demoItems,recipeThumbnail,type Library,type ImportItem} from './src/storage';
@@ -32,7 +32,7 @@ function Root(){
  const err = (error: unknown) => t(error instanceof Error ? error.message : String(error));
  const [screen,setScreen]=useState<Screen>('welcome');
  const {db,setDB,loaded,readOnly}=useLibrary(t,data=>setScreen(data.onboarded?'library':'welcome'));
- const browser=useLibraryBrowser();const {album,setAlbum,setSection,selected,setRecipeFor,finishSelection}=browser;
+ const browser=useLibraryBrowser();const {album,setAlbum,setSection,selected,setSelected,setRecipeFor,finishSelection}=browser;
  const [importMenu,setImportMenu]=useState(false);const [batchMenu,setBatchMenu]=useState(false);const [albumMenu,setAlbumMenu]=useState(false);
  const [pending,setPending]=useState<ImportItem[]>([]);const [progress,setProgress]=useState(0);const [imported,setImported]=useState(0);const cancelImport=useRef(false);
  const [current,setCurrent]=useState<string|null>(null);const [initialPanel,setInitialPanel]=useState<Panel>();
@@ -92,6 +92,11 @@ function Root(){
  function applyRecipe(recipe:Recipe,ids:string[]){
   setDB(d=>({...d,photos:d.photos.map(p=>ids.includes(p.id)?applyPhotoRecipe(p,recipe):p)}));finishSelection();setRecipeFor(null);setBatchMenu(false);buzz();
  }
+ function copyPhotoEdit(id:string){
+  const source=db.photos.find(p=>p.id===id);if(!source)return;
+  // Selection mode stays on so the photos to paste onto can be picked right away.
+  setCopiedEdit(source.edit);setSelected([]);buzz();
+ }
  function pasteEdit(source:Edit,ids:string[]){
   setDB(d=>({...d,photos:d.photos.map(p=>ids.includes(p.id)?pastePhotoEdit(p,source):p)}));finishSelection();setBatchMenu(false);buzz();
  }
@@ -139,6 +144,9 @@ function Root(){
    openPhoto={openPhoto}
    saveRecipe={saveRecipe}
    applyRecipe={applyRecipe}
+   copied={copiedEdit!==null}
+   copyEdit={copyPhotoEdit}
+   pasteEdit={ids=>{if(copiedEdit)pasteEdit(copiedEdit,ids);}}
    setRecipes={recipes=>update({recipes})}
  />;
  function historyScreen(){if(!active)return libraryView;return <HistoryScreen photo={active} onBack={goBack} onRestore={step=>{savePhoto(addStep(active,step.edit,'Restaurar · '+step.name));setEditorVersion(v=>v+1);setScreen('editor');}}/>;}
@@ -161,7 +169,7 @@ function Root(){
     openHistory={()=>{if(active)setScreen('history');else Alert.alert(t('Historial de edición'),t('Abre una foto para acceder a su historial.'));}}
  />}
  <Sheet visible={importMenu} title={t('Importar fotos')} onClose={()=>setImportMenu(false)}><Group><Row title={t('Desde el dispositivo')} icon={ImageIcon} onPress={()=>pick('device')}/><Row title={t('Desde un álbum')} icon={Folder} onPress={()=>pick('album')}/><Row title={t('Desde archivos')} icon={FolderOpen} onPress={()=>pick('files')}/><Row title={t('Cámaras analógicas')} icon={Camera} onPress={()=>{setImportMenu(false);setScreen('analogCamera');}}/><Row title={t('Hacer una foto')} icon={Camera} onPress={()=>pick('camera')}/><Row title={t('Fotos de ejemplo')} icon={Images} onPress={()=>{setImportMenu(false);void demo();}} divider={false}/></Group></Sheet>
- <Sheet visible={batchMenu} title={t(selected.length===1?'{count} foto seleccionada':'{count} fotos seleccionadas',{count:selected.length})} onClose={()=>setBatchMenu(false)}><Group><Row title={t('Exportar lote')} icon={Download} onPress={()=>{setBatchMenu(false);setCurrent(null);showExport(selected);}}/><Row title={t('Añadir a favoritas')} icon={Heart} onPress={()=>{setDB(d=>({...d,photos:d.photos.map(p=>selected.includes(p.id)?{...p,favorite:true}:p)}));setBatchMenu(false);finishSelection();}}/><Row title={t('Mover a álbum')} icon={FolderPlus} onPress={()=>{setBatchMenu(false);setAlbumMenu(true);}}/>{selected.length===1&&<Row title={t('Copiar edición')} icon={Copy} onPress={()=>{const source=db.photos.find(p=>p.id===selected[0]);if(source)setCopiedEdit(source.edit);setBatchMenu(false);finishSelection();buzz();}}/>}{copiedEdit&&<Row title={t('Pegar edición')} icon={ClipboardPaste} onPress={()=>pasteEdit(copiedEdit,selected)}/>}<Row title={t('Aplicar preset')} icon={Bookmark} onPress={()=>{setBatchMenu(false);setRecipeMenu(true);}}/><Row title={t('Eliminar de Granea')} icon={Trash2} onPress={removeSelected}/></Group></Sheet>
+ <Sheet visible={batchMenu} title={t(selected.length===1?'{count} foto seleccionada':'{count} fotos seleccionadas',{count:selected.length})} onClose={()=>setBatchMenu(false)}><Group><Row title={t('Exportar lote')} icon={Download} onPress={()=>{setBatchMenu(false);setCurrent(null);showExport(selected);}}/><Row title={t('Añadir a favoritas')} icon={Heart} onPress={()=>{setDB(d=>({...d,photos:d.photos.map(p=>selected.includes(p.id)?{...p,favorite:true}:p)}));setBatchMenu(false);finishSelection();}}/><Row title={t('Mover a álbum')} icon={FolderPlus} onPress={()=>{setBatchMenu(false);setAlbumMenu(true);}}/><Row title={t('Aplicar preset')} icon={Bookmark} onPress={()=>{setBatchMenu(false);setRecipeMenu(true);}}/><Row title={t('Eliminar de Granea')} icon={Trash2} onPress={removeSelected}/></Group></Sheet>
  <Sheet visible={recipeMenu} title={t('Aplicar preset')} onClose={()=>setRecipeMenu(false)}><ScrollView style={{maxHeight:360}}><Group>{recipes.map(r=><Row key={r.id} title={builtInRecipes.includes(r)?t(r.name):r.name} subtitle={t(r.description)} icon={Bookmark} onPress={()=>{setRecipeMenu(false);applyRecipe(r,selected);}}/>)}</Group></ScrollView></Sheet>
  <Sheet visible={albumMenu} title={t('Mover a álbum')} onClose={()=>setAlbumMenu(false)}><Group>{db.albums.map(a=><Row key={a.id} title={a.name} icon={Folder} onPress={()=>{setDB(d=>({...d,photos:d.photos.map(p=>selected.includes(p.id)?{...p,albumId:a.id}:p)}));setAlbumMenu(false);finishSelection();}}/>)}<Row title={t('Sin álbum')} icon={FolderOpen} onPress={()=>{setDB(d=>({...d,photos:d.photos.map(p=>selected.includes(p.id)?{...p,albumId:undefined}:p)}));setAlbumMenu(false);finishSelection();}}/><Row title={t('Crear álbum')} icon={Plus} onPress={()=>{setAlbumMenu(false);setNameModal('album');setNewName('');}}/></Group></Sheet>
  <Sheet visible={!!nameModal} title={nameModal==='album'?t('Nuevo álbum'):t('Guardar preset')} onClose={()=>setNameModal(null)}><TextInput placeholder={nameModal==='album'?t('Nombre del álbum'):t('Nombre del preset')} placeholderTextColor={C.faint} autoFocus value={newName} onChangeText={setNewName} style={s.textInput}/><View style={{height:14}}/><Button disabled={!newName.trim()} onPress={createName}>{t('Guardar')}</Button></Sheet>
