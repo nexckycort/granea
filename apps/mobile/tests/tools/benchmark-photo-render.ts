@@ -2,11 +2,11 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {dirname,join,resolve} from 'node:path';
 import CanvasKitInit from 'canvaskit-wasm';
-import {freshEdit} from '../../src/model';
-import {shaderSource,uniforms} from '../../src/shader';
-import {pointKinds,specializeLayerShader} from '../../src/layerShader';
-import {layerUniforms,type EffectLayer} from '../../src/layers';
-import {photoExportPlan} from '../../src/exportPlan';
+import {freshEdit} from '../../src/editor/model';
+import {shaderSource,uniforms} from '../../src/render/shader';
+import {pointKinds,specializeLayerShader} from '../../src/layers/layer-shader';
+import {layerUniforms,type EffectLayer} from '../../src/layers/layers';
+import {photoExportPlan} from '../../src/export/export-plan';
 
 const require=createRequire(import.meta.url);
 const output=resolve(process.argv[2]??'granea-render-benchmark');

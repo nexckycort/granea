@@ -1,0 +1,125 @@
+import {gradingEffects,validateGrading,type LayerGrading} from './layer-grading';
+import {validateCube,type CubeLut} from '../presets/cube-lut';
+import {spatialEffects,spatialSampleBudget,spatialSamples} from '../render/spatial-effects';
+import {isObject} from '../lib/validate';
+
+export const pointEffects = [
+ {id:'exposure', name:'Exposición', min:-100, max:100, initial:15},
+ {id:'contrast', name:'Contraste', min:-100, max:100, initial:20},
+ {id:'saturation', name:'Saturación', min:-100, max:100, initial:20},
+ {id:'gamma', name:'Gamma', min:25, max:300, initial:120},
+ {id:'invert', name:'Invertir', min:0, max:100, initial:100},
+ {id:'threshold', name:'Umbral', min:0, max:100, initial:50},
+ {id:'posterize', name:'Posterizar', min:2, max:32, initial:5},
+ {id:'monochrome', name:'Monocromo', min:0, max:100, initial:100},
+ {id:'fade', name:'Negros mate', min:0, max:100, initial:25},
+ {id:'temperature', name:'Temperatura', min:-100, max:100, initial:20},
+ {id:'grain', name:'Grano', min:0, max:100, initial:25},
+ {id:'vignette', name:'Viñeta', min:0, max:100, initial:25},
+ {id:'duotone', name:'Duotono', min:0, max:100, initial:65},
+ {id:'highlights', name:'Altas luces', min:-100, max:100, initial:-20},
+ {id:'shadows', name:'Sombras', min:-100, max:100, initial:20},
+ {id:'vibrance', name:'Vibrancia', min:-100, max:100, initial:20},
+ {id:'tint', name:'Matiz', min:-100, max:100, initial:15},
+ {id:'whites', name:'Blancos', min:-100, max:100, initial:15},
+ {id:'blacks', name:'Negros', min:-100, max:100, initial:-15},
+ {id:'scanlines', name:'Líneas de barrido', min:0, max:100, initial:30},
+ {id:'film-frame', name:'Marco de película', min:1, max:20, initial:5},
+ {id:'instant-frame', name:'Marco instantáneo', min:1, max:20, initial:6},
+ {id:'light-leak',name:'Fuga de luz',min:0,max:100,initial:35},
+ {id:'dust',name:'Polvo',min:0,max:100,initial:25},
+ {id:'scratches',name:'Rayas de película',min:0,max:100,initial:25},
+ {id:'split-tone',name:'Virado dividido',min:0,max:100,initial:30},
+ {id:'color-shift',name:'Desplazamiento de tono',min:-180,max:180,initial:25},
+ {id:'color-balance',name:'Balance de color',min:-100,max:100,initial:25},
+ {id:'channel-mixer',name:'Mezclador de canales',min:-100,max:100,initial:30},
+ {id:'black-point',name:'Punto negro',min:0,max:50,initial:8},
+ {id:'white-point',name:'Punto blanco',min:50,max:100,initial:93},
+ {id:'rolloff',name:'Compresión de altas luces',min:0,max:100,initial:30},
+ {id:'shadow-recovery',name:'Recuperación de sombras',min:0,max:100,initial:30},
+ {id:'frame-35',name:'Marco de 35 mm',min:1,max:18,initial:8},
+ {id:'frame-120',name:'Marco de película 120',min:1,max:18,initial:6},
+ {id:'frame-slide',name:'Montura de diapositiva',min:1,max:18,initial:9},
+ {id:'frame-ccd',name:'Marco de impresión CCD',min:1,max:18,initial:5},
+] as const;
+
+export const effects=[...pointEffects,...spatialEffects,...gradingEffects,{id:'cube-lut',name:'3D LUT',min:0,max:100,initial:100}] as const;
+
+export type EffectId = typeof effects[number]['id'];
+export type EffectLayer = {id:string; type:EffectId; amount:number; intensity:number; enabled:boolean; radius?:number; threshold?:number; angle?:number; lut?:CubeLut; grading?:LayerGrading};
+export const layerLimit = 24;
+
+/** Each spatial layer re-evaluates every layer below it, so the per-pixel cost is the product of their sample counts. */
+export function spatialCost(layers:EffectLayer[]){
+ return layers.reduce((cost,layer)=>layer.enabled&&spatialEffects.some(effect=>effect.id===layer.type)?cost*spatialSamples(layer.type):cost,1);
+}
+/** Keeps preview and export within what low-end GPUs render without stalling. */
+export const fitsSpatialBudget=(layers:EffectLayer[],eyeSharpness=0)=>spatialCost(layers)*(eyeSharpness>0?spatialSamples('eye-sharpen'):1)<=spatialSampleBudget;
+
+export function validateLayers(value:unknown):EffectLayer[] {
+ if (!Array.isArray(value)) return [];
+ const ids = new Set<string>();
+ const layers:EffectLayer[] = [];
+ for (const item of value.slice(0,layerLimit)) {
+  if (!isObject(item)) continue;
+  const effect = effects.find(entry=>entry.id===item.type);
+  if (!effect || typeof item.id!=='string'||!item.id||ids.has(item.id)) continue;
+  const amount = typeof item.amount==='number'&&Number.isFinite(item.amount)
+   ? Math.max(effect.min,Math.min(effect.max,item.amount)) : effect.initial;
+  const intensity = typeof item.intensity==='number'&&Number.isFinite(item.intensity)
+   ? Math.max(0,Math.min(100,item.intensity)) : 100;
+  const lut=effect.id==='cube-lut'?validateCube(item.lut):undefined;
+  if(effect.id==='cube-lut'&&!lut)continue;
+  ids.add(item.id);
+  const bounded=(value:unknown,min:number,max:number)=>typeof value==='number'&&Number.isFinite(value)
+   ? Math.min(max,Math.max(min,value)):undefined;
+  layers.push({id:item.id,type:effect.id,amount,intensity,enabled:item.enabled!==false,
+   ...('radius' in item?{radius:bounded(item.radius,1,100)}:{}),
+   ...('threshold' in item?{threshold:bounded(item.threshold,0,100)}:{}),
+   ...('angle' in item?{angle:bounded(item.angle,-180,180)}:{}),
+   ...(lut?{lut}:{}),
+   ...(gradingEffects.some(grading=>grading.id===effect.id)&&item.grading!==undefined?{grading:validateGrading(item.grading)}:{}),
+  });
+ }
+ return layers;
+}
+
+export function layerUniforms(layers:readonly EffectLayer[],width:number,height:number) {
+ const operations = Array<number>(layerLimit*4).fill(0);
+ let count=0;
+ for (const layer of layers) {
+  if (!layer.enabled || layer.intensity===0 || count===layerLimit) continue;
+  operations[count*4]=pointEffects.findIndex(effect=>effect.id===layer.type)+1;
+  operations[count*4+1]=layer.amount/100;
+  operations[count*4+2]=layer.intensity/100;
+  operations[count*4+3]=(layer.radius??30)/100;
+  count++;
+ }
+ return {operations,count,layerSize:[width,height]};
+}
+
+export function layerPasses(layers:readonly EffectLayer[],width:number,height:number){
+ const passes:({kind:'point';uniforms:ReturnType<typeof layerUniforms>}|{kind:'spatial';layer:EffectLayer}|{kind:'grading';layer:EffectLayer}|{kind:'lut';lut:CubeLut;strength:number})[]=[];
+ let pending:EffectLayer[]=[];
+ function flush(){
+  if(!pending.length)return;
+  passes.push({kind:'point',uniforms:layerUniforms(pending,width,height)});
+  pending=[];
+ }
+ for(const layer of layers){
+  if(!layer.enabled||layer.intensity===0)continue;
+  if(layer.type==='cube-lut'){
+   if(!layer.lut||layer.amount===0)continue;
+   flush();
+   passes.push({kind:'lut',lut:layer.lut,strength:layer.intensity*layer.amount/100});
+  }else if(gradingEffects.some(effect=>effect.id===layer.type)){
+   flush();
+   passes.push({kind:'grading',layer});
+  }else if(spatialEffects.some(effect=>effect.id===layer.type)){
+   flush();
+   passes.push({kind:'spatial',layer});
+  }else pending.push(layer);
+ }
+ flush();
+ return passes;
+}

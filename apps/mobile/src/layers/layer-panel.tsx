@@ -1,0 +1,99 @@
+import {LayerGradingControls} from './layer-grading-controls';
+import {gradingEffects} from './layer-grading';
+import * as DocumentPicker from 'expo-document-picker';
+import {File} from 'expo-file-system';
+import {maxCubeFileBytes,parseCube} from '../presets/cube-lut';
+import React,{useRef,useState} from 'react';
+import {Alert,ScrollView,View} from 'react-native';
+import {Copy,Eye,EyeOff,Layers,Plus,RotateCcw,Trash2} from 'lucide-react-native';
+import {effects,fitsSpatialBudget,layerLimit,spatialCost,type EffectLayer} from './layers';
+import {clamp,uid} from '../editor/model';
+import {Button,Control,IconButton,Row,Txt} from '../components/ui/ui';
+import {useTranslation} from '../i18n/language-provider';
+
+let clipboard:EffectLayer[]=[];
+const rowHeight=48;
+
+export function LayerPanel({layers,onChange,eyeSharpness}:{eyeSharpness?:number;layers:EffectLayer[];onChange:(layers:EffectLayer[])=>void}){
+ const t=useTranslation();
+ const commit=(next:EffectLayer[])=>{
+  if(!fitsSpatialBudget(next,eyeSharpness)&&spatialCost(next)>spatialCost(layers)){
+   Alert.alert(t('Demasiados efectos espaciales'),t('Los desenfoques, brillos y distorsiones se multiplican entre sí. Desactiva uno antes de añadir otro.'));
+   return;
+  }
+  onChange(next);
+ };
+ const [selected,setSelected]=useState<string>();
+ const [adding,setAdding]=useState(false);
+ const [copied,setCopied]=useState(false);
+ const [dragging,setDragging]=useState(false);
+ const origin=useRef(0);
+ const layer=layers.find(item=>item.id===selected);
+ const definition=effects.find(item=>item.id===layer?.type);
+ const update=(id:string,values:Partial<EffectLayer>)=>commit(layers.map(item=>item.id===id?{...item,...values}:item));
+ function move(from:number,to:number){
+  if(from===to)return;
+  const reordered=[...layers];
+  const [item]=reordered.splice(from,1);
+  reordered.splice(to,0,item);
+  commit(reordered);
+ }
+ async function importCube(){
+  try{
+   const result=await DocumentPicker.getDocumentAsync({type:'*/*',copyToCacheDirectory:true});
+   if(result.canceled)return;
+   const asset=result.assets[0];
+   const file=new File(asset.uri);
+   if(!asset.name.toLowerCase().endsWith('.cube')||file.size>maxCubeFileBytes)throw new Error(t('Elige un archivo .cube de menos de 2 MB.'));
+   const lut=parseCube(await file.text());
+   const id=uid();
+   commit([...layers,{id,type:'cube-lut',lut,amount:100,intensity:100,enabled:true}]);
+   setSelected(id);
+   setAdding(false);
+  }catch(error){Alert.alert(t('LUT 3D'),t(error instanceof Error?error.message:String(error)));}
+ }
+ return <ScrollView scrollEnabled={!dragging} contentContainerStyle={{paddingBottom:12,gap:6}}>
+  <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
+   <Button secondary onPress={()=>setAdding(value=>!value)}>{t(adding?'Cerrar biblioteca':'Agregar efecto')}</Button>
+   {layers.length>0&&<Button secondary onPress={()=>{clipboard=layers.map(item=>({...item}));setCopied(true);}}>{t(copied?'Capas copiadas':'Copiar capas')}</Button>}
+   {clipboard.length>0&&layers.length+clipboard.length<=layerLimit&&<Button secondary onPress={()=>commit([...layers,...clipboard.map(item=>({...item,id:uid()}))])}>{t('Pegar capas')}</Button>}
+  </View>
+  {adding&&layers.length<layerLimit&&<Button secondary onPress={()=>void importCube()}>{t('Importar LUT .cube')}</Button>}
+  {adding&&layers.length<layerLimit&&effects.filter(effect=>effect.id!=='cube-lut').map(effect=><Row key={effect.id} title={t(effect.name)} icon={Plus} onPress={()=>{
+   const id=uid();
+   commit([...layers,{id,type:effect.id,amount:effect.initial,intensity:100,enabled:true}]);
+   setSelected(id);
+   setAdding(false);
+  }}/>)}
+  {layers.length===layerLimit&&<Txt size={12}>{t('Límite de {count} capas',{count:layerLimit})}</Txt>}
+  {layers.map((item,index)=><View key={item.id} style={{height:rowHeight,flexDirection:'row',alignItems:'center'}}>
+   <View style={{padding:10}} accessible accessibilityLabel={t('Reordenar capa')} accessibilityActions={[{name:'increment'},{name:'decrement'}]}
+    onAccessibilityAction={event=>move(index,clamp(index+(event.nativeEvent.actionName==='increment'?1:-1),0,layers.length-1))}
+    onStartShouldSetResponder={()=>true}
+    onResponderGrant={event=>{origin.current=event.nativeEvent.pageY;setDragging(true);}}
+    onResponderRelease={event=>{setDragging(false);move(index,clamp(index+Math.round((event.nativeEvent.pageY-origin.current)/rowHeight),0,layers.length-1));}}
+    onResponderTerminate={()=>setDragging(false)}>
+    <Layers size={18} color="white"/>
+   </View>
+   <View style={{flex:1}}><Row title={t(effects.find(effect=>effect.id===item.type)?.name??item.type)} onPress={()=>setSelected(item.id)}/></View>
+   <IconButton icon={item.enabled?Eye:EyeOff} label={t(item.enabled?'Ocultar capa':'Mostrar capa')} onPress={()=>update(item.id,{enabled:!item.enabled})}/>
+  </View>)}
+  {layer&&definition&&<>
+   <Txt weight="600">{t(definition.name)}</Txt>
+   {gradingEffects.some(effect=>effect.id===layer.type)&&<LayerGradingControls key={layer.id} layer={layer} onChange={grading=>update(layer.id,{grading})}/>}
+   <Control name={t(definition.name)} value={layer.amount} min={definition.min} max={definition.max} resetValue={definition.initial} onChange={amount=>update(layer.id,{amount})}/>
+   {['grain','gaussian-blur','directional-blur','bloom','halation','star-filter'].includes(layer.type)&&
+    <Control name={t(layer.type==='grain'?'Tamaño del grano':'Radio')} value={layer.radius??30} min={1} max={100} onChange={radius=>update(layer.id,{radius})}/>}
+   {['bloom','halation','star-filter'].includes(layer.type)&&
+    <Control name={t('Umbral')} value={layer.threshold??65} min={0} max={100} onChange={threshold=>update(layer.id,{threshold})}/>}
+   {['directional-blur','prism'].includes(layer.type)&&
+    <Control name={t('Ángulo')} value={layer.angle??0} min={-180} max={180} onChange={angle=>update(layer.id,{angle})}/>}
+   <Control name={t('Intensidad')} resetValue={100} value={layer.intensity} min={0} max={100} onChange={intensity=>update(layer.id,{intensity})}/>
+   <View style={{flexDirection:'row'}}>
+    <IconButton icon={RotateCcw} label={t('Restablecer capa')} onPress={()=>update(layer.id,{amount:definition.initial,intensity:100,radius:undefined,threshold:undefined,angle:undefined,grading:undefined})}/>
+    <IconButton icon={Copy} label={t('Duplicar capa')} disabled={layers.length===layerLimit} onPress={()=>{const id=uid();const index=layers.indexOf(layer);commit([...layers.slice(0,index+1),{...layer,id},...layers.slice(index+1)]);setSelected(id);}}/>
+    <IconButton icon={Trash2} label={t('Eliminar capa')} onPress={()=>{commit(layers.filter(item=>item.id!==layer.id));setSelected(undefined);}}/>
+   </View>
+  </>}
+ </ScrollView>;
+}

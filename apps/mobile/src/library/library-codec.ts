@@ -1,0 +1,192 @@
+import {cameras,type CameraLook} from '../camera/analog-camera';
+import {decodeEdit} from '../editor/edit-codec';
+import {decodeStoredFace} from '../makeup/face';
+import {defaults,freshEdit,type Album,type Edit,type Photo,type Recipe,type Settings,type Step} from '../editor/model';
+import {bounded,finite,isObject,oneOf,text} from '../lib/validate';
+
+export type Library={photos:Photo[];albums:Album[];recipes:Recipe[];settings:Settings;onboarded:boolean};
+export const blank:Library={photos:[],albums:[],recipes:[],settings:defaults,onboarded:false};
+export const libraryVersion=5;
+export const maxHistory=80;
+/** Every photo file lives below this folder of the app's document directory. */
+export const photoFolder='granea-photos';
+
+const lutPrefix='@lut:';
+const formats:Settings['format'][]=['JPEG','PNG'];
+const sizes:Settings['size'][]=['Original','4K','Alta','Media','1080 px'];
+
+/**
+ * iOS can move the app container when the app is updated or restored, so stored paths are relative
+ * to the document directory. Legacy absolute paths are rebased onto the current directory.
+ */
+export function storedPath(uri:string){
+ const index=uri.indexOf('/'+photoFolder+'/');
+ return index<0?uri:uri.slice(index+1);
+}
+export function resolvePath(path:string,documentRoot:string){
+ const relative=storedPath(path);
+ if(!relative.startsWith(photoFolder+'/'))return path;
+ return documentRoot.replace(/\/?$/,'/')+relative;
+}
+
+export class NewerLibraryError extends Error{}
+
+/** Short content fingerprint, used to store each LUT and each preserved file once. */
+export function contentKey(value:string){
+ let a=2166136261,b=5381;
+ for(let index=0;index<value.length;index++){
+  const code=value.charCodeAt(index);
+  a=Math.imul(a^code,16777619);
+  b=Math.imul(b,33)^code;
+ }
+ return (a>>>0).toString(36)+(b>>>0).toString(36)+value.length.toString(36);
+}
+
+function mapEdit(edit:Edit,path:(uri:string)=>string,lut:(data:string)=>string):Edit{
+ const layers=edit.layers?.map(layer=>layer.lut?{...layer,lut:{...layer.lut,data:lut(layer.lut.data)}}:layer);
+ const source=edit.composition?.source;
+ return {
+  ...edit,
+  ...(layers?{layers}:{}),
+  ...(edit.composition&&source?{composition:{...edit.composition,source:{...source,uri:path(source.uri),preview:path(source.preview)}}}:{}),
+ };
+}
+
+/** Serializes the library with relative paths and each 3D LUT stored once, however many edits use it. */
+export function encodeLibrary(library:Library){
+ const luts:Record<string,string>={};
+ const lut=(data:string)=>{
+  let key=contentKey(data);
+  while(luts[key]!==undefined&&luts[key]!==data)key+='_';
+  luts[key]=data;
+  return lutPrefix+key;
+ };
+ const edit=(value:Edit)=>mapEdit(value,storedPath,lut);
+ const photos=library.photos.map(photo=>({
+  ...photo,uri:storedPath(photo.uri),preview:storedPath(photo.preview),...(photo.thumb?{thumb:storedPath(photo.thumb)}:{}),edit:edit(photo.edit),
+  history:photo.history.map(step=>({...step,edit:edit(step.edit)})),
+ }));
+ const recipes=library.recipes.map(recipe=>({
+  ...recipe,edit:edit(recipe.edit),...(recipe.image?{image:storedPath(recipe.image)}:{}),
+ }));
+ return JSON.stringify({version:libraryVersion,...library,photos,recipes,luts});
+}
+
+function inlineLuts(value:unknown,luts:Record<string,unknown>){
+ if(!isObject(value)||!Array.isArray(value.layers))return value;
+ return {...value,layers:value.layers.map((layer:unknown)=>{
+  if(!isObject(layer)||!isObject(layer.lut)||typeof layer.lut.data!=='string'||!layer.lut.data.startsWith(lutPrefix))return layer;
+  return {...layer,lut:{...layer.lut,data:luts[layer.lut.data.slice(lutPrefix.length)]}};
+ })};
+}
+
+function cameraLook(value:unknown):CameraLook|undefined{
+ if(!isObject(value))return;
+ const profile=cameras.find(camera=>camera.id===value.profile)?.id;
+ if(!profile)return;
+ return {profile,seed:bounded(value.seed,0,2**32,0),exposure:bounded(value.exposure,-100,100,0),temperature:bounded(value.temperature,-100,100,0)};
+}
+
+export type DecodedLibrary={library:Library;dropped:number};
+
+/** Validates every persisted record. Invalid records are dropped one by one instead of failing the whole library. */
+export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
+ const data:unknown=JSON.parse(raw);
+ if(!isObject(data))throw new Error('El archivo de la biblioteca está dañado.');
+ if(finite(data.version)&&data.version>libraryVersion)throw new NewerLibraryError('The library was written by a newer version of Granea.');
+ const luts=isObject(data.luts)?data.luts:{};
+ let dropped=0;
+ const path=(uri:string)=>resolvePath(uri,documentRoot);
+ const edit=(value:unknown)=>{
+  const decoded=decodeEdit(inlineLuts(value,luts));
+  return decoded&&mapEdit(decoded,path,data=>data);
+ };
+ const list=<T,>(value:unknown,decode:(item:unknown)=>T|undefined)=>{
+  if(!Array.isArray(value))return [];
+  const output:T[]=[];
+  for(const item of value){
+   const decoded=decode(item);
+   if(decoded)output.push(decoded);else dropped++;
+  }
+  return output;
+ };
+ const ids=new Set<string>();
+ const photos=list(data.photos,(value):Photo|undefined=>{
+  if(!isObject(value)||typeof value.id!=='string'||!value.id||ids.has(value.id)||
+   typeof value.uri!=='string'||!value.uri||typeof value.preview!=='string'||!value.preview||
+   !finite(value.width)||value.width<=0||!finite(value.height)||value.height<=0)return;
+  // A damaged edit must not cost the user the photo itself.
+  const current=edit(value.edit)??freshEdit();
+  ids.add(value.id);
+  const history=Array.isArray(value.history)?value.history.flatMap((step:unknown):Step[]=>{
+   if(!isObject(step))return [];
+   const stepEdit=edit(step.edit);
+   return stepEdit?[{name:text(step.name,120,'Edición'),edit:stepEdit,time:bounded(step.time,0,Number.MAX_SAFE_INTEGER,0)}]:[];
+  }):[];
+  const look=cameraLook(value.cameraLook);
+  const face=decodeStoredFace(value.face);
+  return {
+   id:value.id,uri:path(value.uri),preview:path(value.preview),name:text(value.name,200,'Foto'),
+   width:value.width,height:value.height,created:bounded(value.created,0,Number.MAX_SAFE_INTEGER,0),
+   favorite:value.favorite===true,edit:current,
+   history:history.length?[history[0]!,...history.slice(1).slice(-(maxHistory-1))]:[{name:'Original',edit:freshEdit(),time:0}],
+   ...(typeof value.thumb==='string'&&value.thumb?{thumb:path(value.thumb)}:{}),
+   ...(typeof value.albumId==='string'?{albumId:value.albumId}:{}),
+   ...(look?{cameraLook:look}:{}),
+   ...(face!==undefined?{face}:{}),
+  };
+ });
+ const albums=list(data.albums,(value):Album|undefined=>
+  isObject(value)&&typeof value.id==='string'&&value.id&&typeof value.name==='string'?{id:value.id,name:value.name.slice(0,120)}:undefined);
+ const albumIds=new Set(albums.map(album=>album.id));
+ const recipes=list(data.recipes,(value):Recipe|undefined=>{
+  if(!isObject(value)||typeof value.id!=='string'||!value.id||typeof value.name!=='string')return;
+  const recipeEdit=edit(value.edit);
+  if(!recipeEdit)return;
+  return {
+   id:value.id,name:value.name.slice(0,80),description:text(value.description,160),edit:recipeEdit,
+   ...(typeof value.image==='string'&&value.image?{image:path(value.image)}:{}),
+   ...(typeof value.category==='string'?{category:value.category.slice(0,40)}:{}),
+   ...(value.favorite===true?{favorite:true}:{}),
+   ...(finite(value.strength)?{strength:bounded(value.strength,0,100,100)}:{}),
+  };
+ });
+ const settings=isObject(data.settings)?data.settings:{};
+ return {dropped,library:{
+  photos:photos.map(photo=>photo.albumId&&!albumIds.has(photo.albumId)?{...photo,albumId:undefined}:photo),
+  albums,recipes,onboarded:data.onboarded===true||photos.length>0,
+  settings:{
+   format:oneOf(formats,settings.format,defaults.format),
+   quality:Math.round(bounded(settings.quality,1,100,defaults.quality)),
+   size:oneOf(sizes,settings.size,defaults.size),
+   info:typeof settings.info==='boolean'?settings.info:defaults.info,
+   haptics:typeof settings.haptics==='boolean'?settings.haptics:defaults.haptics,
+  },
+ }};
+}
+
+/** Files referenced by the library, relative to the document directory, for orphan cleanup. */
+export function referencedFiles(library:Library){
+ const files=new Set<string>();
+ const add=(uri:string|undefined)=>{if(uri)files.add(storedPath(uri));};
+ const edit=(value:Edit)=>{add(value.composition?.source.uri);add(value.composition?.source.preview);};
+ for(const photo of library.photos){
+  add(photo.uri);add(photo.preview);add(photo.thumb);edit(photo.edit);
+  for(const step of photo.history)edit(step.edit);
+ }
+ for(const recipe of library.recipes)add(recipe.image);
+ return files;
+}
+
+export type StoredFile={path:string;lastModified:number|null};
+/**
+ * Picks photo files that the saved library no longer references. Recent files may belong to an import
+ * in progress. Nothing is picked when the library is empty or when most files would go, because that
+ * points to a library that lost records rather than to deleted photos.
+ */
+export function orphanFiles(library:Library,files:StoredFile[],now:number){
+ if(library.photos.length===0)return [];
+ const referenced=referencedFiles(library);
+ const orphans=files.filter(file=>!referenced.has(storedPath(file.path))&&(file.lastModified??now)<=now-60*60*1000);
+ return orphans.length>files.length/2?[]:orphans;
+}

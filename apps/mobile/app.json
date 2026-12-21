@@ -6,6 +6,7 @@
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "scheme": "granea",
+    "platforms": ["ios", "android"],
     "ios": {
       "bundleIdentifier": "cc.evuo.granea",
       "supportsTablet": true,
@@ -38,6 +39,7 @@
       ]
     },
     "plugins": [
+      "expo-router",
       [
         "expo-image-picker",
         {

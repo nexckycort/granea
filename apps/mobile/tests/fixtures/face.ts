@@ -1,4 +1,4 @@
-import type {Face} from '../../src/face.ts';
+import type {Face} from '../../src/makeup/face.ts';
 
 const ellipse=(cx:number,cy:number,rx:number,ry:number,count:number)=>
  Array.from({length:count},(_,index)=>{

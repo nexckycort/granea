@@ -32,14 +32,14 @@ function lint(files:Record<string,string>,rule:string){
 const storageImport="import AsyncStorage from '@react-native-async-storage/async-storage';\nexport const read=()=>AsyncStorage.getItem('k');\n";
 
 test('views cannot read AsyncStorage directly, the storage boundary can',()=>{
- const output=lint({'apps/mobile/src/Screen.tsx':storageImport,'apps/mobile/src/storage.ts':storageImport},'no-restricted-imports');
+ const output=lint({'apps/mobile/src/Screen.tsx':storageImport,'apps/mobile/src/library/storage.ts':storageImport},'no-restricted-imports');
  expect(output).toEqual(['apps/mobile/src/Screen.tsx:1']);
 });
 
 test('core modules cannot import React Native, views can',()=>{
  const platform="import {Image} from 'react-native';\nexport const image=Image;\n";
- const output=lint({'apps/mobile/src/model.ts':platform,'apps/mobile/src/shader.ts':"import {Skia} from '@shopify/react-native-skia';\nexport const skia=Skia;\n",'apps/mobile/src/Editor.tsx':platform},'no-restricted-imports');
- expect(output.sort()).toEqual(['apps/mobile/src/model.ts:1','apps/mobile/src/shader.ts:1']);
+ const output=lint({'apps/mobile/src/editor/model.ts':platform,'apps/mobile/src/render/shader.ts':"import {Skia} from '@shopify/react-native-skia';\nexport const skia=Skia;\n",'apps/mobile/src/editor/editor.tsx':platform},'no-restricted-imports');
+ expect(output.sort()).toEqual(['apps/mobile/src/editor/model.ts:1','apps/mobile/src/render/shader.ts:1']);
 });
 
 test('unawaited promises such as file copies are rejected',()=>{
@@ -71,6 +71,6 @@ test('fonts are imported one weight at a time',()=>{
 
 test('bundled assets are opened through assetFile only',()=>{
  const asset="import {Asset} from 'expo-asset';\nexport const load=(module:number)=>Asset.fromModule(module);\n";
- const output=lint({'apps/mobile/src/Screen.tsx':asset,'apps/mobile/src/storage.ts':asset,'apps/mobile/src/assetFile.ts':asset},'no-restricted-imports');
- expect(output.sort()).toEqual(['apps/mobile/src/Screen.tsx:1','apps/mobile/src/storage.ts:1']);
+ const output=lint({'apps/mobile/src/Screen.tsx':asset,'apps/mobile/src/library/storage.ts':asset,'apps/mobile/src/lib/asset-file.ts':asset},'no-restricted-imports');
+ expect(output.sort()).toEqual(['apps/mobile/src/Screen.tsx:1','apps/mobile/src/library/storage.ts:1']);
 });
