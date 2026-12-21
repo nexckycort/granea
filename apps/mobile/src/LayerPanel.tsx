@@ -14,10 +14,10 @@ import {useTranslation} from './localization/LanguageProvider';
 let clipboard:EffectLayer[]=[];
 const rowHeight=48;
 
-export function LayerPanel({layers,onChange}:{layers:EffectLayer[];onChange:(layers:EffectLayer[])=>void}){
+export function LayerPanel({layers,onChange,eyeSharpness}:{eyeSharpness?:number;layers:EffectLayer[];onChange:(layers:EffectLayer[])=>void}){
  const t=useTranslation();
  const commit=(next:EffectLayer[])=>{
-  if(!fitsSpatialBudget(next)&&spatialCost(next)>spatialCost(layers)){
+  if(!fitsSpatialBudget(next,eyeSharpness)&&spatialCost(next)>spatialCost(layers)){
    Alert.alert(t('Demasiados efectos espaciales'),t('Los desenfoques, brillos y distorsiones se multiplican entre sí. Desactiva uno antes de añadir otro.'));
    return;
   }

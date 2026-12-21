@@ -1,3 +1,5 @@
+import {eyesActive,type EyeEdit} from './eyeTools';
+import {eyeShaderSource,eyeUniforms} from './eyeShader';
 import type {Face} from './face';
 import {colorChannels,makeupActive,type Makeup,type MakeupPart} from './makeup';
 import {browPoints,eyePoints,innerLipPoints,makeupGeometry,outerLipPoints,strokeCount} from './makeupGeometry';
@@ -22,8 +24,7 @@ float ${name}(float2 p){
 
 /**
  * Makeup is drawn on the source photo, before geometry and colour, so crops and rotations need no
- * extra math and filters grade the makeup together with the skin. Every shape is analytic and reads
- * the photo once per pixel, so it is not a spatial layer and adds no samples to the layer budget.
+ * extra math and filters grade the makeup together with the skin. Only iris sharpening samples neighbouring pixels.
  */
 export const makeupShaderSource=`
 uniform shader photo;
@@ -80,6 +81,7 @@ float3 eyeMakeup(float3 c,float2 q,float sd,float4 lid,float4 frame,float4 wing)
  line=max(line,1.-smoothstep(width*.3*(1.-along*.8),width*.7*(1.-along*.8),tip));
  return mix(c,linerColor.rgb,line*outside*linerColor.a*.85);
 }
+${eyeShaderSource}
 half4 main(float2 p){
  half4 base=photo.eval(p);
  float2 q=p/size*float2(aspect,1.);
@@ -87,6 +89,10 @@ half4 main(float2 p){
  // One exit for every pixel. Returning the photo early outside the box left a one-pixel line along
  // the box on GPUs, which sampled the photo at a coarse mip level where the two paths met.
  if(within(q,box)){
+  if(lens.a+dot(eyeAdjust,float4(1.))>0.){
+   if(within(q,eyeBoxes[0]))c=retouchEye(c,p,q,eye0(q),irises[0]);
+   if(within(q,eyeBoxes[1]))c=retouchEye(c,p,q,eye1(q),irises[1]);
+  }
   if(contourColor.a+highlightColor.a>0.){
    float shade=0.,glow=0.;
    for(int i=0;i<${strokeCount};i++){
@@ -135,13 +141,13 @@ const colorKeys:Record<MakeupPart,string>={lips:'lipColor',blush:'blushColor',co
  * Uniforms for one output size, or `undefined` when there is nothing to draw: no makeup, or no face.
  * `aspect` is the width over height of the source photo, which the output stretches to fill.
  */
-export function makeupUniforms(makeup:Makeup|undefined,face:Face|null|undefined,width:number,height:number,aspect:number){
- if(!face||!makeupActive(makeup)||!(aspect>0))return;
+export function makeupUniforms(makeup:Makeup|undefined,face:Face|null|undefined,width:number,height:number,aspect:number,eyes?:EyeEdit){
+ if(!face||(!makeupActive(makeup)&&!eyesActive(eyes))||!(aspect>0))return;
  const geometry=makeupGeometry(face,aspect);
- const values:Record<string,number[]>={size:[width,height],aspect:[aspect],...geometry,feather:[geometry.feather]};
+ const values:Record<string,number[]>={size:[width,height],aspect:[aspect],...geometry,...eyeUniforms(face,aspect,geometry,eyes),feather:[geometry.feather]};
  for(const [part,key] of Object.entries(colorKeys) as [MakeupPart,string][]){
-  const tone=makeup[part];
-  values[key]=tone?[...colorChannels(tone.color),tone.amount/100*makeup.strength/100]:[0,0,0,0];
+  const tone=makeup?.[part];
+  values[key]=tone&&makeup?[...colorChannels(tone.color),tone.amount/100*makeup.strength/100]:[0,0,0,0];
  }
  return values;
 }

@@ -30,6 +30,7 @@ private func describe(_ face: VNFaceObservation, _ size: CGSize) -> [String: Any
     "lipsOuter": [line(marks.outerLips)],
     "lipsInner": [line(marks.innerLips)],
     "eyes": [[line(marks.leftEye)], [line(marks.rightEye)]],
+    "pupils": [line(marks.leftPupil), line(marks.rightPupil)],
     "brows": [[line(marks.leftEyebrow)], [line(marks.rightEyebrow)]],
     "noseBridge": [line(marks.noseCrest)],
     "noseBase": [line(marks.nose)]

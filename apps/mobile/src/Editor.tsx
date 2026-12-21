@@ -5,7 +5,7 @@ import {PhotoStampPanel} from './PhotoStampPanel';
 import {CompositionBrush} from './CompositionBrush';
 import {CompositionPanel} from './CompositionPanel';
 import {LayerPanel} from './LayerPanel';
-import {MakeupPanel} from './MakeupPanel';
+import {RetouchPanel} from './MakeupPanel';
 import React,{useCallback,useEffect,useState} from 'react';
 import {useLatest} from './useLatest';
 import {Text,View,Pressable,ScrollView,StyleSheet ,useWindowDimensions,Alert,BackHandler} from 'react-native';
@@ -46,7 +46,7 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
  const selectFilter=useCallback((filter:string)=>setEdit(value=>({...value,filter})),[]);
  const selectRecipe=useCallback((recipe:Recipe)=>setEdit(value=>photoRecipeEdit(value,recipe)),[]);
 
- useEffect(()=>{if(photo.face===undefined&&(panel==='Maquillaje'||edit.makeup))onFace(photo.id);},[photo.face,photo.id,panel,edit.makeup,onFace]);
+ useEffect(()=>{if(photo.face===undefined&&(panel==='Maquillaje'||panel==='Ojos'||edit.makeup||edit.eyes))onFace(photo.id);},[photo.face,photo.id,panel,edit.makeup,edit.eyes,onFace]);
  const flush=(name:string)=>{
   const current={...photo,edit:history.at(-1)?.edit??photo.edit,history};
   const next=addStep(current,edit,name);
@@ -73,8 +73,8 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
  function panelBody(){
   if(panel==='Fecha y texto')return <PhotoStampPanel stamp={edit.stamp} captured={photo.created} onChange={stamp=>change({stamp})}/>;
   if(panel==='Composición')return <CompositionPanel photoId={photo.id} alignment={{uri:photo.preview,aspect:photo.width/photo.height}} value={edit.composition} onChange={composition=>change({composition})} painting={painting} onPainting={setPainting} playing={playing} onPlaying={setPlaying}/>;
-  if(panel==='Maquillaje')return <MakeupPanel face={faceFailed?'failed':photo.face} value={edit.makeup} onChange={makeup=>change({makeup})}/>;
-  if(panel==='Capas')return <LayerPanel layers={edit.layers??[]} onChange={layers=>change({layers})}/>;
+  if(panel==='Maquillaje'||panel==='Ojos')return <RetouchPanel panel={panel} face={faceFailed?'failed':photo.face} edit={edit} change={change}/>;
+  if(panel==='Capas')return <LayerPanel eyeSharpness={edit.eyes?.sharpness} layers={edit.layers??[]} onChange={layers=>change({layers})}/>;
   if(panel==='Filtros')return <PresetGallery photo={photo} edit={edit} recipes={recipes} onRecipes={onRecipes}
    onFilter={selectFilter} onRecipe={selectRecipe}
    onIntensity={intensity=>change({intensity})}/>;

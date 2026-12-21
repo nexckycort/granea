@@ -8,6 +8,7 @@ import {shaderSource,uniforms} from '../src/shader.ts';
 import {makeupShaderSource,makeupUniforms} from '../src/makeupShader.ts';
 import {applyMakeupLook,makeupLooks,makeupPalettes,makeupParts,setMakeupPart,type Makeup} from '../src/makeup.ts';
 import {frontalFace} from './fixtures/face.ts';
+import {neutralEyes,lenses,eyeTools,type EyeEdit} from '../src/eyeTools';
 import {pickFace,type Face} from '../src/face.ts';
 
 const require=createRequire(import.meta.url);
@@ -21,6 +22,7 @@ uniform float3 fill;
 uniform float stripes;
 half4 main(float2 p){
  float2 uv=p/size;
+ if(stripes<0.)return half4(float3(.3+.4*step(.5,fract(-uv.x*stripes))),1.);
  if(stripes>0.)return half4(float3(step(.5,fract(uv.x*stripes))),1.);
  return half4(fill,1.);
 }`)!;
@@ -34,7 +36,7 @@ function render(edit:Edit,width:number,height:number,options:{flat?:number[];str
  const plain=source.makeShader([width,height,...(options.flat??[.5,.5,.5]),options.stripes??0]);
  const pack=(effect:typeof fx,values:Record<string,number[]>)=>Array.from({length:effect.getUniformCount()},(_,i)=>values[effect.getUniformName(i)]!).flat();
  // Makeup wraps the photo before the edit shader, as in the engine.
- const painted=makeupUniforms(edit.makeup,options.face,width,height,width/height);
+ const painted=makeupUniforms(edit.makeup,options.face,width,height,width/height,edit.eyes);
  const child=painted?makeupFx.makeShaderWithChildren(pack(makeupFx,painted),[plain]):plain;
  const u=uniforms(edit,width,height,width,height);
  const shader=fx.makeShaderWithChildren(pack(fx,u),[child]);
@@ -199,6 +201,17 @@ test('Apple Vision makeup renders each control and look without iris coordinates
   face=portrait;
  }
  assert.equal(face.irises,undefined);
+ // Render only the eyelid bounds so the CPU test can resolve small pupils at full resolution.
+ const points=face.eyes.flat();
+ const xs=points.filter((_,i)=>i%2===0).map(x=>x*800),ys=points.filter((_,i)=>i%2===1).map(y=>y*1000);
+ const x=Math.floor(Math.min(...xs)),y=Math.floor(Math.min(...ys));
+ const window={x,y,width:Math.ceil(Math.max(...xs))-x,height:Math.ceil(Math.max(...ys))-y};
+ const draw=(eyes?:EyeEdit)=>render({...freshEdit(),eyes},800,1000,{stripes:-200,face},window);
+ const plain=draw();
+ for(const key of eyeTools){
+  const pixels=draw({...neutralEyes,[key]:100});
+  assert.ok(pixels.some((value,i)=>Math.abs(value-plain[i]!)>2),key+' missed the eyes');
+ }
  const paint=(makeup?:Makeup)=>render({...freshEdit(),makeup},160,200,{flat:skin,face});
  const original=paint();
  for(const part of makeupParts){
@@ -210,3 +223,37 @@ test('Apple Vision makeup renders each control and look without iris coordinates
   assert.ok(pixels.some((value,i)=>Math.abs(value-original[i]!)>2),look.name+' made no visible change');
  }
 },30_000);
+
+test('eye masks protect pupils, lids, closed eyes and the whites around a coloured lens',()=>{
+ const face:Face={...frontalFace,pupils:[[.406,.42],[.606,.42]]};
+ const at=(x:number,y:number,eyes?:EyeEdit,target:Face|null=face)=>rgb(render({...freshEdit(),eyes},1000,1000,{flat:skin,face:target},{x,y,width:1,height:1}));
+ const lens={...neutralEyes,color:lenses[3]!.color,lens:100};
+ const bare=at(406,420);
+ assert.deepEqual(at(406,420,lens),bare);
+ assert.deepEqual(at(406,399,lens),bare);
+ assert.deepEqual(at(377,420,lens),bare);
+ assert.deepEqual(at(416,420,lens,null),bare);
+ for(const x of [416,616])assert.ok(at(x,420,lens)[2]!>bare[2]!+20);
+ const whites={...neutralEyes,whites:100};
+ assert.deepEqual(at(416,420,whites),bare);
+ assert.ok(at(377,420,whites)[2]!>bare[2]!+10);
+ const closed=face.eyes[0].map((n,i)=>i%2?.42+(n-.42)*.1:n);
+ assert.deepEqual(at(416,420,lens,{...face,eyes:[closed,face.eyes[1]]}),bare);
+});
+
+test('iris sharpening increases contrast and eye effects align between preview and 4x export',()=>{
+ const face:Face={...frontalFace,irises:[.4,.6].map(x=>[x,.42,x+.016,.42,x,.436,x-.016,.42,x,.404]) as Face['irises']};
+ const sample=(factor:number,eyes?:EyeEdit)=>{
+  const width=44*factor,height=28*factor;
+  const pixels=render({...freshEdit(),eyes},1000*factor,1000*factor,{face,stripes:-100},
+   {x:378*factor,y:406*factor,width,height});
+  return downsample(pixels,width,height,factor);
+ };
+ const plain=sample(1),sharp=sample(1,{...neutralEyes,sharpness:100});
+ const contrast=(values:number[])=>mean(values.map(n=>Math.abs(n-128)));
+ assert.ok(contrast(sharp)>contrast(plain)+.5);
+ const eyes={...neutralEyes,lens:70,brightness:50,sharpness:80,whites:65,catchlight:90};
+ const preview=sample(1,eyes),output=sample(4,eyes);
+ const difference=mean(preview.map((n,i)=>Math.abs(n-output[i]!)));
+ assert.ok(difference<4,'eye preview differs by '+difference);
+});
