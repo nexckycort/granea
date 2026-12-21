@@ -11,6 +11,7 @@ on:
         default: all
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -20,7 +21,14 @@ concurrency:
 jobs:
   build:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platform == 'all' && '["android","ios"]' || format('["{0}"]', inputs.platform)) }}
+    runs-on: ${{ matrix.platform == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      EXT: ${{ matrix.platform == 'ios' && 'ipa' || 'aab' }}
     timeout-minutes: 120
     defaults:
       run:
@@ -41,6 +49,11 @@ jobs:
           bun-version: 1.5.0
       - run: pnpm install --frozen-lockfile
         working-directory: .
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: '17'
       - run: pnpm run check
         working-directory: .
       - uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
@@ -51,17 +64,36 @@ jobs:
       - name: Verify local Expo modules in the EAS upload
         run: |
           archive="$RUNNER_TEMP/granea-archive"
-          eas build:inspect --platform android --stage archive --profile production --output "$archive" --force
+          eas build:inspect --platform "$PLATFORM" --stage archive --profile production --output "$archive" --force
           git ls-files -z -- modules/ | while IFS= read -r -d '' file; do
             cmp "$file" "$archive/apps/mobile/$file"
           done
-      - run: eas build --platform "$PLATFORM" --profile production --non-interactive --wait
-        env:
-          PLATFORM: ${{ inputs.platform }}
-      # The app is offline. This fails the run if the Android build gained a network permission or a
-      # MediaPipe metrics uploader, before store-submit can pick the build up.
-      - if: inputs.platform != 'ios'
+      - name: Build signed app on the GitHub runner
+        run: eas build --local --platform "$PLATFORM" --profile production --non-interactive --output "$RUNNER_TEMP/granea.$EXT"
+      - if: matrix.platform == 'android'
+        run: bun ../../scripts/release/check-android-artifact.ts "$RUNNER_TEMP/granea.aab"
+      - if: matrix.platform == 'ios'
         run: |
-          url=$(eas build:list --platform android --build-profile production --status finished --limit 1 --json --non-interactive | jq -er '.[0].artifacts.buildUrl')
-          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/granea-release.aab" "$url"
-          bun ../../scripts/release/check-android-artifact.ts "$RUNNER_TEMP/granea-release.aab"
+          unzip -p "$RUNNER_TEMP/granea.ipa" Payload/Granea.app/Granea > "$RUNNER_TEMP/Granea"
+          grep -aq GraneaFaceLandmarksModule "$RUNNER_TEMP/Granea"
+          grep -aq GraneaPhotoGifModule "$RUNNER_TEMP/Granea"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: granea-${{ matrix.platform }}
+          path: ${{ runner.temp }}/granea.${{ env.EXT }}
+          retention-days: 14
+          if-no-files-found: error
+
+  submit:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platform == 'all' && '["android","ios"]' || format('["{0}"]', inputs.platform)) }}
+    uses: ./.github/workflows/store-submit.yml
+    with:
+      platform: ${{ matrix.platform }}
+      run_id: ${{ github.run_id }}
+    secrets:
+      GOOGLE_PLAY_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT }}
+      ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
