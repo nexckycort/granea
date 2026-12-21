@@ -85,6 +85,10 @@ jobs:
           if-no-files-found: error
 
   submit:
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
     needs: build
     strategy:
       fail-fast: false
@@ -95,5 +99,4 @@ jobs:
       platform: ${{ matrix.platform }}
       run_id: ${{ github.run_id }}
     secrets:
-      GOOGLE_PLAY_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT }}
       ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
