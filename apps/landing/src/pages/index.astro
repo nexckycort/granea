@@ -11,15 +11,39 @@ import Layout from '../layouts/Layout.astro'
 
 <Layout
   title='Granea: editor de fotos con color de película'
-  description='Granea es un editor de fotos gratuito y de código abierto: filtros inspirados en la película, curvas de color, HSL, máscaras locales, grano, recetas y exportación JPEG o PNG. Sin cuentas, anuncios ni marca de agua, y todo en tu teléfono.'
+  description='Granea es un editor de fotos gratuito y de código abierto con presets de Lightroom, cámaras analógicas, capas, curvas, HSL y recetas. Sin cuentas, anuncios ni marca de agua.'
 >
   <main>
     <Hero />
     <Looks />
     <Features />
+    <section class='section gallery' aria-labelledby='gallery-title'>
+      <div class='wrap'>
+        <p class='eyebrow'>Granea en acción</p>
+        <h2 id='gallery-title' class='title'>Más formas de crear.</h2>
+        <div class='gallery-grid'>
+          {[
+            ['01-02-presets', 'Importar presets'],
+            ['02-05-analog', 'Cámaras analógicas'],
+            ['03-03-hsl', 'Ajustes de color HSL'],
+            ['04-06-curves', 'Curvas de color'],
+            ['05-07-copy', 'Copiar ajustes'],
+            ['06-01-library', 'Biblioteca de fotos'],
+          ].map(([file, alt]) => <img src={`/screens/latest/${file}.png`} alt={alt} width='1080' height='1920' loading='lazy' />)}
+        </div>
+      </div>
+    </section>
     <Privacy />
     <Philosophy />
     <Community />
     <FinalCta />
   </main>
 </Layout>
+
+<style>
+  .gallery { border-top: 1px solid var(--line); }
+  .gallery h2 { margin-top: 1rem; }
+  .gallery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 2.5rem; }
+  .gallery-grid img { display: block; width: 100%; height: auto; border-radius: 1rem; }
+  @media (max-width: 44rem) { .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
