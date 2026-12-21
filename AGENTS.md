@@ -12,6 +12,8 @@ Granea is a local photo editor for iOS and Android. Editing should stay responsi
 | `apps/mobile/src/engine.tsx` | Skia preview and offscreen export |
 | `apps/mobile/src/storage.ts` | Local photo files, previews, library file, and other persisted preferences |
 | `apps/mobile/src/libraryCodec.ts` and `apps/mobile/src/editCodec.ts` | Pure validation, migration, and serialization of persisted data |
+| `apps/mobile/src/face.ts`, `apps/mobile/src/makeup.ts`, `apps/mobile/src/makeupGeometry.ts`, and `apps/mobile/src/makeupShader.ts` | Pure face landmarks, makeup settings, shapes, and SkSL |
+| `apps/mobile/modules/granea-face-landmarks` | On-device face landmark detector (ML Kit on Android, Vision on iOS) |
 | `apps/mobile/src/ui.tsx` and `apps/mobile/src/theme.ts` | Shared controls, typography, colors, and styling |
 | `packages/*` | Workspace libraries when shared code is needed |
 | `docs/adr` | Architecture decisions |
@@ -31,6 +33,7 @@ Use pnpm from the repository root to install dependencies and run workspace scri
 - To change the persisted format, bump `libraryVersion`, keep decoding every older version, and add a migration test in `apps/mobile/tests/libraryCodec.test.ts`.
 - Define effect sizes relative to the output, such as `min(size.x,size.y)/360.` or normalized coordinates, never in raw output pixels. Seed noise from image coordinates so grain and dust match between preview, tiles, and export. Cover new spatial effects with a preview-versus-export test in `apps/mobile/tests/imageQuality.test.ts`.
 - Spatial layers re-evaluate every layer below them, so their costs multiply. Give new spatial effects a sample count in `spatialEffects.ts` so the layer budget stays accurate.
+- Face landmarks are detected once per photo on the preview and stored in `Photo.face`, normalized to the photo. `Edit.makeup` holds only settings, so copied edits and presets carry makeup without carrying a face. Makeup wraps the source photo before every other shader, with sizes in units of the distance between the eyes. See [ADR 2](docs/adr/0002-on-device-face-landmarks-for-makeup.md).
 - Decode photos for display with `useSharedImage` so every view of a preview shares one decoded image. Render lists of photo canvases with a virtualized list.
 - Grids and small rows draw `photo.thumb ?? photo.preview`. The editor draws the 1280 px preview and exports decode the original. Every file a photo references must be listed in `referencedFiles` so the orphan sweep keeps it.
 - Open bundled images through `assetFile`. Android release builds embed them as drawable resources that file and Skia APIs cannot read, and development builds hide this because Metro serves them over HTTP.

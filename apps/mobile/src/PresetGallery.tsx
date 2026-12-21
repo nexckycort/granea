@@ -2,6 +2,7 @@ import React,{memo,useCallback,useMemo,useState} from 'react';
 import {FlatList,Pressable,StyleSheet,View} from 'react-native';
 import {PhotoRender} from './engine';
 import {builtInRecipes,categories,freshEdit,presets,type Edit,type Photo,type Recipe} from './model';
+import type {Face} from './face';
 import {useTranslation} from './localization/LanguageProvider';
 import {C} from './theme';
 import {Chips,Control,Txt} from './ui';
@@ -18,13 +19,13 @@ const styles=StyleSheet.create({
 type Item={id:string;name:string;category:string;edit:Edit;recipe?:Recipe};
 const stock:Item[]=presets.map(preset=>({...preset,edit:{...freshEdit(),filter:preset.id,intensity:100}}));
 
-const PresetThumbnail=memo(function PresetThumbnail({item,uri,width,height,selected,onSelect}:{
- item:Item;uri:string;width:number;height:number;selected:boolean;onSelect:(item:Item)=>void;
+const PresetThumbnail=memo(function PresetThumbnail({item,uri,face,width,height,selected,onSelect}:{
+ item:Item;uri:string;face?:Face|null;width:number;height:number;selected:boolean;onSelect:(item:Item)=>void;
 }){
  const t=useTranslation();
  return <Pressable accessibilityRole="button" accessibilityState={{selected}} onPress={()=>onSelect(item)} style={styles.tile}>
   <View style={[styles.thumb,{borderColor:selected?C.sand:'transparent'}]}>
-   <PhotoRender uri={uri} edit={item.edit} sourceW={width} sourceH={height} width={thumbWidth} height={thumbHeight}/>
+   <PhotoRender uri={uri} face={face} edit={item.edit} sourceW={width} sourceH={height} width={thumbWidth} height={thumbHeight}/>
   </View>
   <Txt size={11} lines={1} color={selected?C.ink:C.muted}>{item.recipe?item.name:t(item.name)}</Txt>
  </Pressable>;
@@ -49,7 +50,7 @@ export function PresetGallery({photo,edit,recipes,onFilter,onRecipe,onIntensity}
   <FlatList key={category} horizontal data={visible} keyExtractor={item=>item.id} style={styles.list}
    initialNumToRender={6} maxToRenderPerBatch={4} windowSize={3} showsHorizontalScrollIndicator={false}
    getItemLayout={(_,index)=>({length:itemWidth,offset:itemWidth*index,index})}
-   renderItem={({item})=><PresetThumbnail item={item} uri={photo.thumb??photo.preview} width={photo.width} height={photo.height}
+   renderItem={({item})=><PresetThumbnail item={item} uri={photo.thumb??photo.preview} face={photo.face} width={photo.width} height={photo.height}
     selected={item.id===(selection?.id??edit.filter)} onSelect={select}/>}/>
   <Control name={t('Intensidad')} value={selection?.strength??edit.intensity} onChange={strength=>{
    if(selection){setSelection({...selection,strength});onRecipe({...selection.recipe,strength});}

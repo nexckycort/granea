@@ -1,4 +1,4 @@
-export type Panel='Filtros'|'Luz'|'Curvas'|'Color'|'HSL'|'Película'|'Grano'|'Viñeta'|'Fecha y texto'|'Detalles'|'Máscaras'|'Composición'|'Capas'|'Recortar'|'Perspectiva'|null;
+export type Panel='Filtros'|'Luz'|'Curvas'|'Color'|'HSL'|'Película'|'Grano'|'Viñeta'|'Fecha y texto'|'Detalles'|'Máscaras'|'Composición'|'Maquillaje'|'Capas'|'Recortar'|'Perspectiva'|null;
 
 export const categories:readonly {name:string;panels:readonly NonNullable<Panel>[]}[]=[
  {name:'Presets',panels:['Filtros']},
@@ -6,6 +6,7 @@ export const categories:readonly {name:string;panels:readonly NonNullable<Panel>
  {name:'Color',panels:['Color','HSL']},
  {name:'Película',panels:['Película','Fecha y texto']},
  {name:'Efectos',panels:['Detalles','Máscaras','Composición']},
+ {name:'Retoque',panels:['Maquillaje']},
  {name:'Capas',panels:['Capas']},
  {name:'Recorte',panels:['Recortar','Perspectiva']},
 ];

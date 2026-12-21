@@ -8,6 +8,8 @@ import {compositionShaderSource,compositionUniforms} from './composition';
 import {layerPasses,type layerUniforms} from './layers';
 import {pointKinds,specializeLayerShader} from './layerShader';
 import {developStages} from './developShader';
+import {makeupShaderSource,makeupUniforms} from './makeupShader';
+import type {Face} from './face';
 import {DevelopPost,DevelopPre,developPostShader,developPreShader,useDetailTextures} from './developRender';
 import React, {useEffect,useMemo} from 'react';
 import {Image, View, ActivityIndicator} from 'react-native';
@@ -52,6 +54,11 @@ function spatialEffect(){
  if(!spatialRuntime)throw new Error("No se pudieron iniciar los efectos espaciales.");
  return spatialRuntime;
 }
+let makeupRuntime:ReturnType<typeof Skia.RuntimeEffect.Make>|undefined;
+function makeupEffect(){
+ if(makeupRuntime===undefined)makeupRuntime=Skia.RuntimeEffect.Make(makeupShaderSource);
+ return makeupRuntime;
+}
 let lutRuntime:ReturnType<typeof Skia.RuntimeEffect.Make>|undefined;
 function lutEffect(){
  if(lutRuntime===undefined)lutRuntime=Skia.RuntimeEffect.Make(lutShaderSource);
@@ -67,7 +74,7 @@ function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children
   <ImageShader image={texture} tx="clamp" ty="clamp" fit="fill" x={0} y={0} width={lut.edge} height={lut.edge**2} sampling={{filter:FilterMode.Linear,mipmap:MipmapMode.None}}/>
  </Shader>;
 }
-export function PhotoRender({uri,edit,width,height,sourceW,sourceH}:{uri:string;edit:Edit;width:number;height:number;sourceW:number;sourceH:number}){
+export function PhotoRender({uri,edit,face,width,height,sourceW,sourceH}:{uri:string;edit:Edit;face?:Face|null;width:number;height:number;sourceW:number;sourceH:number}){
  const img=useSharedImage(uri);
  const composition=edit.composition;
  const second=useSharedImage(composition?.source.preview);
@@ -76,10 +83,14 @@ export function PhotoRender({uri,edit,width,height,sourceW,sourceH}:{uri:string;
  const passes=useMemo(()=>layerPasses(edit.layers??[],width,height).map(pass=>pass.kind==='grading'
   ?{...pass,values:uniforms(gradingEdit(pass.layer),width,height,width,height)}:pass),[edit.layers,width,height]);
  const stages=useMemo(()=>developStages(edit.develop,!!composition),[edit.develop,composition]);
+ const makeup=useMemo(()=>makeupUniforms(edit.makeup,face,width,height,sourceW/sourceH),[edit.makeup,face,width,height,sourceW,sourceH]);
  const detail=useDetailTextures(uri,img,stages.pre.detail,Math.max(width,height));
  if(!img||(composition&&!second))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',alignItems:'center'}}><ActivityIndicator color={C.sand}/></View>;
  if(!fx)return <Image source={{uri}} style={{width,height}} resizeMode="contain"/>;
- const first=<ImageShader image={img} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/>;
+ const plain=<ImageShader image={img} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/>;
+ // A makeup shader that a graphics driver rejects leaves the photo without makeup instead of blank.
+ const painter=makeup?makeupEffect():null;
+ const first=painter&&makeup?<Shader source={painter} uniforms={makeup}>{plain}</Shader>:plain;
  const source=composition&&second?<Shader source={compositionEffect()} uniforms={compositionUniforms(composition,width,height,sourceW/sourceH)}>{first}<ImageShader image={second} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/></Shader>:first;
  const base=<DevelopPost develop={edit.develop} features={stages.post} width={width} height={height}>
   <Shader source={fx} uniforms={u}>
@@ -172,6 +183,13 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?
   const mipmap=(scale:number)=>scale<.5?MipmapMode.Linear:MipmapMode.None;
   const child=own(img.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,mipmap(Math.min(w/img.width(),h/img.height())),matrix));
   let source=child;
+  const makeup=makeupUniforms(edit.makeup,photo.face,w,h,img.width()/img.height());
+  if(makeup){
+   const painter=makeupEffect();
+   if(!painter)throw new Error('No se pudo iniciar el maquillaje.');
+   source=own(painter.makeShaderWithChildren(processUniforms(painter,makeup),[child]));
+  }
+  const first=source;
   if(edit.composition){
    const second=await decode(edit.composition.source.uri,'No se pudo leer la segunda foto.');
    const secondMatrix=own(Skia.Matrix());
@@ -179,7 +197,7 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?
    const secondShader=own(second.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,mipmap(Math.min(w/second.width(),h/second.height())),secondMatrix));
    const compositor=compositionEffect();
    const values=compositionUniforms(edit.composition,w,h,photo.width/photo.height);
-   source=own(compositor.makeShaderWithChildren(processUniforms(compositor,values),[child,secondShader]));
+   source=own(compositor.makeShaderWithChildren(processUniforms(compositor,values),[first,secondShader]));
   }
   const stages=developStages(edit.develop,!!edit.composition);
   const developed=developPreShader(edit.develop,stages.pre,img,source,w,h,own);
