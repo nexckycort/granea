@@ -19,6 +19,7 @@ internal class FaceMeshDetector(context: Context) : Closeable {
   private val landmarker: FaceLandmarker
 
   init {
+    check(android.os.Process.isIsolated()) { "MediaPipe requires an isolated process" }
     // Reading the asset into memory works whether or not the build compressed it inside the APK.
     val bytes = context.assets.open(MODEL).use { it.readBytes() }
     val model = ByteBuffer.allocateDirect(bytes.size).put(bytes)
@@ -34,9 +35,9 @@ internal class FaceMeshDetector(context: Context) : Closeable {
   }
 
   @Synchronized
-  fun detect(path: String): List<Map<String, Any>> {
+  fun detect(fd: java.io.FileDescriptor): List<Map<String, Any>> {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(path, bounds)
+    BitmapFactory.decodeFileDescriptor(fd, null, bounds)
     require(bounds.outWidth > 0 && bounds.outHeight > 0)
     var sample = 1
     while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_EDGE) sample *= 2
@@ -45,7 +46,7 @@ internal class FaceMeshDetector(context: Context) : Closeable {
       inSampleSize = sample
       inPreferredConfig = Bitmap.Config.ARGB_8888
     }
-    val bitmap = requireNotNull(BitmapFactory.decodeFile(path, options))
+    val bitmap = requireNotNull(BitmapFactory.decodeFileDescriptor(fd, null, options))
     try {
       return landmarker.detect(BitmapImageBuilder(bitmap).build()).faceLandmarks().map(FaceMesh::describe)
     } finally {

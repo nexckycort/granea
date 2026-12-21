@@ -23,7 +23,7 @@ Keep the production channel mapped to the production branch in EAS. The embedded
 
 ### Privacy checks before enabling releases
 
-This supersedes the permission assumption in ADR 0002. Android uses MediaPipe 1.1.0 because later versions include native Clearcut. Keep the Java transport exclusion. The pinned Expo Updates patch removes the installation ID, crash text and failed update history from both downloaders. The request still includes compatibility and update identifiers. Network access is an app-wide capability, so review dependencies and verify release traffic on both platforms. Test offline startup, portrait editing, a compatible update, and rejection of an incompatible runtime on internal builds before production rollout. Review the store disclosures.
+This supersedes the permission assumption in ADR 0002. Android runs MediaPipe 1.5.0 in a non-exported isolated service. The service receives a read-only preview descriptor and refuses to initialize the detector outside an isolated process. Confirm the service UID lacks Internet access. Keep the Java transport exclusion. The pinned Expo Updates patch removes the installation ID, crash text and failed update history from both downloaders. The request still includes compatibility and update identifiers. Network access is an app-wide capability, so review dependencies and verify release traffic on both platforms. Test offline startup, portrait editing, a compatible update, and rejection of an incompatible runtime on internal builds before production rollout. Review the store disclosures.
 
 ## Google Play
 

@@ -60,7 +60,7 @@ Use Argent on a supported device to investigate UI and performance issues. Follo
 - Translation keys passed to `t()` must exist in `localization/copy.ts`. A unit test scans the source for missing keys.
 - GitHub Actions are pinned to a commit SHA with the tag in a comment. `scripts/lint/workflows.test.ts` rejects tags and branches.
 - Keep editing offline. Only Expo Updates can use the network in release. Preserve the privacy patch and test the installed native sources when upgrading Expo.
-- Android permits Internet for updates. Keep MediaPipe at 1.1.0 until a replacement passes the native uploader checks. Exclude Java datatransport and keep its no-op adapters. Run `bun scripts/release/check-android-artifact.ts <apk or aab>` and `pnpm run test:release-face` on a signed release before adopting a new detector.
+- Android permits Internet for updates. Load MediaPipe 1.5.0 exclusively in the isolated face service without network permissions. Exclude Java datatransport and keep its no-op adapters. Run `bun scripts/release/check-android-artifact.ts <apk or aab>` and `pnpm run test:release-face` on a signed release before adopting a new detector.
 - Face detection can fail only in release builds, when R8 removes a class MediaPipe finds by name. After changing the MediaPipe version, the R8 rules, or the face landmarks module, run `pnpm run test:release-face <release apk>` with one Android emulator running. It installs the APK, starts it with the `cc.evuo.granea.faceCheck` extra, and fails unless the app logs landmarks for the bundled portrait.
 - Do not assign `ref.current` during render. Use `useLatest` or a layout effect.
 

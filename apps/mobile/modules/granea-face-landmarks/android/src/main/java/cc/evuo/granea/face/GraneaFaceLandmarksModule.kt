@@ -17,7 +17,7 @@ private const val CHECK_PHOTO = "assets_portrait"
 
 class GraneaFaceLandmarksModule : Module() {
   // Loading the model takes longer than a scan, so one detector serves every photo.
-  private var detector: FaceMeshDetector? = null
+  private var detector: FaceScanClient? = null
   private var checked = false
 
   override fun definition() = ModuleDefinition {
@@ -39,9 +39,9 @@ class GraneaFaceLandmarksModule : Module() {
   }
 
   @Synchronized
-  private fun shared(): FaceMeshDetector {
+  private fun shared(): FaceScanClient {
     val context = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
-    return detector ?: FaceMeshDetector(context).also { detector = it }
+    return detector ?: FaceScanClient(context).also { detector = it }
   }
 
   /**

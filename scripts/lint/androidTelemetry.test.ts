@@ -39,7 +39,7 @@ test('the face landmarks module leaves the MediaPipe metrics uploaders out of th
  const dependencies=[...gradle.matchAll(/implementation\s*\(?\s*'([^']+)'\)?\s*(\{[^}]*\})?/g)];
  // Pinned on purpose. Before changing the version, build a release, run
  // scripts/release/check-android-artifact.ts on it, and run `pnpm run test:release-face`.
- expect(dependencies.map(match=>match[1])).toEqual(['com.google.mediapipe:tasks-vision:1.1.0']);
+ expect(dependencies.map(match=>match[1])).toEqual(['com.google.mediapipe:tasks-vision:1.5.0']);
  for(const [,name,block] of dependencies)expect(name+' '+(block??'')).toContain("exclude group: 'com.google.android.datatransport'");
  // The stand-ins must stay inert: no endpoint, nothing that stores an event or reaches the network.
  for(const file of sources)expect(readFileSync(join(root,file),'utf8')).not.toMatch(/https?:|java\.(net|io)|HttpURLConnection|SQLite|SharedPreferences/);
@@ -77,7 +77,7 @@ function dex(classes:string[],strings:string[]=[]){
 
 const face='Lcom/google/mediapipe/framework/Graph;';
 const stand='Lcom/google/android/datatransport/runtime/TransportRuntime;';
-const files=['lib/arm64-v8a/libmediapipe_tasks_jni.so','assets/face_landmarker.task'];
+const files=['lib/arm64-v8a/libmediapipe_tasks_jni.so','lib/arm64-v8a/libLiteRt.so','assets/face_landmarker.task'];
 const bytes=(...texts:string[])=>new TextEncoder().encode(texts.join('\0'));
 const library=(...texts:string[])=>[{name:files[0]!,bytes:bytes('ELF',...texts)}];
 
@@ -100,6 +100,9 @@ test('the artifact check rejects diagnostics, an uploader, and a missing detecto
  // R8 can rename the uploader's classes, but not the endpoint it posts to.
  expect(artifactProblems({...clean,dex:[dex([face,'La/b;'],['hts/frbslgiggolai.o/0clgbthfra=snpoo'])]}).length).toBe(1);
  const clearcut=['https://play.googleapis.com/log','N29wireless_android_play_playlog24PortableClearcutUploaderE'];
+ const isolated=bytes('android.permission.INTERNET','cc.evuo.granea.face.FaceScanService','isolatedProcess');
+ expect(artifactProblems({...clean,manifest:isolated,libraries:library(...clearcut)})).toEqual([]);
+ expect(artifactProblems({...clean,manifest:isolated,files:[...files,'lib/x86_64/libmediapipe_tasks_jni.so']})).toHaveLength(1);
  expect(artifactProblems({...clean,libraries:library(...clearcut)})).toHaveLength(2);
  expect(artifactProblems({...clean,libraries:[{name:'base/lib/arm64-v8a/libmediapipe_tasks_jni.so',bytes:bytes(...clearcut)}]})).toHaveLength(2);
  expect(artifactProblems({...clean,libraries:[{name:'lib/arm64-v8a/libLiteRt.so',bytes:bytes(...clearcut)}]}).length).toBe(2);
@@ -108,5 +111,21 @@ test('the artifact check rejects diagnostics, an uploader, and a missing detecto
  for(const header of ['EAS-Client-ID','Expo-Fatal-Error','Expo-Recent-Failed-Update-IDs']){
   expect(artifactProblems({...clean,dex:[dex([face],[header])]})).toHaveLength(1);
  }
- expect(artifactProblems({...clean,dex:[dex(['La/b;'])],files:[]}).length).toBe(3);
+ expect(artifactProblems({...clean,dex:[dex(['La/b;'])],files:[]}).length).toBe(4);
+});
+
+test('only the isolated Android service constructs MediaPipe and reads the preview descriptor',()=>{
+ const main=join(root,faceModule,'src/main');
+ const manifest=readFileSync(join(main,'AndroidManifest.xml'),'utf8');
+ const service=manifest.match(/<service\b[^>]*android:name="cc\.evuo\.granea\.face\.FaceScanService"[^>]*>/)?.[0];
+ expect(service).toContain('android:isolatedProcess="true"');
+ expect(service).toContain('android:exported="false"');
+ const dir=join(main,'java/cc/evuo/granea/face');
+ const read=(file:string)=>readFileSync(join(dir,file),'utf8');
+ const detector=read('FaceMeshDetector.kt');
+ expect(detector).toMatch(/check\(android\.os\.Process\.isIsolated\(\)\)[\s\S]*FaceLandmarker\.createFromOptions/);
+ expect(read('FaceScanClient.kt')).toContain('ParcelFileDescriptor.MODE_READ_ONLY');
+ expect(read('FaceScanService.kt')).toContain('FaceMeshDetector(applicationContext)');
+ expect(read('GraneaFaceLandmarksModule.kt')).not.toContain('FaceMeshDetector');
+ expect(readFileSync(join(main,'aidl/cc/evuo/granea/face/IFaceScan.aidl'),'utf8')).toContain('in ParcelFileDescriptor preview');
 });

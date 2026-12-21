@@ -30,5 +30,8 @@ test('the app answers the release face check with the names the script waits for
  expect(existsSync(join(root,'apps/mobile/assets/portrait.jpg'))).toBe(true);
  // The check must stay inert: nothing from the intent but the flag, and no component of its own.
  expect(module.match(/\.intent\b/g)?.length).toBe(1);
- expect(readFileSync(join(root,'apps/mobile/modules/granea-face-landmarks/android/src/main/AndroidManifest.xml'),'utf8').trim()).toBe('<manifest />');
+ const manifest=readFileSync(join(root,'apps/mobile/modules/granea-face-landmarks/android/src/main/AndroidManifest.xml'),'utf8');
+ expect(manifest.match(/<(?:activity|activity-alias|service|receiver|provider|intent-filter)\b/g)).toEqual(['<service']);
+ expect(manifest).toContain('android:name="cc.evuo.granea.face.FaceScanService"');
+ expect(manifest).toContain('android:exported="false"');
 });

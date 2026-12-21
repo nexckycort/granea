@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { withDangerousMod } = require('expo/config-plugins');
+const { withDangerousMod, withMainApplication } = require('expo/config-plugins');
 
 // Expo Updates needs network access. Keep overlay and metrics components out of release.
 const removedPermissions = [
@@ -26,7 +26,21 @@ ${removedComponents.map(([tag, name]) => `    <${tag} android:name="${name}" too
 </manifest>
 `;
 
-module.exports = config => withDangerousMod(config, ['android', mod => {
+// The manifest's isolated service starts a second Application without access to app storage.
+// Skip React Native and Expo Updates there, including configuration change callbacks.
+function isolateDetector(config) {
+  return withMainApplication(config, mod => {
+    for (const call of ['super.onCreate()', 'super.onConfigurationChanged(newConfig)']) {
+      const guard = call + '\n    if (android.os.Process.isIsolated()) return';
+      const source = mod.modResults.contents;
+      if (!source.includes(call)) throw new Error('Missing Android lifecycle call: ' + call);
+      if (!source.includes(guard)) mod.modResults.contents = source.replace(call, guard);
+    }
+    return mod;
+  });
+}
+
+module.exports = config => withDangerousMod(isolateDetector(config), ['android', mod => {
   const file = path.join(mod.modRequest.platformProjectRoot, 'app/src/release/AndroidManifest.xml');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, releaseManifest);

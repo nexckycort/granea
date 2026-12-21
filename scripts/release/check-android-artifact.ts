@@ -1,4 +1,4 @@
-// Android needs Internet for Expo Updates. Reject metrics clients even inside MediaPipe.
+// Android needs Internet for Expo Updates. Only the isolated face service may load MediaPipe.
 const transportPackage='Lcom/google/android/datatransport/';
 /** Granea's own no-op stand-ins for the entry points MediaPipe links against. R8 usually removes them. */
 const standIns=new Set(['Encoding','Event','Transformer','Transport','TransportFactory','cct/CCTDestination','runtime/Destination','runtime/TransportRuntime'].map(name=>transportPackage+name+';'));
@@ -12,7 +12,7 @@ const nativeUploaderStrings=['play.googleapis.com/log','PortableClearcutUploader
 const forbiddenManifestStrings=['android.permission.SYSTEM_ALERT_WINDOW','com.google.android.datatransport'];
 const forbiddenHeaders=['EAS-Client-ID','Expo-Fatal-Error','Expo-Recent-Failed-Update-IDs'];
 const requiredClasses=['Lcom/google/mediapipe/framework/Graph;'];
-const requiredFiles=['libmediapipe_tasks_jni.so','assets/face_landmarker.task'];
+const requiredFiles=['libmediapipe_tasks_jni.so','libLiteRt.so','assets/face_landmarker.task'];
 
 /** Descriptors of the classes a dex file defines. References to classes defined elsewhere are not included. */
 export function definedClasses(dex:Uint8Array):string[]{
@@ -51,10 +51,16 @@ export function artifactProblems({manifest,dex,files,libraries}:Artifact):string
  for(const text of uploaderStrings)if(dex.some(file=>contains(file,text)))problems.push('The app code contains the metrics uploader string "'+text+'".');
  for(const text of nativeUploaderStrings)if(dex.some(file=>contains(file,text)))problems.push('The app code contains the metrics uploader string "'+text+'".');
  for(const {name,bytes} of libraries){
+  if(name.endsWith('/libmediapipe_tasks_jni.so')&&contains(manifest,'cc.evuo.granea.face.FaceScanService')&&contains(manifest,'isolatedProcess'))continue;
   for(const text of nativeUploaderStrings)if(contains(bytes,text))problems.push('The native library '+name+' contains the metrics uploader string "'+text+'".');
  }
  for(const name of requiredClasses)if(!classes.has(name))problems.push('MediaPipe face detection is missing: no class '+name+'.');
  for(const name of requiredFiles)if(!files.some(file=>file===name||file.endsWith('/'+name)))problems.push('MediaPipe face detection is missing: no file '+name+'.');
+ for(const file of files){
+  if(!file.endsWith('/libmediapipe_tasks_jni.so'))continue;
+  const runtime=file.slice(0,file.lastIndexOf('/')+1)+'libLiteRt.so';
+  if(!files.includes(runtime)&&files.some(path=>path.endsWith('/libLiteRt.so')))problems.push('Missing LiteRT for '+file+'.');
+ }
  return problems;
 }
 
@@ -83,5 +89,5 @@ if(import.meta.main){
  const problems=artifactProblems(readArtifact(path));
  for(const problem of problems)console.error('✗ '+problem);
  if(problems.length)process.exit(1);
- console.log('✓ '+path+' includes face detection without known metrics uploaders or diagnostic headers.');
+ console.log('✓ '+path+' includes face detection with no Java metrics uploader or update diagnostic headers.');
 }
