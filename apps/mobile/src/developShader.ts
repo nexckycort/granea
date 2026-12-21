@@ -1,7 +1,7 @@
 import {developFeatures,toneNodes,type Develop,type DevelopFeatures,type Triple} from './develop';
 
 export type PreFeatures=Pick<DevelopFeatures,'calibration'|'sharpen'|'detail'>;
-export type PostFeatures=Pick<DevelopFeatures,'tone'|'hsl'|'mixer'|'grade'|'vignette'|'grain'>;
+export type PostFeatures=Pick<DevelopFeatures,'tone'|'hsl'|'mixer'|'grade'|'vignette'|'grain'>&{warmHsl?:boolean};
 
 /** Blurred copies of the photo used by texture, clarity, dehaze and noise reduction. Radii are relative to the long edge. */
 export const detailTextures={soft:{maxEdge:800,sigma:.0025},wide:{maxEdge:160,sigma:.025}} as const;
@@ -9,13 +9,18 @@ export const detailTextures={soft:{maxEdge:800,sigma:.0025},wide:{maxEdge:160,si
 const shared=`
 float lum(float3 c){return dot(c,float3(.2126,.7152,.0722));}
 float hash(float2 cell){return fract(sin(dot(cell,float2(12.9898,78.233)))*43758.5453);}
+const float3x3 toPro=float3x3(.529136,.098356,.016876,.330077,.87344,.117686,.140787,.028204,.865438);
+const float3x3 fromPro=float3x3(2.034921,-.228871,-.008558,-.727598,1.231782,-.153315,-.307323,-.002911,1.161873);
+const float3 proY=float3(.28804,.71187,.00009);
+float3 decode(float3 c){return mix(c/12.92,pow((c+.055)/1.055,float3(2.4)),step(.04045,c));}
+float3 encode(float3 c){return mix(c*12.92,1.055*pow(c,float3(1./2.4))-.055,step(.0031308,c));}
 `;
 
 export function hasPre(features:PreFeatures){return features.calibration||features.sharpen||features.detail;}
 export function hasPost(features:PostFeatures){return features.tone||features.hsl||features.mixer||features.grade||features.vignette||features.grain;}
 
 const preKeys=['calibration','sharpen','detail'] as const;
-const postKeys=['tone','hsl','mixer','grade','vignette','grain'] as const;
+const postKeys=['tone','hsl','warmHsl','mixer','grade','vignette','grain'] as const;
 export function preKey(features:PreFeatures){return preKeys.filter(key=>features[key]).join(',');}
 export function postKey(features:PostFeatures){return postKeys.filter(key=>features[key]).join(',');}
 
@@ -24,7 +29,7 @@ export function developPreSource(features:PreFeatures){
 uniform shader photo;
 ${features.detail?'uniform shader soft;\nuniform shader wide;\nuniform float4 detailA;\nuniform float2 noise;\nuniform float3 airlight;':''}
 ${features.sharpen?'uniform float4 sharpen;':''}
-${features.calibration?'uniform float3 calR;\nuniform float3 calG;\nuniform float3 calB;\nuniform float shadowTint;':''}
+${features.calibration?'uniform float3 calR;\nuniform float3 calG;\nuniform float3 calB;\nuniform float3 balance;':''}
 uniform float developAmount;
 ${shared}
 half4 main(float2 p){
@@ -43,7 +48,8 @@ half4 main(float2 p){
  float y=lum(c);
  float mid=1.-(2.*y-1.)*(2.*y-1.);
  float local=y-lum(w);
- c+=local/(1.+abs(local)*8.)*detailA.y*mid;
+ // Fitted to Lightroom: clarity is a modest local contrast, and raising it also darkens the midtones a little.
+ c+=local/(1.+abs(local)*4.)*detailA.y*.5-max(detailA.y,0.)*.025*mid;
  float dark=min(w.r,min(w.g,w.b));
  float t=max(1.-max(detailA.z,0.)*.85*dark,.25);
  c=(c-airlight)/t+airlight;
@@ -56,10 +62,12 @@ half4 main(float2 p){
  float mask=sharpen.w>0.?smoothstep(sharpen.w*.12,sharpen.w*.12+.06,edge):1.;
  c+=(original-avg)*sharpen.x*(.6+.8*sharpen.z)*mask;`:''}
  ${features.calibration?`
- float3 lin=pow(clamp(c,0.,1.),float3(2.2));
- c=pow(clamp(float3(dot(calR,lin),dot(calG,lin),dot(calB,lin)),0.,1.),float3(1./2.2));
- float shade=(1.-lum(c))*(1.-lum(c));
- c+=shadowTint*.08*shade*float3(.5,-1.,.5);`:''}
+ float3 P=toPro*decode(clamp(c,0.,1.));
+ // Lightroom rolls each white balance gain off toward white instead of clipping the channel.
+ // Single precision cannot hold the exact form near a gain of one, so small rates use its first-order series.
+ float3 rate=max(balance,.05);
+ P=mix(P*(1.+balance*(1.-P)*.5),(1.-exp(-rate*P))/(1.-exp(-rate)),step(.05,balance));
+ c=encode(clamp(float3(dot(calR,P),dot(calG,P),dot(calB,P)),0.,1.));`:''}
  return half4(mix(original,clamp(c,0.,1.),developAmount),source.a);
 }
 `;
@@ -89,7 +97,7 @@ uniform float developAmount;
 ${features.tone?'uniform float4 toneM[5];\nuniform float4 toneR[5];\nuniform float4 toneG[5];\nuniform float4 toneB[5];':''}
 ${features.hsl?'uniform float4 hueA;\nuniform float4 hueB;\nuniform float4 satA;\nuniform float4 satB;\nuniform float4 lumA;\nuniform float4 lumB;\nuniform float2 presence;':''}
 ${features.mixer?'uniform float4 mixerA;\nuniform float4 mixerB;':''}
-${features.grade?'uniform float4 gradeS;\nuniform float4 gradeM;\nuniform float4 gradeH;\nuniform float4 gradeG;\nuniform float3 gradeMix;':''}
+${features.grade?'uniform float3 gradeS;\nuniform float3 gradeM;\nuniform float3 gradeH;\nuniform float3 gradeG;\nuniform float4 gradeLum;\nuniform float2 gradeMix;':''}
 ${features.vignette?'uniform float4 vignetteA;\nuniform float vignetteHighlights;':''}
 ${features.grain?'uniform float3 grainA;':''}
 ${shared}
@@ -99,8 +107,6 @@ float hue(float3 c){
  float h=hi==c.r?(c.g-c.b)/k:hi==c.g?(c.b-c.r)/k+2.:(c.r-c.g)/k+4.;
  return d<.00001?0.:fract(h/6.);
 }
-const float3x3 toPro=float3x3(.529136,.098356,.016876,.330077,.87344,.117686,.140787,.028204,.865438);
-const float3x3 fromPro=float3x3(2.034921,-.228871,-.008558,-.727598,1.231782,-.153315,-.307323,-.002911,1.161873);
 float lane(float h,float center,float left,float right){float d=fract(h-center+.5)-.5;return max(0.,d<0.?1.+d/left:1.-d/right);}
 half4 main(float2 p){
  float4 source=graded.eval(p);
@@ -124,24 +130,53 @@ half4 main(float2 p){
  float3 P=toPro*pow(m,float3(2.2));
  ${laneWeights}`:''}
  ${features.hsl?`
- float strength=sqrt(clamp(chroma*5.-.1,0.,1.));
  float hi=max(P.r,max(P.g,P.b)),lo=min(P.r,min(P.g,P.b));
  float turned=fract(h+dot(wA,hueA)+dot(wB,hueB))*6.;
  float sv=hi>0.?(hi-lo)/hi:0.;
  float3 Q=hi*mix(float3(1.),clamp(float3(abs(turned-3.)-1.,2.-abs(turned-2.),2.-abs(turned-4.)),0.,1.),sv);
- float yQ=dot(Q,float3(.28804,.71187,.00009));
- // Raising vibrance spares skin, which sits in the orange lane; lowering it mutes every colour.
- float vibrance=presence.y*(presence.y>0.?1.-wA.y:1.);
- Q=max(yQ+(Q-yQ)*max(0.,1.+dot(wA,satA)+dot(wB,satB)+presence.x+vibrance),0.);
+ float yQ=dot(Q,proY);
+ // Fitted to Lightroom: raising vibrance lifts muted colours most and darkens blues, lowering it also darkens warm tones.
+ float bandSat=max(0.,1.+dot(wA,satA)+dot(wB,satB));
+ float rise=pow(max(presence.y,0.),1.56);
+ float vibrance=presence.y>0.?3.7*rise*exp(-3.*sv*min(1.,bandSat)):presence.y*(1.1+.2*presence.y);
+ float strength=sqrt(clamp(chroma*5.-.1,0.,1.))*min(1.,bandSat*bandSat);
+ ${features.warmHsl?`
+ // Warm Lightroom references desaturate around the channel mean before global presence.
+ float pivot=dot(Q,float3(1./3.));
+ Q=pivot+(Q-pivot)*bandSat;
+ yQ=dot(Q,proY);
+ float warm=wA.x+wA.y+wA.z;
+ float shade=presence.y>0.?1.-rise*(.05+.6*sv)*(wB.x+wB.y+wB.z):1.-pow(max(-presence.y,0.),1.5)/.85*(.15+.2*warm);
+ Q=max(yQ+(Q-yQ)*(1.+presence.x)*(presence.y>0.?1.+vibrance:1.),0.);
+ if(presence.y<0.){
+  float y=dot(Q,proY);
+  Q=max(y+(Q-y)*max(0.,1.+vibrance),0.);
+ }
+ c=pow(max(fromPro*(Q*shade),0.),float3(1./2.2));
+ // On saturated reds through yellows the luminance slider also moves the weaker channels.
+ float delta=exp2((dot(wA,lumA)+dot(wB,lumB))*strength/2.2)-1.;
+ c=max(c+delta*mix(c,float3(max(c.r,max(c.g,c.b))),warm*sv),0.);`:`
+ float shade=presence.y>0.?1.-rise*(.05+.6*sv)*(wB.x+wB.y+wB.z):1.+presence.y*(.15+.2*(wA.x+wA.y+wA.z));
+ Q=max(yQ+(Q-yQ)*bandSat*(1.+presence.x)*max(0.,1.+vibrance),0.)*shade;
+ // Band luminance follows the colour that is left: a band that was also desaturated barely changes brightness.
  Q*=exp2((dot(wA,lumA)+dot(wB,lumB))*strength);
- c=pow(max(fromPro*Q,0.),float3(1./2.2));`:''}
+ c=pow(max(fromPro*Q,0.),float3(1./2.2));`}`:''}
  ${features.mixer?`
  float shift=dot(wA,mixerA)+dot(wB,mixerB);
  c=float3(lum(m)+shift*chroma*.35);`:''}
  ${features.grade?`
- float yb=pow(clamp(lum(c),0.,1.),gradeMix.x);
- float ws=pow(1.-yb,gradeMix.y),wh=pow(yb,gradeMix.y),wm=pow(4.*yb*(1.-yb),gradeMix.y);
- c+=gradeS.rgb*ws+gradeM.rgb*wm+gradeH.rgb*wh+gradeG.rgb+(gradeS.a*ws+gradeM.a*wm+gradeH.a*wh+gradeG.a);`:''}
+ // Lightroom grades with channel gains in linear ProPhoto and then restores the luminance the pixel had.
+ float3 G=toPro*pow(clamp(c,0.,1.),float3(2.2));
+ float gy=dot(G,proY);
+ float yb=pow(clamp(pow(gy,.47),0.,1.),gradeMix.x);
+ float ws=pow(1.-yb,gradeMix.y),wh=pow(yb,gradeMix.y),wm=pow(4.*yb*(1.-yb),1.41);
+ G*=exp(gradeS*ws+gradeM*wm+gradeH*wh+gradeG);
+ G*=gy/max(dot(G,proY),.000001);
+ c=pow(clamp(fromPro*G,0.,1.),float3(1./2.2));
+ float gl=clamp(lum(c),0.,1.);
+ c*=exp(gradeLum.x*pow(1.-gl,5.));
+ c=1.-(1.-c)*exp(-gradeLum.z*pow(gl,2.3));
+ c+=gradeLum.y*gl*gl*gl*pow(1.-gl,2.4)+gradeLum.w*pow(4.*gl*(1.-gl),.8);`:''}
  ${features.vignette?`
  float2 q=(uv-.5)*2.;
  float aspect=developSize.x/developSize.y;
@@ -164,31 +199,32 @@ half4 main(float2 p){
 `;
 }
 
-const lumOf=(rgb:number[])=>.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
 function hueToRgb(degrees:number){
  const h=((degrees%360)+360)%360/60;
  const x=1-Math.abs(h%2-1);
  return h<1?[1,x,0]:h<2?[x,1,0]:h<3?[0,1,x]:h<4?[0,x,1]:h<5?[x,0,1]:[1,0,x];
 }
 const fromProPhoto=[[2.034921,-.727598,-.307323],[-.228871,1.231782,-.002911],[-.008558,-.153315,1.161873]];
-/** Lightroom picks grading hues in ProPhoto RGB, so the tint is turned into sRGB before it is applied. */
-function region([hue,sat,lum]:Triple){
- const pro=hueToRgb(hue);
- const rgb=fromProPhoto.map(row=>row[0]*pro[0]+row[1]*pro[1]+row[2]*pro[2]);
- const y=lumOf(rgb),spread=Math.max(...rgb)-Math.min(...rgb);
- return [...rgb.map(value=>(value-y)/spread*sat/100*.3),lum/100*.2];
+/**
+ * A grading wheel as log gains on the linear ProPhoto channels, fitted to Lightroom renders. Shadows tint harder than
+ * highlights at the same saturation and midtones softer.
+ */
+function region([hue,sat]:Triple,strength:number){
+ const reach=1.2*strength*(sat/100)**1.14;
+ return hueToRgb(hue).map(value=>value*reach);
 }
+/** Exponent of the shadow and highlight weights: tight regions at blending 0, almost the whole range at 100. */
+const gradeFalloff=(blending:number)=>blending<=50?3-.6*blending/50:2.4-2*(blending-50)/50;
 
-const toProPhoto=[[.529136,.330077,.140787],[.098356,.87344,.028204],[.016876,.117686,.865438]];
 const multiply=(a:number[][],b:number[][])=>a.map(row=>b[0].map((_,column)=>row.reduce((total,value,index)=>total+value*b[index][column],0)));
 
 /**
- * Calibration moves each ProPhoto primary toward its neighbours and away from grey, keeping white neutral, after white
- * balance. Lightroom calibrates in a wide camera space, so moving the red primary also turns skin and the blue primary
- * reaches into warm tones.
+ * Calibration moves each ProPhoto primary toward its neighbours and away from grey, keeping white neutral. The matrix
+ * takes linear ProPhoto, after white balance, to linear sRGB. Lightroom calibrates in a wide camera space, so moving
+ * the red primary also turns skin and the blue primary reaches into warm tones.
  */
 export function calibrationMatrix(develop:Develop){
- const calibration=develop.calibration??{shadowTint:0,red:[0,0],green:[0,0],blue:[0,0]},balance=develop.balance??[1,1,1];
+ const calibration=develop.calibration??{shadowTint:0,red:[0,0],green:[0,0],blue:[0,0]};
  const reach=.4;
  const primary=(base:number[],[hue,sat]:[number,number],positive:number[],negative:number[])=>{
   // Turning toward one neighbour also moves away from the other, which is what turns skin yellow or pink in Lightroom.
@@ -207,8 +243,14 @@ export function calibrationMatrix(develop:Develop){
   const sum=values.reduce((total,value)=>total+value,0)||1;
   return values.map(value=>value/sum);
  });
- // White balance runs first, so its gains scale the columns of the ProPhoto matrix.
- return multiply(multiply(fromProPhoto,pro.map(row=>row.map((value,column)=>value*balance[column]))),toProPhoto);
+ return multiply(fromProPhoto,pro);
+}
+
+/** Rate of the roll-off `(1-exp(-k x))/(1-exp(-k))` whose slope at black is the white balance gain. */
+export function balanceRolloff(gain:number){
+ let low=0,high=40;
+ for(let step=0;step<40;step++){const k=(low+high)/2;if(k/(1-Math.exp(-k))<gain)low=k;else high=k;}
+ return low;
 }
 
 /** Brightest point of the dark channel in the wide blur, as RGB 0..1. */
@@ -239,7 +281,7 @@ export function developPreUniforms(develop:Develop,features:PreFeatures,scale:nu
  }
  if(features.calibration){
   const [r,g,b]=calibrationMatrix(develop);
-  Object.assign(values,{calR:r,calG:g,calB:b,shadowTint:[(develop.calibration?.shadowTint??0)/100]});
+  Object.assign(values,{calR:r,calG:g,calB:b,balance:(develop.balance??[1,1,1]).map(balanceRolloff)});
  }
  return values;
 }
@@ -265,8 +307,9 @@ export function developPostUniforms(develop:Develop,features:PostFeatures,width:
  }
  if(features.grade&&develop.grade){
   const grade=develop.grade;
-  Object.assign(values,{gradeS:region(grade.shadow),gradeM:region(grade.midtone),gradeH:region(grade.highlight),gradeG:region(grade.global),
-   gradeMix:[2**(-grade.balance/100),2.5+(1-2.5)*grade.blending/100,1]});
+  Object.assign(values,{gradeS:region(grade.shadow,1.51),gradeM:region(grade.midtone,.67),gradeH:region(grade.highlight,1),gradeG:region(grade.global,.9),
+   gradeLum:[grade.shadow[2]*.016,grade.midtone[2]*.0413,grade.highlight[2]*.0046,grade.global[2]*.000915],
+   gradeMix:[2**(-grade.balance/100*3.5),gradeFalloff(grade.blending)]});
  }
  if(features.vignette&&develop.vignette){
   const vignette=develop.vignette;
@@ -283,6 +326,6 @@ export function developStages(develop:Develop|undefined,composed:boolean){
  const features=developFeatures(develop);
  // A composition mixes two photos, but the detail blurs are built from the first one only.
  const pre:PreFeatures={calibration:features.calibration,sharpen:features.sharpen,detail:features.detail&&!composed};
- const post:PostFeatures={tone:features.tone,hsl:features.hsl,mixer:features.mixer,grade:features.grade,vignette:features.vignette,grain:features.grain};
+ const post:PostFeatures={tone:features.tone,hsl:features.hsl,warmHsl:develop?.warmHsl,mixer:features.mixer,grade:features.grade,vignette:features.vignette,grain:features.grain};
  return {pre,post};
 }

@@ -1,9 +1,5 @@
 ---
-import geist from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url'
-import '@fontsource-variable/geist/wght.css'
-import Navbar from '../components/Navbar.astro'
-import SiteFooter from '../components/SiteFooter.astro'
-import '../styles.css'
+import '../landing.css'
 
 interface Props {
   title: string
@@ -11,22 +7,23 @@ interface Props {
 }
 
 const canonical = new URL(Astro.url.pathname, Astro.site)
-const image = new URL('/icon.png', Astro.site)
+const image = new URL('/og.jpg', Astro.site)
+const imageAlt = 'Granea: «Tal como lo sentí.» Cámara y editor con alma de película.'
 ---
 
 <!doctype html>
-<html lang='es-419'>
+<html lang='es'>
   <head>
     <meta charset='utf-8' />
-    <meta name='viewport' content='width=device-width, initial-scale=1' />
-    <meta name='color-scheme' content='dark' />
+    <meta name='viewport' content='width=device-width,initial-scale=1' />
     <meta name='theme-color' content='#111110' />
     <title>{Astro.props.title}</title>
     <meta name='description' content={Astro.props.description} />
     <link rel='canonical' href={canonical} />
-    <link rel='preload' href={geist} as='font' type='font/woff2' crossorigin />
     <link rel='icon' href='/favicon.svg' type='image/svg+xml' />
     <link rel='apple-touch-icon' href='/icon.png' />
+    <link rel='preload' href='/fonts/InstrumentSerif-Regular.ttf' as='font' type='font/ttf' crossorigin />
+    <slot name='head' />
     <meta property='og:type' content='website' />
     <meta property='og:site_name' content='Granea' />
     <meta property='og:locale' content='es_419' />
@@ -34,34 +31,17 @@ const image = new URL('/icon.png', Astro.site)
     <meta property='og:description' content={Astro.props.description} />
     <meta property='og:url' content={canonical} />
     <meta property='og:image' content={image} />
-    <meta name='twitter:card' content='summary' />
-    <script is:inline>
-      document.documentElement.classList.add('js')
-    </script>
+    <meta property='og:image:type' content='image/jpeg' />
+    <meta property='og:image:width' content='1200' />
+    <meta property='og:image:height' content='630' />
+    <meta property='og:image:alt' content={imageAlt} />
+    <meta name='twitter:card' content='summary_large_image' />
+    <meta name='twitter:title' content={Astro.props.title} />
+    <meta name='twitter:description' content={Astro.props.description} />
+    <meta name='twitter:image' content={image} />
+    <meta name='twitter:image:alt' content={imageAlt} />
   </head>
   <body>
-    <Navbar />
     <slot />
-    <SiteFooter />
-    <script>
-      const nav = document.querySelector('.nav')
-      const sentinel = document.querySelector('.nav-sentinel')
-      if (nav && sentinel)
-        new IntersectionObserver(([entry]) =>
-          nav.classList.toggle('scrolled', !entry?.isIntersecting)
-        ).observe(sentinel)
-
-      const reveal = new IntersectionObserver(
-        (entries) =>
-          entries
-            .filter((entry) => entry.isIntersecting)
-            .forEach((entry) => {
-              entry.target.classList.add('in')
-              reveal.unobserve(entry.target)
-            }),
-        { rootMargin: '0px 0px -10% 0px' }
-      )
-      document.querySelectorAll('.reveal').forEach((el) => reveal.observe(el))
-    </script>
   </body>
 </html>

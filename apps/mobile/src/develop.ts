@@ -3,6 +3,7 @@ export type Triple=[number,number,number];
 /** `master` is applied preserving hue, as Lightroom does, and then each channel curve on its own. */
 export type ToneCurves={master:number[];r:number[];g:number[];b:number[]};
 export type ColorGrade={shadow:Triple;midtone:Triple;highlight:Triple;global:Triple;blending:number;balance:number};
+/** `shadowTint` is stored but not rendered: Lightroom ignores it on JPEG and HEIC, where it leaves the photo untouched. */
 export type Calibration={shadowTint:number;red:[number,number];green:[number,number];blue:[number,number]};
 export type Sharpen={amount:number;radius:number;detail:number;masking:number};
 export type DevelopVignette={amount:number;midpoint:number;roundness:number;feather:number;highlights:number};
@@ -17,6 +18,8 @@ export type Develop={
  calibration?:Calibration;
  /** Lightroom HSL as hue, saturation and luminance per band, Red to Magenta, each ±100. */
  hsl?:number[];
+ /** Absent on older imports, which retain the original saturation and luminance model. */
+ warmHsl?:true;
  /** Lightroom vibrance and saturation, each ±100, rendered with HSL in ProPhoto RGB. */
  presence?:{vibrance:number;saturation:number};
  mixer?:number[];
@@ -62,6 +65,7 @@ export function validateDevelop(value:unknown):Develop|undefined{
   develop.calibration={shadowTint:num(calibration.shadowTint,-100,100,0),red:pair(calibration.red),green:pair(calibration.green),blue:pair(calibration.blue)};
  }
  if(Array.isArray(value.hsl)&&value.hsl.length===24)develop.hsl=value.hsl.map(entry=>num(entry,-100,100,0));
+ if(value.warmHsl===true&&develop.hsl)develop.warmHsl=true;
  if(isObject(value.presence))develop.presence={vibrance:num(value.presence.vibrance,-100,100,0),saturation:num(value.presence.saturation,-100,100,0)};
  if(Array.isArray(value.mixer)&&value.mixer.length===8)develop.mixer=value.mixer.map(weight=>num(weight,-200,300,0));
  if(isObject(value.sharpen)){
@@ -91,7 +95,7 @@ export function developFeatures(develop:Develop|undefined):DevelopFeatures{
  const calibration=develop?.calibration;
  return {
   calibration:on&&(!!develop.balance?.some(gain=>gain!==1)||
-   !!calibration&&(calibration.shadowTint!==0||[calibration.red,calibration.green,calibration.blue].some(([hue,sat])=>hue!==0||sat!==0))),
+   !!calibration&&[calibration.red,calibration.green,calibration.blue].some(([hue,sat])=>hue!==0||sat!==0)),
   sharpen:on&&!!develop.sharpen&&develop.sharpen.amount>0,
   detail:on&&(develop.texture!==0||develop.clarity!==0||develop.dehaze!==0||develop.noise.luminance>0||develop.noise.color>0),
   tone:on&&!!develop.tone,

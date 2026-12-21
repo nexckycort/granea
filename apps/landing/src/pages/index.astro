@@ -1,25 +1,113 @@
 ---
-import Community from '../components/Community.astro'
-import Features from '../components/Features.astro'
-import FinalCta from '../components/FinalCta.astro'
-import Hero from '../components/Hero.astro'
-import Looks from '../components/Looks.astro'
-import Philosophy from '../components/Philosophy.astro'
-import Privacy from '../components/Privacy.astro'
+import SiteFooter from '../components/SiteFooter.astro'
+import SiteHeader from '../components/SiteHeader.astro'
 import Layout from '../layouts/Layout.astro'
+import { PLAY_STORE_URL } from '../site'
+
+const title = 'Granea — Cámara y editor de fotos para Android'
+const description =
+  'Explora el color de la película con Granea. Cámara analógica, presets de Lightroom y revelado local. Gratis, sin cuentas ni marcas de agua.'
+const tools = [
+  {
+    img: 'presets',
+    title: 'Presets y película',
+    text: 'Importa tus presets de Lightroom o parte de un filtro de Granea. Ajusta la intensidad hasta encontrar el tono de la escena.',
+  },
+  {
+    img: 'hsl',
+    title: 'Mezcla de color',
+    text: 'Elige uno de los ocho colores y cambia su tono, saturación o luminosidad. Puedes oscurecer el azul del cielo sin tocar los tonos de la piel.',
+  },
+  {
+    img: 'curves',
+    title: 'Curvas de luz',
+    text: 'Levanta las sombras, suaviza los blancos o trabaja el rojo, el verde y el azul por separado.',
+  },
+  {
+    img: 'editor',
+    title: 'Cámara y edición',
+    text: 'Dispara con una cámara de inspiración analógica o abre una foto del carrete. Combina grano, máscaras y doble exposición sin alterar el original.',
+  },
+]
 ---
 
-<Layout
-  title='Granea: editor de fotos con color de película'
-  description='Granea es un editor de fotos gratuito y de código abierto: filtros inspirados en la película, curvas de color, HSL, máscaras locales, grano, recetas y exportación JPEG o PNG. Sin cuentas, anuncios ni marca de agua, y todo en tu teléfono.'
->
-  <main>
-    <Hero />
-    <Looks />
-    <Features />
-    <Privacy />
-    <Philosophy />
-    <Community />
-    <FinalCta />
-  </main>
+<Layout title={title} description={description}>
+  <link slot='head' rel='preload' href='/photos/sol.jpg' as='image' />
+    <main>
+      <section class='hero' id='inicio'>
+        <div class='back'><canvas id='scene'></canvas></div>
+        <div class='shade'></div>
+        <canvas id='grain'></canvas>
+        <SiteHeader home='#inicio' />
+        <div class='copy'>
+          <h1>Tal como<br /><em>lo sentí.</em></h1>
+          <p>Cámara y editor con alma de película.<br />Gratis, sin cuentas ni marcas de agua.</p>
+          <button class='upload' id='open'>
+            <svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.6'>
+              <rect x='3' y='3' width='18' height='18' rx='3'></rect>
+              <circle cx='8' cy='8' r='1.5'></circle>
+              <path d='m3 17 5-5 4 4 4-5 5 5'></path>
+            </svg>
+            Probar con mi foto
+          </button>
+          <input type='file' accept='image/*' hidden id='file' />
+          <span id='msg' role='status'></span>
+        </div>
+        <div id='laboratorio'>
+          <div class='looks' aria-label='Estilos de color'></div>
+          <div class='amount'>
+            <label for='mix'>Intensidad <output id='val'>85</output></label>
+            <input id='mix' type='range' min='0' max='100' value='85' />
+          </div>
+          <div class='right'>
+            <button id='compare' aria-pressed='false'>
+              <svg width='20' height='20' fill='none' stroke='currentColor' stroke-width='1.6' viewBox='0 0 24 24'>
+                <path d='M12 2v20M9 5H3v14h6M15 5h6v14h-6'></path>
+              </svg>
+              <span>Ver original</span>
+            </button>
+            <button id='next'>
+              Cambiar foto
+              <svg width='18' height='18' viewBox='0 0 24 24' stroke='currentColor' stroke-width='1.7' fill='none'>
+                <path d='M3 5h3q3 0 6 7t6 7h4M3 19h3q2 0 4-4m4-6q2-4 4-4h4M18 1l4 4-4 4m0 6 4 4-4 4'></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+      <section class='roll'>
+        <div>
+          <h2>La luz cambia.<br /><em>Tu estilo se queda.</em></h2>
+          <p>
+            Elige otra escena para probar el mismo revelado. En Granea puedes guardarlo como preset y aplicarlo a toda una serie.
+          </p>
+        </div>
+        <div class='photos'></div>
+      </section>
+      <section id='estudio'>
+        <div class='phone'>
+          <img src='/screens/presets.png' loading='lazy' alt='Presets en la aplicación Granea' id='screen' />
+        </div>
+        <div class='tools'>
+          <h2>Dentro de <em>Granea.</em></h2>
+          {
+            tools.map((tool, i) => (
+              <details open={i === 0} data-img={tool.img}>
+                <summary>{tool.title}</summary>
+                <p>{tool.text}</p>
+              </details>
+            ))
+          }
+        </div>
+      </section>
+      <section class='close'>
+        <h2>Tu foto se queda<br /><em>en tu teléfono.</em></h2>
+        <p>Edita sin conexión, sin anuncios y sin registro.</p>
+        <a class='cta' href={PLAY_STORE_URL}>Descargar para Android</a>
+      </section>
+    </main>
+    <SiteFooter home='#inicio' />
+    <script>
+      import '../landing.ts'
+    </script>
 </Layout>

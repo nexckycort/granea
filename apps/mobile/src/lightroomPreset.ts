@@ -75,6 +75,7 @@ export function lightroomRecipe(settings:LightroomSettings,fallbackName:string):
  // Lightroom HSL runs after the tone curve and leaves near-neutral pixels alone, so it renders in the develop stage.
  const hsl=lightroomBands.flatMap(band=>[bounded(number('HueAdjustment'+band)??0),bounded(number('SaturationAdjustment'+band)??0),bounded(number('LuminanceAdjustment'+band)??0)]);
  if(!grayscale&&hsl.some(Boolean))develop.hsl=hsl;
+ if(develop.hsl&&(temperature??0)>0)develop.warmHsl=true;
  if(grayscale)develop.mixer=lightroomBands.map(band=>bounded(number('GrayMixer'+band)??0,-200,300));
  else lightroomBands.forEach(band=>used.add('GrayMixer'+band));
 

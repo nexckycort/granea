@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'bun:test';
+import {neutralDevelop} from '../src/develop';
 import {decodeEdit} from '../src/editCodec';
-import {NewerLibraryError,blank,decodeLibrary,encodeLibrary,orphanFiles,referencedFiles,resolvePath,type Library} from '../src/libraryCodec';
+import {libraryVersion,NewerLibraryError,blank,decodeLibrary,encodeLibrary,orphanFiles,referencedFiles,resolvePath,type Library} from '../src/libraryCodec';
 import type {CubeLut} from '../src/cubeLut';
 import {freshEdit,type Edit,type Photo} from '../src/model';
 import {applyMakeupLook,makeupLooks} from '../src/makeup';
@@ -156,4 +157,20 @@ test('iris points are optional in a stored face',()=>{
  const repaired=decodeLibrary(JSON.stringify(damaged),newRoot);
  assert.equal(repaired.dropped,0);
  assert.deepEqual(repaired.library.photos[0]?.face,decodeFace(frontalFace));
+});
+
+test('older Lightroom edits keep legacy HSL when saved alongside warm imports',()=>{
+ const develop={...neutralDevelop(),hsl:Array.from({length:24},()=>-10)};
+ const original=photo('old',{...freshEdit(),develop});
+ for(const version of [1,2,3]){
+  const {library}=decodeLibrary(JSON.stringify({...blank,version,photos:[original]}),newRoot);
+  assert.deepEqual(library.photos[0].edit.develop,develop);
+  const warm={...develop,warmHsl:true as const};
+  library.photos.push(photo('new',{...freshEdit(),develop:warm}));
+  const raw=encodeLibrary(library);
+  assert.equal(libraryVersion,4);
+  const saved=decodeLibrary(raw,newRoot).library.photos;
+  assert.deepEqual(saved.map(item=>item.edit.develop),[develop,warm]);
+  assert.deepEqual(saved[1].history[1].edit.develop,warm);
+ }
 });

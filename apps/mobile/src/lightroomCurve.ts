@@ -1,15 +1,9 @@
 import {toneNodes,type ToneCurves} from './develop';
+import {toneTables} from './lightroomTables';
+import {toneShift} from './lightroomTone';
 
 type Point=[number,number];
 type Curve=(x:number)=>number;
-
-/**
- * Lightroom's parametric regions, fitted to its renders: at ±100 a region moves the curve by this share of the distance
- * to the nearest end, up to `parametricWidth`, in a space where input is raised to `parametricGamma`.
- */
-const parametricReach=.9;
-const parametricWidth=.25;
-const parametricGamma=.9;
 
 export const namedCurves:Record<string,number[]>={
  'Linear':[0,0,255,255],
@@ -50,24 +44,45 @@ export function pointCurve(values:readonly number[]|undefined):Curve|undefined{
 
 export type Parametric={shadows:number;darks:number;lights:number;highlights:number;splits:[number,number,number]};
 
+const defaultSplits=[0,.25,.5,.75,1];
+
+/**
+ * The four regions add up, each read from its measured table. The tables were taken at the default splits, so moved
+ * splits stretch the input axis between them instead.
+ */
 export function parametricCurve({shadows,darks,lights,highlights,splits}:Parametric):Curve|undefined{
  if(!shadows&&!darks&&!lights&&!highlights)return undefined;
  const [s1,s2,s3]=[...splits].sort((a,b)=>a-b).map(split=>Math.min(.95,Math.max(.05,split/100)));
- const xs=[0,s1/2,(s1+s2)/2,(s2+s3)/2,(s3+1)/2,1];
- const amounts=[0,shadows,darks,lights,highlights,0];
- let floor=0;
- // Opposite neighbouring regions at their extremes would cross; Lightroom keeps the curve rising, so flatten instead.
- const curve=monotoneCurve(xs.map((x,index):Point=>{floor=Math.max(floor,x+amounts[index]/100*parametricReach*Math.min(x,1-x,parametricWidth));return [x,floor];}));
- return x=>Math.max(0,curve(x**parametricGamma))**(1/parametricGamma);
+ const warp=monotoneLinear([0,s1,s2,s3,1],defaultSplits);
+ const regions=[toneShift(toneTables.parametricShadows,shadows),toneShift(toneTables.parametricDarks,darks),
+  toneShift(toneTables.parametricLights,lights),toneShift(toneTables.parametricHighlights,highlights)];
+ return x=>{
+  const at=warp(x);
+  return Math.min(1,Math.max(0,x+regions.reduce((total,region)=>total+region(at),0)));
+ };
+}
+
+function monotoneLinear(from:number[],to:number[]):Curve{
+ return x=>{
+  let index=0;
+  while(index<from.length-2&&x>from[index+1])index++;
+  const span=from[index+1]-from[index];
+  return span>0?to[index]+(to[index+1]-to[index])*(x-from[index])/span:to[index];
+ };
 }
 
 const identity:Curve=x=>x;
 
-/** Composes shared curves, in order, into the master curve and samples each channel curve, 17 points apiece. */
+/**
+ * Composes shared curves, in order, into the master curve and samples each channel curve, 17 points apiece. Measured
+ * tables at their extremes can dip slightly, so the master curve is kept from falling.
+ */
 export function composeToneCurves(shared:readonly (Curve|undefined)[],channels:{r?:Curve;g?:Curve;b?:Curve}):ToneCurves|undefined{
  const sample=(curve:Curve)=>Array.from({length:toneNodes},(_,index)=>
   Math.round(Math.min(1,Math.max(0,curve(index/(toneNodes-1))))*1e4)/1e4);
- const tone={master:sample(x=>shared.reduce((value,curve)=>Math.min(1,Math.max(0,(curve??identity)(value))),x)),
+ let floor=0;
+ const rising=(values:number[])=>values.map(value=>floor=Math.max(floor,value));
+ const tone={master:rising(sample(x=>shared.reduce((value,curve)=>Math.min(1,Math.max(0,(curve??identity)(value))),x))),
   r:sample(channels.r??identity),g:sample(channels.g??identity),b:sample(channels.b??identity)};
  const changed=[tone.master,tone.r,tone.g,tone.b].some(curve=>curve.some((value,index)=>Math.abs(value-index/(toneNodes-1))>1e-3));
  return changed?tone:undefined;
