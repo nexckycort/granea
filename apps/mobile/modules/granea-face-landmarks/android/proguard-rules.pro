@@ -2,6 +2,6 @@
 # by name, and protobuf-lite reads message fields reflectively.
 -keep class com.google.mediapipe.framework.** { *; }
 -keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
-# Compile-time annotations that MediaPipe and its logger reference but do not ship.
--dontwarn com.google.auto.value.**
--dontwarn javax.lang.model.**
+# Profiling and graph-template messages that MediaPipe's framework mentions but its AAR does not ship.
+-dontwarn com.google.mediapipe.proto.CalculatorProfileProto$CalculatorProfile
+-dontwarn com.google.mediapipe.proto.GraphTemplateProto$CalculatorGraphTemplate
