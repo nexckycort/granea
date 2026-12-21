@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Alert,AppState,Image,Platform,StyleSheet,View,useWindowDimensions} from 'react-native';
-import {Camera,SwitchCamera,Zap,ZapOff} from 'lucide-react-native';
+import {Alert,AppState,Image,Platform,Pressable,StyleSheet,View,useWindowDimensions} from 'react-native';
+import {SwitchCamera,Zap,ZapOff} from 'lucide-react-native';
 import {File} from 'expo-file-system';
 import type {ImagePickerAsset} from 'expo-image-picker';
 import {Camera as NativeCamera,useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-vision-camera';
@@ -8,6 +8,7 @@ import {SkiaCamera} from 'react-native-vision-camera-skia';
 import {cameraEdit,cameras,type CameraLook} from './analogCamera';
 import {freshEdit} from './model';
 import {createLiveFrameRenderer} from './liveCameraRenderer';
+import {C} from './theme';
 import {Button,IconButton,Txt} from './ui';
 import {useTranslation} from './localization/LanguageProvider';
 
@@ -16,7 +17,7 @@ const nativePreview={width:640,height:480};
 const needsCompatibility=android&&Number(Platform.Version)<28;
 const constraints=[{fps:30}];
 
-export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLook;timer:number;alignment?:{uri:string;aspect:number};onCapture:(asset:ImagePickerAsset)=>Promise<void>}){
+export function LivePhotoCamera({look,timer,onCapture,alignment,deck}:{deck?:React.ReactNode;look:CameraLook;timer:number;alignment?:{uri:string;aspect:number};onCapture:(asset:ImagePickerAsset)=>Promise<void>}){
  const t=useTranslation();
  const [compatibility,setCompatibility]=useState(needsCompatibility);
  const [showGuide,setShowGuide]=useState(true);
@@ -37,9 +38,9 @@ export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLoo
  const onFrame=useMemo(()=>createLiveFrameRenderer(alignment?freshEdit():cameraEdit(look)),[look,alignment]);
  const profile=cameras.find(camera=>camera.id===look.profile)??cameras[0];
  const [ratioW,ratioH]=(look.crop??profile.crop).split(':').map(Number);
- const {width:screenWidth}=useWindowDimensions();
+ const {width:screenWidth,height:screenHeight}=useWindowDimensions();
  const aspect=alignment?.aspect??ratioW/ratioH;
- const previewWidth=Math.min(screenWidth,380*aspect);
+ const previewWidth=Math.min(screenWidth,(deck?Math.max(210,screenHeight-320):380)*aspect);
 
  useEffect(()=>{
   active.current=true;
@@ -98,10 +99,16 @@ export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLoo
     <Image source={{uri:alignment.uri}} resizeMode="cover" style={[StyleSheet.absoluteFill,{opacity:.4}]}/>
    </View>}
   </View>
-  <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
-   {device.hasFlash&&<IconButton icon={flash?Zap:ZapOff} label={t(flash?'Desactivar flash':'Activar flash')} disabled={busy} onPress={()=>setFlash(value=>!value)}/>}
-   <Button icon={Camera} disabled={!started||busy||!foreground} onPress={()=>void capture()}>{remaining>0?`${remaining} s`:t('Capturar foto')}</Button>
-   {other&&<IconButton icon={SwitchCamera} label={t('Cambiar cámara')} disabled={busy} onPress={()=>{setStarted(false);setFlash(false);setFacing(facing==='back'?'front':'back');}}/>}
+  {deck}
+  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',width:'78%'}}>
+   <View style={{width:44}}>{device.hasFlash?<IconButton icon={flash?Zap:ZapOff} label={t(flash?'Desactivar flash':'Activar flash')} disabled={busy} onPress={()=>setFlash(value=>!value)}/>:null}</View>
+   <Pressable accessibilityRole="button" accessibilityLabel={t('Capturar foto')} disabled={!started||busy||!foreground} onPress={()=>void capture()}
+    style={({pressed})=>({padding:4,borderWidth:2,borderRadius:40,borderColor:C.paper,opacity:(pressed||!started||!foreground) ? .5 : 1})}>
+    <View style={{height:60,width:60,borderRadius:30,justifyContent:'center',alignItems:'center',backgroundColor:busy?C.amber:C.paper}}>
+     {remaining>0?<Txt color={C.black}>{remaining} s</Txt>:null}
+    </View>
+   </Pressable>
+   <View style={{width:44}}>{other?<IconButton icon={SwitchCamera} label={t('Cambiar cámara')} disabled={busy} onPress={()=>{setStarted(false);setFlash(false);setFacing(facing==='back'?'front':'back');}}/>:null}</View>
   </View>
   {compatibility&&<Txt size={12}>{t('El perfil elegido se aplica después de capturar.')}</Txt>}
   {android&&!needsCompatibility&&<Button secondary disabled={busy} onPress={()=>{setStarted(false);setCompatibility(value=>!value);}}>

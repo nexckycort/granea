@@ -1,6 +1,7 @@
+import {StyleWheel} from './Darkroom';
 import {LivePhotoCamera} from './LivePhotoCamera';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Alert,FlatList,Pressable,ScrollView,View} from 'react-native';
+import {Alert,ScrollView,View} from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import {Heart,ImageIcon,SlidersHorizontal} from 'lucide-react-native';
 import {cameras,captureFormats,defaultCameraPreferences as defaults,type CameraLook,type CaptureFormat} from './analogCamera';
@@ -53,25 +54,14 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
   }
  }
  return <View style={s.screen}>
-  <Header title={t(profile.name)} back={back} right={<IconButton icon={Heart} label={t('Cambiar cámara favorita')} fill={favorite}
+  <Header title={t('Cámara analógica')} back={back} right={<IconButton icon={Heart} label={t('Cambiar cámara favorita')} fill={favorite}
    onPress={()=>setPrefs(value=>({...value,favorites:favorite?value.favorites.filter(id=>id!==profile.id):[...value.favorites,profile.id]}))}/>}/>
   <ScrollView contentContainerStyle={{gap:10,paddingBottom:24}}>
-   {ready&&<LivePhotoCamera look={look} timer={prefs.timer} onCapture={asset=>onCapture(asset,look)}/>}
-   <FlatList
-    data={ordered}
-    horizontal
-    keyExtractor={camera=>camera.id}
-    showsHorizontalScrollIndicator={false}
-    contentContainerStyle={{gap:8,paddingHorizontal:16}}
-    renderItem={({item})=>{
-     const selected=item.id===prefs.profile;
-     return <Pressable accessibilityRole="button" accessibilityState={{selected}} onPress={()=>setPrefs(value=>({...value,profile:item.id}))}
-      style={{paddingHorizontal:14,paddingVertical:9,borderRadius:14,backgroundColor:selected?C.sand:C.raised,gap:2}}>
-      <Txt size={13} weight="600" color={selected?C.black:C.ink}>{t(item.name)}{prefs.favorites.includes(item.id)?' ♥':''}</Txt>
-      <Txt size={11} color={selected?C.black:C.muted}>{t(item.format)}</Txt>
-     </Pressable>;
-    }}
-   />
+   {ready&&<LivePhotoCamera look={look} timer={prefs.timer} onCapture={asset=>onCapture(asset,look)}
+    deck={<View style={{width:'100%',alignItems:'center'}}>
+     <View style={{width:'100%'}}><StyleWheel key={prefs.favorites.join(',')} items={ordered} current={profile.id} select={item=>setPrefs(p=>({...p,profile:item.id}))}/></View>
+     <Txt color={C.amber} size={11} style={{letterSpacing:1}}>{t(profile.format)}</Txt>
+    </View>}/>}
    <View style={{paddingHorizontal:16,gap:8}}>
     <Chips items={[profileFormat,...captureFormats.map(format=>formatLabels[format])]} value={prefs.format?formatLabels[prefs.format]:profileFormat}
      onChange={label=>setPrefs(value=>({...value,format:captureFormats.find(format=>formatLabels[format]===label)}))}/>

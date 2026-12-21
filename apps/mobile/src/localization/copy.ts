@@ -1,6 +1,11 @@
 import { photoTranslations } from './photoCopy'
 
 const baseTranslations: Readonly<Record<string, string>> = {
+  "Carrete": "Roll",
+  "Continuar": "Continue",
+  "Última edición": "Last edit",
+  "Última foto": "Latest photo",
+  "Estilos": "Styles",
   "Fotos": "Photos",
   "Presets": "Presets",
   "Herramientas": "Tools",
