@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["GraneaFaceLandmarksModule"] },
+  "android": { "modules": ["cc.evuo.granea.face.GraneaFaceLandmarksModule"] }
+}
