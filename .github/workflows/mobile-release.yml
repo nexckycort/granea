@@ -108,7 +108,13 @@ jobs:
         if: matrix.platform == 'android'
         run: ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
       - if: matrix.platform == 'android'
-        run: bun ../../scripts/release/check-android-artifact.ts "$RUNNER_TEMP/granea.aab"
+        name: Validate Android release and ARM architectures
+        run: |
+          bundle="$RUNNER_TEMP/granea.aab"
+          bun ../../scripts/release/check-android-artifact.ts "$bundle"
+          abis=$(unzip -Z1 "$bundle" | cut -d/ -f1-3 | grep '^base/lib/' | cut -d/ -f3 | LC_ALL=C sort -u | paste -sd, -)
+          echo "Android ABIs: $abis" | tee -a "$GITHUB_STEP_SUMMARY"
+          [[ "$abis" == "arm64-v8a,armeabi-v7a" ]]
       - if: matrix.platform == 'ios'
         run: |
           unzip -p "$RUNNER_TEMP/granea.ipa" Payload/Granea.app/Granea > "$RUNNER_TEMP/Granea"
