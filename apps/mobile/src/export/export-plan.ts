@@ -1,0 +1,38 @@
+import {cropSize,type Edit,type Settings} from '../editor/model';
+
+const maximumPixels=36_000_000;
+export const tileEdge=2048;
+
+export const outputLimit:Record<Exclude<Settings['size'],'Original'>,number>={
+ '4K':3840,Alta:2048,Media:1280,'1080 px':1080,
+};
+
+export function photoExportPlan(width:number,height:number,edit:Edit,size:Settings['size'],maxEdge=Infinity){
+ const crop=cropSize(width,height,edit);
+ const max=Math.min(maxEdge,size==='Original'?Math.max(crop.w,crop.h):outputLimit[size]);
+ const ratio=Math.min(1,max/Math.max(crop.w,crop.h));
+ const w=Math.max(1,Math.round(crop.w*ratio));
+ const h=Math.max(1,Math.round(crop.h*ratio));
+ if(w*h>maximumPixels)throw new Error('Esta foto supera el límite de memoria a resolución completa (36 MP). Elige 4K o menos.');
+ return {width:w,height:h};
+}
+
+export function* exportTiles(width:number,height:number){
+ for(let y=0;y<height;y+=tileEdge){
+  for(let x=0;x<width;x+=tileEdge){
+   yield {x,y,width:Math.min(tileEdge,width-x),height:Math.min(tileEdge,height-y)};
+  }
+ }
+}
+
+export type Tile={x:number;y:number;width:number;height:number};
+
+/** Copies a tile's RGBA rows into the full image buffer. */
+export function copyTile(image:Uint8Array,imageWidth:number,tile:Tile,pixels:Uint8Array){
+ const row=tile.width*4;
+ for(let y=0;y<tile.height;y++)image.set(pixels.subarray(y*row,(y+1)*row),((tile.y+y)*imageWidth+tile.x)*4);
+}
+
+export function checkExportSignal(signal?:AbortSignal){
+ if(signal?.aborted)throw new Error('Exportación cancelada.');
+}

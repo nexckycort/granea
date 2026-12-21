@@ -137,11 +137,11 @@
             "paths": [
               {
                 "name": "@react-native-async-storage/async-storage",
-                "message": "Persist data through src/storage.ts, which validates what it reads."
+                "message": "Persist data through src/library/storage.ts, which validates what it reads."
               },
               {
                 "name": "expo-asset",
-                "message": "Open bundled files through src/assetFile.ts. Android release builds embed images as resources that Asset reports under a name file APIs cannot read."
+                "message": "Open bundled files through src/lib/asset-file.ts. Android release builds embed images as resources that Asset reports under a name file APIs cannot read."
               }
             ],
             "patterns": [
@@ -166,7 +166,7 @@
     },
     {
       "files": [
-        "apps/mobile/src/storage.ts"
+        "apps/mobile/src/library/storage.ts"
       ],
       "rules": {
         "eslint/no-restricted-imports": [
@@ -191,7 +191,7 @@
             "paths": [
               {
                 "name": "expo-asset",
-                "message": "Open bundled files through src/assetFile.ts. Android release builds embed images as resources that Asset reports under a name file APIs cannot read."
+                "message": "Open bundled files through src/lib/asset-file.ts. Android release builds embed images as resources that Asset reports under a name file APIs cannot read."
               }
             ]
           }
@@ -200,7 +200,7 @@
     },
     {
       "files": [
-        "apps/mobile/src/assetFile.ts"
+        "apps/mobile/src/lib/asset-file.ts"
       ],
       "rules": {
         "eslint/no-restricted-imports": [
@@ -225,7 +225,7 @@
             "paths": [
               {
                 "name": "@react-native-async-storage/async-storage",
-                "message": "Persist data through src/storage.ts, which validates what it reads."
+                "message": "Persist data through src/library/storage.ts, which validates what it reads."
               }
             ]
           }
@@ -234,31 +234,31 @@
     },
     {
       "files": [
-        "apps/mobile/src/model.ts",
-        "apps/mobile/src/shader.ts",
-        "apps/mobile/src/layers.ts",
-        "apps/mobile/src/layerShader.ts",
-        "apps/mobile/src/layerPresets.ts",
-        "apps/mobile/src/layerGrading.ts",
-        "apps/mobile/src/spatialEffects.ts",
-        "apps/mobile/src/composition.ts",
-        "apps/mobile/src/compositionMask.ts",
-        "apps/mobile/src/cubeLut.ts",
-        "apps/mobile/src/photoMotion.ts",
-        "apps/mobile/src/photoStamp.ts",
-        "apps/mobile/src/recipeFile.ts",
-        "apps/mobile/src/exportPlan.ts",
-        "apps/mobile/src/analogCamera.ts",
-        "apps/mobile/src/editCodec.ts",
-        "apps/mobile/src/libraryCodec.ts",
-        "apps/mobile/src/validate.ts",
-        "apps/mobile/src/eyeTools.ts",
-        "apps/mobile/src/eyeShader.ts",
-        "apps/mobile/src/face.ts",
-        "apps/mobile/src/makeup.ts",
-        "apps/mobile/src/makeupGeometry.ts",
-        "apps/mobile/src/makeupShader.ts",
-        "apps/mobile/src/localization/copy.ts"
+        "apps/mobile/src/editor/model.ts",
+        "apps/mobile/src/render/shader.ts",
+        "apps/mobile/src/layers/layers.ts",
+        "apps/mobile/src/layers/layer-shader.ts",
+        "apps/mobile/src/layers/layer-presets.ts",
+        "apps/mobile/src/layers/layer-grading.ts",
+        "apps/mobile/src/render/spatial-effects.ts",
+        "apps/mobile/src/composition/composition.ts",
+        "apps/mobile/src/composition/composition-mask.ts",
+        "apps/mobile/src/presets/cube-lut.ts",
+        "apps/mobile/src/composition/photo-motion.ts",
+        "apps/mobile/src/stamp/photo-stamp.ts",
+        "apps/mobile/src/presets/recipe-file.ts",
+        "apps/mobile/src/export/export-plan.ts",
+        "apps/mobile/src/camera/analog-camera.ts",
+        "apps/mobile/src/editor/edit-codec.ts",
+        "apps/mobile/src/library/library-codec.ts",
+        "apps/mobile/src/lib/validate.ts",
+        "apps/mobile/src/makeup/eye-tools.ts",
+        "apps/mobile/src/makeup/eye-shader.ts",
+        "apps/mobile/src/makeup/face.ts",
+        "apps/mobile/src/makeup/makeup.ts",
+        "apps/mobile/src/makeup/makeup-geometry.ts",
+        "apps/mobile/src/makeup/makeup-shader.ts",
+        "apps/mobile/src/i18n/copy.ts"
       ],
       "rules": {
         "eslint/no-restricted-imports": [
@@ -267,11 +267,11 @@
             "paths": [
               {
                 "name": "@react-native-async-storage/async-storage",
-                "message": "Persist data through src/storage.ts, which validates what it reads."
+                "message": "Persist data through src/library/storage.ts, which validates what it reads."
               },
               {
                 "name": "expo-asset",
-                "message": "Open bundled files through src/assetFile.ts. Android release builds embed images as resources that Asset reports under a name file APIs cannot read."
+                "message": "Open bundled files through src/lib/asset-file.ts. Android release builds embed images as resources that Asset reports under a name file APIs cannot read."
               }
             ],
             "patterns": [

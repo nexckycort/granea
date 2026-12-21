@@ -34,12 +34,12 @@ Granea asks for camera and photo permissions when needed. Import a photo from yo
 | Path | Responsibility |
 | --- | --- |
 | `App.tsx` | Navigation, import, library, recipes, export, and preferences |
-| `src/Editor.tsx` | Interactive editor and tools |
-| `src/model.ts` | Edit parameters, looks, history, and recipes |
-| `src/shader.ts` | Shared SkSL shader, geometry, and uniforms |
-| `src/engine.tsx` | Skia preview and offscreen export |
-| `src/storage.ts` | Photos and previews in app-private storage, metadata and recipes in AsyncStorage |
-| `src/ui.tsx` and `src/theme.ts` | Shared components and visual tokens |
+| `src/editor/editor.tsx` | Interactive editor and tools |
+| `src/editor/model.ts` | Edit parameters, looks, history, and recipes |
+| `src/render/shader.ts` | Shared SkSL shader, geometry, and uniforms |
+| `src/render/engine.tsx` | Skia preview and offscreen export |
+| `src/library/storage.ts` | Photos and previews in app-private storage, metadata and recipes in AsyncStorage |
+| `src/components/ui/ui.tsx` and `src/theme/theme.ts` | Shared components and visual tokens |
 | `tests/` | Edit model and CanvasKit pixel tests |
 
 The editor stores parameters separately from the original image. It limits previews to 1,280 pixels on the longest side and processes the source image again during export. Original-size exports are capped at 36 megapixels to limit memory use.

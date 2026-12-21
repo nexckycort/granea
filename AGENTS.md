@@ -7,14 +7,14 @@ Granea is a local photo editor for iOS and Android. Editing should stay responsi
 | Path | Responsibility |
 | --- | --- |
 | `apps/mobile` | Expo and React Native app |
-| `apps/mobile/src/model.ts` | Pure edit model, adjustments, looks, recipes, and history |
-| `apps/mobile/src/shader.ts` | SkSL source and uniforms shared by preview and export |
-| `apps/mobile/src/engine.tsx` | Skia preview and offscreen export |
-| `apps/mobile/src/storage.ts` | Local photo files, previews, library file, and other persisted preferences |
-| `apps/mobile/src/libraryCodec.ts` and `apps/mobile/src/editCodec.ts` | Pure validation, migration, and serialization of persisted data |
-| `apps/mobile/src/face.ts`, `apps/mobile/src/makeup.ts`, `apps/mobile/src/makeupGeometry.ts`, and `apps/mobile/src/makeupShader.ts` | Pure face landmarks, makeup settings, shapes, and SkSL |
+| `apps/mobile/src/editor/model.ts` | Pure edit model, adjustments, looks, recipes, and history |
+| `apps/mobile/src/render/shader.ts` | SkSL source and uniforms shared by preview and export |
+| `apps/mobile/src/render/engine.tsx` | Skia preview and offscreen export |
+| `apps/mobile/src/library/storage.ts` | Local photo files, previews, library file, and other persisted preferences |
+| `apps/mobile/src/library/library-codec.ts` and `apps/mobile/src/editor/edit-codec.ts` | Pure validation, migration, and serialization of persisted data |
+| `apps/mobile/src/makeup/face.ts`, `apps/mobile/src/makeup/makeup.ts`, `apps/mobile/src/makeup/makeup-geometry.ts`, and `apps/mobile/src/makeup/makeup-shader.ts` | Pure face landmarks, makeup settings, shapes, and SkSL |
 | `apps/mobile/modules/granea-face-landmarks` | On-device face landmark detector (MediaPipe Face Landmarker on Android, Vision on iOS) |
-| `apps/mobile/src/ui.tsx` and `apps/mobile/src/theme.ts` | Shared controls, typography, colors, and styling |
+| `apps/mobile/src/components/ui/ui.tsx` and `apps/mobile/src/theme/theme.ts` | Shared controls, typography, colors, and styling |
 | `packages/*` | Workspace libraries when shared code is needed |
 | `docs/adr` | Architecture decisions |
 
@@ -30,8 +30,8 @@ Use pnpm from the repository root to install dependencies and run workspace scri
 - The library lives in `granea-library/library.json`, written to a temporary file and then swapped in, with the previous copy kept as a backup. Stored paths are relative to the document directory because iOS can move the app container on update. 3D LUT tables are stored once and referenced from edits.
 - Never write the library before it has loaded successfully. A failed read must leave the saved data untouched. Keep the orphan-file sweep conservative: it must never run while preserved copies exist or when it would remove most files.
 - Changing the math behind a saved adjustment changes every existing edit. Migrate stored values or keep the old curve.
-- To change the persisted format, bump `libraryVersion`, keep decoding every older version, and add a migration test in `apps/mobile/tests/libraryCodec.test.ts`.
-- Define effect sizes relative to the output, such as `min(size.x,size.y)/360.` or normalized coordinates, never in raw output pixels. Seed noise from image coordinates so grain and dust match between preview, tiles, and export. Cover new spatial effects with a preview-versus-export test in `apps/mobile/tests/imageQuality.test.ts`.
+- To change the persisted format, bump `libraryVersion`, keep decoding every older version, and add a migration test in `apps/mobile/tests/library-codec.test.ts`.
+- Define effect sizes relative to the output, such as `min(size.x,size.y)/360.` or normalized coordinates, never in raw output pixels. Seed noise from image coordinates so grain and dust match between preview, tiles, and export. Cover new spatial effects with a preview-versus-export test in `apps/mobile/tests/image-quality.test.ts`.
 - Spatial layers re-evaluate every layer below them, so their costs multiply. Give new spatial effects a sample count in `spatialEffects.ts` so the layer budget stays accurate.
 - Face landmarks are detected once per photo on the preview and stored in `Photo.face`, normalized to the photo. `Edit.makeup` holds only settings, so copied edits and presets carry makeup without carrying a face. Makeup wraps the source photo before every other shader, with sizes in units of the distance between the eyes. See [ADR 2](docs/adr/0002-on-device-face-landmarks-for-makeup.md).
 - Decode photos for display with `useSharedImage` so every view of a preview shares one decoded image. Render lists of photo canvases with a virtualized list.

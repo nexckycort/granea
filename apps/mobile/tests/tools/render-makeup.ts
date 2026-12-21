@@ -2,9 +2,9 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {dirname,join} from 'node:path';
 import CanvasKitInit from 'canvaskit-wasm';
-import {decodeFace} from '../../src/face';
-import {validateMakeup} from '../../src/makeup';
-import {makeupShaderSource,makeupUniforms} from '../../src/makeupShader';
+import {decodeFace} from '../../src/makeup/face';
+import {validateMakeup} from '../../src/makeup/makeup';
+import {makeupShaderSource,makeupUniforms} from '../../src/makeup/makeup-shader';
 
 // Renders makeup over a photo on the desktop, to judge shapes and colours without a device:
 // bun tests/tools/render-makeup.ts photo.jpg face.json makeup.json output.png [x y width height]
