@@ -1,26 +1,26 @@
-# MediaPipe 1.1.0 and Android 9: what changed after the comparison
+# MediaPipe 1.5.0 and Android 9
 
-Written on 2026-12-21, after [the comparison of ML Kit and MediaPipe](makeup-face-backend-comparison.md). MediaPipe was chosen, the minimum Android version was raised to 9 (API 28), and the branch moved from 1.0.0 to 1.1.0.
+Written on 2026-12-21, after [the comparison of ML Kit and MediaPipe](makeup-face-backend-comparison.md). MediaPipe was chosen, the minimum Android version was raised to 9 (API 28), and the branch moved through 1.1.0 to 1.5.0.
 
-## Why 1.1.0 and not the latest
+## Native metrics in 1.5.0
 
-The latest stable release on Google's Maven repository is 1.5.0 (2026-12-18). It was not used. From 1.2.0 on, `libmediapipe_tasks_jni.so` contains a second, native uploader that a Gradle exclusion cannot remove:
+The latest stable release on Google's Maven repository is 1.5.0 (2026-12-18). From 1.2.0 on, `libmediapipe_tasks_jni.so` contains a second, native uploader that a Gradle exclusion cannot remove:
 
 - the symbols `wireless_android_play_playlog::PortableClearcutUploader` and `mediapipe::tasks::core::logging::google_internal::ClearcutLoggingClient`,
 - an HTTP client that calls `java/net/HttpURLConnection` through JNI,
 - the endpoint `https://play.googleapis.com/log`.
 
-These strings are absent from the 1.0.0 and 1.1.0 libraries and present in 1.2.0, 1.3.0, 1.4.0, and 1.5.0. Whether 1.5.0 calls that uploader during a face scan was not tested. Granea removes the `INTERNET` permission, so it could not send anything, but the rule here is that the app contains no code that tries.
+These strings are absent from the 1.0.0 and 1.1.0 libraries and present in 1.2.0, 1.3.0, 1.4.0, and 1.5.0. Whether 1.5.0 calls that uploader during a face scan was not tested. Release builds remove the `INTERNET` permission to block network access.
 
-1.1.0 is therefore the newest release whose telemetry can be removed completely. Its Java logger uses the same `datatransport` entry points as 1.0.0, so the eight stand-in classes are unchanged. `face_landmarker.task` is unchanged since 2023 (SHA-256 `64184e22…0bc9ff`) and is still the current model. 1.1.0 itself only needs API 24, so the Android 9 minimum is not a requirement of this version.
+The 1.5.0 Java logger uses the same `datatransport` entry points as 1.0.0, so the eight stand-in classes are unchanged. `face_landmarker.task` is unchanged since 2023 (SHA-256 `64184e22…0bc9ff`) and is still the current model. Version 1.5.0 requires API 28. The size and timing measurements below predate this upgrade.
 
 | `tasks-core` | Minimum API | arm64 library | Native uploader | Notes |
 | --- | --- | --- | --- | --- |
 | 1.0.0 | 24 | 11.0 MB | no | |
-| 1.1.0 | 24 | 14.4 MB | no | pinned |
+| 1.1.0 | 24 | 14.4 MB | no | |
 | 1.2.0 | 24 | 15.4 MB | yes | |
 | 1.3.0, 1.4.0 | 28 | not measured | yes | |
-| 1.5.0 | 28 | 12.8 MB plus LiteRT (5.9 MB) and its GPU delegate (3.4 MB) | yes | no 32-bit x86 |
+| 1.5.0 | 28 | 12.8 MB plus LiteRT (5.9 MB) and its GPU delegate (3.4 MB) | yes | pinned, no 32-bit x86 |
 
 ## Size with 1.1.0 at API 28
 
@@ -49,7 +49,7 @@ ML Kit ran 3.4 times slower than in the idle runs of the comparison, so the host
 ## Guards
 
 - `plugins/with-release-permissions.cjs` removes `ACCESS_NETWORK_STATE` and the `datatransport` components from release manifests, next to `INTERNET`.
-- `bun scripts/release/check-android-artifact.ts <apk or aab>` fails on a network permission, a `datatransport` class other than the stand-ins, an uploader endpoint in the dex files or native libraries, or a missing MediaPipe runtime or model. It passes on the 1.1.0 release APK and runs in the release workflow.
+- `bun scripts/release/check-android-artifact.ts <apk or aab>` fails on a network permission, a `datatransport` class other than the stand-ins, known uploader markers in DEX, Clearcut markers outside `libmediapipe_tasks_jni.so`, or a missing detector, LiteRT runtime or model. The release workflow runs this check.
 - `scripts/lint/androidTelemetry.test.ts` checks the pinned version, the exclusion, the stand-ins, the R8 rules, and that git does not ignore the module's sources.
 - `pnpm run test:release-face <release apk>` installs a release APK on a running emulator and fails unless the app finds the face in the bundled portrait. The face landmarks module scans that photo once when the app is started with the boolean extra `cc.evuo.granea.faceCheck` and logs one JSON line under the tag `GraneaFaceCheck`. It reads nothing else from the intent, needs no permission, and adds no component. It is not part of the release workflow, which builds on EAS and has no emulator. Run it locally after changing the MediaPipe version or the R8 rules.
 
@@ -59,6 +59,7 @@ The first export showed a faint line above and to the left of the face. It was a
 
 ## Still to verify on an emulator
 
-- That the line is gone in the preview and the export of the Noche look on the 1.1.0 release build.
+- That the line is gone in the preview and the export of the Noche look on the 1.5.0 release build.
 - `pnpm run test:release-face` against a release build: it has to pass, and fail when the Flogger keep rule is removed.
-- The scan time of 1.1.0 on an idle host.
+- Inspect logcat during detection for Clearcut, connection errors and upload attempts. Silence alone cannot establish that no attempt occurred.
+- Check the 1.5.0 APK with the artifact script and measure its size and scan time on an idle host.

@@ -3,7 +3,7 @@
 Measured on 2026-12-20. The two candidates are:
 
 - **ML Kit**: `com.google.mlkit:face-detection:16.1.7` with the bundled model, as on `feat/makeup`.
-- **MediaPipe**: `com.google.mediapipe:tasks-vision:1.0.0` (Face Landmarker) with `face_landmarker.task` bundled, as on `feat/makeup-mediapipe` at the time. The branch has since moved to 1.1.0; see [After the decision](makeup-face-backend-update.md) for what changed and the new numbers.
+- **MediaPipe**: `com.google.mediapipe:tasks-vision:1.0.0` (Face Landmarker) with `face_landmarker.task` bundled, as on `feat/makeup-mediapipe` at the time. The branch has since moved to 1.5.0; see [After the decision](makeup-face-backend-update.md) for what changed and the new numbers.
 
 iOS uses Apple Vision in both branches and is not part of this comparison.
 
@@ -17,7 +17,7 @@ Use MediaPipe.
 - With the uploader excluded, the release APK contains no transport code and adds no component, provider, or permission to the manifest.
 - It is open source under Apache 2.0. ML Kit is closed and under Google's terms of service.
 
-It costs 1.9 MB more APK than ML Kit on arm64 (14.6 MB over `main` against 12.7 MB), and it brings maintenance work that ML Kit does not: hand-written R8 rules, stand-in classes tied to MediaPipe's logger, and a ceiling at version 1.1.0, because later releases carry an uploader in the native library that cannot be removed.
+It costs 1.9 MB more APK than ML Kit on arm64 (14.6 MB over `main` against 12.7 MB), and it brings maintenance work that ML Kit does not: hand-written R8 rules, stand-in classes tied to MediaPipe's logger, and and, from 1.2.0 on, an uploader in the native library that cannot be removed and is only kept offline by the missing `INTERNET` permission.
 
 Neither library is free of telemetry as published. Both upload usage metrics through the same Google `datatransport` library, and both need it removed.
 
@@ -175,7 +175,7 @@ In both cases the release build has no `INTERNET` permission, so nothing could b
 
 - No published R8 rules for 1.0.0. The module keeps `com.google.mediapipe.framework`, protobuf message fields, and Flogger. Missing rules fail only in release builds: the first release APK here rejected every scan until Flogger was kept.
 - The stand-in classes match what `RemoteLoggingClient` 1.0.0 calls. An upgrade can call more and fail at runtime with a missing method. Another dependency that brings the real `datatransport` fails the build with duplicate classes, which is the intended alarm.
-- Versions from 1.2.0 on cannot be used while Granea stays offline by construction, because their native library contains its own uploader. The branch is pinned to 1.1.0.
+- Versions from 1.2.0 on contain a second uploader in the native library. The branch now uses 1.5.0 and accepts it; see [After the decision](makeup-face-backend-update.md).
 - A 3.8 MB binary model lives in the repository.
 - The makeup shapes were tuned on ML Kit landmarks. The nose points were matched to ML Kit's by measurement, and the renders agree, but eyeshadow and liner sit on slightly tighter eye rings.
 - Android and iOS already use different detectors, so this adds no new cross-platform difference.

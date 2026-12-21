@@ -39,9 +39,9 @@ test('git keeps every source of the face landmarks module, including Java packag
 test('the face landmarks module leaves the MediaPipe metrics uploaders out of the app',()=>{
  const gradle=readFileSync(join(root,faceModule,'build.gradle'),'utf8');
  const dependencies=[...gradle.matchAll(/implementation\s*\(?\s*'([^']+)'\)?\s*(\{[^}]*\})?/g)];
- // Pinned on purpose. From 1.2.0 the native library embeds an uploader that cannot be excluded. Before
- // changing the version, build a release and run scripts/release/check-android-artifact.ts on it.
- expect(dependencies.map(match=>match[1])).toEqual(['com.google.mediapipe:tasks-vision:1.1.0']);
+ // Pinned on purpose. Before changing the version, build a release, run
+ // scripts/release/check-android-artifact.ts on it, and run `pnpm run test:release-face`.
+ expect(dependencies.map(match=>match[1])).toEqual(['com.google.mediapipe:tasks-vision:1.5.0']);
  for(const [,name,block] of dependencies)expect(name+' '+(block??'')).toContain("exclude group: 'com.google.android.datatransport'");
  // The stand-ins must stay inert: no endpoint, nothing that stores an event or reaches the network.
  for(const file of sources)expect(readFileSync(join(root,file),'utf8')).not.toMatch(/https?:|java\.(net|io)|HttpURLConnection|SQLite|SharedPreferences/);
@@ -78,7 +78,7 @@ function dex(classes:string[],strings:string[]=[]){
 
 const face='Lcom/google/mediapipe/framework/Graph;';
 const stand='Lcom/google/android/datatransport/runtime/TransportRuntime;';
-const files=['lib/arm64-v8a/libmediapipe_tasks_jni.so','assets/face_landmarker.task'];
+const files=['lib/arm64-v8a/libmediapipe_tasks_jni.so','lib/arm64-v8a/libLiteRt.so','assets/face_landmarker.task'];
 const bytes=(...texts:string[])=>new TextEncoder().encode(texts.join('\0'));
 const library=(...texts:string[])=>[{name:files[0]!,bytes:bytes('ELF',...texts)}];
 
@@ -100,7 +100,16 @@ test('the artifact check rejects network permissions, an uploader, and a missing
  expect(artifactProblems({...clean,dex:[dex([face]),dex([uploader])]})).toEqual(['The metrics uploader class '+uploader+' is in the app.']);
  // R8 can rename the uploader's classes, but not the endpoint it posts to.
  expect(artifactProblems({...clean,dex:[dex([face,'La/b;'],['hts/frbslgiggolai.o/0clgbthfra=snpoo'])]}).length).toBe(1);
- // MediaPipe 1.2.0 and later: a Clearcut client inside the native library.
- expect(artifactProblems({...clean,libraries:library('https://play.googleapis.com/log','N29wireless_android_play_playlog24PortableClearcutUploaderE')}).length).toBe(2);
- expect(artifactProblems({...clean,dex:[dex(['La/b;'])],files:[]}).length).toBe(3);
+ // MediaPipe's native library carries a Clearcut client that cannot be removed. It is allowed there,
+ // in an AAB too, and nowhere else: not in another library, and not in the app's own code.
+ const clearcut=['https://play.googleapis.com/log','N29wireless_android_play_playlog24PortableClearcutUploaderE'];
+ expect(artifactProblems({...clean,libraries:library(...clearcut)})).toEqual([]);
+ expect(artifactProblems({...clean,libraries:[{name:'base/lib/arm64-v8a/libmediapipe_tasks_jni.so',bytes:bytes(...clearcut)}]})).toEqual([]);
+ expect(artifactProblems({...clean,libraries:[{name:'lib/arm64-v8a/libLiteRt.so',bytes:bytes(...clearcut)}]}).length).toBe(2);
+ expect(artifactProblems({...clean,libraries:[{name:'lib/arm64-v8a/libnot_mediapipe_tasks_jni.so',bytes:bytes(...clearcut)}]}).length).toBe(2);
+ expect(artifactProblems({...clean,dex:[dex([face],['https://play.googleapis.com/log'])]}).length).toBe(1);
+ // The permission is what keeps that client offline, so it fails whatever the libraries hold.
+ expect(artifactProblems({...clean,manifest:utf16,libraries:library(...clearcut)})).toEqual(['The manifest contains android.permission.INTERNET.']);
+ expect(artifactProblems({...clean,files:[...files,'lib/x86_64/libmediapipe_tasks_jni.so']})).toHaveLength(1);
+ expect(artifactProblems({...clean,dex:[dex(['La/b;'])],files:[]}).length).toBe(4);
 });

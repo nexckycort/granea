@@ -161,7 +161,9 @@ test('makeup lands on the same place in a preview and in a 4× export',()=>{
    assert.ok(difference<effect/8,`preview and export differ by ${difference} in channel ${channel} at ${x},${y} (effect ${effect})`);
   }
  }
-});
+// Three 2560 px windows on the CPU renderer take about 2 s alone and went over bun's 5 s default when the
+// machine was busy with other builds, so this test states its own limit.
+},30_000);
 
 test('the box that bounds makeup leaves no seam in the photo',()=>{
  const edit:Edit={...freshEdit(),makeup:fullMakeup};
