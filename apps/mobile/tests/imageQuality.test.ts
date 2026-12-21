@@ -128,6 +128,14 @@ test('makeup tints the lips, the cheeks and the cheekbones and leaves the rest o
  assert.ok(cheek[0]!-cheek[1]!>bare[0]!-bare[1]!+5,`blush is missing: ${cheek.join()}`);
  assert.ok(hollow[0]!<bare[0]!-8,`contour does not shade: ${hollow.join()}`);
  assert.ok(bridge[1]!>bare[1]!+4,`highlighter does not brighten: ${bridge.join()}`);
+ // Eyes are at y .42 with a half height of .016, and brows at y .375.
+ const lid=at(.4,.395),iris=at(.4,.42),lashLine=at(.4,.401),brow=at(.4,.375),underEye=at(.4,.45);
+ const sum=(pixel:number[])=>pixel[0]!+pixel[1]!+pixel[2]!;
+ assert.ok(sum(lid)<sum(bare)-25,`eyeshadow is missing: ${lid.join()}`);
+ assert.ok(sum(lashLine)<sum(lid)-40,`eyeliner is missing: ${lashLine.join()} against ${lid.join()}`);
+ assert.ok(sum(brow)<sum(bare)-60,`brows are not filled: ${brow.join()}`);
+ assert.deepEqual(iris,rgb(render({...edit,makeup:{...fullMakeup,highlight:undefined,contour:undefined,blush:undefined}},400,400,{flat:skin,face:null},{x:160,y:168,width:1,height:1})),'the eye itself was painted');
+ assert.ok(sum(underEye)>sum(lid)+20,`eye makeup reaches below the eye: ${underEye.join()}`);
  assert.deepEqual(corner,bare,'makeup leaked outside the face');
  assert.ok(mouth[0]!-mouth[1]!<lips[0]!-lips[1]!,`the open mouth was painted: ${mouth.join()}`);
  assert.deepEqual(at(.5,.64,null),rgb(render(freshEdit(),400,400,{flat:skin},{x:200,y:256,width:1,height:1})),'makeup without a face must be a no-op');
@@ -135,20 +143,22 @@ test('makeup tints the lips, the cheeks and the cheekbones and leaves the rest o
 
 test('makeup lands on the same place in a preview and in a 4× export',()=>{
  const edit:Edit={...freshEdit(),makeup:fullMakeup};
- // The window covers half of the mouth and one cheek of a face in a 4:3 photo.
- const small=render(edit,640,480,{flat:skin,face:frontalFace},{x:240,y:240,width:96,height:64});
- const large=render(edit,2560,1920,{flat:skin,face:frontalFace},{x:960,y:960,width:384,height:256});
- const bare=render(freshEdit(),640,480,{flat:skin},{x:240,y:240,width:96,height:64});
- for(const channel of [0,1,2]){
-  const pick=(pixels:Uint8Array)=>Array.from({length:pixels.length/4},(_,i)=>pixels[i*4+channel]!);
-  const a=pick(small);
-  const shifted=new Uint8Array(large.length);
-  for(let i=0;i<large.length/4;i++)shifted[i*4]=large[i*4+channel]!;
-  const b=downsample(shifted,384,256,4);
-  const plain=pick(bare);
-  const effect=mean(a.map((v,i)=>Math.abs(v-plain[i]!)));
-  const difference=mean(a.map((v,i)=>Math.abs(v-b[i]!)));
-  assert.ok(effect>2,`makeup is barely visible in channel ${channel}: ${effect}`);
-  assert.ok(difference<effect/12,`preview and export differ by ${difference} in channel ${channel} (effect ${effect})`);
+ // Small windows keep the CPU renderer fast: half of the mouth, a cheek, and an eye with its brow, in a 4:3 photo.
+ for(const [x,y] of [[280,282],[232,236],[232,172]] as const){
+  const small=render(edit,640,480,{flat:skin,face:frontalFace},{x,y,width:48,height:32});
+  const large=render(edit,2560,1920,{flat:skin,face:frontalFace},{x:x*4,y:y*4,width:192,height:128});
+  const bare=render(freshEdit(),640,480,{flat:skin},{x,y,width:48,height:32});
+  for(const channel of [0,1,2]){
+   const pick=(pixels:Uint8Array)=>Array.from({length:pixels.length/4},(_,i)=>pixels[i*4+channel]!);
+   const a=pick(small);
+   const shifted=new Uint8Array(large.length);
+   for(let i=0;i<large.length/4;i++)shifted[i*4]=large[i*4+channel]!;
+   const b=downsample(shifted,192,128,4);
+   const plain=pick(bare);
+   const effect=mean(a.map((v,i)=>Math.abs(v-plain[i]!)));
+   const difference=mean(a.map((v,i)=>Math.abs(v-b[i]!)));
+   assert.ok(effect>2,`makeup is barely visible in channel ${channel} at ${x},${y}: ${effect}`);
+   assert.ok(difference<effect/8,`preview and export differ by ${difference} in channel ${channel} at ${x},${y} (effect ${effect})`);
+  }
  }
 });

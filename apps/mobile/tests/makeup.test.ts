@@ -122,3 +122,21 @@ test('makeup renders nothing without a face or without active makeup',()=>{
  const large=makeupUniforms({...makeup,strength:50},frontalFace,4000,4000,1)!;
  assert.deepEqual({...large,size:0},{...values,size:0});
 });
+
+test('eye makeup sits between each eye and its own brow, and the liner wing points outwards',()=>{
+ // Brows listed in the opposite order of the eyes, as a detector may report them.
+ const swapped:Face={...frontalFace,brows:[frontalFace.brows[1],frontalFace.brows[0]]};
+ for(const face of [frontalFace,swapped]){
+  const geometry=makeupGeometry(face,1);
+  for(const eye of [0,1]){
+   const eyeX=eye===0?.4:.6;
+   const [lidX,lidY]=geometry.lids.slice(eye*4,eye*4+2) as [number,number];
+   assert.ok(Math.abs(lidX-eyeX)<.03,`lid ${eye} at x ${lidX}`);
+   assert.ok(lidY>.375&&lidY<.42,`lid ${eye} at y ${lidY}`);
+   const [fromX,fromY,toX,toY]=geometry.wings.slice(eye*4,eye*4+4) as [number,number,number,number];
+   assert.ok(Math.abs(toX-.5)>Math.abs(fromX-.5)&&toY<fromY,`wing ${eye} from ${fromX},${fromY} to ${toX},${toY}`);
+   const brow=geometry.browRings.slice(eye*20,eye*20+20).filter((_,index)=>index%2===0);
+   assert.ok(brow.every(x=>Math.abs(x-eyeX)<.06),`brow ${eye} belongs to the other eye`);
+  }
+ }
+});

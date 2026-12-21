@@ -4,6 +4,8 @@ import type {Contour,Face} from './face';
 type Point=[number,number];
 export const outerLipPoints=20;
 export const innerLipPoints=12;
+export const eyePoints=12;
+export const browPoints=10;
 /** The first half of the soft strokes shades (contour), the second half brightens (highlighter). */
 export const strokeCount=12;
 
@@ -13,7 +15,9 @@ export const strokeCount=12;
  */
 export type MakeupGeometry={
  box:number[];lipsOuter:number[];lipsInner:number[];lipsBox:number[];
- cheeks:number[];axis:number[];strokes:number[];radii:number[];feather:number;
+ cheeks:number[];axis:number[];down:number[];strokes:number[];radii:number[];feather:number;
+ /** Two rings each, then per eye: bounds, the eyeshadow ellipse, `centre, half height, liner width`, and the liner wing. */
+ eyeRings:number[];browRings:number[];eyeBoxes:number[];browBoxes:number[];lids:number[];eyeFrames:number[];wings:number[];
 };
 
 const points=(contour:Contour,aspect:number):Point[]=>
@@ -116,11 +120,37 @@ export function makeupGeometry(face:Face,aspect:number):MakeupGeometry{
   extent.push([center[0]-reach,center[1]-reach],[center[0]+reach,center[1]+reach]);
  }
  const feather=.03*unit;
+ const eyeRings:number[]=[],browRings:number[]=[],eyeBoxes:number[]=[],browBoxes:number[]=[],lids:number[]=[],eyeFrames:number[]=[],wings:number[]=[];
+ const brows=face.brows.map(brow=>points(brow,aspect));
+ const lineWidth=.028*unit;
+ for(const contour of face.eyes){
+  const ring=points(contour,aspect),eye=ring.map(local),center=local(centroid(ring));
+  // Each eye takes the brow nearer to it, because detectors do not order the two pairs alike.
+  const brow=brows.reduce((best,item)=>Math.abs(local(centroid(item))[0]-center[0])<Math.abs(local(centroid(best))[0]-center[0])?item:best);
+  const side=center[0]<0?-1:1;
+  const halfA=(Math.max(...eye.map(p=>p[0]))-Math.min(...eye.map(p=>p[0])))/2;
+  const halfB=clamp((Math.max(...eye.map(p=>p[1]))-Math.min(...eye.map(p=>p[1])))/2,.04*unit,.25*unit);
+  const gap=clamp(center[1]-halfB-Math.max(...brow.map(p=>local(p)[1])),.08*unit,.4*unit);
+  const lid=at(center[0]+side*.12*halfA,center[1]-halfB-.3*gap);
+  const radiusA=1.2*halfA,radiusB=.8*halfB+.45*gap;
+  const corner=eye.reduce((best,point)=>point[0]*side>best[0]*side?point:best);
+  const wing=[at(corner[0],corner[1]),at(corner[0]+side*.5*halfA,corner[1]-.55*halfB)];
+  const reach=Math.max(radiusA,radiusB)*1.6;
+  eyeRings.push(...resampleRing(ring,eyePoints).flat());
+  browRings.push(...resampleRing(brow,browPoints).flat());
+  eyeBoxes.push(...bounds([[lid[0]-reach,lid[1]-reach],[lid[0]+reach,lid[1]+reach],...ring,...wing],lineWidth*2));
+  browBoxes.push(...bounds(brow,feather*2));
+  lids.push(...lid,radiusA,radiusB);
+  eyeFrames.push(...at(center[0],center[1]),halfB,lineWidth);
+  wings.push(...wing[0]!,...wing[1]!);
+  extent.push(...brow,[lid[0]-reach,lid[1]-reach],[lid[0]+reach,lid[1]+reach]);
+ }
  return {
   box:bounds([...extent,...lipsOuter],feather*2),
   lipsOuter:resampleRing(lipsOuter,outerLipPoints).flat(),
   lipsInner:resampleRing(lipsInner,innerLipPoints).flat(),
   lipsBox:bounds(lipsOuter,feather*2),
-  cheeks,axis:right,strokes,radii,feather,
+  cheeks,axis:right,down,strokes,radii,feather,
+  eyeRings,browRings,eyeBoxes,browBoxes,lids,eyeFrames,wings,
  };
 }
