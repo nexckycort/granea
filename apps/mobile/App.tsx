@@ -7,6 +7,7 @@ import {View,ScrollView,Alert,TextInput,ActivityIndicator,BackHandler,Platform,V
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {StatusBar} from 'expo-status-bar';
 import {useFonts} from 'expo-font';
+import {InstrumentSerif_400Regular_Italic} from '@expo-google-fonts/instrument-serif/400Regular_Italic';
 import {InstrumentSerif_400Regular} from '@expo-google-fonts/instrument-serif/400Regular';
 import {Inter_400Regular} from '@expo-google-fonts/inter/400Regular';
 import {Inter_600SemiBold} from '@expo-google-fonts/inter/600SemiBold';
@@ -152,7 +153,7 @@ function Root(){
  function historyScreen(){if(!active)return libraryView;return <HistoryScreen photo={active} onBack={goBack} onRestore={step=>{savePhoto(addStep(active,step.edit,'Restaurar · '+step.name));setEditorVersion(v=>v+1);setScreen('editor');}}/>;}
  if(!loaded)return <SafeAreaView style={{flex:1,backgroundColor:C.bg,justifyContent:'center',alignItems:'center'}}><Brand size={51}/><ActivityIndicator color={C.sand} style={{marginTop:20}}/></SafeAreaView>;
  return <SafeAreaView style={s.screen} edges={['top','bottom']}><StatusBar style="light"/>{readOnly&&<Txt size={12} color={C.muted} style={{textAlign:'center',padding:6}}>{t('Biblioteca en solo lectura: los cambios no se guardarán.')}</Txt>}
- {screen==='welcome'?<WelcomeScreen onStart={()=>{markOnboard();setImportMenu(true)}} onOpenLibrary={markOnboard}/>:screen==='library'?libraryView:screen==='editor'&&active?<View style={{flex:1}}>{settings.info&&<Txt size={11} color={C.muted} style={{textAlign:'center',paddingVertical:3}}>{active.name} · {active.width} × {active.height}</Txt>}<Editor key={active.id+editorVersion} photo={active} recipes={db.recipes} initialPanel={initialPanel} onSave={savePhoto} onBack={backLibrary} onExport={p=>showExport([p.id],p)} onRecipe={saveRecipe} onHistory={p=>{savePhoto(p);setScreen('history')}} onFavorite={()=>toggleFavorite(active.id)} copied={copiedEdit} onCopy={edit=>{setCopiedEdit(edit);buzz();}}/></View>:(screen==='importConfirm'||screen==='importing'||screen==='importDone')?<ImportScreen
+ {screen==='welcome'?<WelcomeScreen onStart={()=>{markOnboard();setImportMenu(true)}} onOpenLibrary={markOnboard}/>:screen==='library'?libraryView:screen==='editor'&&active?<View style={{flex:1}}>{settings.info&&<Txt size={11} color={C.muted} style={{textAlign:'center',paddingVertical:3}}>{active.name} · {active.width} × {active.height}</Txt>}<Editor key={active.id+editorVersion} photo={active} recipes={db.recipes} onRecipes={recipes=>update({recipes})} initialPanel={initialPanel} onSave={savePhoto} onBack={backLibrary} onExport={p=>showExport([p.id],p)} onRecipe={saveRecipe} onHistory={p=>{savePhoto(p);setScreen('history')}} onFavorite={()=>toggleFavorite(active.id)} copied={copiedEdit} onCopy={edit=>{setCopiedEdit(edit);buzz();}}/></View>:(screen==='importConfirm'||screen==='importing'||screen==='importDone')?<ImportScreen
    screen={screen} pending={pending} progress={progress} imported={imported}
    onBack={()=>setScreen('library')} onImport={()=>performImport()}
    onCancel={()=>{cancelImport.current=true;}}
@@ -175,4 +176,4 @@ function Root(){
  <Sheet visible={!!nameModal} title={nameModal==='album'?t('Nuevo álbum'):t('Guardar preset')} onClose={()=>setNameModal(null)}><TextInput placeholder={nameModal==='album'?t('Nombre del álbum'):t('Nombre del preset')} placeholderTextColor={C.faint} autoFocus value={newName} onChangeText={setNewName} style={s.textInput}/><View style={{height:14}}/><Button disabled={!newName.trim()} onPress={createName}>{t('Guardar')}</Button></Sheet>
  </SafeAreaView>;
 }
-export default function App(){const [fonts,error]=useFonts({InstrumentSerif_400Regular,Inter_400Regular,Inter_600SemiBold});if(!fonts&&!error)return <View style={{flex:1,backgroundColor:C.bg,justifyContent:'center',alignItems:'center'}}><ActivityIndicator color={C.sand}/></View>;return <SafeAreaProvider><LanguageProvider><Root/></LanguageProvider></SafeAreaProvider>;}
+export default function App(){const [fonts,error]=useFonts({InstrumentSerif_400Regular_Italic,InstrumentSerif_400Regular,Inter_400Regular,Inter_600SemiBold});if(!fonts&&!error)return <View style={{flex:1,backgroundColor:C.bg,justifyContent:'center',alignItems:'center'}}><ActivityIndicator color={C.sand}/></View>;return <SafeAreaProvider><LanguageProvider><Root/></LanguageProvider></SafeAreaProvider>;}
