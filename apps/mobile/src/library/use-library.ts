@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {useLatest} from '../lib/use-latest';
 import {Alert,AppState} from 'react-native';
-import {blank,clearStaleCache,createPersister,refreshDerivedFiles,load,removeOrphanFiles,type Library} from './storage';
+import {blank,clearStaleCache,createPersister,refreshDerivedFiles,load,starterLibrary,removeOrphanFiles,type Library} from './storage';
 import type {Translate} from '../i18n/copy';
 
 const persistDelay=400;
@@ -38,7 +38,8 @@ export function useLibrary(t:Translate){
  useEffect(()=>{
   let active=true;
   const t=tRef.current;
-  load().then(({library,dropped,recovered})=>{
+  load().then(async ({library:saved,dropped,recovered,firstRun})=>{
+   const library=firstRun?await starterLibrary(t,()=>active):saved;
    if(!active)return;
    setDB(library);setStatus('ready');
    if(dropped||recovered)Alert.alert(t('Biblioteca recuperada'),t('Algunos datos dañados no se pudieron recuperar.'));
