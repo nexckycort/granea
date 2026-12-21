@@ -13,7 +13,7 @@ Granea is a local photo editor for iOS and Android. Editing should stay responsi
 | `apps/mobile/src/storage.ts` | Local photo files, previews, library file, and other persisted preferences |
 | `apps/mobile/src/libraryCodec.ts` and `apps/mobile/src/editCodec.ts` | Pure validation, migration, and serialization of persisted data |
 | `apps/mobile/src/face.ts`, `apps/mobile/src/makeup.ts`, `apps/mobile/src/makeupGeometry.ts`, and `apps/mobile/src/makeupShader.ts` | Pure face landmarks, makeup settings, shapes, and SkSL |
-| `apps/mobile/modules/granea-face-landmarks` | On-device face landmark detector (ML Kit on Android, Vision on iOS) |
+| `apps/mobile/modules/granea-face-landmarks` | On-device face landmark detector (MediaPipe Face Landmarker on Android, Vision on iOS) |
 | `apps/mobile/src/ui.tsx` and `apps/mobile/src/theme.ts` | Shared controls, typography, colors, and styling |
 | `packages/*` | Workspace libraries when shared code is needed |
 | `docs/adr` | Architecture decisions |
