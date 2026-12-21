@@ -1,12 +1,12 @@
 ---
-import '../landing.css'
-import { CONTACT_EMAIL, GITHUB_URL, PLAY_STORE_URL } from '../site'
+import SiteFooter from '../components/SiteFooter.astro'
+import SiteHeader from '../components/SiteHeader.astro'
+import Layout from '../layouts/Layout.astro'
+import { PLAY_STORE_URL } from '../site'
 
 const title = 'Granea — Cámara y editor de fotos para Android'
 const description =
   'Explora el color de la película con Granea. Cámara analógica, presets de Lightroom y revelado local. Gratis, sin cuentas ni marcas de agua.'
-const canonical = new URL(Astro.url.pathname, Astro.site)
-const image = new URL('/icon.png', Astro.site)
 const tools = [
   {
     img: 'presets',
@@ -31,54 +31,14 @@ const tools = [
 ]
 ---
 
-<!doctype html>
-<html lang='es'>
-  <head>
-    <meta charset='utf-8' />
-    <meta name='viewport' content='width=device-width,initial-scale=1' />
-    <meta name='theme-color' content='#111110' />
-    <title>{title}</title>
-    <meta name='description' content={description} />
-    <link rel='canonical' href={canonical} />
-    <link rel='icon' href='/favicon.svg' type='image/svg+xml' />
-    <link rel='apple-touch-icon' href='/icon.png' />
-    <link rel='preload' href='/photos/sol.jpg' as='image' />
-    <link
-      rel='preload'
-      href='/fonts/InstrumentSerif-Regular.ttf'
-      as='font'
-      type='font/ttf'
-      crossorigin
-    />
-    <meta property='og:type' content='website' />
-    <meta property='og:site_name' content='Granea' />
-    <meta property='og:locale' content='es_419' />
-    <meta property='og:title' content={title} />
-    <meta property='og:description' content={description} />
-    <meta property='og:url' content={canonical} />
-    <meta property='og:image' content={image} />
-    <meta name='twitter:card' content='summary' />
-  </head>
-  <body>
+<Layout title={title} description={description}>
+  <link slot='head' rel='preload' href='/photos/sol.jpg' as='image' />
     <main>
       <section class='hero' id='inicio'>
         <div class='back'><canvas id='scene'></canvas></div>
         <div class='shade'></div>
         <canvas id='grain'></canvas>
-        <header>
-          <a href='#inicio' class='brand'><img src='/mark-white.svg' alt='' />granea.</a>
-          <nav>
-            <a href='#laboratorio'>Revelado</a>
-            <a href='#estudio'>La app</a>
-            <a href={GITHUB_URL}>GitHub</a>
-          </nav>
-          <a class='cta' href={PLAY_STORE_URL}>
-            <svg width='17' height='17' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8'>
-              <path d='M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5'></path>
-            </svg>
-            Descargar gratis
-          </a>
-        </header>
+        <SiteHeader home='#inicio' />
         <div class='copy'>
           <h1>Tal como<br /><em>lo sentí.</em></h1>
           <p>Cámara y editor con alma de película.<br />Gratis, sin cuentas ni marcas de agua.</p>
@@ -147,15 +107,8 @@ const tools = [
         <a class='cta' href={PLAY_STORE_URL}>Descargar para Android</a>
       </section>
     </main>
-    <footer>
-      <a class='brand' href='#inicio'><img src='/mark-white.svg' alt='' />granea.</a>
-      <a href='/privacidad'>Privacidad</a>
-      <a href={GITHUB_URL}>Código abierto</a>
-      <a href={`mailto:${CONTACT_EMAIL}`}>Contacto</a>
-      <a href='https://evuo.cc'>evuo</a>
-    </footer>
+    <SiteFooter home='#inicio' />
     <script>
       import '../landing.ts'
     </script>
-  </body>
-</html>
+</Layout>
