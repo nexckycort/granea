@@ -1,0 +1,203 @@
+import {neutralEyes,decodeEyes,lenses} from '../src/makeup/eye-tools';
+import {fitsSpatialBudget} from '../src/layers/layers';
+import assert from 'node:assert/strict';
+import {test} from 'bun:test';
+import {neutralDevelop} from '../src/editor/develop';
+import {decodeEdit} from '../src/editor/edit-codec';
+import {libraryVersion,NewerLibraryError,blank,decodeLibrary,encodeLibrary,orphanFiles,referencedFiles,resolvePath,type Library} from '../src/library/library-codec';
+import type {CubeLut} from '../src/presets/cube-lut';
+import {freshEdit,scaleRecipe,pastePhotoEdit,type Edit,type Photo} from '../src/editor/model';
+import {applyMakeupLook,makeupLooks} from '../src/makeup/makeup';
+import {decodeFace} from '../src/makeup/face';
+import {frontalFace} from './fixtures/face';
+
+const oldRoot='file:///var/mobile/Containers/Data/Application/OLD-UUID/Documents/';
+const newRoot='file:///var/mobile/Containers/Data/Application/NEW-UUID/Documents/';
+const lut:CubeLut={edge:33,data:Buffer.from(new Uint8Array(33**3*4).map((_,index)=>index%251)).toString('base64'),domainMin:[0,0,0],domainMax:[1,1,1]};
+
+function photo(id:string,edit:Edit=freshEdit()):Photo{
+ return {id,uri:oldRoot+'granea-photos/'+id+'.jpg',preview:oldRoot+'granea-photos/'+id+'-preview.jpg',name:id,
+  width:4000,height:3000,created:1,favorite:false,edit,history:[{name:'Original',edit:freshEdit(),time:1},{name:'Exposure',edit,time:2}]};
+}
+
+test('legacy absolute paths are rebased onto the current app container',()=>{
+ const legacy=JSON.stringify({...blank,onboarded:true,photos:[photo('a')],recipes:[{id:'r',name:'Mine',description:'',edit:freshEdit(),image:oldRoot+'granea-photos/a-preview.jpg'}]});
+ const {library,dropped}=decodeLibrary(legacy,newRoot);
+ assert.equal(dropped,0);
+ assert.equal(library.photos[0]?.uri,newRoot+'granea-photos/a.jpg');
+ assert.equal(library.recipes[0]?.image,newRoot+'granea-photos/a-preview.jpg');
+ assert.equal(resolvePath('file:///elsewhere/picked.jpg',newRoot),'file:///elsewhere/picked.jpg');
+});
+
+test('the library stores relative paths and round-trips through a container move',()=>{
+ const library:Library={...blank,photos:[photo('a')],onboarded:true};
+ const raw=encodeLibrary(library);
+ assert.ok(!raw.includes('OLD-UUID'));
+ const decoded=decodeLibrary(raw,newRoot).library;
+ assert.equal(decoded.photos[0]?.preview,newRoot+'granea-photos/a-preview.jpg');
+ assert.deepEqual(decoded.photos[0]?.edit,library.photos[0]?.edit);
+});
+
+test('a 3D LUT is stored once however many history steps use it',()=>{
+ const edit={...freshEdit(),layers:[{id:'l',type:'cube-lut' as const,amount:100,intensity:100,enabled:true,lut}]};
+ const base=photo('a',edit);
+ const history=Array.from({length:40},(_,index)=>({name:'Step '+index,edit:{...edit,exposure:index},time:index}));
+ const library:Library={...blank,photos:[{...base,history}]};
+ const raw=encodeLibrary(library);
+ assert.ok(raw.length<lut.data.length*1.5,`library serialized to ${raw.length} bytes`);
+ const decoded=decodeLibrary(raw,newRoot).library;
+ assert.equal(decoded.photos[0]?.history.length,40);
+ assert.deepEqual(decoded.photos[0]?.history[39]?.edit.layers?.[0]?.lut,lut);
+});
+
+test('invalid records are dropped one by one and settings are normalized',()=>{
+ const raw=JSON.stringify({
+  photos:[photo('good'),{id:'no-edit',uri:'x',preview:'y',width:1,height:1},{...photo('nan'),width:Number.NaN},photo('good'),null],
+  albums:'not an array',recipes:[{id:'r',name:'No edit'}],
+  settings:{format:'TIFF',quality:400,size:'8K',haptics:'yes'},
+ });
+ const {library,dropped}=decodeLibrary(raw,newRoot);
+ assert.deepEqual(library.photos.map(item=>item.id),['good','no-edit']);
+ assert.deepEqual(library.photos[1]?.edit,freshEdit());
+ assert.equal(dropped,4);
+ assert.deepEqual(library.albums,[]);
+ assert.deepEqual(library.settings,{format:'JPEG',quality:100,size:'Original',info:false,haptics:true});
+ assert.ok(library.onboarded);
+});
+
+test('unreadable or newer library files are rejected instead of being replaced',()=>{
+ assert.throws(()=>decodeLibrary('{"photos":[',newRoot));
+ assert.throws(()=>decodeLibrary('null',newRoot));
+ assert.throws(()=>decodeLibrary('{"version":99}',newRoot),NewerLibraryError);
+});
+
+test('edits are rebuilt with safe values for every renderer input',()=>{
+ const edit=decodeEdit({exposure:Number.NaN,contrast:500,curves:{RGB:[0,1]},hsl:{Rojo:[10,'x',300]},crop:'../../etc',rotation:450,
+  mask:{type:'Laser',x:4,radius:0},layers:[{type:'unknown'}],composition:{kind:'wiggle'}});
+ assert.ok(edit);
+ assert.equal(edit.exposure,0);
+ assert.equal(edit.contrast,100);
+ assert.deepEqual(edit.curves.RGB,freshEdit().curves.RGB);
+ assert.deepEqual(edit.hsl.Rojo,[10,0,100]);
+ assert.equal(edit.crop,'Libre');
+ assert.equal(edit.rotation,90);
+ assert.deepEqual(edit.mask&&[edit.mask.type,edit.mask.x,edit.mask.radius],['Radial',1,.05]);
+ assert.deepEqual(edit.layers,[]);
+ assert.equal(edit.composition,undefined);
+ assert.equal(decodeEdit('edit'),undefined);
+});
+
+test('composition sources and recipe thumbnails are protected from orphan cleanup',()=>{
+ const source={uri:newRoot+'granea-photos/a-sources/b.jpg',preview:newRoot+'granea-photos/a-sources/b-preview.jpg',width:10,height:10};
+ const edit:Edit={...freshEdit(),composition:{kind:'double-exposure',source,first:{x:0,y:0,zoom:1,rotation:0},second:{x:0,y:0,zoom:1,rotation:0},blend:'Screen',opacity:65,swapped:false}};
+ const library:Library={...blank,photos:[photo('a',edit)],recipes:[{id:'r',name:'R',description:'',edit:freshEdit(),image:newRoot+'granea-photos/recipes/r.jpg'}]};
+ const files=referencedFiles(library);
+ for(const path of ['granea-photos/a.jpg','granea-photos/a-preview.jpg','granea-photos/a-sources/b.jpg','granea-photos/a-sources/b-preview.jpg','granea-photos/recipes/r.jpg'])assert.ok(files.has(path),path);
+});
+
+test('orphan cleanup never removes most of the library at once',()=>{
+ const hour=60*60*1000,now=10*hour;
+ const library:Library={...blank,photos:[photo('a'),photo('b')]};
+ const file=(name:string,age=2*hour)=>({path:newRoot+'granea-photos/'+name,lastModified:now-age});
+ const kept=['a.jpg','a-preview.jpg','b.jpg','b-preview.jpg'].map(name=>file(name));
+ assert.deepEqual(orphanFiles(library,[...kept,file('gone.jpg'),file('fresh.jpg',60_000)],now).map(item=>item.path),[newRoot+'granea-photos/gone.jpg']);
+ const many=Array.from({length:6},(_,index)=>file('lost'+index+'.jpg'));
+ assert.deepEqual(orphanFiles(library,[...kept,...many],now),[]);
+ assert.deepEqual(orphanFiles(blank,[file('a.jpg')],now),[]);
+});
+
+test('grid thumbnails round-trip and are protected from orphan cleanup',()=>{
+ const library:Library={...blank,photos:[{...photo('a'),thumb:oldRoot+'granea-photos/a-thumb.jpg'},photo('b')]};
+ const decoded=decodeLibrary(encodeLibrary(library),newRoot).library;
+ assert.equal(decoded.photos[0]?.thumb,newRoot+'granea-photos/a-thumb.jpg');
+ assert.equal(decoded.photos[1]?.thumb,undefined);
+ assert.ok(referencedFiles(decoded).has('granea-photos/a-thumb.jpg'));
+});
+
+test('faces and makeup round-trip, and libraries written before makeup load unchanged',()=>{
+ const makeup=applyMakeupLook(undefined,makeupLooks[0]!);
+ const face=decodeFace(frontalFace)!;
+ const library:Library={...blank,onboarded:true,photos:[{...photo('a',{...freshEdit(),makeup}),face},{...photo('b'),face:null},photo('c')],
+  recipes:[{id:'r',name:'Mine',description:'',edit:{...freshEdit(),makeup}}]};
+ const decoded=decodeLibrary(encodeLibrary(library),newRoot).library;
+ assert.deepEqual(decoded.photos[0]?.face,face);
+ assert.deepEqual(decoded.photos[0]?.edit.makeup,makeup);
+ assert.deepEqual(decoded.photos[0]?.history[1]?.edit.makeup,makeup);
+ assert.equal(decoded.photos[1]?.face,null);
+ assert.ok(!('face' in decoded.photos[2]!));
+ assert.deepEqual(decoded.recipes[0]?.edit.makeup,makeup);
+
+ // Version 2 files from before makeup carry neither field and must decode to the same library as before.
+ const before=JSON.stringify({version:2,...blank,onboarded:true,photos:[photo('a')]});
+ const {library:old,dropped}=decodeLibrary(before,newRoot);
+ assert.equal(dropped,0);
+ assert.ok(!('face' in old.photos[0]!)&&!('makeup' in old.photos[0]!.edit));
+ assert.equal(encodeLibrary(old),encodeLibrary(decodeLibrary(encodeLibrary(old),newRoot).library));
+
+ // A damaged face is dropped so the photo is scanned again; the photo and its makeup settings survive.
+ const damaged=JSON.parse(encodeLibrary(library)) as {photos:{face:unknown}[]};
+ damaged.photos[0]!.face={outline:[1,2,3]};
+ const repaired=decodeLibrary(JSON.stringify(damaged),newRoot);
+ assert.equal(repaired.dropped,0);
+ assert.ok(!('face' in repaired.library.photos[0]!));
+ assert.deepEqual(repaired.library.photos[0]?.edit.makeup,makeup);
+});
+
+test('iris points are optional in a stored face',()=>{
+ const iris=(x:number)=>[x,.42,x+.012,.42,x,.408,x-.012,.42,x,.432].map(value=>Math.round(value*1e4)/1e4);
+ const face=decodeFace({...frontalFace,irises:[iris(.4),iris(.6)]})!;
+ assert.deepEqual(face.irises,[iris(.4),iris(.6)]);
+ const library:Library={...blank,onboarded:true,photos:[{...photo('a'),face},{...photo('b'),face:decodeFace(frontalFace)!}]};
+ const decoded=decodeLibrary(encodeLibrary(library),newRoot).library;
+ assert.deepEqual(decoded.photos[0]?.face,face);
+ // Faces stored before irises existed, or by a detector without them, gain no field.
+ assert.ok(!('irises' in decoded.photos[1]!.face!));
+
+ // Damaged irises are dropped on their own. The rest of the face stays, so the photo is not scanned again.
+ const damaged=JSON.parse(encodeLibrary(library)) as {photos:{face:{irises:unknown}}[]};
+ damaged.photos[0]!.face.irises=[iris(.4),[.6,'x']];
+ const repaired=decodeLibrary(JSON.stringify(damaged),newRoot);
+ assert.equal(repaired.dropped,0);
+ assert.deepEqual(repaired.library.photos[0]?.face,decodeFace(frontalFace));
+});
+
+test('older Lightroom edits keep legacy HSL when saved alongside warm imports',()=>{
+ const develop={...neutralDevelop(),hsl:Array.from({length:24},()=>-10)};
+ const original=photo('old',{...freshEdit(),develop});
+ for(const version of [1,2,3,4]){
+  const {library}=decodeLibrary(JSON.stringify({...blank,version,photos:[original]}),newRoot);
+  assert.deepEqual(library.photos[0].edit.develop,develop);
+  const warm={...develop,warmHsl:true as const};
+  library.photos.push(photo('new',{...freshEdit(),develop:warm}));
+  const raw=encodeLibrary(library);
+  assert.equal(libraryVersion,5);
+  const saved=decodeLibrary(raw,newRoot).library.photos;
+  assert.deepEqual(saved.map(item=>item.edit.develop),[develop,warm]);
+  assert.deepEqual(saved[1].history[1].edit.develop,warm);
+ }
+});
+
+test('version 4 faces need no rescan and eye settings survive history, presets and paste',()=>{
+ const old={...blank,version:4,photos:[{...photo('before'),face:frontalFace}]};
+ const before=decodeLibrary(JSON.stringify(old),newRoot).library.photos[0]!;
+ assert.equal(before.edit.eyes,undefined);
+ assert.deepEqual(before.face,decodeFace(frontalFace));
+ const eyes={...neutralEyes,color:lenses[2]!.color,lens:80,whites:50,sharpness:40,brightness:35,catchlight:20};
+ const edit={...freshEdit(),eyes};
+ const pupils:[number[],number[]]=[[.4,.42],[.6,.42]];
+ const library={...blank,photos:[{...photo('after',edit),face:{...frontalFace,pupils}}],
+  recipes:[{id:'eyes',name:'Eyes',edit,description:''}]};
+ const saved=decodeLibrary(encodeLibrary(library),newRoot).library;
+ assert.deepEqual(saved.photos[0]?.face?.pupils,pupils);
+ assert.deepEqual(saved.photos[0]?.history[1]?.edit.eyes,eyes);
+ assert.deepEqual(saved.recipes[0]?.edit.eyes,eyes);
+ const pasted=pastePhotoEdit(before,scaleRecipe(edit,50));
+ assert.equal(pasted.face,before.face);
+ assert.deepEqual(pasted.edit.eyes,{...eyes,lens:40,whites:25,sharpness:20,brightness:17.5,catchlight:10});
+ assert.equal(decodeEyes({color:'invalid',lens:100}),undefined);
+ assert.deepEqual(decodeEyes({brightness:150,whites:-10,sharpness:'yes'}),{...neutralEyes,brightness:100});
+ assert.equal(decodeFace({...frontalFace,pupils:[[.4,.42],[1,'bad']]})?.pupils,undefined);
+ const blur={id:'a',type:'gaussian-blur' as const,amount:50,intensity:100,enabled:true};
+ assert.ok(fitsSpatialBudget([blur],40));
+ assert.ok(!fitsSpatialBudget([blur,{...blur,id:'b'}],40));
+});

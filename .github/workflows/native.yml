@@ -58,4 +58,4 @@ jobs:
           xcrun --sdk macosx swiftc -O "$detector" tests/vision/main.swift -o "$RUNNER_TEMP/vision"
           export GRANEA_VISION_RESULTS="$RUNNER_TEMP/vision.json"
           "$RUNNER_TEMP/vision" assets/portrait.jpg assets/coast.jpg > "$GRANEA_VISION_RESULTS"
-          bun test tests/imageQuality.test.ts -t 'Apple Vision'
+          bun test tests/image-quality.test.ts -t 'Apple Vision'

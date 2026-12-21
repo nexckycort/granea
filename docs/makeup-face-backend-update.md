@@ -55,7 +55,7 @@ ML Kit ran 3.4 times slower than in the idle runs of the comparison, so the host
 
 ## The straight edge next to the face
 
-The first export showed a faint line above and to the left of the face. It was a one-pixel line along the box that bounds the makeup, up to 25 levels brighter or darker than its neighbours. The shader returned the photo early outside that box, and on the GPU the pixels where the two paths met sampled the photo at a coarse mip level. The shader now reaches a single return for every pixel. The CPU renderer used in tests does not reproduce the artefact, so `imageQuality.test.ts` checks that the box edge leaves striped input unchanged and that the shader keeps a single return.
+The first export showed a faint line above and to the left of the face. It was a one-pixel line along the box that bounds the makeup, up to 25 levels brighter or darker than its neighbours. The shader returned the photo early outside that box, and on the GPU the pixels where the two paths met sampled the photo at a coarse mip level. The shader now reaches a single return for every pixel. The CPU renderer used in tests does not reproduce the artefact, so `image-quality.test.ts` checks that the box edge leaves striped input unchanged and that the shader keeps a single return.
 
 ## Still to verify on an emulator
 

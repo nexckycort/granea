@@ -1,6 +1,6 @@
 import {test} from 'bun:test';
 import assert from 'node:assert/strict';
-import {freshEdit,effective,cropSize,addStep,type Photo,presets,bands} from '../src/model.ts';
+import {freshEdit,effective,cropSize,addStep,type Photo,presets,bands} from '../src/editor/model.ts';
 test('neutral edit is non-destructive and every curve starts linear',()=>{
  const e=freshEdit();assert.equal(e.exposure,0);assert.deepEqual(e.curves.RGB,[0,.25,.5,.75,1]);assert.equal(e.filter,'Original');assert.equal(Object.keys(e.hsl).length,bands.length);
 });

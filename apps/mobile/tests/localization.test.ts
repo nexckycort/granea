@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { getLanguage, historyLabel, translators } from '../src/localization/copy.ts';
+import { getLanguage, historyLabel, translators } from '../src/i18n/copy.ts';
 
 test('choose the first supported language and default to English', () => {
   expect(getLanguage([{ languageCode: 'fr' }, { languageCode: 'es' }])).toBe('es');

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {test} from 'bun:test';
-import {decodeEdit} from '../src/editCodec.ts';
-import {decodeFace,joinRing,pickFace,type Face} from '../src/face.ts';
-import {applyMakeupLook,makeupActive,makeupLooks,makeupPalettes,makeupPartNames,makeupParts,setMakeupPart,validateMakeup,type Makeup} from '../src/makeup.ts';
-import {makeupGeometry,outerLipPoints,resampleRing,strokeCount} from '../src/makeupGeometry.ts';
-import {makeupUniforms} from '../src/makeupShader.ts';
-import {freshEdit,pastePhotoEdit,photoRecipeEdit,scaleRecipe,type Photo} from '../src/model.ts';
-import {translators} from '../src/localization/copy.ts';
+import {decodeEdit} from '../src/editor/edit-codec.ts';
+import {decodeFace,joinRing,pickFace,type Face} from '../src/makeup/face.ts';
+import {applyMakeupLook,makeupActive,makeupLooks,makeupPalettes,makeupPartNames,makeupParts,setMakeupPart,validateMakeup,type Makeup} from '../src/makeup/makeup.ts';
+import {makeupGeometry,outerLipPoints,resampleRing,strokeCount} from '../src/makeup/makeup-geometry.ts';
+import {makeupUniforms} from '../src/makeup/makeup-shader.ts';
+import {freshEdit,pastePhotoEdit,photoRecipeEdit,scaleRecipe,type Photo} from '../src/editor/model.ts';
+import {translators} from '../src/i18n/copy.ts';
 import {frontalFace} from './fixtures/face.ts';
 
 const rosa=applyMakeupLook(undefined,makeupLooks.find(look=>look.id==='rosa')!);
