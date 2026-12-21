@@ -1,0 +1,94 @@
+--- a/android/src/main/java/expo/modules/updates/loader/FileDownloader.kt
++++ b/android/src/main/java/expo/modules/updates/loader/FileDownloader.kt
+@@ -897,7 +897,6 @@
+     .header("Expo-Protocol-Version", "1")
+     .header("Expo-API-Version", "1")
+     .header("Expo-Updates-Environment", "BARE")
+-    .header("EAS-Client-ID", easClientID)
+     .apply {
+       val shouldRequestPatch = allowPatch && assetEntity.isLaunchAsset && configuration.enableBsdiffPatchSupport && assetEntity.expectedHash != null
+       val currentId = extraHeaders.optString(EXPO_CURRENT_UPDATE_ID_HEADER, "")
+@@ -1013,23 +1012,10 @@
+       .header("Expo-API-Version", "1")
+       .header("Expo-Updates-Environment", "BARE")
+       .header("Expo-JSON-Error", "true")
+-      .header("EAS-Client-ID", easClientID)
+       .apply {
+         val runtimeVersion = configuration.runtimeVersionRaw
+         if (!runtimeVersion.isNullOrEmpty()) {
+           header("Expo-Runtime-Version", runtimeVersion)
+-        }
+-      }
+-      .apply {
+-        val previousFatalError = NoDatabaseLauncher.consumeErrorLog(filesDirectory, logger)
+-        if (previousFatalError != null) {
+-          // some servers can have max length restrictions for headers,
+-          // so we restrict the length of the string to 1024 characters --
+-          // this should satisfy the requirements of most servers
+-          header(
+-            "Expo-Fatal-Error",
+-            previousFatalError.substring(0, min(1024, previousFatalError.length))
+-          )
+         }
+       }
+       .apply {
+@@ -1068,14 +1054,6 @@
+         extraHeaders.put(EXPO_EMBEDDED_UPDATE_ID_HEADER, it.id.toString().lowercase())
+       }
+ 
+-      database.updateDao().loadRecentUpdateIdsWithFailedLaunch().let {
+-        if (it.isNotEmpty()) {
+-          extraHeaders.put(
+-            "Expo-Recent-Failed-Update-IDs",
+-            OuterList.valueOf(it.map { elem -> StringItem.valueOf(elem.toString()) }).serialize()
+-          )
+-        }
+-      }
+ 
+       return extraHeaders
+     }
+--- a/ios/EXUpdates/AppLoader/FileDownloader.swift
++++ b/ios/EXUpdates/AppLoader/FileDownloader.swift
+@@ -392,17 +392,6 @@
+       extraHeaders["Expo-Embedded-Update-ID"] = embeddedUpdate.updateId.uuidString.lowercased()
+     }
+ 
+-    do {
+-      let failedUpdateIDs = try database.recentUpdateIdsWithFailedLaunch()
+-      if !failedUpdateIDs.isEmpty {
+-        let structuredHeaderList = try StringList(value: failedUpdateIDs.map({ item in
+-          try StringItem(value: item.uuidString.lowercased())
+-        }))
+-        extraHeaders["Expo-Recent-Failed-Update-IDs"] = structuredHeaderList.serialize()
+-      }
+-    } catch {
+-      logger.error(cause: UpdatesError.fileDownloaderExtraParamFailure(cause: error))
+-    }
+ 
+     return extraHeaders
+   }
+@@ -461,7 +450,6 @@
+     request.setValue("1", forHTTPHeaderField: "Expo-Protocol-Version")
+     request.setValue("1", forHTTPHeaderField: "Expo-API-Version")
+     request.setValue("BARE", forHTTPHeaderField: "Expo-Updates-Environment")
+-    request.setValue(EASClientID.uuid().uuidString, forHTTPHeaderField: "EAS-Client-ID")
+     request.setValue(config.runtimeVersion, forHTTPHeaderField: "Expo-Runtime-Version")
+ 
+     for (key, value) in config.requestHeaders {
+@@ -478,16 +466,9 @@
+     request.setValue("1", forHTTPHeaderField: "Expo-Protocol-Version")
+     request.setValue("1", forHTTPHeaderField: "Expo-API-Version")
+     request.setValue("BARE", forHTTPHeaderField: "Expo-Updates-Environment")
+-    request.setValue(EASClientID.uuid().uuidString, forHTTPHeaderField: "EAS-Client-ID")
+     request.setValue("true", forHTTPHeaderField: "Expo-JSON-Error")
+     request.setValue(config.runtimeVersion, forHTTPHeaderField: "Expo-Runtime-Version")
+ 
+-    if let previousFatalError = ErrorRecovery.consumeErrorLog(logger: logger) {
+-      // some servers can have max length restrictions for headers,
+-      // so we restrict the length of the string to 1024 characters --
+-      // this should satisfy the requirements of most servers
+-      request.setValue(previousFatalError.truncate(toMaxLength: 1024), forHTTPHeaderField: "Expo-Fatal-Error")
+-    }
+ 
+     for (key, value) in config.requestHeaders {
+       request.setValue(value, forHTTPHeaderField: key)

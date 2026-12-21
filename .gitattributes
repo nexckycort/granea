@@ -8,3 +8,6 @@ pnpm-lock.yaml linguist-generated=true
 *.gen.ts linguist-generated=true
 *.generated.* linguist-generated=true
 expo-env.d.ts linguist-generated=true
+
+# Unified diffs prefix empty context lines with a space.
+patches/*.patch whitespace=-blank-at-eol

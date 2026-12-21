@@ -30,6 +30,7 @@
     "expo-media-library": "~58.0.15",
     "expo-sharing": "~58.0.24",
     "expo-status-bar": "~58.0.6",
+    "expo-updates": "58.0.24",
     "lucide-react-native": "^0.562.0",
     "react": "19.3.0",
     "react-native": "0.88.2",
@@ -48,5 +49,12 @@
     "@types/react": "~19.3.0",
     "canvaskit-wasm": "^0.41.0",
     "typescript": "catalog:"
+  },
+  "expo": {
+    "autolinking": {
+      "buildFromSource": [
+        "expo-updates"
+      ]
+    }
   }
 }

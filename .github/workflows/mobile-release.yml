@@ -3,12 +3,22 @@ name: Mobile release build
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: Choose by fingerprint, force a build, or require a compatible OTA
+        type: choice
+        required: true
+        default: auto
+        options: [auto, build, update]
       platform:
         description: Platform to build
         required: true
         type: choice
         options: [all, android, ios]
         default: all
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+  EAS_NO_TELEMETRY: '1'
 
 permissions:
   actions: read
@@ -19,8 +29,53 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  plan:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      decision: ${{ steps.plan.outputs.decision }}
+      android: ${{ steps.plan.outputs.android }}
+      ios: ${{ steps.plan.outputs.ios }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3
+        with:
+          cache: true
+          install: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.5.0
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
+        with:
+          eas-version: 28.5.0
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: pnpm run check
+      - id: plan
+        working-directory: apps/mobile
+        env:
+          MODE: ${{ inputs.mode }}
+          PLATFORM: ${{ inputs.platform }}
+        run: bash ../../scripts/release/ota-plan.sh
+      - name: Publish compatible update
+        if: steps.plan.outputs.decision == 'update'
+        working-directory: apps/mobile
+        env:
+          PLATFORM: ${{ inputs.platform }}
+        run: eas update --channel production --environment production --platform "$PLATFORM" --message "$GITHUB_SHA" --non-interactive
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.decision == 'build'
     strategy:
       fail-fast: false
       matrix:
@@ -54,8 +109,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: pnpm run check
-        working-directory: .
       - uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
         with:
           eas-version: 28.5.0
@@ -120,6 +173,10 @@ jobs:
           unzip -p "$RUNNER_TEMP/granea.ipa" Payload/Granea.app/Granea > "$RUNNER_TEMP/Granea"
           grep -aq GraneaFaceLandmarksModule "$RUNNER_TEMP/Granea"
           grep -aq GraneaPhotoGifModule "$RUNNER_TEMP/Granea"
+          if LC_ALL=C grep -aE 'EAS-Client-ID|Expo-Fatal-Error|Expo-Recent-Failed-Update-IDs' "$RUNNER_TEMP/Granea" > /dev/null; then
+            echo "::error::Unexpected update diagnostics in iOS release"
+            exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: granea-${{ matrix.platform }}
@@ -143,3 +200,27 @@ jobs:
       run_id: ${{ github.run_id }}
     secrets:
       ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+
+  record:
+    needs: [plan, submit]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Record delivered native runtimes
+        env:
+          ANDROID: ${{ needs.plan.outputs.android }}
+          IOS: ${{ needs.plan.outputs.ios }}
+        run: |
+          for os in android ios; do
+            variable=${os^^}
+            hash=${!variable}
+            [[ -n "$hash" ]] || continue
+            tag="mobile-$os-build/$hash"
+            if ! git show-ref --verify --quiet "refs/tags/$tag"; then
+              git push origin "$GITHUB_SHA:refs/tags/$tag"
+            fi
+          done

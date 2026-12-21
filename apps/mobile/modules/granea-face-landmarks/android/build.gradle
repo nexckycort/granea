@@ -14,12 +14,9 @@ android {
 }
 
 dependencies {
-  // From 1.2.0 on the native library carries its own uploader (a Clearcut client that posts to
-  // play.googleapis.com through HttpURLConnection). It cannot be excluded or switched off, so it is in
-  // the app and stays offline only because release builds have no INTERNET permission.
-  // scripts/release/check-android-artifact.ts allows it in libmediapipe_tasks_jni.so and nowhere else.
-  implementation('com.google.mediapipe:tasks-vision:1.5.0') {
-    // The Java side reports usage to Google through this uploader. Granea makes no network requests,
+  // Later releases bundle a native Clearcut uploader that cannot be switched off.
+  implementation('com.google.mediapipe:tasks-vision:1.1.0') {
+    // The Java side reports usage to Google through this uploader. Granea only connects for updates,
     // so the uploader stays out of the app and the no-op classes under `com/google/android/datatransport`
     // stand in for the few entry points MediaPipe links against.
     exclude group: 'com.google.android.datatransport'

@@ -11,6 +11,20 @@ Granea uses `cc.evuo.granea` on Android and iOS. Run Expo Application Services (
 
 The production profile builds a signed Android App Bundle and an App Store distribution build. EAS increments Android version codes and iOS build numbers independently of the app's marketing version.
 
+## Over-the-air updates
+
+A push to main touching the mobile app, dependencies or release configuration dispatches the mobile workflow for both platforms. The manual dispatch keeps the existing Google OIDC trust policy. Each run checks the native Expo fingerprints against tags named `mobile-<platform>-build/<hash>` created after the selected uploads succeed. These tags indicate delivery to Play internal or TestFlight. Public rollout still requires store review.
+
+- `auto` publishes a production update when every selected runtime has a matching tag. A missing tag builds the selected platforms on GitHub runners.
+- `build` forces a store build. Choose this for the first update-enabled release. Previously installed binaries cannot receive OTAs.
+- `update` requires compatible binaries and fails on a missing tag. Invalid fingerprint sources fail in every mode.
+
+Keep the production channel mapped to the production branch in EAS. The embedded bundle starts without waiting for a network response. Compatible downloads take effect on a later launch. To recover from a bad update, revert the JS change and publish again for the same runtime.
+
+### Privacy checks before enabling releases
+
+This supersedes the permission assumption in ADR 0002. Android uses MediaPipe 1.1.0 because later versions include native Clearcut. Keep the Java transport exclusion. The pinned Expo Updates patch removes the installation ID, crash text and failed update history from both downloaders. The request still includes compatibility and update identifiers. Network access is an app-wide capability, so review dependencies and verify release traffic on both platforms. Test offline startup, portrait editing, a compatible update, and rejection of an incompatible runtime on internal builds before production rollout. Review the store disclosures.
+
 ## Google Play
 
 1. Create **Granea** as a free app in **Coding Labs Dev** using the existing Google Play developer account. Select English (United States) as the listing language, the **Photography** category, and `cc.evuo.granea` as the Android package name.
@@ -32,7 +46,7 @@ The production profile builds a signed Android App Bundle and an App Store distr
 
 ## GitHub Actions
 
-Run **Mobile release build** from `main` for Android, iOS or both. GitHub runs `eas build --local` on Ubuntu and macOS in parallel. Expo manages signing credentials and build numbers. The workflow verifies native modules before compilation and checks each signed binary before retaining it for 14 days.
+Run **Mobile release build** in `build` mode from `main` for Android, iOS or both. GitHub runs `eas build --local` on Ubuntu and macOS in parallel. Expo manages signing credentials and build numbers. The workflow verifies native modules before compilation and checks each signed binary before retaining it for 14 days.
 
 Once all selected builds pass, GitHub sends the AAB to Google Play internal testing and the IPA to TestFlight directly. Public release and review are separate store actions.
 

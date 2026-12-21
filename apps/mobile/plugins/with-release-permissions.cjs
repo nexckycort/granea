@@ -2,13 +2,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { withDangerousMod } = require('expo/config-plugins');
 
-// Debug builds need INTERNET and SYSTEM_ALERT_WINDOW for Metro and the dev overlay. Granea makes no
-// network requests, so release builds drop them, and ACCESS_NETWORK_STATE with them, to keep the app
-// provably offline.
+// Expo Updates needs network access. Keep overlay and metrics components out of release.
 const removedPermissions = [
-  'android.permission.INTERNET',
   'android.permission.SYSTEM_ALERT_WINDOW',
-  'android.permission.ACCESS_NETWORK_STATE',
 ];
 
 // Google's datatransport runtime registers these to find its upload backend and schedule uploads. The

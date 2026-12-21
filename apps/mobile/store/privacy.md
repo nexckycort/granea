@@ -2,6 +2,10 @@
 
 Granea is a photo editor by evuo. You can use Granea without an account. The app has no advertising, analytics, or Granea-operated cloud storage.
 
+## App updates
+
+Granea connects to Expo to check for and download app updates. The update service receives your IP address, platform, app runtime and update versions to deliver compatible files. Editing and exporting work offline. Photos, face landmarks and edits stay on your device during updates.
+
 ## Photos and edits
 
 Granea imports only the photos you choose through the system photo picker, file picker, or camera. It stores an app-owned copy of each imported photo, its preview, and the associated edits in private storage on your device. Albums, recipes, and preferences are stored locally. Granea does not send your photos or edits to evuo.

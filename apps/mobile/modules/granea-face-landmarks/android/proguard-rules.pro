@@ -1,6 +1,4 @@
-# MediaPipe 1.5.0 ships consumer rules for a few tasks only, none for the framework. Its native
-# library finds these classes and their members by name, and protobuf-lite reads message fields
-# reflectively.
+# MediaPipe JNI and protobuf-lite resolve these classes and fields by name.
 -keep class com.google.mediapipe.framework.** { *; }
 -keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
 # Flogger finds the class that owns a logger by looking for its own class names on the stack, and

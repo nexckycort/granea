@@ -181,6 +181,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  expo-updates@58.0.24: 44033e445ce1d9a575522aa6e2f65644e7aea8398f077b778508d4b5c061bad2
+
 importers:
 
   .:
