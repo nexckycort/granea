@@ -6,9 +6,9 @@ import CanvasKitInit from 'canvaskit-wasm';
 import {freshEdit,type Edit} from '../src/model.ts';
 import {shaderSource,uniforms} from '../src/shader.ts';
 import {makeupShaderSource,makeupUniforms} from '../src/makeupShader.ts';
-import {applyMakeupLook,makeupLooks,type Makeup} from '../src/makeup.ts';
+import {applyMakeupLook,makeupLooks,makeupPalettes,makeupParts,setMakeupPart,type Makeup} from '../src/makeup.ts';
 import {frontalFace} from './fixtures/face.ts';
-import type {Face} from '../src/face.ts';
+import {pickFace,type Face} from '../src/face.ts';
 
 const require=createRequire(import.meta.url);
 const CK=await CanvasKitInit({locateFile:file=>path.join(path.dirname(require.resolve('canvaskit-wasm')),file)});
@@ -183,3 +183,30 @@ test('the box that bounds makeup leaves no seam in the photo',()=>{
  const main=makeupShaderSource.slice(makeupShaderSource.indexOf('half4 main('));
  assert.equal(main.match(/\breturn\b/g)?.length,1,'the makeup shader must reach a single return for every pixel');
 });
+
+
+// The macOS job supplies the native detector output. Elsewhere exercise the same rendering checks
+// with the shared fixture, without requiring an Apple SDK.
+test('Apple Vision makeup renders each control and look without iris coordinates',async()=>{
+ const pathToResults=process.env.GRANEA_VISION_RESULTS;
+ let face:Face=frontalFace;
+ if(pathToResults){
+  const results:unknown=await Bun.file(pathToResults).json();
+  assert.ok(Array.isArray(results)&&results.length===2);
+  const portrait=pickFace(results[0]);
+  assert.ok(portrait,'Vision returned no usable portrait landmarks');
+  assert.deepEqual(results[1],{faces:[]},'Vision detected a face in the landscape');
+  face=portrait;
+ }
+ assert.equal(face.irises,undefined);
+ const paint=(makeup?:Makeup)=>render({...freshEdit(),makeup},160,200,{flat:skin,face});
+ const original=paint();
+ for(const part of makeupParts){
+  const pixels=paint(setMakeupPart(undefined,part,{color:makeupPalettes[part][0]!,amount:100}));
+  assert.ok(pixels.some((value,i)=>Math.abs(value-original[i]!)>2),part+' made no visible change');
+ }
+ for(const look of makeupLooks){
+  const pixels=paint(applyMakeupLook(undefined,look));
+  assert.ok(pixels.some((value,i)=>Math.abs(value-original[i]!)>2),look.name+' made no visible change');
+ }
+},30_000);
