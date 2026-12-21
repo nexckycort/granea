@@ -10,7 +10,8 @@
     "test": "pnpm -r run test",
     "check": "pnpm run lint && pnpm run tc && pnpm run test && pnpm run test:lint",
     "lint": "oxlint --quiet",
-    "test:lint": "bun test scripts/lint"
+    "test:lint": "bun test scripts/lint",
+    "test:release-face": "bun scripts/release/check-face-detection.ts"
   },
   "packageManager": "pnpm@12.30.1",
   "devDependencies": {
