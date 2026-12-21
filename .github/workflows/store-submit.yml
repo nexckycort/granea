@@ -21,8 +21,6 @@ on:
         required: true
         type: string
     secrets:
-      GOOGLE_PLAY_SERVICE_ACCOUNT:
-        required: true
       ASC_API_KEY_P8:
         required: true
 
@@ -36,6 +34,10 @@ concurrency:
 
 jobs:
   submit:
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
     if: github.ref == 'refs/heads/main'
     runs-on: ${{ inputs.platform == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 30
@@ -58,7 +60,8 @@ jobs:
         if: inputs.platform == 'android'
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
-          credentials_json: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT }}
+          workload_identity_provider: projects/786446647574/locations/global/workloadIdentityPools/github-actions/providers/github
+          service_account: granea-play-submit@granea-play.iam.gserviceaccount.com
           create_credentials_file: false
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
