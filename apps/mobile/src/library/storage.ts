@@ -22,7 +22,7 @@ const documentRoot=()=>Paths.document.uri;
 const root=()=>{const dir=new Directory(Paths.document,photoFolder);dir.create({idempotent:true,intermediates:true});return dir;};
 
 export class LibraryLoadError extends Error{}
-export type LoadResult={library:Library;dropped:number;recovered:boolean};
+export type LoadResult={library:Library;dropped:number;recovered:boolean;firstRun?:boolean};
 
 const preservedName=/^(corrupt|dropped)-.*\.json$/;
 /**
@@ -71,7 +71,7 @@ export async function load():Promise<LoadResult>{
  if(backup)return {...backup,recovered:true};
  if(main===null||backup===null)throw new LibraryLoadError('No se pudo leer la biblioteca');
  const legacy=await AsyncStorage.getItem(legacyKey);
- if(!legacy)return {library:blank,dropped:0,recovered:false};
+ if(!legacy)return {library:blank,dropped:0,recovered:false,firstRun:true};
  let decoded;
  try{decoded=decodeLibrary(legacy,documentRoot());}
  catch{
@@ -197,7 +197,6 @@ export const demoAssets=[
  {asset:images.hills,name:'Colinas'},
  {asset:images.shadow,name:'Luz'}
 ];
-export async function demoItems(t:Translate){return Promise.all(demoAssets.map(async a=>{const file=await assetFile(a.asset);return {uri:file.uri,name:t(a.name)+'.jpg',width:file.width??undefined,height:file.height??undefined};}));}
 
 /** Copies a photo preview so a saved recipe keeps its thumbnail after the photo is deleted. */
 export async function recipeThumbnail(preview:string){
@@ -245,3 +244,17 @@ export async function loadCameraPreferences(){
  try{return decodeCameraPreferences(JSON.parse(raw));}catch{return defaultCameraPreferences;}
 }
 export async function saveCameraPreferences(value:CameraPreferences){await AsyncStorage.setItem(cameraKey,JSON.stringify(value));}
+
+export async function starterLibrary(t:Translate,active:()=>boolean):Promise<Library>{
+ const photos:Photo[]=[];
+ for(const {asset,name} of demoAssets){
+  if(!active())break;
+  try{
+   const file=await assetFile(asset);
+   photos.push(await importOne({uri:file.uri,name:t(name)+'.jpg',width:file.width??undefined,height:file.height??undefined},t));
+  }catch(error){
+   console.warn('Granea: could not prepare sample photo',name,error);
+  }
+ }
+ return {...blank,photos,onboarded:true};
+}

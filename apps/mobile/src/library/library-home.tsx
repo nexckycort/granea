@@ -37,7 +37,7 @@ export function LibraryHome() {
     useEditing();
   const { showExport } = useExportQueue();
   const { saveRecipe } = usePresetDraft();
-  const { demo, setImportMenu } = useImports();
+  const { setImportMenu } = useImports();
   const { browser } = useBrowser();
   const {
     setAlbum,
@@ -133,7 +133,6 @@ export function LibraryHome() {
           setCreating(true);
         }}
         openAnalogCamera={() => router.push('/camera')}
-        demo={demo}
         openPhoto={openPhoto}
         saveRecipe={saveRecipe}
         applyRecipe={applyRecipe}
