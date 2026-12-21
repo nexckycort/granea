@@ -5,7 +5,7 @@ import path from 'node:path';
 import {test} from 'bun:test';
 import CanvasKitInit from 'canvaskit-wasm';
 import {neutralDevelop,toneNodes,type Develop} from '../src/develop';
-import {calibrationMatrix,developPostSource,developPostUniforms,developPreSource,developPreUniforms,developStages,estimateAirlight,type PostFeatures,type PreFeatures} from '../src/developShader';
+import {postKey,calibrationMatrix,developPostSource,developPostUniforms,developPreSource,developPreUniforms,developStages,estimateAirlight,type PostFeatures,type PreFeatures} from '../src/developShader';
 import {parseLightroomPreset} from '../src/lightroomFile';
 import {lightroomRecipe} from '../src/lightroomPreset';
 
@@ -201,4 +201,16 @@ test('all five sample presets render through both stages',()=>{
   const before=pre(develop,[100,140,180],stages.pre,{soft:[96,136,176],wide:[90,130,170]});
   assert.notDeepEqual(post(develop,before,stages.post),[100,140,180],name);
  }
+});
+
+test('warm HSL separates the shader cache and darkens weaker channels on orange luminance cuts',()=>{
+ const hsl=Array.from({length:24},(_,index)=>index===5?-40:0);
+ const old={...neutralDevelop(),hsl};
+ const warm:Develop={...old,warmHsl:true};
+ assert.notEqual(postKey(developStages(old,false).post),postKey(developStages(warm,false).post));
+ const orange:RGB=[220,140,80];
+ const legacy=post(old,orange),adjusted=post(warm,orange);
+ assert.ok(adjusted[2]<legacy[2]-5);
+ assert.ok(Math.abs(adjusted[0]-legacy[0])<=2);
+ near(post(warm,[128,128,128]),[128,128,128]);
 });

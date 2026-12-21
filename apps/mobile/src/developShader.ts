@@ -1,7 +1,7 @@
 import {developFeatures,toneNodes,type Develop,type DevelopFeatures,type Triple} from './develop';
 
 export type PreFeatures=Pick<DevelopFeatures,'calibration'|'sharpen'|'detail'>;
-export type PostFeatures=Pick<DevelopFeatures,'tone'|'hsl'|'mixer'|'grade'|'vignette'|'grain'>;
+export type PostFeatures=Pick<DevelopFeatures,'tone'|'hsl'|'mixer'|'grade'|'vignette'|'grain'>&{warmHsl?:boolean};
 
 /** Blurred copies of the photo used by texture, clarity, dehaze and noise reduction. Radii are relative to the long edge. */
 export const detailTextures={soft:{maxEdge:800,sigma:.0025},wide:{maxEdge:160,sigma:.025}} as const;
@@ -20,7 +20,7 @@ export function hasPre(features:PreFeatures){return features.calibration||featur
 export function hasPost(features:PostFeatures){return features.tone||features.hsl||features.mixer||features.grade||features.vignette||features.grain;}
 
 const preKeys=['calibration','sharpen','detail'] as const;
-const postKeys=['tone','hsl','mixer','grade','vignette','grain'] as const;
+const postKeys=['tone','hsl','warmHsl','mixer','grade','vignette','grain'] as const;
 export function preKey(features:PreFeatures){return preKeys.filter(key=>features[key]).join(',');}
 export function postKey(features:PostFeatures){return postKeys.filter(key=>features[key]).join(',');}
 
@@ -139,12 +139,28 @@ half4 main(float2 p){
  float bandSat=max(0.,1.+dot(wA,satA)+dot(wB,satB));
  float rise=pow(max(presence.y,0.),1.56);
  float vibrance=presence.y>0.?3.7*rise*exp(-3.*sv*min(1.,bandSat)):presence.y*(1.1+.2*presence.y);
+ float strength=sqrt(clamp(chroma*5.-.1,0.,1.))*min(1.,bandSat*bandSat);
+ ${features.warmHsl?`
+ // Warm Lightroom references desaturate around the channel mean before global presence.
+ float pivot=dot(Q,float3(1./3.));
+ Q=pivot+(Q-pivot)*bandSat;
+ yQ=dot(Q,proY);
+ float warm=wA.x+wA.y+wA.z;
+ float shade=presence.y>0.?1.-rise*(.05+.6*sv)*(wB.x+wB.y+wB.z):1.-pow(max(-presence.y,0.),1.5)/.85*(.15+.2*warm);
+ Q=max(yQ+(Q-yQ)*(1.+presence.x)*(presence.y>0.?1.+vibrance:1.),0.);
+ if(presence.y<0.){
+  float y=dot(Q,proY);
+  Q=max(y+(Q-y)*max(0.,1.+vibrance),0.);
+ }
+ c=pow(max(fromPro*(Q*shade),0.),float3(1./2.2));
+ // On saturated reds through yellows the luminance slider also moves the weaker channels.
+ float delta=exp2((dot(wA,lumA)+dot(wB,lumB))*strength/2.2)-1.;
+ c=max(c+delta*mix(c,float3(max(c.r,max(c.g,c.b))),warm*sv),0.);`:`
  float shade=presence.y>0.?1.-rise*(.05+.6*sv)*(wB.x+wB.y+wB.z):1.+presence.y*(.15+.2*(wA.x+wA.y+wA.z));
  Q=max(yQ+(Q-yQ)*bandSat*(1.+presence.x)*max(0.,1.+vibrance),0.)*shade;
  // Band luminance follows the colour that is left: a band that was also desaturated barely changes brightness.
- float strength=sqrt(clamp(chroma*5.-.1,0.,1.))*min(1.,bandSat*bandSat);
  Q*=exp2((dot(wA,lumA)+dot(wB,lumB))*strength);
- c=pow(max(fromPro*Q,0.),float3(1./2.2));`:''}
+ c=pow(max(fromPro*Q,0.),float3(1./2.2));`}`:''}
  ${features.mixer?`
  float shift=dot(wA,mixerA)+dot(wB,mixerB);
  c=float3(lum(m)+shift*chroma*.35);`:''}
@@ -310,6 +326,6 @@ export function developStages(develop:Develop|undefined,composed:boolean){
  const features=developFeatures(develop);
  // A composition mixes two photos, but the detail blurs are built from the first one only.
  const pre:PreFeatures={calibration:features.calibration,sharpen:features.sharpen,detail:features.detail&&!composed};
- const post:PostFeatures={tone:features.tone,hsl:features.hsl,mixer:features.mixer,grade:features.grade,vignette:features.vignette,grain:features.grain};
+ const post:PostFeatures={tone:features.tone,hsl:features.hsl,warmHsl:develop?.warmHsl,mixer:features.mixer,grade:features.grade,vignette:features.vignette,grain:features.grain};
  return {pre,post};
 }

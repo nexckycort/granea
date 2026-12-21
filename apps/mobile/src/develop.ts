@@ -18,6 +18,8 @@ export type Develop={
  calibration?:Calibration;
  /** Lightroom HSL as hue, saturation and luminance per band, Red to Magenta, each ±100. */
  hsl?:number[];
+ /** Absent on older imports, which retain the original saturation and luminance model. */
+ warmHsl?:true;
  /** Lightroom vibrance and saturation, each ±100, rendered with HSL in ProPhoto RGB. */
  presence?:{vibrance:number;saturation:number};
  mixer?:number[];
@@ -63,6 +65,7 @@ export function validateDevelop(value:unknown):Develop|undefined{
   develop.calibration={shadowTint:num(calibration.shadowTint,-100,100,0),red:pair(calibration.red),green:pair(calibration.green),blue:pair(calibration.blue)};
  }
  if(Array.isArray(value.hsl)&&value.hsl.length===24)develop.hsl=value.hsl.map(entry=>num(entry,-100,100,0));
+ if(value.warmHsl===true&&develop.hsl)develop.warmHsl=true;
  if(isObject(value.presence))develop.presence={vibrance:num(value.presence.vibrance,-100,100,0),saturation:num(value.presence.saturation,-100,100,0)};
  if(Array.isArray(value.mixer)&&value.mixer.length===8)develop.mixer=value.mixer.map(weight=>num(weight,-200,300,0));
  if(isObject(value.sharpen)){
