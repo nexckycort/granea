@@ -26,7 +26,7 @@ float ${name}(float2 p){
  * Makeup is drawn on the source photo, before geometry and colour, so crops and rotations need no
  * extra math and filters grade the makeup together with the skin. Only iris sharpening samples neighbouring pixels.
  */
-export const makeupShaderSource=`
+function buildMakeupShader(eyes:boolean){return `
 uniform shader photo;
 uniform float2 size;
 uniform float aspect;
@@ -81,7 +81,7 @@ float3 eyeMakeup(float3 c,float2 q,float sd,float4 lid,float4 frame,float4 wing)
  line=max(line,1.-smoothstep(width*.3*(1.-along*.8),width*.7*(1.-along*.8),tip));
  return mix(c,linerColor.rgb,line*outside*linerColor.a*.85);
 }
-${eyeShaderSource}
+${eyes?eyeShaderSource:''}
 half4 main(float2 p){
  half4 base=photo.eval(p);
  float2 q=p/size*float2(aspect,1.);
@@ -89,11 +89,11 @@ half4 main(float2 p){
  // One exit for every pixel. Returning the photo early outside the box left a one-pixel line along
  // the box on GPUs, which sampled the photo at a coarse mip level where the two paths met.
  if(within(q,box)){
-  if(lens.a+dot(eyeAdjust,float4(1.))>0.){
+${eyes?`  if(lens.a+dot(eyeAdjust,float4(1.))>0.){
    if(within(q,eyeBoxes[0]))c=retouchEye(c,p,q,eye0(q),irises[0]);
    if(within(q,eyeBoxes[1]))c=retouchEye(c,p,q,eye1(q),irises[1]);
   }
-  if(contourColor.a+highlightColor.a>0.){
+`:''}  if(contourColor.a+highlightColor.a>0.){
    float shade=0.,glow=0.;
    for(int i=0;i<${strokeCount};i++){
     float4 s=strokes[i];
@@ -133,7 +133,9 @@ half4 main(float2 p){
  }
  return half4(half3(c),base.a);
 }
-`;
+`;}
+export const makeupShaderSource=buildMakeupShader(true);
+export const cosmeticsSource=buildMakeupShader(false);
 
 const colorKeys:Record<MakeupPart,string>={lips:'lipColor',blush:'blushColor',contour:'contourColor',highlight:'highlightColor',brows:'browColor',shadow:'shadowColor',liner:'linerColor'};
 

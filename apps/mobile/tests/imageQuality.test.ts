@@ -4,16 +4,18 @@ import path from 'node:path';
 import {test} from 'bun:test';
 import CanvasKitInit from 'canvaskit-wasm';
 import {freshEdit,type Edit} from '../src/model.ts';
-import {shaderSource,uniforms} from '../src/shader.ts';
-import {makeupShaderSource,makeupUniforms} from '../src/makeupShader.ts';
+import {needsNeighbors,singleSampleSource,shaderSource,uniforms} from '../src/shader.ts';
+import {cosmeticsSource,makeupShaderSource,makeupUniforms} from '../src/makeupShader.ts';
 import {applyMakeupLook,makeupLooks,makeupPalettes,makeupParts,setMakeupPart,type Makeup} from '../src/makeup.ts';
 import {frontalFace} from './fixtures/face.ts';
-import {neutralEyes,lenses,eyeTools,type EyeEdit} from '../src/eyeTools';
+import {eyesActive,neutralEyes,lenses,eyeTools,type EyeEdit} from '../src/eyeTools';
 import {pickFace,type Face} from '../src/face.ts';
 
 const require=createRequire(import.meta.url);
 const CK=await CanvasKitInit({locateFile:file=>path.join(path.dirname(require.resolve('canvaskit-wasm')),file)});
 const fx=CK.RuntimeEffect.Make(shaderSource)!;
+const singleFx=CK.RuntimeEffect.Make(singleSampleSource)!;
+const cosmeticsFx=CK.RuntimeEffect.Make(cosmeticsSource)!;
 const makeupFx=CK.RuntimeEffect.Make(makeupShaderSource,error=>{throw new Error(error);})!;
 // Sources are procedural and defined in normalized coordinates, like a photo scaled to the output.
 const source=CK.RuntimeEffect.Make(`
@@ -32,14 +34,16 @@ type Window={x:number;y:number;width:number;height:number};
  * Renders the edit for an output of the given size and returns RGBA bytes. A window renders only part
  * of a large output, which keeps CPU tests of 12 MP-scale behaviour fast.
  */
-function render(edit:Edit,width:number,height:number,options:{flat?:number[];stripes?:number;face?:Face|null}={},window:Window={x:0,y:0,width,height}){
+function render(edit:Edit,width:number,height:number,options:{flat?:number[];stripes?:number;face?:Face|null;reference?:boolean}={},window:Window={x:0,y:0,width,height}){
  const plain=source.makeShader([width,height,...(options.flat??[.5,.5,.5]),options.stripes??0]);
  const pack=(effect:typeof fx,values:Record<string,number[]>)=>Array.from({length:effect.getUniformCount()},(_,i)=>values[effect.getUniformName(i)]!).flat();
  // Makeup wraps the photo before the edit shader, as in the engine.
  const painted=makeupUniforms(edit.makeup,options.face,width,height,width/height,edit.eyes);
- const child=painted?makeupFx.makeShaderWithChildren(pack(makeupFx,painted),[plain]):plain;
+ const painter=options.reference||eyesActive(edit.eyes)?makeupFx:cosmeticsFx;
+ const child=painted?painter.makeShaderWithChildren(pack(painter,painted),[plain]):plain;
  const u=uniforms(edit,width,height,width,height);
- const shader=fx.makeShaderWithChildren(pack(fx,u),[child]);
+ const grading=options.reference||needsNeighbors(u)?fx:singleFx;
+ const shader=grading.makeShaderWithChildren(pack(grading,u),[child]);
  const surface=CK.MakeSurface(window.width,window.height)!;
  const paint=new CK.Paint();paint.setShader(shader);
  const canvas=surface.getCanvas();
@@ -256,4 +260,17 @@ test('iris sharpening increases contrast and eye effects align between preview a
  const preview=sample(1,eyes),output=sample(4,eyes);
  const difference=mean(preview.map((n,i)=>Math.abs(n-output[i]!)));
  assert.ok(difference<4,'eye preview differs by '+difference);
+});
+
+test('inactive eye and detail tools do not multiply makeup samples or change pixels',()=>{
+ for(const code of [singleSampleSource,cosmeticsSource])assert.equal(code.split('photo.eval(').length-1,1);
+ const options={face:frontalFace,stripes:11};
+ for(const makeup of [fullMakeup,{strength:100,lips:fullMakeup.lips}]){
+  const edit={...freshEdit(),makeup};
+  assert.equal(needsNeighbors(uniforms(edit,96,96,96,96)),false);
+  assert.deepEqual(render(edit,96,96,options),render(edit,96,96,{...options,reference:true}));
+ }
+ for(const key of ['sharpness','blur','clarity']){
+  assert.ok(needsNeighbors(uniforms({...freshEdit(),[key]:30},96,96,96,96)));
+ }
 });
