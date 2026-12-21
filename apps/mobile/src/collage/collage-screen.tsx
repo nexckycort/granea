@@ -1,0 +1,146 @@
+import {useFocusEffect} from 'expo-router';
+import {Eye,Images,Plus} from 'lucide-react-native';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {ActivityIndicator,Alert,BackHandler,FlatList,Pressable,StyleSheet,View} from 'react-native';
+import {File} from 'expo-file-system';
+import {Button,Chips,Control,Header,IconButton,Segments,Txt,s} from '../components/ui/ui';
+import {useTranslation} from '../i18n/language-provider';
+import {C} from '../theme/theme';
+import {capacity,changeDesign,designs,frames,insert,pageCount,pageHeight,slots,start,type Picture,type Project} from './layout';
+import {Paper} from './paper';
+import {pickPictures,saveCollage} from './save';
+import {Welcome} from './welcome';
+
+const tabs=['Fotos','Diseño','Marco'] as const;
+export function CollageScreen(){
+ const [initial,setInitial]=useState<Project>();
+ if(!initial)return <Welcome begin={(format,design)=>setInitial(start(format,design))}/>;
+ return <Editor initial={initial} close={()=>setInitial(undefined)}/>;
+}
+
+function Editor({initial,close}:{initial:Project;close:()=>void}){
+ const t=useTranslation();
+ const [project,setProject]=useState(initial);
+ const [tab,setTab]=useState<typeof tabs[number]>('Fotos');
+ const [selected,select]=useState<number>();
+ const [preview,setPreview]=useState(false);
+ const [busy,setBusy]=useState(false);
+ const [page,setPage]=useState(0);
+ const [area,setArea]=useState({width:0,height:0});
+ const list=useRef<FlatList<number>>(null);
+ const files=useRef(new Set<string>());
+ const total=pageCount(project);
+ const multiple=project.format!=='Post';
+ const height=pageHeight(project.format);
+ const width=Math.floor(Math.min(area.width*(total>1?.87:.93),area.height*1080/height));
+ const photo=selected===undefined?null:project.photos[selected];
+ const count=project.photos.filter(Boolean).length;
+ const pageNumbers=Array.from({length:total},(_,i)=>i);
+ const isEmpty=(i:number)=>!slots(project,i).some(slot=>project.photos[slot.index]);
+ const empty=pageNumbers.find(isEmpty);
+ const back=useCallback(()=>{
+  if(busy)return;
+  if(preview)setPreview(false);
+  else if(selected!==undefined)select(undefined);
+  else if(!count)close();
+  else Alert.alert(t('¿Descartar el collage?'),t('Las fotos originales se conservarán.'),[
+   {text:t('Cancelar'),style:'cancel'},{text:t('Descartar'),style:'destructive',onPress:close},
+  ]);
+ },[busy,preview,selected,count,close,t]);
+ useFocusEffect(useCallback(()=>{
+  const sub=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true;});
+  return ()=>sub.remove();
+ },[back]));
+ useEffect(()=>{
+  const cache=files.current;
+  return ()=>{for(const uri of cache){try{new File(uri).delete();}catch{}}};
+ },[]);
+ useEffect(()=>{
+  if(width>0)list.current?.scrollToOffset({offset:page*width,animated:false});
+ },[width,page,total]);
+ async function add(index?:number){
+  if(busy)return;
+  setBusy(true);
+  try{
+   const items=await pickPictures(index!==undefined?1:multiple?0:9-count,uri=>files.current.add(uri));
+   if(!items.length)return;
+   const next=insert(project,items,index);
+   setProject(next);
+   select(undefined);
+   if(index===undefined){
+    const first=next.photos.indexOf(items[0]);
+    setPage(multiple?Math.floor(first/capacity(next.design)):0);
+   }
+  }catch{Alert.alert(t('No se pudieron importar fotos'));}
+  finally{setBusy(false);}
+ }
+ function adjust(changes:Partial<Picture>){
+  setProject(p=>({...p,photos:p.photos.map((item,i)=>item&&i===selected?{...item,...changes}:item)}));
+ }
+ async function save(){
+  if(busy)return;
+  setBusy(true);
+  let saved=0;
+  try{
+   await saveCollage(project,n=>{saved=n;});
+   Alert.alert(t('Collage guardado'),t('Páginas guardadas en tu galería: {count}',{count:saved}));
+  }catch(error){
+   Alert.alert(t('No se pudo crear el collage.'),saved?t('Páginas guardadas en tu galería: {count}',{count:saved}):error instanceof Error&&error.message==='Permite que Granea guarde fotos en los ajustes del dispositivo.'?t('Permite que Granea guarde fotos en los ajustes del dispositivo.'):t('Vuelve a intentarlo con otras fotos.'));
+  }finally{setBusy(false);}
+ }
+ const enterPreview=()=>{
+  if(empty!==undefined){setPage(empty);Alert.alert(t('Agrega una foto en cada página.'));return;}
+  select(undefined);setPreview(true);
+ };
+ return <View style={s.screen} pointerEvents={busy?'none':'auto'}>
+  <Header title={preview?t('Vista previa'):t('Collages')} back={back}
+   right={busy?<ActivityIndicator color={C.amber}/>:!preview?<IconButton icon={Eye} label={t('Vista previa')} onPress={enterPreview}/>:null}/>
+  <View style={styles.stage} onLayout={e=>setArea(e.nativeEvent.layout)}>
+   {width>0?<FlatList horizontal ref={list} key={width+'-'+String(preview)} data={pageNumbers}
+    style={{height:width*height/1080,flexGrow:0,width:preview?width:area.width,alignSelf:'center'}} contentContainerStyle={{paddingHorizontal:preview?0:(area.width-width)/2}}
+    showsHorizontalScrollIndicator={false} snapToInterval={width} decelerationRate="fast"
+    initialScrollIndex={page} initialNumToRender={2} windowSize={3} removeClippedSubviews={false}
+    getItemLayout={(_,i)=>({index:i,length:width,offset:i*width})}
+    onMomentumScrollEnd={e=>{setPage(Math.max(0,Math.min(total-1,Math.round(e.nativeEvent.contentOffset.x/width))));select(undefined);}}
+    renderItem={({item})=><View>
+     <Paper page={item} project={project} width={width} selected={selected} onSlot={preview?undefined:index=>{
+      if(!project.photos[index]){void add(index);return;}
+      setTab('Fotos');select(index);
+     }}/>
+     {!preview&&item>0?<View pointerEvents="none" style={styles.cut}/>:null}
+    </View>}/>:null}
+  </View>
+  {multiple?<View style={styles.counter}>
+   <Txt color={C.muted}>{t('{current} de {total}',{current:page+1,total})}</Txt>
+   {!preview?<Pressable accessibilityRole="button" style={styles.action} onPress={()=>{
+    setProject({...project,pages:total+1});setPage(total);select(undefined);setTab('Fotos');
+   }}><Plus color={C.amber} size={17}/><Txt color={C.amber}>{t('Página')}</Txt></Pressable>:null}
+   {!preview&&total>1&&page===total-1&&isEmpty(page)&&(project.format==='Historia'||total>2)?
+    <Pressable onPress={()=>{setProject({...project,pages:total-1});setPage(total-2);}}><Txt>{t('Quitar página')}</Txt></Pressable>:null}
+  </View>:null}
+  <View style={styles.footer}>
+   {preview?<Button disabled={busy} onPress={()=>void save()}>{t('Exportar')}</Button>:<>
+    {tab==='Diseño'?<View><Chips items={designs} value={project.design} onChange={design=>{
+     const next=changeDesign(project,design);setProject(next);setPage(Math.min(page,pageCount(next)-1));
+    }}/></View>:tab==='Marco'?<Segments items={frames} value={frames[Number(project.framed)]} onChange={value=>setProject({...project,framed:value===frames[1]})}/>
+    :photo?<View>
+     <Control name={t('Ampliación')} min={100} max={250} resetValue={100} value={Math.round(photo.zoom*100)} onChange={value=>adjust({zoom:value/100})}/>
+     <Control name={t('Posición horizontal')} value={Math.round(photo.horizontal*100)} onChange={value=>adjust({horizontal:value/100})}/>
+     <Control name={t('Posición vertical')} value={Math.round(photo.vertical*100)} onChange={value=>adjust({vertical:value/100})}/>
+     <View style={styles.counter}>
+      <Button secondary onPress={()=>void add(selected)}>{t('Reemplazar')}</Button>
+      <Button onPress={()=>select(undefined)}>{t('Listo')}</Button>
+     </View>
+    </View>:<Button icon={Images} disabled={busy||(!multiple&&count>=9)} onPress={()=>void add()}>{t('Agregar fotos')}</Button>}
+    <Segments underline items={tabs} value={tab} onChange={value=>{select(undefined);setTab(value);}}/>
+   </>}
+  </View>
+ </View>;
+}
+const styles=StyleSheet.create({
+ stage:{flex:1,justifyContent:'center',overflow:'hidden'},
+ cut:{position:'absolute',left:0,top:0,bottom:0,width:1,backgroundColor:C.bg},
+ counter:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:18,minHeight:46},
+ action:{flexDirection:'row',alignItems:'center',gap:4,minHeight:44},
+ footer:{padding:16,gap:10},
+});
