@@ -32,4 +32,4 @@ El visor se configura únicamente con salida de fotografía y los fotogramas nec
 
 ## Android frame compatibility
 
-Granea requires Android 8.0 (API 26). Android 9 and newer use native camera buffers by default. Android 8.0 and 8.1 use the unfiltered viewfinder and apply the selected profile after capture. Newer Android devices can also select that viewfinder. iOS continues to use native buffers. The original JPEG always comes from the separate still-photo output.
+Granea requires Android 9 (API 28). Android uses native camera buffers by default. Devices whose buffers misbehave can select the unfiltered viewfinder, which applies the selected profile after capture. iOS continues to use native buffers. The original JPEG always comes from the separate still-photo output.

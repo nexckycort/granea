@@ -13,12 +13,11 @@ import {useTranslation} from './localization/LanguageProvider';
 
 const android=Platform.OS==="android";
 const nativePreview={width:640,height:480};
-const needsCompatibility=android&&Number(Platform.Version)<28;
 const constraints=[{fps:30}];
 
 export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLook;timer:number;alignment?:{uri:string;aspect:number};onCapture:(asset:ImagePickerAsset)=>Promise<void>}){
  const t=useTranslation();
- const [compatibility,setCompatibility]=useState(needsCompatibility);
+ const [compatibility,setCompatibility]=useState(false);
  const [showGuide,setShowGuide]=useState(true);
  const [facing,setFacing]=useState<'back'|'front'>('back');
  const [flash,setFlash]=useState(false);
@@ -104,7 +103,7 @@ export function LivePhotoCamera({look,timer,onCapture,alignment}:{look:CameraLoo
    {other&&<IconButton icon={SwitchCamera} label={t('Cambiar cámara')} disabled={busy} onPress={()=>{setStarted(false);setFlash(false);setFacing(facing==='back'?'front':'back');}}/>}
   </View>
   {compatibility&&<Txt size={12}>{t('El perfil elegido se aplica después de capturar.')}</Txt>}
-  {android&&!needsCompatibility&&<Button secondary disabled={busy} onPress={()=>{setStarted(false);setCompatibility(value=>!value);}}>
+  {android&&<Button secondary disabled={busy} onPress={()=>{setStarted(false);setCompatibility(value=>!value);}}>
    {t(compatibility?'Activar filtros en vivo':'Usar visor sin filtro')}
   </Button>}
   {alignment&&<Button secondary onPress={()=>setShowGuide(value=>!value)}>{t(showGuide?'Ocultar guía de alineación':'Mostrar guía de alineación')}</Button>}
