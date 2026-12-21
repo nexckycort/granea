@@ -68,10 +68,53 @@ jobs:
           git ls-files -z -- modules/ | while IFS= read -r -d '' file; do
             cmp "$file" "$archive/apps/mobile/$file"
           done
+      # Gradle's caches and ccache's objects carry over between builds; a fixed working dir keeps ccache keys stable.
+      - name: Configure the build cache
+        if: matrix.platform == 'android'
+        run: |
+          cache="$RUNNER_TEMP/android-build-cache"
+          {
+            echo "CACHE_DIR=$cache"
+            echo "GRADLE_USER_HOME=$cache/gradle"
+            echo "CCACHE_DIR=$cache/ccache"
+            echo "CCACHE_MAXSIZE=3G"
+            echo "CCACHE_COMPILERCHECK=%compiler% -v"
+            echo "EAS_LOCAL_BUILD_WORKINGDIR=$RUNNER_TEMP/eas-build"
+            echo "CCACHE_BASEDIR=$RUNNER_TEMP/eas-build"
+            echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
+            echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+          } >> "$GITHUB_ENV"
+          sudo apt-get update -qq && sudo apt-get install -y -qq ccache
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.platform == 'android'
+        with:
+          path: |
+            ${{ env.CACHE_DIR }}/gradle/caches
+            ${{ env.CACHE_DIR }}/gradle/wrapper/dists
+            ${{ env.CACHE_DIR }}/ccache
+          key: android-native-v1-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: android-native-v1-${{ runner.arch }}-
+
+      - name: Enable Gradle build caching and reset compiler statistics
+        if: matrix.platform == 'android'
+        run: |
+          mkdir -p "$GRADLE_USER_HOME" "$CCACHE_DIR"
+          echo 'org.gradle.caching=true' > "$GRADLE_USER_HOME/gradle.properties"
+          ccache --zero-stats
       - name: Build signed app on the GitHub runner
         run: eas build --local --platform "$PLATFORM" --profile production --non-interactive --output "$RUNNER_TEMP/granea.$EXT"
+      - name: Report Android compiler cache hits
+        if: matrix.platform == 'android'
+        run: ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
       - if: matrix.platform == 'android'
-        run: bun ../../scripts/release/check-android-artifact.ts "$RUNNER_TEMP/granea.aab"
+        name: Validate Android release and ARM architectures
+        run: |
+          bundle="$RUNNER_TEMP/granea.aab"
+          bun ../../scripts/release/check-android-artifact.ts "$bundle"
+          abis=$(unzip -Z1 "$bundle" | cut -d/ -f1-3 | grep '^base/lib/' | cut -d/ -f3 | LC_ALL=C sort -u | paste -sd, -)
+          echo "Android ABIs: $abis" | tee -a "$GITHUB_STEP_SUMMARY"
+          [[ "$abis" == "arm64-v8a,armeabi-v7a" ]]
       - if: matrix.platform == 'ios'
         run: |
           unzip -p "$RUNNER_TEMP/granea.ipa" Payload/Granea.app/Granea > "$RUNNER_TEMP/Granea"
