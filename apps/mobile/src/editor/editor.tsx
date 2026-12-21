@@ -1,3 +1,4 @@
+import {useFocusEffect} from 'expo-router';
 import {PreviewGestures} from './preview-gestures';
 import {PresetGallery} from '../presets/preset-gallery';
 import {MotionPhotoPreview} from '../composition/motion-photo-preview';
@@ -60,7 +61,7 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
  const paste=(source:Edit)=>{const p=pastePhotoEdit({...photo,history,edit},source);setEdit(p.edit);setHistory(p.history);setRedo([]);onSave(p);setPanel(null);};
  const back=()=>{savePhoto();onBack();};
  const onHardwareBack=useLatest(()=>{if(panel)cancel();else back();return true;});
- useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>onHardwareBack.current());return()=>sub.remove();},[onHardwareBack]);
+ useFocusEffect(useCallback(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>onHardwareBack.current());return()=>sub.remove();},[onHardwareBack]));
  const undo=()=>{if(panel){setEdit(base);return;}if(history.length<2)return;const previous=history.slice(0,-1);setRedo(r=>[history[history.length-1],...r]);setHistory(previous);setEdit(previous[previous.length-1].edit);onSave({...photo,history:previous,edit:previous[previous.length-1].edit});};
  const redoIt=()=>{if(!redo.length||panel)return;const [next,...rest]=redo;const h=[...history,next];setRedo(rest);setHistory(h);setEdit(next.edit);onSave({...photo,history:h,edit:next.edit});};
  const geometry=cropSize(photo.width,photo.height,edit);const ratio=geometry.w/geometry.h;

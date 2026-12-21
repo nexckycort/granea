@@ -33,7 +33,7 @@ Granea asks for camera and photo permissions when needed. Import a photo from yo
 
 | Path | Responsibility |
 | --- | --- |
-| `App.tsx` | Navigation, import, library, recipes, export, and preferences |
+| `src/app/` | Expo Router routes and native stack. Feature modules own their state and screens. |
 | `src/editor/editor.tsx` | Interactive editor and tools |
 | `src/editor/model.ts` | Edit parameters, looks, history, and recipes |
 | `src/render/shader.ts` | Shared SkSL shader, geometry, and uniforms |

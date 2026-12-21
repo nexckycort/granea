@@ -20,11 +20,11 @@ async function backfillThumbnails(library:Library,active:()=>boolean,apply:(id:s
  * replace saved photos with an empty library. Writes are debounced and flushed when the app leaves the
  * foreground.
  */
-export function useLibrary(t:Translate,onLoaded:(library:Library)=>void){
+export function useLibrary(t:Translate){
  const [db,setDB]=useState<Library>(blank);
  const [status,setStatus]=useState<'loading'|'ready'|'readOnly'>('loading');
  const tRef=useLatest(t);
- const onLoadedRef=useLatest(onLoaded);
+
  const latest=useLatest(db);
  const [writeError,setWriteError]=useState<unknown>(null);
  const [persister]=useState(()=>createPersister(setWriteError));
@@ -40,7 +40,7 @@ export function useLibrary(t:Translate,onLoaded:(library:Library)=>void){
   const t=tRef.current;
   load().then(({library,dropped,recovered})=>{
    if(!active)return;
-   setDB(library);setStatus('ready');onLoadedRef.current(library);
+   setDB(library);setStatus('ready');
    if(dropped||recovered)Alert.alert(t('Biblioteca recuperada'),t('Algunos datos dañados no se pudieron recuperar.'));
    else persister.save(library).then(()=>removeOrphanFiles(library)).catch(()=>{});
    try{clearStaleCache();}catch{}
@@ -51,7 +51,7 @@ export function useLibrary(t:Translate,onLoaded:(library:Library)=>void){
    Alert.alert(t('No se pudo leer la biblioteca'),t('Tus datos se conservan. Los cambios no se guardarán hasta que se pueda leer la biblioteca.'));
   });
   return()=>{active=false;};
- },[persister,tRef,onLoadedRef]);
+ },[persister,tRef]);
 
  useEffect(()=>{
   if(status!=='ready')return;

@@ -7,6 +7,7 @@ Granea is a local photo editor for iOS and Android. Editing should stay responsi
 | Path | Responsibility |
 | --- | --- |
 | `apps/mobile` | Expo and React Native app |
+| `apps/mobile/src/app/` | Expo Router routes and native stack layout |
 | `apps/mobile/src/editor/model.ts` | Pure edit model, adjustments, looks, recipes, and history |
 | `apps/mobile/src/render/shader.ts` | SkSL source and uniforms shared by preview and export |
 | `apps/mobile/src/render/engine.tsx` | Skia preview and offscreen export |
