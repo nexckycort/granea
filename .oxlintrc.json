@@ -252,6 +252,8 @@
         "apps/mobile/src/editCodec.ts",
         "apps/mobile/src/libraryCodec.ts",
         "apps/mobile/src/validate.ts",
+        "apps/mobile/src/eyeTools.ts",
+        "apps/mobile/src/eyeShader.ts",
         "apps/mobile/src/face.ts",
         "apps/mobile/src/makeup.ts",
         "apps/mobile/src/makeupGeometry.ts",

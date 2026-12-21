@@ -54,7 +54,7 @@ export function spatialCost(layers:EffectLayer[]){
  return layers.reduce((cost,layer)=>layer.enabled&&spatialEffects.some(effect=>effect.id===layer.type)?cost*spatialSamples(layer.type):cost,1);
 }
 /** Keeps preview and export within what low-end GPUs render without stalling. */
-export const fitsSpatialBudget=(layers:EffectLayer[])=>spatialCost(layers)<=spatialSampleBudget;
+export const fitsSpatialBudget=(layers:EffectLayer[],eyeSharpness=0)=>spatialCost(layers)*(eyeSharpness>0?spatialSamples('eye-sharpen'):1)<=spatialSampleBudget;
 
 export function validateLayers(value:unknown):EffectLayer[] {
  if (!Array.isArray(value)) return [];

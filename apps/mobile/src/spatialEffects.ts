@@ -17,7 +17,7 @@ export const spatialEffects=[
 
 /** Upstream evaluations per output pixel. Spatial passes nest, so their costs multiply. */
 const sampleCounts:Record<string,number>={
- 'gaussian-blur':9,'directional-blur':5,bloom:5,halation:6,'detail-sharpen':5,mirror:2,pixelate:2,
+ 'eye-sharpen':5,'gaussian-blur':9,'directional-blur':5,bloom:5,halation:6,'detail-sharpen':5,mirror:2,pixelate:2,
  aberration:3,fisheye:2,'radial-distortion':2,prism:3,'star-filter':7,
 };
 export const spatialSampleBudget=100;

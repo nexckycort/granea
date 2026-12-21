@@ -83,7 +83,7 @@ export function PhotoRender({uri,edit,face,width,height,sourceW,sourceH}:{uri:st
  const passes=useMemo(()=>layerPasses(edit.layers??[],width,height).map(pass=>pass.kind==='grading'
   ?{...pass,values:uniforms(gradingEdit(pass.layer),width,height,width,height)}:pass),[edit.layers,width,height]);
  const stages=useMemo(()=>developStages(edit.develop,!!composition),[edit.develop,composition]);
- const makeup=useMemo(()=>makeupUniforms(edit.makeup,face,width,height,sourceW/sourceH),[edit.makeup,face,width,height,sourceW,sourceH]);
+ const makeup=useMemo(()=>makeupUniforms(edit.makeup,face,width,height,sourceW/sourceH,edit.eyes),[edit.makeup,edit.eyes,face,width,height,sourceW,sourceH]);
  const detail=useDetailTextures(uri,img,stages.pre.detail,Math.max(width,height));
  if(!img||(composition&&!second))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',alignItems:'center'}}><ActivityIndicator color={C.sand}/></View>;
  if(!fx)return <Image source={{uri}} style={{width,height}} resizeMode="contain"/>;
@@ -183,7 +183,7 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?
   const mipmap=(scale:number)=>scale<.5?MipmapMode.Linear:MipmapMode.None;
   const child=own(img.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,mipmap(Math.min(w/img.width(),h/img.height())),matrix));
   let source=child;
-  const makeup=makeupUniforms(edit.makeup,photo.face,w,h,img.width()/img.height());
+  const makeup=makeupUniforms(edit.makeup,photo.face,w,h,img.width()/img.height(),edit.eyes);
   if(makeup){
    const painter=makeupEffect();
    if(!painter)throw new Error('No se pudo iniciar el maquillaje.');

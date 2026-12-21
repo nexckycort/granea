@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {requireOptionalNativeModule} from 'expo';
 import {pickFace,type Face} from './face';
+import {eyesActive} from './eyeTools';
 import {makeupActive} from './makeup';
 import type {Photo} from './model';
 
@@ -25,7 +26,7 @@ export function useFaceScans(photos:Photo[],apply:(id:string,face:Face|null)=>vo
  const scanning=useRef(false);
  // Bumped when a scan ends, so the effect runs again for the next photo in line.
  const [finished,setFinished]=useState(0);
- const next=photos.find(photo=>photo.face===undefined&&!failed.has(photo.id)&&(photo.id===requested||makeupActive(photo.edit.makeup)));
+ const next=photos.find(photo=>photo.face===undefined&&!failed.has(photo.id)&&(photo.id===requested||makeupActive(photo.edit.makeup)||eyesActive(photo.edit.eyes)));
  const id=next?.id,uri=next?.preview;
  useEffect(()=>{
   if(!id||!uri||scanning.current)return;

@@ -1,10 +1,12 @@
+import {neutralEyes,decodeEyes,lenses} from '../src/eyeTools';
+import {fitsSpatialBudget} from '../src/layers';
 import assert from 'node:assert/strict';
 import {test} from 'bun:test';
 import {neutralDevelop} from '../src/develop';
 import {decodeEdit} from '../src/editCodec';
 import {libraryVersion,NewerLibraryError,blank,decodeLibrary,encodeLibrary,orphanFiles,referencedFiles,resolvePath,type Library} from '../src/libraryCodec';
 import type {CubeLut} from '../src/cubeLut';
-import {freshEdit,type Edit,type Photo} from '../src/model';
+import {freshEdit,scaleRecipe,pastePhotoEdit,type Edit,type Photo} from '../src/model';
 import {applyMakeupLook,makeupLooks} from '../src/makeup';
 import {decodeFace} from '../src/face';
 import {frontalFace} from './fixtures/face';
@@ -162,15 +164,40 @@ test('iris points are optional in a stored face',()=>{
 test('older Lightroom edits keep legacy HSL when saved alongside warm imports',()=>{
  const develop={...neutralDevelop(),hsl:Array.from({length:24},()=>-10)};
  const original=photo('old',{...freshEdit(),develop});
- for(const version of [1,2,3]){
+ for(const version of [1,2,3,4]){
   const {library}=decodeLibrary(JSON.stringify({...blank,version,photos:[original]}),newRoot);
   assert.deepEqual(library.photos[0].edit.develop,develop);
   const warm={...develop,warmHsl:true as const};
   library.photos.push(photo('new',{...freshEdit(),develop:warm}));
   const raw=encodeLibrary(library);
-  assert.equal(libraryVersion,4);
+  assert.equal(libraryVersion,5);
   const saved=decodeLibrary(raw,newRoot).library.photos;
   assert.deepEqual(saved.map(item=>item.edit.develop),[develop,warm]);
   assert.deepEqual(saved[1].history[1].edit.develop,warm);
  }
+});
+
+test('version 4 faces need no rescan and eye settings survive history, presets and paste',()=>{
+ const old={...blank,version:4,photos:[{...photo('before'),face:frontalFace}]};
+ const before=decodeLibrary(JSON.stringify(old),newRoot).library.photos[0]!;
+ assert.equal(before.edit.eyes,undefined);
+ assert.deepEqual(before.face,decodeFace(frontalFace));
+ const eyes={...neutralEyes,color:lenses[2]!.color,lens:80,whites:50,sharpness:40,brightness:35,catchlight:20};
+ const edit={...freshEdit(),eyes};
+ const pupils:[number[],number[]]=[[.4,.42],[.6,.42]];
+ const library={...blank,photos:[{...photo('after',edit),face:{...frontalFace,pupils}}],
+  recipes:[{id:'eyes',name:'Eyes',edit,description:''}]};
+ const saved=decodeLibrary(encodeLibrary(library),newRoot).library;
+ assert.deepEqual(saved.photos[0]?.face?.pupils,pupils);
+ assert.deepEqual(saved.photos[0]?.history[1]?.edit.eyes,eyes);
+ assert.deepEqual(saved.recipes[0]?.edit.eyes,eyes);
+ const pasted=pastePhotoEdit(before,scaleRecipe(edit,50));
+ assert.equal(pasted.face,before.face);
+ assert.deepEqual(pasted.edit.eyes,{...eyes,lens:40,whites:25,sharpness:20,brightness:17.5,catchlight:10});
+ assert.equal(decodeEyes({color:'invalid',lens:100}),undefined);
+ assert.deepEqual(decodeEyes({brightness:150,whites:-10,sharpness:'yes'}),{...neutralEyes,brightness:100});
+ assert.equal(decodeFace({...frontalFace,pupils:[[.4,.42],[1,'bad']]})?.pupils,undefined);
+ const blur={id:'a',type:'gaussian-blur' as const,amount:50,intensity:100,enabled:true};
+ assert.ok(fitsSpatialBudget([blur],40));
+ assert.ok(!fitsSpatialBudget([blur,{...blur,id:'b'}],40));
 });

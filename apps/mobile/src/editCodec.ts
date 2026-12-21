@@ -3,6 +3,7 @@ import {validateLayers} from './layers';
 import {validateDevelop} from './develop';
 import {bands,freshEdit,line,presets,recipeNumericKeys,type Channel,type Edit,type Mask} from './model';
 import {validateStamp} from './photoStamp';
+import {decodeEyes} from './eyeTools';
 import {validateMakeup} from './makeup';
 import {bounded,isObject,oneOf} from './validate';
 
@@ -56,6 +57,8 @@ export function decodeEdit(value:unknown):Edit|undefined{
  if(composition)edit.composition=composition;
  const stamp=validateStamp(value.stamp);
  if(stamp)edit.stamp=stamp;
+ const eyes=decodeEyes(value.eyes);
+ if(eyes)edit.eyes=eyes;
  const makeup=validateMakeup(value.makeup);
  if(makeup)edit.makeup=makeup;
  return edit;
