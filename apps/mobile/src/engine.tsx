@@ -8,7 +8,8 @@ import {compositionShaderSource,compositionUniforms} from './composition';
 import {layerPasses,type layerUniforms} from './layers';
 import {pointKinds,specializeLayerShader} from './layerShader';
 import {developStages} from './developShader';
-import {makeupShaderSource,makeupUniforms} from './makeupShader';
+import {eyesActive} from './eyeTools';
+import {cosmeticsSource,makeupShaderSource,makeupUniforms} from './makeupShader';
 import type {Face} from './face';
 import {DevelopPost,DevelopPre,developPostShader,developPreShader,useDetailTextures} from './developRender';
 import React, {useEffect,useMemo} from 'react';
@@ -19,9 +20,13 @@ import {freshEdit,clamp,uid,type Edit,type Photo,type Settings} from './model';
 import {useSharedImage} from './imageCache';
 import {C} from './theme';
 
-import {shaderSource,uniforms} from './shader';
+import {needsNeighbors,singleSampleSource,shaderSource,uniforms} from './shader';
 let runtime:ReturnType<typeof Skia.RuntimeEffect.Make>|undefined;
-function effect(){if(runtime===undefined)runtime=Skia.RuntimeEffect.Make(shaderSource);return runtime;}
+let singleRuntime:typeof runtime;
+function effect(values:ReturnType<typeof uniforms>){
+ if(needsNeighbors(values))return runtime??=Skia.RuntimeEffect.Make(shaderSource);
+ return singleRuntime??=Skia.RuntimeEffect.Make(singleSampleSource);
+}
 const pointEffects=new Map<string,NonNullable<ReturnType<typeof Skia.RuntimeEffect.Make>>>();
 function layerEffect(values:ReturnType<typeof layerUniforms>){
  const kinds=pointKinds(values);
@@ -55,7 +60,9 @@ function spatialEffect(){
  return spatialRuntime;
 }
 let makeupRuntime:ReturnType<typeof Skia.RuntimeEffect.Make>|undefined;
-function makeupEffect(){
+let cosmeticsRuntime:typeof makeupRuntime;
+function makeupEffect(edit:Edit){
+ if(!eyesActive(edit.eyes))return cosmeticsRuntime??=Skia.RuntimeEffect.Make(cosmeticsSource);
  if(makeupRuntime===undefined)makeupRuntime=Skia.RuntimeEffect.Make(makeupShaderSource);
  return makeupRuntime;
 }
@@ -78,8 +85,8 @@ export function PhotoRender({uri,edit,face,width,height,sourceW,sourceH}:{uri:st
  const img=useSharedImage(uri);
  const composition=edit.composition;
  const second=useSharedImage(composition?.source.preview);
- const fx=effect();
  const u=useMemo(()=>uniforms(edit,width,height,sourceW,sourceH),[edit,width,height,sourceW,sourceH]);
+ const fx=effect(u);
  const passes=useMemo(()=>layerPasses(edit.layers??[],width,height).map(pass=>pass.kind==='grading'
   ?{...pass,values:uniforms(gradingEdit(pass.layer),width,height,width,height)}:pass),[edit.layers,width,height]);
  const stages=useMemo(()=>developStages(edit.develop,!!composition),[edit.develop,composition]);
@@ -89,7 +96,7 @@ export function PhotoRender({uri,edit,face,width,height,sourceW,sourceH}:{uri:st
  if(!fx)return <Image source={{uri}} style={{width,height}} resizeMode="contain"/>;
  const plain=<ImageShader image={img} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/>;
  // A makeup shader that a graphics driver rejects leaves the photo without makeup instead of blank.
- const painter=makeup?makeupEffect():null;
+ const painter=makeup?makeupEffect(edit):null;
  const first=painter&&makeup?<Shader source={painter} uniforms={makeup}>{plain}</Shader>:plain;
  const source=composition&&second?<Shader source={compositionEffect()} uniforms={compositionUniforms(composition,width,height,sourceW/sourceH)}>{first}<ImageShader image={second} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/></Shader>:first;
  const base=<DevelopPost develop={edit.develop} features={stages.post} width={width} height={height}>
@@ -160,7 +167,7 @@ async function decodeFile(uri:string,error:string){
  * which lets frame sequences decode each photo once.
  */
 export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?:AbortSignal,maxEdge?:number,images?:DecodedImages){
- const fx=effect(); if(!fx)throw new Error('No se pudo iniciar el motor de edición.');
+
  const resources:{dispose():void}[]=[];
  function own<T extends {dispose():void}>(resource:T):T{
   resources.push(resource);
@@ -185,7 +192,7 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?
   let source=child;
   const makeup=makeupUniforms(edit.makeup,photo.face,w,h,img.width()/img.height(),edit.eyes);
   if(makeup){
-   const painter=makeupEffect();
+   const painter=makeupEffect(edit);
    if(!painter)throw new Error('No se pudo iniciar el maquillaje.');
    source=own(painter.makeShaderWithChildren(processUniforms(painter,makeup),[child]));
   }
@@ -201,7 +208,10 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?
   }
   const stages=developStages(edit.develop,!!edit.composition);
   const developed=developPreShader(edit.develop,stages.pre,img,source,w,h,own);
-  const base=own(fx.makeShaderWithChildren(processUniforms(fx,uniforms(edit,w,h,img.width(),img.height())),[developed]));
+  const values=uniforms(edit,w,h,img.width(),img.height());
+  const fx=effect(values);
+  if(!fx)throw new Error('No se pudo iniciar el motor de edición.');
+  const base=own(fx.makeShaderWithChildren(processUniforms(fx,values),[developed]));
   const shader=developPostShader(edit.develop,stages.post,base,w,h,own);
   const composed=layerPasses(edit.layers??[],w,h).reduce((child,pass)=>{
    if(pass.kind==='lut'){

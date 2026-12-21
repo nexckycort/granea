@@ -1,5 +1,5 @@
 import {line,type Edit, effective, cropSize, bands} from './model.ts';
-export const shaderSource= `
+function buildShader(detail:boolean){return `
 uniform shader photo;
 uniform float2 size;
 uniform float4 geom; // crop source fractions, rotation radians, mirror
@@ -59,14 +59,14 @@ float grainNoise(float2 uv){
  f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+float2(1.,0.)),f.x),mix(hash(i+float2(0.,1.)),hash(i+float2(1.,1.)),f.x),f.y)-.5;
 }
-float3 ring(float2 k,float r){
+${detail?`float3 ring(float2 k,float r){
  return (float3(photo.eval(k+float2(r,0.)).rgb)+float3(photo.eval(k-float2(r,0.)).rgb)+float3(photo.eval(k+float2(0.,r)).rgb)+float3(photo.eval(k-float2(0.,r)).rgb))*.25;
 }
 float3 diagonalRing(float2 k,float r){
  float d=r*.7071;
  return (float3(photo.eval(k+float2(d,d)).rgb)+float3(photo.eval(k-float2(d,d)).rgb)+float3(photo.eval(k+float2(d,-d)).rgb)+float3(photo.eval(k-float2(d,-d)).rgb))*.25;
 }
-float weight(float h,float center){
+`:''}float weight(float h,float center){
  float d=abs(h-center);d=min(d,1.-d);
  return 1.-smoothstep(.0,.13,d);
 }
@@ -85,7 +85,7 @@ half4 main(float2 p){
  float2 uv=p/size;
  float2 k=coords(p);
  float3 c=float3(photo.eval(k).rgb);
- // Detail radii scale with the output so a 360 dp preview and a full-size export match.
+${detail?` // Detail radii scale with the output so a 360 dp preview and a full-size export match.
  float unit=min(size.x,size.y)/360.;
  if(detail.z>.001){
   float r=unit*(1.+detail.z*6.);
@@ -94,7 +94,7 @@ half4 main(float2 p){
  }
  if(detail.y>.001)c+=(c-ring(k,unit))*detail.y;
  if(abs(detail.w)>.001)c+=(c-diagonalRing(k,unit*6.))*detail.w*.5;
- // Exposure scales encoded values, which saved edits and camera profiles are tuned for. In linear
+`:''} // Exposure scales encoded values, which saved edits and camera profiles are tuned for. In linear
  // light, +100 is about 4.4 stops. Changing this curve needs a migration of saved exposure values.
  c*=pow(2.,light.x);
  float l=lum(c);
@@ -130,7 +130,13 @@ half4 main(float2 p){
  c+=grainNoise(uv)*color.w*.24;
  return half4(clamp(c,0.,1.),1.);
 }
-`;
+`;}
+export const shaderSource=buildShader(true);
+// Drivers can inline the entire child shader at every sample, even behind a uniform branch.
+export const singleSampleSource=buildShader(false);
+export function needsNeighbors({detail}:ReturnType<typeof uniforms>){
+ return detail[1]!==0||detail[2]!==0||detail[3]!==0;
+}
 export function uniforms(edit:Edit,w:number,h:number,sourceW:number,sourceH:number){
  const e=effective(edit), r=cropSize(sourceW,sourceH,e);
  if(e.composition?.kind==='half-frame'){sourceW=r.sourceW;sourceH=r.sourceH;if(Math.abs(Math.round(e.rotation/90))%2===1)[sourceW,sourceH]=[sourceH,sourceW];}
