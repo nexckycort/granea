@@ -1,5 +1,6 @@
 import {cameras,type CameraLook} from './analogCamera';
 import {decodeEdit} from './editCodec';
+import {decodeStoredFace} from './face';
 import {defaults,freshEdit,type Album,type Edit,type Photo,type Recipe,type Settings,type Step} from './model';
 import {bounded,finite,isObject,oneOf,text} from './validate';
 
@@ -123,6 +124,7 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
    return stepEdit?[{name:text(step.name,120,'Edición'),edit:stepEdit,time:bounded(step.time,0,Number.MAX_SAFE_INTEGER,0)}]:[];
   }):[];
   const look=cameraLook(value.cameraLook);
+  const face=decodeStoredFace(value.face);
   return {
    id:value.id,uri:path(value.uri),preview:path(value.preview),name:text(value.name,200,'Foto'),
    width:value.width,height:value.height,created:bounded(value.created,0,Number.MAX_SAFE_INTEGER,0),
@@ -131,6 +133,7 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
    ...(typeof value.thumb==='string'&&value.thumb?{thumb:path(value.thumb)}:{}),
    ...(typeof value.albumId==='string'?{albumId:value.albumId}:{}),
    ...(look?{cameraLook:look}:{}),
+   ...(face!==undefined?{face}:{}),
   };
  });
  const albums=list(data.albums,(value):Album|undefined=>
