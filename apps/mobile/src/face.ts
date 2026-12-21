@@ -10,6 +10,11 @@ export type Face={
  outline:Contour;lipsOuter:Contour;lipsInner:Contour;
  eyes:[Contour,Contour];brows:[Contour,Contour];
  noseBridge:Contour;noseBase:Contour;
+ /**
+  * Per eye, in the order of `eyes`: the centre of the iris followed by points on its rim. Only some
+  * detectors report irises, and faces stored before they were added have none.
+  */
+ irises?:[Contour,Contour];
 };
 
 const maxPoints=80;
@@ -39,7 +44,9 @@ export function decodeFace(value:unknown):Face|undefined{
  const eyes=pair(value.eyes,4),brows=pair(value.brows,3);
  const noseBridge=contour(value.noseBridge,2),noseBase=contour(value.noseBase,2);
  if(!outline||!lipsOuter||!lipsInner||!eyes||!brows||!noseBridge||!noseBase)return;
- return {outline,lipsOuter,lipsInner,eyes,brows,noseBridge,noseBase};
+ // Irises are optional: a missing or damaged pair is dropped and the rest of the face is kept.
+ const irises=pair(value.irises,5);
+ return {outline,lipsOuter,lipsInner,eyes,brows,noseBridge,noseBase,...(irises?{irises}:{})};
 }
 
 /** `undefined` means the photo was never scanned, `null` that the scan found no face. */
@@ -87,9 +94,10 @@ export function pickFace(result:unknown):Face|null{
   const area=finite(width)&&finite(height)?width*height:0;
   const eyes=Array.isArray(item.eyes)?item.eyes.map(joinRing):undefined;
   const brows=Array.isArray(item.brows)?item.brows.map(joinRing):undefined;
+  const irises=Array.isArray(item.irises)?item.irises.map(joinRing):undefined;
   const face=decodeFace({
    outline:joinRing(item.outline),lipsOuter:joinRing(item.lipsOuter),lipsInner:joinRing(item.lipsInner),
-   eyes,brows,noseBridge:joinRing(item.noseBridge),noseBase:joinRing(item.noseBase),
+   eyes,brows,irises,noseBridge:joinRing(item.noseBridge),noseBase:joinRing(item.noseBase),
   });
   if(face&&(!best||area>bestArea)){best=face;bestArea=area;}
  }

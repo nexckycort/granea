@@ -77,6 +77,12 @@ test('the largest complete face is kept and photos without one report none',()=>
  assert.equal(pickFace({faces:[incomplete]}),null);
  assert.equal(pickFace({faces:[]}),null);
  assert.equal(pickFace(undefined),null);
+ // Irises come only from some detectors and never decide whether a face is usable.
+ const iris=(x:number)=>[x,.42,x+.012,.42,x,.408,x-.012,.42,x,.432].map(value=>Math.round(value*1e4)/1e4);
+ const withIrises=pickFace({faces:[{...native(frontalFace,.5),irises:[[iris(.4)],[iris(.6)]]}]});
+ assert.deepEqual(withIrises?.irises,[iris(.4),iris(.6)]);
+ assert.deepEqual(pickFace({faces:[{...native(frontalFace,.5),irises:[[iris(.4)]]}]}),decodeFace(frontalFace));
+ assert.deepEqual(makeupGeometry(withIrises!,1),makeupGeometry(decodeFace(frontalFace)!,1));
  assert.equal(decodeFace({...frontalFace,eyes:[frontalFace.eyes[0]]}),undefined);
  assert.equal(decodeFace({...frontalFace,outline:[0,0,Number.NaN,1,1,1,2,2,3,3]}),undefined);
 });

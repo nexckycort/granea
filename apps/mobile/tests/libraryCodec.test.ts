@@ -139,3 +139,21 @@ test('faces and makeup round-trip, and libraries written before makeup load unch
  assert.ok(!('face' in repaired.library.photos[0]!));
  assert.deepEqual(repaired.library.photos[0]?.edit.makeup,makeup);
 });
+
+test('iris points are optional in a stored face',()=>{
+ const iris=(x:number)=>[x,.42,x+.012,.42,x,.408,x-.012,.42,x,.432].map(value=>Math.round(value*1e4)/1e4);
+ const face=decodeFace({...frontalFace,irises:[iris(.4),iris(.6)]})!;
+ assert.deepEqual(face.irises,[iris(.4),iris(.6)]);
+ const library:Library={...blank,onboarded:true,photos:[{...photo('a'),face},{...photo('b'),face:decodeFace(frontalFace)!}]};
+ const decoded=decodeLibrary(encodeLibrary(library),newRoot).library;
+ assert.deepEqual(decoded.photos[0]?.face,face);
+ // Faces stored before irises existed, or by a detector without them, gain no field.
+ assert.ok(!('irises' in decoded.photos[1]!.face!));
+
+ // Damaged irises are dropped on their own. The rest of the face stays, so the photo is not scanned again.
+ const damaged=JSON.parse(encodeLibrary(library)) as {photos:{face:{irises:unknown}}[]};
+ damaged.photos[0]!.face.irises=[iris(.4),[.6,'x']];
+ const repaired=decodeLibrary(JSON.stringify(damaged),newRoot);
+ assert.equal(repaired.dropped,0);
+ assert.deepEqual(repaired.library.photos[0]?.face,decodeFace(frontalFace));
+});
