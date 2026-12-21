@@ -21,8 +21,10 @@ internal object FaceMesh {
   // The iris centre first, then four points on its rim.
   private val rightIris = intArrayOf(468, 469, 470, 471, 472)
   private val leftIris = intArrayOf(473, 474, 475, 476, 477)
+  // From between the eyes down to the tip, and across the base from one nostril to the other. These
+  // are the mesh points nearest to the nose contours of the detector the makeup shapes were tuned on.
   private val noseBridge = intArrayOf(168, 6, 197, 195, 5, 4)
-  private val noseBase = intArrayOf(64, 98, 97, 2, 326, 327, 294)
+  private val noseBase = intArrayOf(98, 97, 2, 326, 327)
 
   /** The neutral result shared with the iOS detector: normalized `x0,y0,x1,y1…` polylines per region. */
   fun describe(points: List<NormalizedLandmark>): Map<String, Any> {
