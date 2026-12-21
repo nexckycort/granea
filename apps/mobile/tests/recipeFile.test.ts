@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'bun:test';
-import {applyPhotoRecipe,freshEdit,scaleRecipe,type Photo,type Recipe} from '../src/model';
+import {applyPhotoRecipe,freshEdit,pastePhotoEdit,scaleRecipe,type Photo,type Recipe} from '../src/model';
 import {decodeRecipe,portableRecipe} from '../src/recipeFile';
 
 const recipe:Recipe={
@@ -32,4 +32,22 @@ test('preset strength scales the base adjustments and layers, preserving photo g
  assert.equal(applied.edit.rotation,90);
  assert.equal(applyPhotoRecipe(photo,{...recipe,strength:0}),photo);
  assert.deepEqual(scaleRecipe(recipe.edit,100),recipe.edit);
+});
+
+test('pasting an edit copies the look and keeps the target photo geometry and mask',()=>{
+ const mask={type:'Radial' as const,x:.2,y:.3,radius:.4,exposure:10,contrast:0,saturation:0,invert:false};
+ const edit={...freshEdit(),crop:'4:5',rotation:180,flip:true,mask};
+ const photo:Photo={id:'target',uri:'original.jpg',preview:'preview.jpg',name:'Target',width:8,height:6,
+  created:0,favorite:false,edit,history:[{name:'Original',edit,time:0}]};
+ const copied={...recipe.edit,crop:'16:9',rotation:90,straighten:12,mask:null};
+ const pasted=pastePhotoEdit(photo,copied);
+ assert.equal(pasted.edit.exposure,25);
+ assert.deepEqual(pasted.edit.layers,recipe.edit.layers);
+ assert.equal(pasted.edit.crop,'4:5');
+ assert.equal(pasted.edit.rotation,180);
+ assert.equal(pasted.edit.straighten,0);
+ assert.equal(pasted.edit.flip,true);
+ assert.deepEqual(pasted.edit.mask,mask);
+ assert.equal(pasted.history.at(-1)?.name,'Pegar edición');
+ assert.equal(pastePhotoEdit(pasted,copied),pasted);
 });

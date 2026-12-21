@@ -238,6 +238,8 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Opciones de edición": "Edit options",
   "Quitar de favoritas": "Remove from favorites",
   "Restablecer edición": "Reset edit",
+  "Copiar edición": "Copy edit",
+  "Pegar edición": "Paste edit",
   "Se creará un nuevo estado sin ajustes.": "This adds an unedited state to the edit history.",
   "Restablecer": "Reset",
   "Cerrar": "Close",

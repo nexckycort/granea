@@ -158,6 +158,16 @@ export function applyPhotoRecipe(photo:Photo,recipe:Recipe):Photo{
  return addStep(photo,photoRecipeEdit(photo.edit,recipe),'Preset · '+recipe.name);
 }
 
+/** Pasting carries the look of another photo. Geometry, masks and other content tied to one photo stay with the target. */
+export function pastedEdit(current:Edit,copied:Edit):Edit{
+ const {crop,rotation,flip,straighten,perspective,composition,stamp,mask}=current;
+ return {...copied,crop,rotation,flip,straighten,perspective,composition,stamp,mask};
+}
+
+export function pastePhotoEdit(photo:Photo,copied:Edit):Photo{
+ return addStep(photo,pastedEdit(photo.edit,copied),'Pegar edición');
+}
+
 export const recipeNumericKeys=['exposure','contrast','highlights','shadows','whites','blacks','temperature','tint',
  'vibrance','saturation','clarity','sharpness','fade','grain','vignette','blur'] as const;
 export function scaleRecipe(edit:Edit,strength:number):Edit{
