@@ -5,10 +5,15 @@ import {test} from 'bun:test';
 import CanvasKitInit from 'canvaskit-wasm';
 import {freshEdit,type Edit} from '../src/model.ts';
 import {shaderSource,uniforms} from '../src/shader.ts';
+import {makeupShaderSource,makeupUniforms} from '../src/makeupShader.ts';
+import {applyMakeupLook,makeupLooks,type Makeup} from '../src/makeup.ts';
+import {frontalFace} from './fixtures/face.ts';
+import type {Face} from '../src/face.ts';
 
 const require=createRequire(import.meta.url);
 const CK=await CanvasKitInit({locateFile:file=>path.join(path.dirname(require.resolve('canvaskit-wasm')),file)});
 const fx=CK.RuntimeEffect.Make(shaderSource)!;
+const makeupFx=CK.RuntimeEffect.Make(makeupShaderSource,error=>{throw new Error(error);})!;
 // Sources are procedural and defined in normalized coordinates, like a photo scaled to the output.
 const source=CK.RuntimeEffect.Make(`
 uniform float2 size;
@@ -25,10 +30,14 @@ type Window={x:number;y:number;width:number;height:number};
  * Renders the edit for an output of the given size and returns RGBA bytes. A window renders only part
  * of a large output, which keeps CPU tests of 12 MP-scale behaviour fast.
  */
-function render(edit:Edit,width:number,height:number,options:{flat?:number[];stripes?:number}={},window:Window={x:0,y:0,width,height}){
- const child=source.makeShader([width,height,...(options.flat??[.5,.5,.5]),options.stripes??0]);
+function render(edit:Edit,width:number,height:number,options:{flat?:number[];stripes?:number;face?:Face|null}={},window:Window={x:0,y:0,width,height}){
+ const plain=source.makeShader([width,height,...(options.flat??[.5,.5,.5]),options.stripes??0]);
+ const pack=(effect:typeof fx,values:Record<string,number[]>)=>Array.from({length:effect.getUniformCount()},(_,i)=>values[effect.getUniformName(i)]!).flat();
+ // Makeup wraps the photo before the edit shader, as in the engine.
+ const painted=makeupUniforms(edit.makeup,options.face,width,height,width/height);
+ const child=painted?makeupFx.makeShaderWithChildren(pack(makeupFx,painted),[plain]):plain;
  const u=uniforms(edit,width,height,width,height);
- const shader=fx.makeShaderWithChildren(Array.from({length:fx.getUniformCount()},(_,i)=>u[fx.getUniformName(i)]).flat(),[child]);
+ const shader=fx.makeShaderWithChildren(pack(fx,u),[child]);
  const surface=CK.MakeSurface(window.width,window.height)!;
  const paint=new CK.Paint();paint.setShader(shader);
  const canvas=surface.getCanvas();
@@ -36,7 +45,7 @@ function render(edit:Edit,width:number,height:number,options:{flat?:number[];str
  canvas.drawRect(CK.XYWHRect(window.x,window.y,window.width,window.height),paint);
  const image=surface.makeImageSnapshot();
  const pixels=image.readPixels(0,0,{width:window.width,height:window.height,colorType:CK.ColorType.RGBA_8888,alphaType:CK.AlphaType.Unpremul,colorSpace:CK.ColorSpace.SRGB});
- image.delete();surface.delete();paint.delete();shader.delete();child.delete();
+ image.delete();surface.delete();paint.delete();shader.delete();child.delete();if(child!==plain)plain.delete();
  assert.ok(pixels instanceof Uint8Array);
  return pixels;
 }
@@ -103,4 +112,74 @@ test('the circular brush keeps a hard edge where the radial mask feathers',()=>{
   return pixels[0]!;
  };
  assert.ok(masked('Pincel')>masked('Radial')+20,`brush ${masked('Pincel')} radial ${masked('Radial')}`);
+});
+
+const rgb=(pixels:Uint8Array,index=0)=>[pixels[index*4]!,pixels[index*4+1]!,pixels[index*4+2]!];
+const skin=[.8,.62,.52];
+const fullMakeup:Makeup={...applyMakeupLook(undefined,makeupLooks.find(look=>look.id==='noche')!),strength:100};
+
+test('makeup tints the lips, the cheeks and the cheekbones and leaves the rest of the photo alone',()=>{
+ const edit:Edit={...freshEdit(),makeup:fullMakeup};
+ const at=(x:number,y:number,face:Face|null=frontalFace)=>rgb(render(edit,400,400,{flat:skin,face},{x:Math.round(x*400),y:Math.round(y*400),width:1,height:1}));
+ const bare=at(.5,.64,null);
+ const lips=at(.5,.64),cheek=at(.38,.52),corner=at(.03,.03),mouth=at(.5,.62),hollow=at(.33,.58),bridge=at(.5,.47);
+ assert.ok(bare[0]!-bare[1]!<60,`plain skin is already red: ${bare.join()}`);
+ assert.ok(lips[0]!-lips[1]!>90,`lipstick is missing: ${lips.join()}`);
+ assert.ok(cheek[0]!-cheek[1]!>bare[0]!-bare[1]!+5,`blush is missing: ${cheek.join()}`);
+ assert.ok(hollow[0]!<bare[0]!-8,`contour does not shade: ${hollow.join()}`);
+ assert.ok(bridge[1]!>bare[1]!+4,`highlighter does not brighten: ${bridge.join()}`);
+ // Eyes are at y .42 with a half height of .016, and brows at y .375.
+ const lid=at(.4,.395),iris=at(.4,.42),lashLine=at(.4,.401),brow=at(.4,.375),underEye=at(.4,.45);
+ const sum=(pixel:number[])=>pixel[0]!+pixel[1]!+pixel[2]!;
+ assert.ok(sum(lid)<sum(bare)-25,`eyeshadow is missing: ${lid.join()}`);
+ assert.ok(sum(lashLine)<sum(lid)-40,`eyeliner is missing: ${lashLine.join()} against ${lid.join()}`);
+ assert.ok(sum(brow)<sum(bare)-60,`brows are not filled: ${brow.join()}`);
+ assert.deepEqual(iris,rgb(render({...edit,makeup:{...fullMakeup,highlight:undefined,contour:undefined,blush:undefined}},400,400,{flat:skin,face:null},{x:160,y:168,width:1,height:1})),'the eye itself was painted');
+ assert.ok(sum(underEye)>sum(lid)+20,`eye makeup reaches below the eye: ${underEye.join()}`);
+ assert.deepEqual(corner,bare,'makeup leaked outside the face');
+ assert.ok(mouth[0]!-mouth[1]!<lips[0]!-lips[1]!,`the open mouth was painted: ${mouth.join()}`);
+ assert.deepEqual(at(.5,.64,null),rgb(render(freshEdit(),400,400,{flat:skin},{x:200,y:256,width:1,height:1})),'makeup without a face must be a no-op');
+});
+
+test('makeup lands on the same place in a preview and in a 4× export',()=>{
+ const edit:Edit={...freshEdit(),makeup:fullMakeup};
+ // Small windows keep the CPU renderer fast: half of the mouth, a cheek, and an eye with its brow, in a 4:3 photo.
+ for(const [x,y] of [[280,282],[232,236],[232,172]] as const){
+  const small=render(edit,640,480,{flat:skin,face:frontalFace},{x,y,width:48,height:32});
+  const large=render(edit,2560,1920,{flat:skin,face:frontalFace},{x:x*4,y:y*4,width:192,height:128});
+  const bare=render(freshEdit(),640,480,{flat:skin},{x,y,width:48,height:32});
+  for(const channel of [0,1,2]){
+   const pick=(pixels:Uint8Array)=>Array.from({length:pixels.length/4},(_,i)=>pixels[i*4+channel]!);
+   const a=pick(small);
+   const shifted=new Uint8Array(large.length);
+   for(let i=0;i<large.length/4;i++)shifted[i*4]=large[i*4+channel]!;
+   const b=downsample(shifted,192,128,4);
+   const plain=pick(bare);
+   const effect=mean(a.map((v,i)=>Math.abs(v-plain[i]!)));
+   const difference=mean(a.map((v,i)=>Math.abs(v-b[i]!)));
+   assert.ok(effect>2,`makeup is barely visible in channel ${channel} at ${x},${y}: ${effect}`);
+   assert.ok(difference<effect/8,`preview and export differ by ${difference} in channel ${channel} at ${x},${y} (effect ${effect})`);
+  }
+ }
+// Three 2560 px windows on the CPU renderer take about 2 s alone and went over bun's 5 s default when the
+// machine was busy with other builds, so this test states its own limit.
+},30_000);
+
+test('the box that bounds makeup leaves no seam in the photo',()=>{
+ const edit:Edit={...freshEdit(),makeup:fullMakeup};
+ const [left,top,right,bottom]=makeupUniforms(fullMakeup,frontalFace,400,400,1)!.box!.map(value=>Math.round(value*400)) as [number,number,number,number];
+ assert.ok(left>4&&top>4&&right<396&&bottom<396,`the box must lie inside the test photo: ${[left,top,right,bottom].join()}`);
+ // Stripes make any change of sampling visible. Each window straddles one edge of the box.
+ const windows:Window[]=[{x:left-4,y:top-4,width:8,height:bottom-top+8},{x:right-4,y:top-4,width:8,height:bottom-top+8},
+  {x:left-4,y:top-4,width:right-left+8,height:8},{x:left-4,y:bottom-4,width:right-left+8,height:8}];
+ for(const window of windows){
+  const painted=render(edit,400,400,{stripes:57,face:frontalFace},window),bare=render(freshEdit(),400,400,{stripes:57},window);
+  let worst=0;
+  for(let i=0;i<painted.length;i++)worst=Math.max(worst,Math.abs(painted[i]!-bare[i]!));
+  assert.ok(worst<=1,`makeup changes the photo by ${worst} levels at its box edge near ${window.x},${window.y}`);
+ }
+ // GPUs pick the photo's mip level from neighbouring pixels, and an exit before the others made the
+ // pixels along the box read a coarse level. The CPU renderer cannot show that, so pin the structure.
+ const main=makeupShaderSource.slice(makeupShaderSource.indexOf('half4 main('));
+ assert.equal(main.match(/\breturn\b/g)?.length,1,'the makeup shader must reach a single return for every pixel');
 });

@@ -4,6 +4,8 @@ import type {CameraLook} from './analogCamera';
 import {layerPresets} from './layerPresets';
 import type {EffectLayer} from './layers';
 import {scaleDevelop,type Develop} from './develop';
+import {scaleMakeup,type Makeup} from './makeup';
+import type {Face} from './face';
 
 export type Channel = 'RGB'|'R'|'G'|'B';
 export type ColorBand = 'Rojo'|'Naranja'|'Amarillo'|'Verde'|'Cian'|'Azul'|'Violeta'|'Magenta';
@@ -13,6 +15,7 @@ export type Edit = {
   develop?: Develop;
   composition?: Composition;
   stamp?: PhotoStamp;
+  makeup?: Makeup;
   filter:string; intensity:number; exposure:number;contrast:number;highlights:number;shadows:number;whites:number;blacks:number;
   temperature:number;tint:number;vibrance:number;saturation:number;clarity:number;sharpness:number;fade:number;grain:number;vignette:number;blur:number;
   luminanceCurve?:number[];
@@ -105,7 +108,7 @@ export const presets:Preset[]=[
  {id:'leica-etn',name:'ETN',category:'Leica',description:'Color intenso con un matiz magenta',values:{contrast:24,saturation:18,tint:-18}}
 ];
 export type Step={name:string;edit:Edit;time:number};
-export type Photo={id:string;uri:string;preview:string;thumb?:string;name:string;width:number;height:number;created:number;favorite:boolean;albumId?:string;cameraLook?:CameraLook;edit:Edit;history:Step[]};
+export type Photo={id:string;uri:string;preview:string;thumb?:string;name:string;width:number;height:number;created:number;favorite:boolean;albumId?:string;cameraLook?:CameraLook;face?:Face|null;edit:Edit;history:Step[]};
 export type Album={id:string;name:string};
 export type Recipe={id:string;name:string;description:string;edit:Edit;image?:string;category?:string;favorite?:boolean;strength?:number};
 export type Settings={format:'JPEG'|'PNG';quality:number;size:'Original'|'4K'|'Alta'|'Media'|'1080 px';info:boolean;haptics:boolean};
@@ -158,7 +161,10 @@ export function applyPhotoRecipe(photo:Photo,recipe:Recipe):Photo{
  return addStep(photo,photoRecipeEdit(photo.edit,recipe),'Preset · '+recipe.name);
 }
 
-/** Pasting carries the look of another photo. Geometry, masks and other content tied to one photo stay with the target. */
+/**
+ * Pasting carries the look of another photo. Geometry, masks and other content tied to one photo stay with the target.
+ * Makeup settings are part of the look and are pasted; the face they are drawn on is `Photo.face` and never leaves its photo.
+ */
 export function pastedEdit(current:Edit,copied:Edit):Edit{
  const {crop,rotation,flip,straighten,perspective,composition,stamp,mask}=current;
  return {...copied,crop,rotation,flip,straighten,perspective,composition,stamp,mask};
@@ -183,5 +189,6 @@ export function scaleRecipe(edit:Edit,strength:number):Edit{
  if(edit.mask)output.mask={...edit.mask,exposure:edit.mask.exposure*scale,contrast:edit.mask.contrast*scale,saturation:edit.mask.saturation*scale};
  output.layers=edit.layers?.map(layer=>({...layer,intensity:layer.intensity*scale}));
  output.develop=scaleDevelop(edit.develop,scale);
+ output.makeup=scaleMakeup(edit.makeup,scale);
  return output;
 }

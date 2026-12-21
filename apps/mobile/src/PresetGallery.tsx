@@ -3,6 +3,7 @@ import {FlatList,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import {PhotoRender} from './engine';
 import {Dial} from './Darkroom';
 import {builtInRecipes,categories,freshEdit,presets,scaleRecipe,type Edit,type Photo,type Recipe} from './model';
+import type {Face} from './face';
 import {useTranslation} from './localization/LanguageProvider';
 import {C} from './theme';
 import {Plus} from 'lucide-react-native';
@@ -24,15 +25,15 @@ const styles=StyleSheet.create({
  name:{lineHeight:23,letterSpacing:0,paddingHorizontal:3},
 });
 
-const PresetThumbnail=memo(function PresetThumbnail({item,uri,width,height,selected,onSelect}:{
- item:Item;uri:string;width:number;height:number;selected:boolean;onSelect:(item:Item)=>void;
+const PresetThumbnail=memo(function PresetThumbnail({item,uri,face,width,height,selected,onSelect}:{
+ item:Item;uri:string;face?:Face|null;width:number;height:number;selected:boolean;onSelect:(item:Item)=>void;
 }){
  const t=useTranslation();
  const name=item.recipe?item.name:t(item.name);
  return <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{selected}} onPress={()=>onSelect(item)} style={styles.tile}>
   <View style={[styles.frame,selected&&styles.selected]}>
    <View style={styles.image}>
-    <PhotoRender uri={uri} edit={item.edit} sourceW={width} sourceH={height} width={size} height={size}/>
+    <PhotoRender uri={uri} face={face} edit={item.edit} sourceW={width} sourceH={height} width={size} height={size}/>
    </View>
   </View>
   <Title size={19} color={selected?C.paper:C.muted} style={styles.name}>{name}</Title>
@@ -57,8 +58,8 @@ export function PresetGallery({photo,edit,recipes,onRecipes,onFilter,onRecipe,on
  },[onFilter,onRecipe]);
  const current=selection?.id??edit.filter;
  const uri=photo.thumb??photo.preview;
- const renderItem=useCallback(({item}:{item:Item})=><PresetThumbnail item={item} uri={uri} width={photo.width} height={photo.height}
-  selected={item.id===current} onSelect={select}/>,[uri,photo.width,photo.height,current,select]);
+ const renderItem=useCallback(({item}:{item:Item})=><PresetThumbnail item={item} uri={uri} face={photo.face} width={photo.width} height={photo.height}
+  selected={item.id===current} onSelect={select}/>,[uri,photo.face,photo.width,photo.height,current,select]);
  return <>
   <View style={{flexDirection:'row',alignItems:'center'}}>
    <ScrollView horizontal key={recipes.length} showsHorizontalScrollIndicator={false} style={{flex:1}}>

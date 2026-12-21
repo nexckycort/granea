@@ -5,6 +5,9 @@ import {decodeEdit} from '../src/editCodec';
 import {libraryVersion,NewerLibraryError,blank,decodeLibrary,encodeLibrary,orphanFiles,referencedFiles,resolvePath,type Library} from '../src/libraryCodec';
 import type {CubeLut} from '../src/cubeLut';
 import {freshEdit,type Edit,type Photo} from '../src/model';
+import {applyMakeupLook,makeupLooks} from '../src/makeup';
+import {decodeFace} from '../src/face';
+import {frontalFace} from './fixtures/face';
 
 const oldRoot='file:///var/mobile/Containers/Data/Application/OLD-UUID/Documents/';
 const newRoot='file:///var/mobile/Containers/Data/Application/NEW-UUID/Documents/';
@@ -109,16 +112,63 @@ test('grid thumbnails round-trip and are protected from orphan cleanup',()=>{
  assert.ok(referencedFiles(decoded).has('granea-photos/a-thumb.jpg'));
 });
 
+test('faces and makeup round-trip, and libraries written before makeup load unchanged',()=>{
+ const makeup=applyMakeupLook(undefined,makeupLooks[0]!);
+ const face=decodeFace(frontalFace)!;
+ const library:Library={...blank,onboarded:true,photos:[{...photo('a',{...freshEdit(),makeup}),face},{...photo('b'),face:null},photo('c')],
+  recipes:[{id:'r',name:'Mine',description:'',edit:{...freshEdit(),makeup}}]};
+ const decoded=decodeLibrary(encodeLibrary(library),newRoot).library;
+ assert.deepEqual(decoded.photos[0]?.face,face);
+ assert.deepEqual(decoded.photos[0]?.edit.makeup,makeup);
+ assert.deepEqual(decoded.photos[0]?.history[1]?.edit.makeup,makeup);
+ assert.equal(decoded.photos[1]?.face,null);
+ assert.ok(!('face' in decoded.photos[2]!));
+ assert.deepEqual(decoded.recipes[0]?.edit.makeup,makeup);
+
+ // Version 2 files from before makeup carry neither field and must decode to the same library as before.
+ const before=JSON.stringify({version:2,...blank,onboarded:true,photos:[photo('a')]});
+ const {library:old,dropped}=decodeLibrary(before,newRoot);
+ assert.equal(dropped,0);
+ assert.ok(!('face' in old.photos[0]!)&&!('makeup' in old.photos[0]!.edit));
+ assert.equal(encodeLibrary(old),encodeLibrary(decodeLibrary(encodeLibrary(old),newRoot).library));
+
+ // A damaged face is dropped so the photo is scanned again; the photo and its makeup settings survive.
+ const damaged=JSON.parse(encodeLibrary(library)) as {photos:{face:unknown}[]};
+ damaged.photos[0]!.face={outline:[1,2,3]};
+ const repaired=decodeLibrary(JSON.stringify(damaged),newRoot);
+ assert.equal(repaired.dropped,0);
+ assert.ok(!('face' in repaired.library.photos[0]!));
+ assert.deepEqual(repaired.library.photos[0]?.edit.makeup,makeup);
+});
+
+test('iris points are optional in a stored face',()=>{
+ const iris=(x:number)=>[x,.42,x+.012,.42,x,.408,x-.012,.42,x,.432].map(value=>Math.round(value*1e4)/1e4);
+ const face=decodeFace({...frontalFace,irises:[iris(.4),iris(.6)]})!;
+ assert.deepEqual(face.irises,[iris(.4),iris(.6)]);
+ const library:Library={...blank,onboarded:true,photos:[{...photo('a'),face},{...photo('b'),face:decodeFace(frontalFace)!}]};
+ const decoded=decodeLibrary(encodeLibrary(library),newRoot).library;
+ assert.deepEqual(decoded.photos[0]?.face,face);
+ // Faces stored before irises existed, or by a detector without them, gain no field.
+ assert.ok(!('irises' in decoded.photos[1]!.face!));
+
+ // Damaged irises are dropped on their own. The rest of the face stays, so the photo is not scanned again.
+ const damaged=JSON.parse(encodeLibrary(library)) as {photos:{face:{irises:unknown}}[]};
+ damaged.photos[0]!.face.irises=[iris(.4),[.6,'x']];
+ const repaired=decodeLibrary(JSON.stringify(damaged),newRoot);
+ assert.equal(repaired.dropped,0);
+ assert.deepEqual(repaired.library.photos[0]?.face,decodeFace(frontalFace));
+});
+
 test('older Lightroom edits keep legacy HSL when saved alongside warm imports',()=>{
  const develop={...neutralDevelop(),hsl:Array.from({length:24},()=>-10)};
  const original=photo('old',{...freshEdit(),develop});
- for(const version of [1,2]){
+ for(const version of [1,2,3]){
   const {library}=decodeLibrary(JSON.stringify({...blank,version,photos:[original]}),newRoot);
   assert.deepEqual(library.photos[0].edit.develop,develop);
   const warm={...develop,warmHsl:true as const};
   library.photos.push(photo('new',{...freshEdit(),develop:warm}));
   const raw=encodeLibrary(library);
-  assert.equal(libraryVersion,3);
+  assert.equal(libraryVersion,4);
   const saved=decodeLibrary(raw,newRoot).library.photos;
   assert.deepEqual(saved.map(item=>item.edit.develop),[develop,warm]);
   assert.deepEqual(saved[1].history[1].edit.develop,warm);

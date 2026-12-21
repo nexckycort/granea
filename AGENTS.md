@@ -12,6 +12,8 @@ Granea is a local photo editor for iOS and Android. Editing should stay responsi
 | `apps/mobile/src/engine.tsx` | Skia preview and offscreen export |
 | `apps/mobile/src/storage.ts` | Local photo files, previews, library file, and other persisted preferences |
 | `apps/mobile/src/libraryCodec.ts` and `apps/mobile/src/editCodec.ts` | Pure validation, migration, and serialization of persisted data |
+| `apps/mobile/src/face.ts`, `apps/mobile/src/makeup.ts`, `apps/mobile/src/makeupGeometry.ts`, and `apps/mobile/src/makeupShader.ts` | Pure face landmarks, makeup settings, shapes, and SkSL |
+| `apps/mobile/modules/granea-face-landmarks` | On-device face landmark detector (MediaPipe Face Landmarker on Android, Vision on iOS) |
 | `apps/mobile/src/ui.tsx` and `apps/mobile/src/theme.ts` | Shared controls, typography, colors, and styling |
 | `packages/*` | Workspace libraries when shared code is needed |
 | `docs/adr` | Architecture decisions |
@@ -31,6 +33,7 @@ Use pnpm from the repository root to install dependencies and run workspace scri
 - To change the persisted format, bump `libraryVersion`, keep decoding every older version, and add a migration test in `apps/mobile/tests/libraryCodec.test.ts`.
 - Define effect sizes relative to the output, such as `min(size.x,size.y)/360.` or normalized coordinates, never in raw output pixels. Seed noise from image coordinates so grain and dust match between preview, tiles, and export. Cover new spatial effects with a preview-versus-export test in `apps/mobile/tests/imageQuality.test.ts`.
 - Spatial layers re-evaluate every layer below them, so their costs multiply. Give new spatial effects a sample count in `spatialEffects.ts` so the layer budget stays accurate.
+- Face landmarks are detected once per photo on the preview and stored in `Photo.face`, normalized to the photo. `Edit.makeup` holds only settings, so copied edits and presets carry makeup without carrying a face. Makeup wraps the source photo before every other shader, with sizes in units of the distance between the eyes. See [ADR 2](docs/adr/0002-on-device-face-landmarks-for-makeup.md).
 - Decode photos for display with `useSharedImage` so every view of a preview shares one decoded image. Render lists of photo canvases with a virtualized list.
 - Grids and small rows draw `photo.thumb ?? photo.preview`. The editor draws the 1280 px preview and exports decode the original. Every file a photo references must be listed in `referencedFiles` so the orphan sweep keeps it.
 - Open bundled images through `assetFile`. Android release builds embed them as drawable resources that file and Skia APIs cannot read, and development builds hide this because Metro serves them over HTTP.
@@ -57,6 +60,8 @@ Use Argent on a supported device to investigate UI and performance issues. Follo
 - Translation keys passed to `t()` must exist in `localization/copy.ts`. A unit test scans the source for missing keys.
 - GitHub Actions are pinned to a commit SHA with the tag in a comment. `scripts/lint/workflows.test.ts` rejects tags and branches.
 - Release builds remove the `INTERNET` and `SYSTEM_ALERT_WINDOW` permissions through `plugins/with-release-permissions.cjs`. Granea must keep working without network access.
+- MediaPipe reports usage to Google in two ways. The Java uploader stays out of the Android app: the face landmarks module excludes `com.google.android.datatransport` and replaces it with no-op classes. The native Clearcut client inside `libmediapipe_tasks_jni.so` cannot be removed, so it ships and stays offline only because release builds have no `INTERNET` permission. Release manifests also drop `ACCESS_NETWORK_STATE`. `scripts/lint/androidTelemetry.test.ts` checks the configuration, and `bun scripts/release/check-android-artifact.ts <apk or aab>` checks a built release. Run the second one before changing the MediaPipe version.
+- Face detection can fail only in release builds, when R8 removes a class MediaPipe finds by name. After changing the MediaPipe version, the R8 rules, or the face landmarks module, run `pnpm run test:release-face <release apk>` with one Android emulator running. It installs the APK, starts it with the `cc.evuo.granea.faceCheck` extra, and fails unless the app logs landmarks for the bundled portrait.
 - Do not assign `ref.current` during render. Use `useLatest` or a layout effect.
 
 ## File size limit

@@ -2,7 +2,7 @@ import {exportMotionGif} from './src/exportMotionGif';
 import {exportBatch} from './src/exportBatch';
 import {AnalogCameraScreen} from './src/AnalogCameraScreen';
 import {makeNegative} from './src/analogCamera';
-import {useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {View,ScrollView,Alert,TextInput,ActivityIndicator,BackHandler,Platform,Vibration} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {StatusBar} from 'expo-status-bar';
@@ -18,6 +18,7 @@ import {C} from './src/theme';
 import {defaults,addStep,applyPhotoRecipe,pastePhotoEdit,builtInRecipes,uid,cropSize,type Photo,type Edit,type Settings,type Recipe} from './src/model';
 import {importOne,demoItems,recipeThumbnail,type Library,type ImportItem} from './src/storage';
 import {useLibrary} from './src/useLibrary';
+import {useFaceScans} from './src/useFaceScans';
 import {PhotoRender} from './src/engine';
 import {Editor, type Panel} from './src/Editor';
 import {Brand,Txt,Button,Header,Row,Group,Sheet,s} from './src/ui';
@@ -42,6 +43,7 @@ function Root(){
  const [recipeMenu,setRecipeMenu]=useState(false);const [nameModal,setNameModal]=useState<'album'|'recipe'|null>(null);const [newName,setNewName]=useState('');
  const [opts,setOpts]=useState<Settings>(defaults);const [exportIds,setExportIds]=useState<string[]>([]);const [exportBusy,setExportBusy]=useState(false);const [exportProgress,setExportProgress]=useState(0);const exportJob=useRef<AbortController|null>(null);
  const [busyDemo,setBusyDemo]=useState(false);
+ const faces=useFaceScans(db.photos,useCallback((id,face)=>setDB(d=>({...d,photos:d.photos.map(p=>p.id===id?{...p,face}:p)})),[setDB]));
  const active=db.photos.find(p=>p.id===current);
  const recipes=[...db.recipes,...builtInRecipes];
  const settings=db.settings;
@@ -49,7 +51,7 @@ function Root(){
  const markOnboard=()=>{update({onboarded:true});setScreen('library');};
  const buzz=()=>{if(settings.haptics&&Platform.OS==='android')Vibration.vibrate(8);};
  const openPhoto=(id:string,panel?:Panel)=>{setCurrent(id);setInitialPanel(panel);setEditorVersion(v=>v+1);setScreen('editor');buzz();};
- function savePhoto(photo:Photo){setDB(d=>({...d,photos:d.photos.map(p=>p.id===photo.id?{...photo,favorite:p.favorite,albumId:p.albumId}:p)}));}
+ function savePhoto(photo:Photo){setDB(d=>({...d,photos:d.photos.map(p=>p.id===photo.id?{...photo,favorite:p.favorite,albumId:p.albumId,face:p.face}:p)}));}
  const toggleFavorite=(id:string)=>setDB(d=>({...d,photos:d.photos.map(p=>p.id===id?{...p,favorite:!p.favorite}:p)}));
  const backLibrary=()=>{setScreen('library');setInitialPanel(undefined);};
  const goBack=()=>{switch(screen){case 'editor':return false;case 'export':if(exportJob.current){exportJob.current.abort();break;}setScreen(current?'editor':'library');break;case 'history':setScreen('editor');break;case 'preferences':case 'color':case 'exportSettings':case 'about':setScreen('settings');break;case 'license':setScreen('about');break;case 'analogCamera':case 'importConfirm':case 'importDone':case 'settings':backLibrary();break;case 'importing':cancelImport.current=true;break;default:return false;}return true;};
@@ -130,7 +132,7 @@ function Root(){
  function saveRecipe(edit:Edit){setRecipeDraft({...edit,composition:undefined});setNameModal('recipe');setNewName('');}
  function exportScreen(){
   const p=db.photos.find(x=>x.id===exportIds[0]);const r=p?cropSize(p.width,p.height,p.edit):null;
-  return <View style={s.screen}><Header title={t('Exportar')} back={goBack}/><ScrollView contentContainerStyle={{padding:20,gap:23}}>{p&&<View style={{flexDirection:'row',alignItems:'center',gap:14}}><View style={{borderRadius:8,overflow:'hidden'}}><PhotoRender uri={p.preview} edit={p.edit} width={80} height={100} sourceW={p.width} sourceH={p.height}/></View><View style={{gap:6}}><Txt weight="600">{t(exportIds.length===1?'{count} foto':'{count} fotos',{count:exportIds.length})}</Txt>{r&&exportIds.length===1&&<Txt size={13} color={C.muted}>{Math.round(r.w)} × {Math.round(r.h)} px</Txt>}<Txt size={12} color={C.muted}>{t('Procesamiento local')}</Txt></View></View>}<ExportConfig value={opts} change={v=>setOpts(o=>({...o,...v}))}/><Txt size={12} color={C.muted}>{t('La exportación crea una copia sin modificar el archivo original.')}</Txt>{p&&exportIds.length===1&&<Group><Row title={t('Guardar como preset')} icon={Bookmark} onPress={()=>saveRecipe(p.edit)}/></Group>}</ScrollView><View style={{padding:19,gap:10}}>{exportBusy?<View style={{padding:12,alignItems:'center',gap:8}}><ActivityIndicator color={C.sand}/><Txt color={C.muted}>{t('Procesando imagen…')} {Math.round(exportProgress/exportIds.length*100)}%</Txt><Button secondary onPress={()=>exportJob.current?.abort()}>{t('Cancelar')}</Button></View>:<><Button icon={Download} onPress={()=>exportPhotos()}>{t('Guardar en el dispositivo')}</Button>{exportIds.length===1&&<Button secondary icon={Share2} onPress={()=>exportPhotos(true)}>{t('Compartir…')}</Button>}{exportIds.length===1&&(p?.edit.composition?.kind==='wiggle'||p?.edit.composition?.kind==='parallax')&&<Button secondary onPress={()=>exportPhotos(true,true)}>{t('Compartir GIF')}</Button>}</>}</View></View>;
+  return <View style={s.screen}><Header title={t('Exportar')} back={goBack}/><ScrollView contentContainerStyle={{padding:20,gap:23}}>{p&&<View style={{flexDirection:'row',alignItems:'center',gap:14}}><View style={{borderRadius:8,overflow:'hidden'}}><PhotoRender uri={p.preview} face={p.face} edit={p.edit} width={80} height={100} sourceW={p.width} sourceH={p.height}/></View><View style={{gap:6}}><Txt weight="600">{t(exportIds.length===1?'{count} foto':'{count} fotos',{count:exportIds.length})}</Txt>{r&&exportIds.length===1&&<Txt size={13} color={C.muted}>{Math.round(r.w)} × {Math.round(r.h)} px</Txt>}<Txt size={12} color={C.muted}>{t('Procesamiento local')}</Txt></View></View>}<ExportConfig value={opts} change={v=>setOpts(o=>({...o,...v}))}/><Txt size={12} color={C.muted}>{t('La exportación crea una copia sin modificar el archivo original.')}</Txt>{p&&exportIds.length===1&&<Group><Row title={t('Guardar como preset')} icon={Bookmark} onPress={()=>saveRecipe(p.edit)}/></Group>}</ScrollView><View style={{padding:19,gap:10}}>{exportBusy?<View style={{padding:12,alignItems:'center',gap:8}}><ActivityIndicator color={C.sand}/><Txt color={C.muted}>{t('Procesando imagen…')} {Math.round(exportProgress/exportIds.length*100)}%</Txt><Button secondary onPress={()=>exportJob.current?.abort()}>{t('Cancelar')}</Button></View>:<><Button icon={Download} onPress={()=>exportPhotos()}>{t('Guardar en el dispositivo')}</Button>{exportIds.length===1&&<Button secondary icon={Share2} onPress={()=>exportPhotos(true)}>{t('Compartir…')}</Button>}{exportIds.length===1&&(p?.edit.composition?.kind==='wiggle'||p?.edit.composition?.kind==='parallax')&&<Button secondary onPress={()=>exportPhotos(true,true)}>{t('Compartir GIF')}</Button>}</>}</View></View>;
  }
  const libraryView = <LibraryScreen
    db={db}
@@ -153,7 +155,7 @@ function Root(){
  function historyScreen(){if(!active)return libraryView;return <HistoryScreen photo={active} onBack={goBack} onRestore={step=>{savePhoto(addStep(active,step.edit,'Restaurar · '+step.name));setEditorVersion(v=>v+1);setScreen('editor');}}/>;}
  if(!loaded)return <SafeAreaView style={{flex:1,backgroundColor:C.bg,justifyContent:'center',alignItems:'center'}}><Brand size={51}/><ActivityIndicator color={C.sand} style={{marginTop:20}}/></SafeAreaView>;
  return <SafeAreaView style={s.screen} edges={['top','bottom']}><StatusBar style="light"/>{readOnly&&<Txt size={12} color={C.muted} style={{textAlign:'center',padding:6}}>{t('Biblioteca en solo lectura: los cambios no se guardarán.')}</Txt>}
- {screen==='welcome'?<WelcomeScreen onStart={()=>{markOnboard();setImportMenu(true)}} onOpenLibrary={markOnboard}/>:screen==='library'?libraryView:screen==='editor'&&active?<View style={{flex:1}}>{settings.info&&<Txt size={11} color={C.muted} style={{textAlign:'center',paddingVertical:3}}>{active.name} · {active.width} × {active.height}</Txt>}<Editor key={active.id+editorVersion} photo={active} recipes={db.recipes} onRecipes={recipes=>update({recipes})} initialPanel={initialPanel} onSave={savePhoto} onBack={backLibrary} onExport={p=>showExport([p.id],p)} onRecipe={saveRecipe} onHistory={p=>{savePhoto(p);setScreen('history')}} onFavorite={()=>toggleFavorite(active.id)} copied={copiedEdit} onCopy={edit=>{setCopiedEdit(edit);buzz();}}/></View>:(screen==='importConfirm'||screen==='importing'||screen==='importDone')?<ImportScreen
+ {screen==='welcome'?<WelcomeScreen onStart={()=>{markOnboard();setImportMenu(true)}} onOpenLibrary={markOnboard}/>:screen==='library'?libraryView:screen==='editor'&&active?<View style={{flex:1}}>{settings.info&&<Txt size={11} color={C.muted} style={{textAlign:'center',paddingVertical:3}}>{active.name} · {active.width} × {active.height}</Txt>}<Editor key={active.id+editorVersion} photo={active} recipes={db.recipes} onRecipes={recipes=>update({recipes})} initialPanel={initialPanel} onSave={savePhoto} onBack={backLibrary} onExport={p=>showExport([p.id],p)} onRecipe={saveRecipe} onHistory={p=>{savePhoto(p);setScreen('history')}} onFavorite={()=>toggleFavorite(active.id)} copied={copiedEdit} onCopy={edit=>{setCopiedEdit(edit);buzz();}} onFace={faces.request} faceFailed={faces.failed.has(active.id)}/></View>:(screen==='importConfirm'||screen==='importing'||screen==='importDone')?<ImportScreen
    screen={screen} pending={pending} progress={progress} imported={imported}
    onBack={()=>setScreen('library')} onImport={()=>performImport()}
    onCancel={()=>{cancelImport.current=true;}}

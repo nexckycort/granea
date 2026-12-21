@@ -1,13 +1,13 @@
 import {useState} from 'react';
 import {Pressable,Text,View} from 'react-native';
-import {Check,Crop,Layers,Sparkles,X} from 'lucide-react-native';
+import {Check,Crop,Layers,Smile,Sparkles,X} from 'lucide-react-native';
 import {C} from './theme';
 import {categories,type Panel} from './editorCategories';
 import {useTranslation} from './localization/LanguageProvider';
 import {Group,IconButton,Row,Sheet,Title} from './ui';
 
 const labels=['Estilos','Luz','Color','Película','Más'];
-const tools=[Sparkles,Layers,Crop];
+const tools=[Sparkles,Smile,Layers,Crop];
 export function EditorNav({current,open}:{current:string;open:(panel:Panel)=>void}){
  const t=useTranslation();
  const [more,setMore]=useState(false);

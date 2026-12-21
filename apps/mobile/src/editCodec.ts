@@ -3,6 +3,7 @@ import {validateLayers} from './layers';
 import {validateDevelop} from './develop';
 import {bands,freshEdit,line,presets,recipeNumericKeys,type Channel,type Edit,type Mask} from './model';
 import {validateStamp} from './photoStamp';
+import {validateMakeup} from './makeup';
 import {bounded,isObject,oneOf} from './validate';
 
 const channels:Channel[]=['RGB','R','G','B'];
@@ -55,5 +56,7 @@ export function decodeEdit(value:unknown):Edit|undefined{
  if(composition)edit.composition=composition;
  const stamp=validateStamp(value.stamp);
  if(stamp)edit.stamp=stamp;
+ const makeup=validateMakeup(value.makeup);
+ if(makeup)edit.makeup=makeup;
  return edit;
 }
