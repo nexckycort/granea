@@ -72,7 +72,7 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
   if(panel==='Fecha y texto')return <PhotoStampPanel stamp={edit.stamp} captured={photo.created} onChange={stamp=>change({stamp})}/>;
   if(panel==='Composición')return <CompositionPanel photoId={photo.id} alignment={{uri:photo.preview,aspect:photo.width/photo.height}} value={edit.composition} onChange={composition=>change({composition})} painting={painting} onPainting={setPainting} playing={playing} onPlaying={setPlaying}/>;
   if(panel==='Capas')return <LayerPanel layers={edit.layers??[]} onChange={layers=>change({layers})}/>;
-  if(panel==='Filtros')return <PresetGallery edit={edit} recipes={recipes} onRecipes={onRecipes}
+  if(panel==='Filtros')return <PresetGallery photo={photo} edit={edit} recipes={recipes} onRecipes={onRecipes}
    onFilter={selectFilter} onRecipe={selectRecipe}
    onIntensity={intensity=>change({intensity})}/>;
   if(panel==='Luz')return sliderBody(lightControls.map(({name,k})=>control(k,name,-100,100,k==='exposure'?v=>(v/50).toFixed(2):undefined)));
