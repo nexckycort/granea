@@ -3,7 +3,7 @@
 Measured on 2026-12-20. The two candidates are:
 
 - **ML Kit**: `com.google.mlkit:face-detection:16.1.7` with the bundled model, as on `feat/makeup`.
-- **MediaPipe**: `com.google.mediapipe:tasks-vision:1.0.0` (Face Landmarker) with `face_landmarker.task` bundled, as on `feat/makeup-mediapipe`.
+- **MediaPipe**: `com.google.mediapipe:tasks-vision:1.0.0` (Face Landmarker) with `face_landmarker.task` bundled, as on `feat/makeup-mediapipe` at the time. The branch has since moved to 1.1.0; see [After the decision](makeup-face-backend-update.md) for what changed and the new numbers.
 
 iOS uses Apple Vision in both branches and is not part of this comparison.
 
@@ -17,7 +17,7 @@ Use MediaPipe.
 - With the uploader excluded, the release APK contains no transport code and adds no component, provider, or permission to the manifest.
 - It is open source under Apache 2.0. ML Kit is closed and under Google's terms of service.
 
-It costs 1.9 MB more APK than ML Kit on arm64 (14.6 MB over `main` against 12.7 MB), and it brings maintenance work that ML Kit does not: hand-written R8 rules, stand-in classes tied to MediaPipe's logger, and a ceiling at version 1.3 while Granea supports Android 8.
+It costs 1.9 MB more APK than ML Kit on arm64 (14.6 MB over `main` against 12.7 MB), and it brings maintenance work that ML Kit does not: hand-written R8 rules, stand-in classes tied to MediaPipe's logger, and a ceiling at version 1.1.0, because later releases carry an uploader in the native library that cannot be removed.
 
 Neither library is free of telemetry as published. Both upload usage metrics through the same Google `datatransport` library, and both need it removed.
 
@@ -128,7 +128,7 @@ Both libraries are built to report usage to Google. Neither sends the photo.
 - **Code.** `TasksStatsLoggerFactory.create` in the published AAR returns `TasksStatsProtoLogger` with a `RemoteLoggingClient`, which opens a transport to `CCTDestination` under the log source `COREML_ON_DEVICE_SOLUTIONS`. The events carry the app's package name and version, the MediaPipe version, the task name and mode, and counts and latencies. The no-op logger also in the AAR is not the one used.
 - **Notice.** The AAR's `META-INF/NOTICE` begins with a privacy notice: "MediaPipe Tasks APIs send metrics about the performance and utilization of the APIs in your app to Google."
 - **Observed.** The benchmark app used both libraries as published and had network access. Its log shows `Storing event ... name=COREML_ON_DEVICE_SOLUTIONS for destination cct` (MediaPipe) and `name=FIREBASE_ML_SDK` (ML Kit), then `Making request to: https://firebaselogging.googleapis.com/v0cc/log/batch` with `Status Code: 200`. So both do upload when they can.
-- **Native library.** `libmediapipe_tasks_jni.so` imports no socket, connect, or name-resolution symbols and contains no service URLs.
+- **Native library.** In 1.0.0 and 1.1.0, `libmediapipe_tasks_jni.so` imports no socket, connect, or name-resolution symbols and contains no service URLs. From 1.2.0 on it does; see [After the decision](makeup-face-backend-update.md).
 - **Manifest.** The MediaPipe AARs declare no permission and no component.
 
 What this branch does about it: the module excludes the `com.google.android.datatransport` group and provides eight small no-op classes with the names MediaPipe links against (`TransportRuntime`, `CCTDestination`, `Transport`, and so on). MediaPipe's logger runs, and every event is dropped in memory. This was chosen over removing the uploader's manifest entries because it leaves nothing in the app that could store or send an event.
@@ -140,7 +140,7 @@ Verified on the release APK of this branch:
 - The merged manifest has the same permissions and the same components as `main`: 5 providers, 1 receiver, 2 services. There is no `INTERNET` permission.
 - A scan in the app produced no `TransportRuntime` log line.
 
-`ACCESS_NETWORK_STATE` is in all three release manifests, `main` included, so it does not come from either library alone.
+`ACCESS_NETWORK_STATE` was in all three release manifests measured here, `main` included, so it does not come from either library alone. The release manifest now removes it.
 
 ### ML Kit
 
@@ -175,7 +175,7 @@ In both cases the release build has no `INTERNET` permission, so nothing could b
 
 - No published R8 rules for 1.0.0. The module keeps `com.google.mediapipe.framework`, protobuf message fields, and Flogger. Missing rules fail only in release builds: the first release APK here rejected every scan until Flogger was kept.
 - The stand-in classes match what `RemoteLoggingClient` 1.0.0 calls. An upgrade can call more and fail at runtime with a missing method. Another dependency that brings the real `datatransport` fails the build with duplicate classes, which is the intended alarm.
-- Versions 1.4 and later require API 28 and add LiteRT libraries. Granea supports API 26, so the branch is pinned to the 1.0–1.3 line. 1.0.0 has the smallest library of that line (11.0 MB on arm64 against 15.4 MB for 1.2.0).
+- Versions from 1.2.0 on cannot be used while Granea stays offline by construction, because their native library contains its own uploader. The branch is pinned to 1.1.0.
 - A 3.8 MB binary model lives in the repository.
 - The makeup shapes were tuned on ML Kit landmarks. The nose points were matched to ML Kit's by measurement, and the renders agree, but eyeshadow and liner sit on slightly tighter eye rings.
 - Android and iOS already use different detectors, so this adds no new cross-platform difference.
@@ -205,5 +205,3 @@ Not verified:
 - iOS, which is unchanged.
 - The app with the ML Kit backend. ML Kit ran only inside the benchmark app.
 - Android 8 and 9. The emulator runs Android 17.
-
-One thing to follow up: the exported portrait shows a faint straight edge above and to the left of the face, where the makeup pass begins. It is visible in the preview too. It comes from the shader on a strongly turned face and was not investigated, nor compared against ML Kit landmarks on that photo.
