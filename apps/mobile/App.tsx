@@ -14,7 +14,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import {ImageIcon,Images,Plus,Camera,Folder,FolderOpen,Heart,Download,Share2,Bookmark,Trash2,FolderPlus} from 'lucide-react-native';
 import {C} from './src/theme';
-import {defaults,addStep,applyPhotoRecipe,builtInRecipes,uid,cropSize,type Photo,type Edit,type Settings,type Recipe} from './src/model';
+import {defaults,addStep,applyPhotoRecipe,pastePhotoEdit,builtInRecipes,uid,cropSize,type Photo,type Edit,type Settings,type Recipe} from './src/model';
 import {importOne,demoItems,recipeThumbnail,type Library,type ImportItem} from './src/storage';
 import {useLibrary} from './src/useLibrary';
 import {PhotoRender} from './src/engine';
@@ -32,11 +32,12 @@ function Root(){
  const err = (error: unknown) => t(error instanceof Error ? error.message : String(error));
  const [screen,setScreen]=useState<Screen>('welcome');
  const {db,setDB,loaded,readOnly}=useLibrary(t,data=>setScreen(data.onboarded?'library':'welcome'));
- const browser=useLibraryBrowser();const {album,setAlbum,setSection,selected,setRecipeFor,finishSelection}=browser;
+ const browser=useLibraryBrowser();const {album,setAlbum,setSection,selected,setSelected,setRecipeFor,finishSelection}=browser;
  const [importMenu,setImportMenu]=useState(false);const [batchMenu,setBatchMenu]=useState(false);const [albumMenu,setAlbumMenu]=useState(false);
  const [pending,setPending]=useState<ImportItem[]>([]);const [progress,setProgress]=useState(0);const [imported,setImported]=useState(0);const cancelImport=useRef(false);
  const [current,setCurrent]=useState<string|null>(null);const [initialPanel,setInitialPanel]=useState<Panel>();
  const [editorVersion,setEditorVersion]=useState(0);const [recipeDraft,setRecipeDraft]=useState<Edit|null>(null);
+ const [copiedEdit,setCopiedEdit]=useState<Edit|null>(null);
  const [recipeMenu,setRecipeMenu]=useState(false);const [nameModal,setNameModal]=useState<'album'|'recipe'|null>(null);const [newName,setNewName]=useState('');
  const [opts,setOpts]=useState<Settings>(defaults);const [exportIds,setExportIds]=useState<string[]>([]);const [exportBusy,setExportBusy]=useState(false);const [exportProgress,setExportProgress]=useState(0);const exportJob=useRef<AbortController|null>(null);
  const [busyDemo,setBusyDemo]=useState(false);
@@ -91,6 +92,14 @@ function Root(){
  function applyRecipe(recipe:Recipe,ids:string[]){
   setDB(d=>({...d,photos:d.photos.map(p=>ids.includes(p.id)?applyPhotoRecipe(p,recipe):p)}));finishSelection();setRecipeFor(null);setBatchMenu(false);buzz();
  }
+ function copyPhotoEdit(id:string){
+  const source=db.photos.find(p=>p.id===id);if(!source)return;
+  // Selection mode stays on so the photos to paste onto can be picked right away.
+  setCopiedEdit(source.edit);setSelected([]);buzz();
+ }
+ function pasteEdit(source:Edit,ids:string[]){
+  setDB(d=>({...d,photos:d.photos.map(p=>ids.includes(p.id)?pastePhotoEdit(p,source):p)}));finishSelection();setBatchMenu(false);buzz();
+ }
  function removeSelected(){
   Alert.alert(t('Eliminar fotos'),t(selected.length===1?'Se eliminará {count} proyecto de Granea. La foto original se conservará.':'Se eliminarán {count} proyectos de Granea. Las fotos originales se conservarán.',{count:selected.length}),[{text:t('Cancelar'),style:'cancel'},{text:t('Eliminar'),style:'destructive',onPress:()=>{setDB(d=>({...d,photos:d.photos.filter(p=>!selected.includes(p.id))}));finishSelection();setBatchMenu(false);}}]);
  }
@@ -135,12 +144,15 @@ function Root(){
    openPhoto={openPhoto}
    saveRecipe={saveRecipe}
    applyRecipe={applyRecipe}
+   copied={copiedEdit!==null}
+   copyEdit={copyPhotoEdit}
+   pasteEdit={ids=>{if(copiedEdit)pasteEdit(copiedEdit,ids);}}
    setRecipes={recipes=>update({recipes})}
  />;
  function historyScreen(){if(!active)return libraryView;return <HistoryScreen photo={active} onBack={goBack} onRestore={step=>{savePhoto(addStep(active,step.edit,'Restaurar · '+step.name));setEditorVersion(v=>v+1);setScreen('editor');}}/>;}
  if(!loaded)return <SafeAreaView style={{flex:1,backgroundColor:C.bg,justifyContent:'center',alignItems:'center'}}><Brand size={51}/><ActivityIndicator color={C.sand} style={{marginTop:20}}/></SafeAreaView>;
  return <SafeAreaView style={s.screen} edges={['top','bottom']}><StatusBar style="light"/>{readOnly&&<Txt size={12} color={C.muted} style={{textAlign:'center',padding:6}}>{t('Biblioteca en solo lectura: los cambios no se guardarán.')}</Txt>}
- {screen==='welcome'?<WelcomeScreen onStart={()=>{markOnboard();setImportMenu(true)}} onOpenLibrary={markOnboard}/>:screen==='library'?libraryView:screen==='editor'&&active?<View style={{flex:1}}>{settings.info&&<Txt size={11} color={C.muted} style={{textAlign:'center',paddingVertical:3}}>{active.name} · {active.width} × {active.height}</Txt>}<Editor key={active.id+editorVersion} photo={active} recipes={db.recipes} initialPanel={initialPanel} onSave={savePhoto} onBack={backLibrary} onExport={p=>showExport([p.id],p)} onRecipe={saveRecipe} onHistory={p=>{savePhoto(p);setScreen('history')}} onFavorite={()=>toggleFavorite(active.id)}/></View>:(screen==='importConfirm'||screen==='importing'||screen==='importDone')?<ImportScreen
+ {screen==='welcome'?<WelcomeScreen onStart={()=>{markOnboard();setImportMenu(true)}} onOpenLibrary={markOnboard}/>:screen==='library'?libraryView:screen==='editor'&&active?<View style={{flex:1}}>{settings.info&&<Txt size={11} color={C.muted} style={{textAlign:'center',paddingVertical:3}}>{active.name} · {active.width} × {active.height}</Txt>}<Editor key={active.id+editorVersion} photo={active} recipes={db.recipes} initialPanel={initialPanel} onSave={savePhoto} onBack={backLibrary} onExport={p=>showExport([p.id],p)} onRecipe={saveRecipe} onHistory={p=>{savePhoto(p);setScreen('history')}} onFavorite={()=>toggleFavorite(active.id)} copied={copiedEdit} onCopy={edit=>{setCopiedEdit(edit);buzz();}}/></View>:(screen==='importConfirm'||screen==='importing'||screen==='importDone')?<ImportScreen
    screen={screen} pending={pending} progress={progress} imported={imported}
    onBack={()=>setScreen('library')} onImport={()=>performImport()}
    onCancel={()=>{cancelImport.current=true;}}

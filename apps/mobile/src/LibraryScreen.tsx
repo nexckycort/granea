@@ -1,6 +1,6 @@
 import {RecipeLibrary} from './RecipeLibrary';
 import { Alert, FlatList, Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { ArrowLeft, Bookmark, Camera, Check, CheckSquare, ChevronRight, Circle, Crop, Droplets, Focus, Folder, FolderOpen, Frame, Heart, Images, ImageIcon, Layers, Plus, RotateCcw, ScanLine, SettingsIcon, SlidersHorizontal, Triangle, X, type LucideIcon } from 'lucide-react-native';
+import { ArrowLeft, Bookmark, Camera, Check, CheckSquare, ChevronRight, ClipboardPaste, Copy, Circle, Crop, Droplets, Focus, Folder, FolderOpen, Frame, Heart, Images, ImageIcon, Layers, Plus, RotateCcw, ScanLine, SettingsIcon, SlidersHorizontal, Triangle, X, type LucideIcon } from 'lucide-react-native';
 import { C } from './theme';
 import { builtInRecipes, type Edit, type Photo, type Recipe } from './model';
 import { PhotoRender } from './engine';
@@ -26,13 +26,16 @@ type LibraryScreenProps = {
   openPhoto: (id: string, panel?: Panel) => void;
   saveRecipe: (edit: Edit) => void;
   applyRecipe: (recipe: Recipe, ids: string[]) => void;
+  copied: boolean;
+  copyEdit: (id: string) => void;
+  pasteEdit: (ids: string[]) => void;
   setRecipes: (recipes: Recipe[]) => void;
 };
 
 export function LibraryScreen(props: LibraryScreenProps) {
  const t = useTranslation();
  const { width } = useWindowDimensions();
- const { db, browser, active, setImportMenu, setBatchMenu, openSettings, createAlbum, openAnalogCamera, demo, openPhoto, saveRecipe, applyRecipe, setRecipes } = props;
+ const { db, browser, active, setImportMenu, setBatchMenu, openSettings, createAlbum, openAnalogCamera, demo, openPhoto, saveRecipe, applyRecipe, copied, copyEdit, pasteEdit, setRecipes } = props;
  const { tab, setTab, section, setSection, album, setAlbum, selected, setSelected, selection, setSelection, recipeFor, setRecipeFor, chooseTool, setChooseTool, selectionToggle, finishSelection, choosePhotosForRecipe } = browser;
  function photoTile(p:Photo,size:number){
   const checked=selected.includes(p.id);
@@ -44,6 +47,9 @@ export function LibraryScreen(props: LibraryScreenProps) {
  }
  const showing=db.photos.filter(p=>album?p.albumId===album:section==='Favoritas'?p.favorite:true);
  const selectedRecipe=recipeFor;
+ const copySource=selected.length===1?db.photos.find(p=>p.id===selected[0]):undefined;
+ const canCopy=!selectedRecipe&&!!copySource&&copySource.history.length>1;
+ const canPaste=!selectedRecipe&&copied&&selected.length>0;
 
   const tile=(width-26-gridGap*2)/3;
   return <View style={s.screen}>
@@ -59,7 +65,7 @@ export function LibraryScreen(props: LibraryScreenProps) {
    {section==='Álbumes'&&!album&&!selection?<ScrollView style={{flex:1}} contentContainerStyle={{padding:14,gap:9}}><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Txt size={18} weight="600">{t('Álbumes')}</Txt><IconButton icon={Plus} label={t('Crear álbum')} onPress={()=>createAlbum()}/></View>{db.albums.length===0?<View style={{padding:24,alignItems:'center',gap:13}}><FolderOpen size={46} color={C.faint}/><Txt color={C.muted}>{t('Organiza tus fotografías en álbumes.')}</Txt><Button onPress={()=>createAlbum()} secondary>{t('Crear álbum')}</Button></View>:db.albums.map(a=>{const photos=db.photos.filter(p=>p.albumId===a.id);return <Pressable key={a.id} onPress={()=>setAlbum(a.id)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:9,backgroundColor:C.surface,borderRadius:12}}>{photos[0]?<Image source={{uri:photos[0].thumb??photos[0].preview}} style={{width:70,height:65,borderRadius:6}}/>:<View style={{width:70,height:65,backgroundColor:C.raised,borderRadius:6,alignItems:'center',justifyContent:'center'}}><Folder size={28} color={C.sand}/></View>}<View style={{flex:1,gap:5}}><Txt weight="600">{a.name}</Txt><Txt size={12} color={C.muted}>{t(photos.length===1?'{count} foto':'{count} fotos',{count:photos.length})}</Txt></View><ChevronRight color={C.muted}/></Pressable>})}</ScrollView>:<>
    {album&&<View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12}}><IconButton icon={ArrowLeft} label={t('Volver a álbumes')} onPress={()=>setAlbum(null)}/><Txt weight="600">{db.albums.find(a=>a.id===album)?.name}</Txt></View>}
    {showing.length? <><View style={{paddingHorizontal:14,paddingBottom:8,flexDirection:'row',justifyContent:'space-between'}}><Txt size={13} color={C.muted}>{t(showing.length===1?'{count} foto':'{count} fotos',{count:showing.length})}</Txt><Txt size={12} color={C.muted}>{t('Orden: Recientes')}</Txt></View><FlatList data={showing} keyExtractor={p=>p.id} numColumns={3} renderItem={({item})=>photoTile(item,tile)} columnWrapperStyle={{gap:gridGap}} contentContainerStyle={{paddingHorizontal:13,gap:gridGap,paddingBottom:20}} showsVerticalScrollIndicator={false} initialNumToRender={12} maxToRenderPerBatch={9} windowSize={5}/></>:<View style={{flex:1,alignItems:'center',justifyContent:'center',paddingHorizontal:36,gap:15}}><Images color={C.faint} size={58} strokeWidth={1.2}/><Txt size={20} weight="600" style={{textAlign:'center'}}>{section==='Favoritas'?t('Aún no tienes favoritas'):t('Tu biblioteca está vacía')}</Txt><Txt color={C.muted} style={{textAlign:'center',lineHeight:22}}>{t('Importa fotos para empezar a editar y organizarlas.')}</Txt><Button onPress={()=>setImportMenu(true)} style={{alignSelf:'stretch'}} icon={ImageIcon}>{t('Importar fotos')}</Button>{db.photos.length===0&&<Pressable onPress={demo}><Txt color={C.sand} size={13}>{t('Explorar con fotos de ejemplo')}</Txt></Pressable>}</View>}</>}
-   {selection&&<View style={{padding:13,flexDirection:'row',gap:9,borderTopWidth:1,borderColor:C.line}}><Button secondary style={{flex:1}} onPress={()=>{finishSelection();setRecipeFor(null)}}>{t('Cancelar')}</Button><Button disabled={!selected.length} style={{flex:1}} onPress={()=>selectedRecipe?applyRecipe(selectedRecipe,selected):setBatchMenu(true)}>{selectedRecipe?t('Aplicar preset'):t('Acciones ({count})',{count:selected.length})}</Button></View>}
+   {selection&&<View style={{padding:13,gap:9,borderTopWidth:1,borderColor:C.line}}>{!selectedRecipe&&copied&&!selected.length&&<Txt size={12} color={C.muted} style={{textAlign:'center'}}>{t('Edición copiada. Selecciona las fotos donde quieres pegarla.')}</Txt>}{(canCopy||canPaste)&&<View style={{flexDirection:'row',gap:9}}>{canCopy&&<Button secondary icon={Copy} style={{flex:1}} onPress={()=>copyEdit(selected[0])}>{t('Copiar edición')}</Button>}{canPaste&&<Button secondary icon={ClipboardPaste} style={{flex:1}} onPress={()=>pasteEdit(selected)}>{t('Pegar edición')}</Button>}</View>}<View style={{flexDirection:'row',gap:9}}><Button secondary style={{flex:1}} onPress={()=>{finishSelection();setRecipeFor(null)}}>{t('Cancelar')}</Button><Button disabled={!selected.length} style={{flex:1}} onPress={()=>selectedRecipe?applyRecipe(selectedRecipe,selected):setBatchMenu(true)}>{selectedRecipe?t('Aplicar preset'):t('Acciones ({count})',{count:selected.length})}</Button></View></View>}
    </>:tab==='Presets'?<RecipeLibrary recipes={db.recipes} onChange={setRecipes} onApply={choosePhotosForRecipe}/>:<ScrollView contentContainerStyle={{padding:16,flexDirection:'row',flexWrap:'wrap',gap:10}}>{toolItems.map(({name,panel,icon:Icon})=><Pressable key={name} onPress={()=>{setChooseTool(panel);setTab('Fotos');setSection('Recientes');setAlbum(null);}} style={{width:(width-42)/2,aspectRatio:1.6,borderRadius:13,borderColor:C.line,borderWidth:1,backgroundColor:C.surface,alignItems:'center',justifyContent:'center',gap:10}}><Icon size={29} strokeWidth={1.5} color={C.sand}/><Txt>{t(name)}</Txt></Pressable>)}</ScrollView>}
    <Pressable accessibilityRole="button" accessibilityLabel={t('Importar')} onPress={()=>setImportMenu(true)} style={{position:'absolute',right:20,bottom:80,width:52,height:52,borderRadius:26,backgroundColor:C.sand,alignItems:'center',justifyContent:'center'}}><Plus size={25} color={C.black} strokeWidth={1.7}/></Pressable>
    <TabBar active={tab} items={[{name:'Fotos',icon:ImageIcon},{name:'Presets',icon:Bookmark},{name:'Herramientas',icon:SlidersHorizontal}]} onChange={v=>{if(isLibraryTab(v)){setTab(v);finishSelection();setRecipeFor(null);setChooseTool(null);}}}/>
