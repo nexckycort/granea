@@ -83,45 +83,49 @@ float3 eyeMakeup(float3 c,float2 q,float sd,float4 lid,float4 frame,float4 wing)
 half4 main(float2 p){
  half4 base=photo.eval(p);
  float2 q=p/size*float2(aspect,1.);
- if(q.x<box.x||q.y<box.y||q.x>box.z||q.y>box.w)return base;
  float3 c=float3(base.rgb);
- if(contourColor.a+highlightColor.a>0.){
-  float shade=0.,glow=0.;
-  for(int i=0;i<${strokeCount};i++){
-   float4 s=strokes[i];
-   float2 e=s.zw-s.xy,w=q-s.xy;
-   float2 d=w-e*clamp(dot(w,e)/max(dot(e,e),1e-9),0.,1.);
-   float m=exp(-1.6*dot(d,d)/(radii[i]*radii[i]));
-   if(i<${strokeCount/2})shade=max(shade,m);else glow=max(glow,m);
+ // One exit for every pixel. Returning the photo early outside the box left a one-pixel line along
+ // the box on GPUs, which sampled the photo at a coarse mip level where the two paths met.
+ if(within(q,box)){
+  if(contourColor.a+highlightColor.a>0.){
+   float shade=0.,glow=0.;
+   for(int i=0;i<${strokeCount};i++){
+    float4 s=strokes[i];
+    float2 e=s.zw-s.xy,w=q-s.xy;
+    float2 d=w-e*clamp(dot(w,e)/max(dot(e,e),1e-9),0.,1.);
+    float m=exp(-1.6*dot(d,d)/(radii[i]*radii[i]));
+    if(i<${strokeCount/2})shade=max(shade,m);else glow=max(glow,m);
+   }
+   c=mix(c,c*contourColor.rgb,shade*contourColor.a*.5);
+   c=1.-(1.-c)*(1.-highlightColor.rgb*glow*highlightColor.a*.3);
   }
-  c=mix(c,c*contourColor.rgb,shade*contourColor.a*.5);
-  c=1.-(1.-c)*(1.-highlightColor.rgb*glow*highlightColor.a*.3);
- }
- if(blushColor.a>0.){
-  float blush=0.;
-  for(int i=0;i<2;i++){
-   float2 d=q-cheeks[i].xy;
-   float2 r=float2(dot(d,axis),dot(d,float2(-axis.y,axis.x)))/cheeks[i].zw;
-   blush=max(blush,exp(-2.2*dot(r,r)));
+  if(blushColor.a>0.){
+   float blush=0.;
+   for(int i=0;i<2;i++){
+    float2 d=q-cheeks[i].xy;
+    float2 r=float2(dot(d,axis),dot(d,float2(-axis.y,axis.x)))/cheeks[i].zw;
+    blush=max(blush,exp(-2.2*dot(r,r)));
+   }
+   c=mix(c,tinted(c,blushColor.rgb),blush*blushColor.a*.55);
   }
-  c=mix(c,tinted(c,blushColor.rgb),blush*blushColor.a*.55);
+  if(shadowColor.a+linerColor.a>0.){
+   if(within(q,eyeBoxes[0]))c=eyeMakeup(c,q,eye0(q),lids[0],eyeFrames[0],wings[0]);
+   if(within(q,eyeBoxes[1]))c=eyeMakeup(c,q,eye1(q),lids[1],eyeFrames[1],wings[1]);
+  }
+  if(browColor.a>0.){
+   float brow=1.;
+   if(within(q,browBoxes[0]))brow=brow0(q);
+   if(within(q,browBoxes[1]))brow=min(brow,brow1(q));
+   c=mix(c,tinted(c,browColor.rgb),smoothstep(feather*.7,-feather*.5,brow)*browColor.a*.7);
+  }
+  if(lipColor.a>0.&&within(q,lipsBox)){
+   // The inner ring is the open mouth, which keeps teeth and tongue free of lipstick.
+   float m=smoothstep(feather,-feather,outerLips(q))*smoothstep(-feather*.5,feather*.3,innerLips(q));
+   c=mix(c,tinted(c,lipColor.rgb),m*lipColor.a*.85);
+  }
+  c=clamp(c,0.,1.);
  }
- if(shadowColor.a+linerColor.a>0.){
-  if(within(q,eyeBoxes[0]))c=eyeMakeup(c,q,eye0(q),lids[0],eyeFrames[0],wings[0]);
-  if(within(q,eyeBoxes[1]))c=eyeMakeup(c,q,eye1(q),lids[1],eyeFrames[1],wings[1]);
- }
- if(browColor.a>0.){
-  float brow=1.;
-  if(within(q,browBoxes[0]))brow=brow0(q);
-  if(within(q,browBoxes[1]))brow=min(brow,brow1(q));
-  c=mix(c,tinted(c,browColor.rgb),smoothstep(feather*.7,-feather*.5,brow)*browColor.a*.7);
- }
- if(lipColor.a>0.&&within(q,lipsBox)){
-  // The inner ring is the open mouth, which keeps teeth and tongue free of lipstick.
-  float m=smoothstep(feather,-feather,outerLips(q))*smoothstep(-feather*.5,feather*.3,innerLips(q));
-  c=mix(c,tinted(c,lipColor.rgb),m*lipColor.a*.85);
- }
- return half4(half3(clamp(c,0.,1.)),base.a);
+ return half4(half3(c),base.a);
 }
 `;
 

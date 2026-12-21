@@ -162,3 +162,22 @@ test('makeup lands on the same place in a preview and in a 4× export',()=>{
   }
  }
 });
+
+test('the box that bounds makeup leaves no seam in the photo',()=>{
+ const edit:Edit={...freshEdit(),makeup:fullMakeup};
+ const [left,top,right,bottom]=makeupUniforms(fullMakeup,frontalFace,400,400,1)!.box!.map(value=>Math.round(value*400)) as [number,number,number,number];
+ assert.ok(left>4&&top>4&&right<396&&bottom<396,`the box must lie inside the test photo: ${[left,top,right,bottom].join()}`);
+ // Stripes make any change of sampling visible. Each window straddles one edge of the box.
+ const windows:Window[]=[{x:left-4,y:top-4,width:8,height:bottom-top+8},{x:right-4,y:top-4,width:8,height:bottom-top+8},
+  {x:left-4,y:top-4,width:right-left+8,height:8},{x:left-4,y:bottom-4,width:right-left+8,height:8}];
+ for(const window of windows){
+  const painted=render(edit,400,400,{stripes:57,face:frontalFace},window),bare=render(freshEdit(),400,400,{stripes:57},window);
+  let worst=0;
+  for(let i=0;i<painted.length;i++)worst=Math.max(worst,Math.abs(painted[i]!-bare[i]!));
+  assert.ok(worst<=1,`makeup changes the photo by ${worst} levels at its box edge near ${window.x},${window.y}`);
+ }
+ // GPUs pick the photo's mip level from neighbouring pixels, and an exit before the others made the
+ // pixels along the box read a coarse level. The CPU renderer cannot show that, so pin the structure.
+ const main=makeupShaderSource.slice(makeupShaderSource.indexOf('half4 main('));
+ assert.equal(main.match(/\breturn\b/g)?.length,1,'the makeup shader must reach a single return for every pixel');
+});
