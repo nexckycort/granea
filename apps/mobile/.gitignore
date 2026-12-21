@@ -8,6 +8,6 @@ ios/
 
 # The rules above are for the generated native projects. Local Expo modules keep their sources in
 # folders of the same name, and those are part of the repository.
-!modules/*/android/
-!modules/*/ios/
+!modules/**/android/
+!modules/**/ios/
 modules/*/android/build/
