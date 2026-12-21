@@ -46,3 +46,16 @@ jobs:
       - run: pnpm exec expo export --platform "$PLATFORM"
         env:
           PLATFORM: ${{ matrix.platform }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        if: matrix.platform == 'ios'
+        with:
+          bun-version: 1.5.0
+      - name: Check iOS detector and render makeup with Apple Vision landmarks
+        if: matrix.platform == 'ios'
+        run: |
+          detector=modules/granea-face-landmarks/ios/VisionFaceDetector.swift
+          xcrun --sdk iphoneos swiftc -target arm64-apple-ios16.0 -typecheck "$detector"
+          xcrun --sdk macosx swiftc -O "$detector" tests/vision/main.swift -o "$RUNNER_TEMP/vision"
+          export GRANEA_VISION_RESULTS="$RUNNER_TEMP/vision.json"
+          "$RUNNER_TEMP/vision" assets/portrait.jpg assets/coast.jpg > "$GRANEA_VISION_RESULTS"
+          bun test tests/imageQuality.test.ts -t 'Apple Vision'
