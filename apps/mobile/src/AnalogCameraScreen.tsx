@@ -7,7 +7,7 @@ import {Heart,ImageIcon,SlidersHorizontal} from 'lucide-react-native';
 import {cameras,captureFormats,defaultCameraPreferences as defaults,type CameraLook,type CaptureFormat} from './analogCamera';
 import {loadCameraPreferences,saveCameraPreferences} from './storage';
 import {C} from './theme';
-import {Chips,Control,Header,IconButton,Segments,Txt,s} from './ui';
+import {Chips,Control,Header,IconButton,Segments,Sheet,Txt,s} from './ui';
 import {useTranslation} from './localization/LanguageProvider';
 
 const profileFormat='Del perfil';
@@ -18,7 +18,7 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
  const [prefs,setPrefs]=useState(defaults);
  const [ready,setReady]=useState(false);
  const [busy,setBusy]=useState(false);
- const [tuning,setTuning]=useState(false);
+ const [settings,setSettings]=useState(false);
  const [seed]=useState(()=>Math.floor(Math.random()*0x100000000));
  const look=useMemo<CameraLook>(()=>({profile:prefs.profile,seed,exposure:prefs.exposure,temperature:prefs.temperature,crop:prefs.format}),[prefs.profile,prefs.exposure,prefs.temperature,prefs.format,seed]);
  const active=useRef(false);
@@ -58,23 +58,23 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
    onPress={()=>setPrefs(value=>({...value,favorites:favorite?value.favorites.filter(id=>id!==profile.id):[...value.favorites,profile.id]}))}/>}/>
   <ScrollView contentContainerStyle={{gap:10,paddingBottom:24}}>
    {ready&&<LivePhotoCamera look={look} timer={prefs.timer} onCapture={asset=>onCapture(asset,look)}
+    leading={<IconButton icon={ImageIcon} label={t('Elegir foto')} disabled={busy} onPress={()=>void acquire()}/>}
+    trailing={<IconButton icon={SlidersHorizontal} label={t('Ajustes de cámara')} color={settings?C.amber:C.ink} onPress={()=>setSettings(true)}/>}
     deck={<View style={{width:'100%',alignItems:'center'}}>
      <View style={{width:'100%'}}><StyleWheel key={prefs.favorites.join(',')} items={ordered} current={profile.id} select={item=>setPrefs(p=>({...p,profile:item.id}))}/></View>
-     <Txt color={C.amber} size={11} style={{letterSpacing:1}}>{t(profile.format)}</Txt>
+     <Txt color={C.amber} size={11} style={{letterSpacing:1}}>{prefs.format??t(profile.format)}</Txt>
     </View>}/>}
-   <View style={{paddingHorizontal:16,gap:8}}>
+  </ScrollView>
+  <Sheet visible={settings} title={t('Ajustes de cámara')} onClose={()=>setSettings(false)}>
+   <ScrollView contentContainerStyle={{gap:12}}>
+    <Txt size={13} color={C.muted}>{t('Formato')}</Txt>
     <Chips items={[profileFormat,...captureFormats.map(format=>formatLabels[format])]} value={prefs.format?formatLabels[prefs.format]:profileFormat}
      onChange={label=>setPrefs(value=>({...value,format:captureFormats.find(format=>formatLabels[format]===label)}))}/>
-    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
-     <View style={{flex:1}}><Segments items={['0 s','3 s','10 s']} value={prefs.timer+' s'} onChange={value=>setPrefs(p=>({...p,timer:parseInt(value,10)}))}/></View>
-     <IconButton icon={ImageIcon} label={t('Elegir foto')} disabled={busy||!ready} onPress={()=>void acquire()}/>
-     <IconButton icon={SlidersHorizontal} label={t(tuning?'Ocultar ajustes digitales':'Mostrar ajustes digitales')} color={tuning?C.sand:C.ink} onPress={()=>setTuning(value=>!value)}/>
-    </View>
-    {tuning&&<>
-     <Control name={t('Exposición digital')} value={prefs.exposure} min={-50} max={50} onChange={exposure=>setPrefs(value=>({...value,exposure}))}/>
-     <Control name={t('Temperatura digital')} value={prefs.temperature} min={-50} max={50} onChange={temperature=>setPrefs(value=>({...value,temperature}))}/>
-    </>}
-   </View>
-  </ScrollView>
+    <Txt size={13} color={C.muted}>{t('Temporizador')}</Txt>
+    <Segments items={['0 s','3 s','10 s']} value={prefs.timer+' s'} underline onChange={value=>setPrefs(p=>({...p,timer:parseInt(value,10)}))}/>
+    <Control name={t('Exposición digital')} value={prefs.exposure} min={-50} max={50} onChange={exposure=>setPrefs(value=>({...value,exposure}))}/>
+    <Control name={t('Temperatura digital')} value={prefs.temperature} min={-50} max={50} onChange={temperature=>setPrefs(value=>({...value,temperature}))}/>
+   </ScrollView>
+  </Sheet>
  </View>;
 }

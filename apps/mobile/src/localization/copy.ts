@@ -6,6 +6,8 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Última edición": "Last edit",
   "Última foto": "Latest photo",
   "Estilos": "Styles",
+  "Ajustes de cámara": "Camera settings",
+  "Temporizador": "Timer",
   "Fotos": "Photos",
   "Presets": "Presets",
   "Herramientas": "Tools",

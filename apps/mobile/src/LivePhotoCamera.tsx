@@ -17,7 +17,7 @@ const nativePreview={width:640,height:480};
 const needsCompatibility=android&&Number(Platform.Version)<28;
 const constraints=[{fps:30}];
 
-export function LivePhotoCamera({look,timer,onCapture,alignment,deck}:{deck?:React.ReactNode;look:CameraLook;timer:number;alignment?:{uri:string;aspect:number};onCapture:(asset:ImagePickerAsset)=>Promise<void>}){
+export function LivePhotoCamera({look,timer,onCapture,alignment,deck,leading,trailing}:{deck?:React.ReactNode;leading?:React.ReactNode;trailing?:React.ReactNode;look:CameraLook;timer:number;alignment?:{uri:string;aspect:number};onCapture:(asset:ImagePickerAsset)=>Promise<void>}){
  const t=useTranslation();
  const [compatibility,setCompatibility]=useState(needsCompatibility);
  const [showGuide,setShowGuide]=useState(true);
@@ -40,7 +40,8 @@ export function LivePhotoCamera({look,timer,onCapture,alignment,deck}:{deck?:Rea
  const [ratioW,ratioH]=(look.crop??profile.crop).split(':').map(Number);
  const {width:screenWidth,height:screenHeight}=useWindowDimensions();
  const aspect=alignment?.aspect??ratioW/ratioH;
- const previewWidth=Math.min(screenWidth,(deck?Math.max(210,screenHeight-320):380)*aspect);
+ // With a deck the viewfinder shares the screen with the profile wheel, the shutter row and the header.
+ const previewWidth=Math.min(screenWidth,(deck?Math.max(200,screenHeight-400):380)*aspect);
 
  useEffect(()=>{
   active.current=true;
@@ -81,11 +82,12 @@ export function LivePhotoCamera({look,timer,onCapture,alignment,deck}:{deck?:Rea
   }
  }
 
- if(!permission.hasPermission)return <Button onPress={()=>void permission.requestPermission().then(granted=>{
+ const fallback=(message:React.ReactNode)=><View style={{gap:12}}>{message}{deck}<View style={{flexDirection:"row",justifyContent:"space-around"}}>{leading}{trailing}</View></View>;
+ if(!permission.hasPermission)return fallback(<Button onPress={()=>void permission.requestPermission().then(granted=>{
   if(!granted)Alert.alert(t('Cámara'),t('Permite el acceso a la cámara en los ajustes del dispositivo.'));
- })}>{t('Permitir acceso a la cámara')}</Button>;
- if(!device)return <Txt>{t('Cámara no disponible en este dispositivo.')}</Txt>;
- if(error)return <View style={{gap:6}}><Txt>{error}</Txt><Button onPress={()=>{setError(undefined);setStarted(false);}}>{t('Reintentar cámara')}</Button></View>;
+ })}>{t('Permitir acceso a la cámara')}</Button>);
+ if(!device)return fallback(<Txt>{t('Cámara no disponible en este dispositivo.')}</Txt>);
+ if(error)return fallback(<View style={{gap:6}}><Txt>{error}</Txt><Button onPress={()=>{setError(undefined);setStarted(false);}}>{t('Reintentar cámara')}</Button></View>);
 
  return <View style={{gap:6,alignItems:'center',flexShrink:1}}>
   <View style={{width:previewWidth,aspectRatio:aspect,overflow:'hidden',backgroundColor:'#111'}}>
@@ -98,17 +100,21 @@ export function LivePhotoCamera({look,timer,onCapture,alignment,deck}:{deck?:Rea
    {alignment&&showGuide&&<View pointerEvents="none" style={StyleSheet.absoluteFill}>
     <Image source={{uri:alignment.uri}} resizeMode="cover" style={[StyleSheet.absoluteFill,{opacity:.4}]}/>
    </View>}
+   <View style={styles.overlay}>
+    {device.hasFlash?<View style={styles.round}><IconButton icon={flash?Zap:ZapOff} label={t(flash?'Desactivar flash':'Activar flash')} disabled={busy} onPress={()=>setFlash(value=>!value)}/></View>:<View/>}
+    {other?<View style={styles.round}><IconButton icon={SwitchCamera} label={t('Cambiar cámara')} disabled={busy} onPress={()=>{setStarted(false);setFlash(false);setFacing(facing==='back'?'front':'back');}}/></View>:null}
+   </View>
   </View>
   {deck}
-  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',width:'78%'}}>
-   <View style={{width:44}}>{device.hasFlash?<IconButton icon={flash?Zap:ZapOff} label={t(flash?'Desactivar flash':'Activar flash')} disabled={busy} onPress={()=>setFlash(value=>!value)}/>:null}</View>
+  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',width:'82%'}}>
+   <View style={styles.side}>{leading}</View>
    <Pressable accessibilityRole="button" accessibilityLabel={t('Capturar foto')} disabled={!started||busy||!foreground} onPress={()=>void capture()}
     style={({pressed})=>({padding:4,borderWidth:2,borderRadius:40,borderColor:C.paper,opacity:(pressed||!started||!foreground) ? .5 : 1})}>
     <View style={{height:60,width:60,borderRadius:30,justifyContent:'center',alignItems:'center',backgroundColor:busy?C.amber:C.paper}}>
      {remaining>0?<Txt color={C.black}>{remaining} s</Txt>:null}
     </View>
    </Pressable>
-   <View style={{width:44}}>{other?<IconButton icon={SwitchCamera} label={t('Cambiar cámara')} disabled={busy} onPress={()=>{setStarted(false);setFlash(false);setFacing(facing==='back'?'front':'back');}}/>:null}</View>
+   <View style={[styles.side,{alignItems:'flex-end'}]}>{trailing}</View>
   </View>
   {compatibility&&<Txt size={12}>{t('El perfil elegido se aplica después de capturar.')}</Txt>}
   {android&&!needsCompatibility&&<Button secondary disabled={busy} onPress={()=>{setStarted(false);setCompatibility(value=>!value);}}>
@@ -117,3 +123,9 @@ export function LivePhotoCamera({look,timer,onCapture,alignment,deck}:{deck?:Rea
   {alignment&&<Button secondary onPress={()=>setShowGuide(value=>!value)}>{t(showGuide?'Ocultar guía de alineación':'Mostrar guía de alineación')}</Button>}
  </View>;
 }
+
+const styles=StyleSheet.create({
+ overlay:{position:'absolute',top:8,left:8,right:8,flexDirection:'row',justifyContent:'space-between'},
+ round:{borderRadius:22,backgroundColor:'#0008'},
+ side:{width:64,alignItems:'flex-start'},
+});
