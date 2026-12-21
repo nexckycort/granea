@@ -1,0 +1,297 @@
+import { router } from 'expo-router';
+import {
+  Bookmark,
+  Download,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  Heart,
+  Plus,
+  Trash2,
+} from 'lucide-react-native';
+import { useState } from 'react';
+import { Alert, ScrollView } from 'react-native';
+import { NameSheet } from '../components/name-sheet';
+import { Group, Row, Sheet } from '../components/ui/ui';
+import { useEditing } from '../editor/editing-provider';
+import {
+  applyPhotoRecipe,
+  builtInRecipes,
+  pastePhotoEdit,
+  uid,
+  type Edit,
+  type Recipe,
+} from '../editor/model';
+import { useExportQueue } from '../export/export-queue-provider';
+import { useTranslation } from '../i18n/language-provider';
+import { WelcomeScreen } from '../import/import-screens';
+import { useImports } from '../import/imports-provider';
+import { useBrowser } from '../library/browser-provider';
+import { useCatalog } from '../library/catalog-provider';
+import { LibraryScreen } from '../library/library-screen';
+import { usePresetDraft } from '../presets/preset-draft-provider';
+export function LibraryHome() {
+  const t = useTranslation();
+  const { db, setDB, update, markOnboard, buzz } = useCatalog();
+  const { active, setCurrent, openPhoto, copiedEdit, setCopiedEdit } =
+    useEditing();
+  const { showExport } = useExportQueue();
+  const { saveRecipe } = usePresetDraft();
+  const { demo, setImportMenu } = useImports();
+  const { browser } = useBrowser();
+  const {
+    setAlbum,
+    setSection,
+    selected,
+    setSelected,
+    setRecipeFor,
+    finishSelection,
+  } = browser;
+  const [creating, setCreating] = useState(false);
+  const [batchMenu, setBatchMenu] = useState(false);
+  const [albumMenu, setAlbumMenu] = useState(false);
+  const [recipeMenu, setRecipeMenu] = useState(false);
+  const recipes = [...db.recipes, ...builtInRecipes];
+  function applyRecipe(recipe: Recipe, ids: string[]) {
+    setDB((d) => ({
+      ...d,
+      photos: d.photos.map((p) =>
+        ids.includes(p.id) ? applyPhotoRecipe(p, recipe) : p,
+      ),
+    }));
+    finishSelection();
+    setRecipeFor(null);
+    setBatchMenu(false);
+    buzz();
+  }
+  function copyPhotoEdit(id: string) {
+    const source = db.photos.find((p) => p.id === id);
+    if (!source) return;
+    // Selection mode stays on so the photos to paste onto can be picked right away.
+    setCopiedEdit(source.edit);
+    setSelected([]);
+    buzz();
+  }
+  function pasteEdit(source: Edit, ids: string[]) {
+    setDB((d) => ({
+      ...d,
+      photos: d.photos.map((p) =>
+        ids.includes(p.id) ? pastePhotoEdit(p, source) : p,
+      ),
+    }));
+    finishSelection();
+    setBatchMenu(false);
+    buzz();
+  }
+  function removeSelected() {
+    Alert.alert(
+      t('Eliminar fotos'),
+      t(
+        selected.length === 1
+          ? 'Se eliminará {count} proyecto de Granea. La foto original se conservará.'
+          : 'Se eliminarán {count} proyectos de Granea. Las fotos originales se conservarán.',
+        { count: selected.length },
+      ),
+      [
+        { text: t('Cancelar'), style: 'cancel' },
+        {
+          text: t('Eliminar'),
+          style: 'destructive',
+          onPress: () => {
+            setDB((d) => ({
+              ...d,
+              photos: d.photos.filter((p) => !selected.includes(p.id)),
+            }));
+            finishSelection();
+            setBatchMenu(false);
+          },
+        },
+      ],
+    );
+  }
+  if (!db.onboarded)
+    return (
+      <WelcomeScreen
+        onStart={() => {
+          markOnboard();
+          setImportMenu(true);
+        }}
+        onOpenLibrary={markOnboard}
+      />
+    );
+  return (
+    <>
+      {' '}
+      <LibraryScreen
+        db={db}
+        browser={browser}
+        active={active}
+        setImportMenu={setImportMenu}
+        setBatchMenu={setBatchMenu}
+        openSettings={() => router.push('/settings')}
+        createAlbum={() => {
+          setCreating(true);
+        }}
+        openAnalogCamera={() => router.push('/camera')}
+        demo={demo}
+        openPhoto={openPhoto}
+        saveRecipe={saveRecipe}
+        applyRecipe={applyRecipe}
+        copied={copiedEdit !== null}
+        copyEdit={copyPhotoEdit}
+        pasteEdit={(ids) => {
+          if (copiedEdit) pasteEdit(copiedEdit, ids);
+        }}
+        setRecipes={(recipes) => update({ recipes })}
+      />
+      <Sheet
+        visible={batchMenu}
+        title={t(
+          selected.length === 1
+            ? '{count} foto seleccionada'
+            : '{count} fotos seleccionadas',
+          { count: selected.length },
+        )}
+        onClose={() => setBatchMenu(false)}
+      >
+        <Group>
+          <Row
+            title={t('Exportar lote')}
+            icon={Download}
+            onPress={() => {
+              setBatchMenu(false);
+              setCurrent(null);
+              showExport(selected);
+            }}
+          />
+          <Row
+            title={t('Añadir a favoritas')}
+            icon={Heart}
+            onPress={() => {
+              setDB((d) => ({
+                ...d,
+                photos: d.photos.map((p) =>
+                  selected.includes(p.id) ? { ...p, favorite: true } : p,
+                ),
+              }));
+              setBatchMenu(false);
+              finishSelection();
+            }}
+          />
+          <Row
+            title={t('Mover a álbum')}
+            icon={FolderPlus}
+            onPress={() => {
+              setBatchMenu(false);
+              setAlbumMenu(true);
+            }}
+          />
+          <Row
+            title={t('Aplicar preset')}
+            icon={Bookmark}
+            onPress={() => {
+              setBatchMenu(false);
+              setRecipeMenu(true);
+            }}
+          />
+          <Row
+            title={t('Eliminar de Granea')}
+            icon={Trash2}
+            onPress={removeSelected}
+          />
+        </Group>
+      </Sheet>
+      <Sheet
+        visible={recipeMenu}
+        title={t('Aplicar preset')}
+        onClose={() => setRecipeMenu(false)}
+      >
+        <ScrollView style={{ maxHeight: 360 }}>
+          <Group>
+            {recipes.map((r) => (
+              <Row
+                key={r.id}
+                title={builtInRecipes.includes(r) ? t(r.name) : r.name}
+                subtitle={t(r.description)}
+                icon={Bookmark}
+                onPress={() => {
+                  setRecipeMenu(false);
+                  applyRecipe(r, selected);
+                }}
+              />
+            ))}
+          </Group>
+        </ScrollView>
+      </Sheet>
+      <Sheet
+        visible={albumMenu}
+        title={t('Mover a álbum')}
+        onClose={() => setAlbumMenu(false)}
+      >
+        <Group>
+          {db.albums.map((a) => (
+            <Row
+              key={a.id}
+              title={a.name}
+              icon={Folder}
+              onPress={() => {
+                setDB((d) => ({
+                  ...d,
+                  photos: d.photos.map((p) =>
+                    selected.includes(p.id) ? { ...p, albumId: a.id } : p,
+                  ),
+                }));
+                setAlbumMenu(false);
+                finishSelection();
+              }}
+            />
+          ))}
+          <Row
+            title={t('Sin álbum')}
+            icon={FolderOpen}
+            onPress={() => {
+              setDB((d) => ({
+                ...d,
+                photos: d.photos.map((p) =>
+                  selected.includes(p.id) ? { ...p, albumId: undefined } : p,
+                ),
+              }));
+              setAlbumMenu(false);
+              finishSelection();
+            }}
+          />
+          <Row
+            title={t('Crear álbum')}
+            icon={Plus}
+            onPress={() => {
+              setAlbumMenu(false);
+              setCreating(true);
+            }}
+          />
+        </Group>
+      </Sheet>
+      {creating ? (
+        <NameSheet
+          title={t('Nuevo álbum')}
+          placeholder={t('Nombre del álbum')}
+          onClose={() => setCreating(false)}
+          onSave={(name) => {
+            const id = uid();
+            setDB((d) => ({
+              ...d,
+              albums: [...d.albums, { id, name }],
+              photos: d.photos.map((p) =>
+                selected.includes(p.id) ? { ...p, albumId: id } : p,
+              ),
+            }));
+            setSection('Álbumes');
+            setAlbum(id);
+            finishSelection();
+            setCreating(false);
+            buzz();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}

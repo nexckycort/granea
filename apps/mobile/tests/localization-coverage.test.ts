@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { translators } from '../src/i18n/copy.ts';
 
-const sources = [...readdirSync('src',{recursive:true,encoding:"utf8"}).filter(file => /\.tsx?$/.test(file)).map(file => 'src/' + file), 'App.tsx'];
+const sources = readdirSync('src',{recursive:true,encoding:"utf8"}).filter(file => /\.tsx?$/.test(file)).map(file => 'src/' + file);
 const literal = /(?<!=)'((?:[^'\\\n]|\\.)*)'/g;
 
 test('translate every literal message passed to the translator', () => {
