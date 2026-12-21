@@ -9,3 +9,5 @@
 # Profiling and graph-template messages that MediaPipe's framework mentions but its AAR does not ship.
 -dontwarn com.google.mediapipe.proto.CalculatorProfileProto$CalculatorProfile
 -dontwarn com.google.mediapipe.proto.GraphTemplateProto$CalculatorGraphTemplate
+# Room constructs WorkManager's generated database by reflection at process startup.
+-keep class androidx.work.impl.WorkDatabase_Impl { public <init>(); }

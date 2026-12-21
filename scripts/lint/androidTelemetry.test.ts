@@ -48,6 +48,7 @@ test('the face landmarks module leaves the MediaPipe metrics uploaders out of th
  const rules=readFileSync(join(root,faceModule,'proguard-rules.pro'),'utf8');
  expect(rules).toContain('-keep class com.google.mediapipe.framework.** { *; }');
  expect(rules).toContain('-keep class com.google.common.flogger.** { *; }');
+ expect(rules).toContain('-keep class androidx.work.impl.WorkDatabase_Impl { public <init>(); }');
  // Hiding other missing-class warnings would let a new reference to an uploader through the release build.
  expect(rules.match(/^-dontwarn .*$/gm)).toEqual([
   '-dontwarn com.google.mediapipe.proto.CalculatorProfileProto$CalculatorProfile',
