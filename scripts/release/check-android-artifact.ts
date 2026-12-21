@@ -1,0 +1,92 @@
+/**
+ * Inspects a built Android release artifact (APK or AAB) and fails when it could send data:
+ *
+ *   bun scripts/release/check-android-artifact.ts apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+ *
+ * Granea is offline. MediaPipe Tasks reports usage metrics to Google in two ways: its Java logger
+ * uploads through Google's datatransport libraries, and from 1.2.0 its native library carries a
+ * Clearcut client of its own. The build leaves datatransport out and pins a MediaPipe without the
+ * native client. This check proves both on the artifact, which is the only place where a dependency
+ * upgrade that brings an uploader back would show.
+ */
+const transportPackage='Lcom/google/android/datatransport/';
+/** Granea's own no-op stand-ins for the entry points MediaPipe links against. R8 usually removes them. */
+const standIns=new Set(['Encoding','Event','Transformer','Transport','TransportFactory','cct/CCTDestination','runtime/Destination','runtime/TransportRuntime'].map(name=>transportPackage+name+';'));
+/**
+ * Present in the datatransport uploader even when R8 renames its classes: the two halves of its
+ * obfuscated endpoint URL, the endpoint itself, and the names of its backend classes.
+ */
+const uploaderStrings=['hts/frbslgiggolai.o/0clgbthfra=snpoo','tp:/ieaeogn.ogepscmvc/o/ac?omtjo_rt3','firebaselogging.googleapis.com','CctBackendFactory','CctTransportBackend'];
+/** The endpoint and the class of the Clearcut client that newer MediaPipe native libraries embed. */
+const nativeUploaderStrings=['play.googleapis.com/log','PortableClearcutUploader'];
+const forbiddenManifestStrings=['android.permission.INTERNET','android.permission.ACCESS_NETWORK_STATE','com.google.android.datatransport'];
+const requiredClasses=['Lcom/google/mediapipe/framework/Graph;'];
+const requiredFiles=['libmediapipe_tasks_jni.so','assets/face_landmarker.task'];
+
+/** Descriptors of the classes a dex file defines. References to classes defined elsewhere are not included. */
+export function definedClasses(dex:Uint8Array):string[]{
+ const view=new DataView(dex.buffer,dex.byteOffset,dex.byteLength);
+ if(dex.length<0x70||new TextDecoder().decode(dex.subarray(0,3))!=='dex')throw new Error('Not a dex file.');
+ const u32=(offset:number)=>view.getUint32(offset,true);
+ const stringIds=u32(0x3c),typeIds=u32(0x44),classCount=u32(0x60),classDefs=u32(0x64);
+ const classes:string[]=[];
+ for(let index=0;index<classCount;index++){
+  let offset=u32(stringIds+u32(typeIds+u32(classDefs+index*32)*4)*4);
+  // The string starts with its length as a ULEB128 number and ends with a zero byte.
+  while(dex[offset]!&0x80)offset++;
+  offset++;
+  let end=offset;
+  while(dex[end]!==0)end++;
+  classes.push(new TextDecoder().decode(dex.subarray(offset,end)));
+ }
+ return classes;
+}
+
+const contains=(bytes:Uint8Array,text:string)=>{
+ const buffer=Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ // Binary manifests store strings as UTF-8 or UTF-16.
+ return buffer.includes(text)||buffer.includes(Buffer.from(text,'utf16le'));
+};
+
+export type Artifact={manifest:Uint8Array;dex:Uint8Array[];files:string[];libraries:{name:string;bytes:Uint8Array}[]};
+
+/** Reasons the artifact must not ship. Empty when it is offline and still has face detection. */
+export function artifactProblems({manifest,dex,files,libraries}:Artifact):string[]{
+ const problems:string[]=[];
+ for(const text of forbiddenManifestStrings)if(contains(manifest,text))problems.push('The manifest contains '+text+'.');
+ const classes=new Set(dex.flatMap(definedClasses));
+ for(const name of classes)if(name.startsWith(transportPackage)&&!standIns.has(name))problems.push('The metrics uploader class '+name+' is in the app.');
+ for(const text of uploaderStrings)if(dex.some(file=>contains(file,text)))problems.push('The app code contains the metrics uploader string "'+text+'".');
+ for(const {name,bytes} of libraries)for(const text of nativeUploaderStrings)if(contains(bytes,text))problems.push('The native library '+name+' contains the metrics uploader string "'+text+'".');
+ for(const name of requiredClasses)if(!classes.has(name))problems.push('MediaPipe face detection is missing: no class '+name+'.');
+ for(const name of requiredFiles)if(!files.some(file=>file.endsWith(name)))problems.push('MediaPipe face detection is missing: no file '+name+'.');
+ return problems;
+}
+
+function unzip(args:string[]){
+ const result=Bun.spawnSync(['unzip',...args],{stdout:'pipe',stderr:'pipe'});
+ if(result.exitCode!==0)throw new Error('unzip '+args.join(' ')+' failed: '+result.stderr.toString());
+ return new Uint8Array(result.stdout);
+}
+
+/** Reads an APK, or the base module of an AAB. Both are zip files with the same parts under different paths. */
+export function readArtifact(path:string):Artifact{
+ const files=new TextDecoder().decode(unzip(['-Z1',path])).split('\n').filter(Boolean);
+ const manifestName=files.find(file=>file==='AndroidManifest.xml')??files.find(file=>file==='base/manifest/AndroidManifest.xml');
+ const dexNames=files.filter(file=>/^(base\/dex\/)?classes\d*\.dex$/.test(file));
+ if(!manifestName||!dexNames.length)throw new Error('No manifest or code found in '+path+'.');
+ const libraries=files.filter(file=>/^(base\/)?lib\/.+\.so$/.test(file)).map(name=>({name,bytes:unzip(['-p',path,name])}));
+ return {files,libraries,manifest:unzip(['-p',path,manifestName]),dex:dexNames.map(name=>unzip(['-p',path,name]))};
+}
+
+if(import.meta.main){
+ const path=process.argv[2];
+ if(!path){
+  console.error('Usage: bun scripts/release/check-android-artifact.ts <release .apk or .aab>');
+  process.exit(2);
+ }
+ const problems=artifactProblems(readArtifact(path));
+ for(const problem of problems)console.error('✗ '+problem);
+ if(problems.length)process.exit(1);
+ console.log('✓ '+path+' has no network permissions, no metrics uploader, and includes MediaPipe face detection.');
+}

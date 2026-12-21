@@ -60,6 +60,7 @@ Use Argent on a supported device to investigate UI and performance issues. Follo
 - Translation keys passed to `t()` must exist in `localization/copy.ts`. A unit test scans the source for missing keys.
 - GitHub Actions are pinned to a commit SHA with the tag in a comment. `scripts/lint/workflows.test.ts` rejects tags and branches.
 - Release builds remove the `INTERNET` and `SYSTEM_ALERT_WINDOW` permissions through `plugins/with-release-permissions.cjs`. Granea must keep working without network access.
+- MediaPipe's metrics uploaders stay out of the Android app: the face landmarks module excludes `com.google.android.datatransport`, replaces it with no-op classes, and pins a MediaPipe version without the native Clearcut client. Release manifests drop `ACCESS_NETWORK_STATE`. `scripts/lint/androidTelemetry.test.ts` checks the configuration, and `bun scripts/release/check-android-artifact.ts <apk or aab>` checks a built release. Run the second one before changing the MediaPipe version.
 - Do not assign `ref.current` during render. Use `useLatest` or a layout effect.
 
 ## File size limit

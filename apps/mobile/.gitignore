@@ -11,3 +11,4 @@ ios/
 !modules/**/android/
 !modules/**/ios/
 modules/*/android/build/
+modules/*/android/.cxx/

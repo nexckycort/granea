@@ -51,3 +51,10 @@ jobs:
       - run: eas build --platform "$PLATFORM" --profile production --non-interactive --wait
         env:
           PLATFORM: ${{ inputs.platform }}
+      # The app is offline. This fails the run if the Android build gained a network permission or a
+      # MediaPipe metrics uploader, before store-submit can pick the build up.
+      - if: inputs.platform != 'ios'
+        run: |
+          url=$(eas build:list --platform android --build-profile production --status finished --limit 1 --json --non-interactive | jq -er '.[0].artifacts.buildUrl')
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/granea-release.aab" "$url"
+          bun ../../scripts/release/check-android-artifact.ts "$RUNNER_TEMP/granea-release.aab"
