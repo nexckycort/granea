@@ -48,6 +48,13 @@ jobs:
           eas-version: 28.5.0
           packager: npm
           token: ${{ secrets.EXPO_TOKEN }}
+      - name: Verify local Expo modules in the EAS upload
+        run: |
+          archive="$RUNNER_TEMP/granea-archive"
+          eas build:inspect --platform android --stage archive --profile production --output "$archive" --force
+          git ls-files -z -- modules/ | while IFS= read -r -d '' file; do
+            cmp "$file" "$archive/apps/mobile/$file"
+          done
       - run: eas build --platform "$PLATFORM" --profile production --non-interactive --wait
         env:
           PLATFORM: ${{ inputs.platform }}
