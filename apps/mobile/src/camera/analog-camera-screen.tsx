@@ -1,4 +1,4 @@
-import {StyleWheel} from '../editor/darkroom';
+import {CameraWheel} from './camera-wheel';
 import {LivePhotoCamera} from './live-photo-camera';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,ScrollView,View} from 'react-native';
@@ -61,7 +61,7 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
     leading={<IconButton icon={ImageIcon} label={t('Elegir foto')} disabled={busy} onPress={()=>void acquire()}/>}
     trailing={<IconButton icon={SlidersHorizontal} label={t('Ajustes de cámara')} color={settings?C.amber:C.ink} onPress={()=>setSettings(true)}/>}
     deck={<View style={{width:'100%',alignItems:'center'}}>
-     <View style={{width:'100%'}}><StyleWheel key={prefs.favorites.join(',')} items={ordered} current={profile.id} select={item=>setPrefs(p=>({...p,profile:item.id}))}/></View>
+     <View style={{width:'100%'}}><CameraWheel look={look} key={prefs.favorites.join(',')} items={ordered} select={item=>setPrefs(p=>({...p,profile:item.id}))}/></View>
      <Txt color={C.amber} size={11} style={{letterSpacing:1}}>{prefs.format??t(profile.format)}</Txt>
     </View>}/>}
   </ScrollView>
