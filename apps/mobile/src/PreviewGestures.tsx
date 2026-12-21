@@ -3,6 +3,7 @@ import {StyleSheet,View,type GestureResponderEvent} from 'react-native';
 import Animated,{useAnimatedStyle,useSharedValue} from 'react-native-reanimated';
 import {clamp} from './model';
 import {useTranslation} from './localization/LanguageProvider';
+import {useLatest} from './useLatest';
 
 type Transform={scale:number;x:number;y:number};
 const initial:Transform={scale:1,x:0,y:0};
@@ -14,8 +15,8 @@ function touchGeometry(event:GestureResponderEvent){
   :{x:a.pageX,y:a.pageY,distance:0};
 }
 
-export function PreviewGestures({children,width,height,enabled,onCompare}:{
- children:ReactNode;width:number;height:number;enabled:boolean;onCompare:(active:boolean)=>void;
+export function PreviewGestures({children,width,height,enabled,zoomable=true,onCompare}:{
+ children:ReactNode;width:number;height:number;enabled:boolean;zoomable?:boolean;onCompare:(active:boolean)=>void;
 }){
  const t=useTranslation();
  const transform=useSharedValue(initial);
@@ -33,11 +34,15 @@ export function PreviewGestures({children,width,height,enabled,onCompare}:{
  useEffect(()=>()=>{
   if(hold.current!==undefined)clearTimeout(hold.current);
  },[]);
+ const endHoldLatest=useLatest(endHold);
  useEffect(()=>{
-  if(enabled)return;
+  if(!enabled)endHoldLatest.current();
+ },[enabled,endHoldLatest]);
+ useEffect(()=>{
+  if(enabled&&zoomable)return;
   transform.set(initial);
   current.current=initial;
- },[enabled,transform]);
+ },[enabled,zoomable,transform]);
  return <>
   <Animated.View style={[StyleSheet.absoluteFill,animated]}>{children}</Animated.View>
   {enabled&&<View style={StyleSheet.absoluteFill} accessibilityLabel={t('Mantén pulsado para comparar y pellizca para ampliar')}
@@ -57,6 +62,7 @@ export function PreviewGestures({children,width,height,enabled,onCompare}:{
     }
     const dx=next.x-first.gesture.x,dy=next.y-first.gesture.y;
     if(Math.hypot(dx,dy)>5||next.distance>0)endHold();
+    if(!zoomable)return;
     const scale=next.distance>0?clamp(first.transform.scale*next.distance/Math.max(1,first.gesture.distance),1,5):first.transform.scale;
     const xBound=width*(scale-1)/2,yBound=height*(scale-1)/2;
     const value={scale,x:clamp(first.transform.x+dx,-xBound,xBound),y:clamp(first.transform.y+dy,-yBound,yBound)};
