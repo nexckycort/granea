@@ -23,12 +23,11 @@ import Layout from '../layouts/Layout.astro'
         <h2 id='gallery-title' class='title'>Más formas de crear.</h2>
         <div class='gallery-grid'>
           {[
-            ['01-02-presets', 'Importar presets'],
-            ['02-05-analog', 'Cámaras analógicas'],
-            ['03-03-hsl', 'Ajustes de color HSL'],
-            ['04-06-curves', 'Curvas de color'],
-            ['05-07-copy', 'Copiar ajustes'],
-          ].map(([file, alt]) => <img src={`/screens/latest/${file}.png`} alt={alt} width='1080' height='1920' loading='lazy' />)}
+            ['library', 'Biblioteca de fotografías'],
+            ['presets', 'Presets de película'],
+            ['hsl', 'Ajustes de color HSL'],
+            ['curves', 'Curvas de color'],
+          ].map(([file, alt]) => <img src={`/screens/current/${file}.png`} alt={alt} width='1080' height='2400' loading='lazy' />)}
         </div>
       </div>
     </section>
