@@ -1,0 +1,25 @@
+---
+import { GITHUB_URL, PLAY_STORE_URL } from '../site'
+
+interface Props {
+  home: string
+}
+
+const { home } = Astro.props
+const sections = home === '#inicio' ? '' : '/'
+---
+
+<header>
+  <a href={home} class='brand'><img src='/mark-white.svg' alt='' />granea.</a>
+  <nav>
+    <a href={`${sections}#laboratorio`}>Revelado</a>
+    <a href={`${sections}#estudio`}>La app</a>
+    <a href={GITHUB_URL}>GitHub</a>
+  </nav>
+  <a class='cta' href={PLAY_STORE_URL}>
+    <svg width='17' height='17' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8'>
+      <path d='M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5'></path>
+    </svg>
+    Descargar gratis
+  </a>
+</header>

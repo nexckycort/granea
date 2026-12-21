@@ -1,124 +1,178 @@
 ---
+import SiteFooter from '../components/SiteFooter.astro'
+import SiteHeader from '../components/SiteHeader.astro'
 import Layout from '../layouts/Layout.astro'
 import { CONTACT_EMAIL } from '../site'
+
+const sections = [
+  { id: 'fotos', title: 'Fotos y ediciones' },
+  { id: 'eliminar', title: 'Eliminar datos' },
+  { id: 'contacto', title: 'Contacto' },
+]
 ---
 
 <Layout
   title='Política de privacidad · Granea'
   description='Qué datos trata Granea, el editor de fotos: tus fotos y ediciones se quedan en tu dispositivo, sin cuentas, anuncios ni rastreo.'
 >
-  <main class='legal'>
-    <div class='wrap prose'>
-      <a class='back' href='/'>← Volver al inicio</a>
-      <p class='eyebrow'>Legal</p>
-      <h1>Política de privacidad</h1>
-      <p class='updated'>Última actualización: 20 de diciembre de 2026</p>
+  <main>
+    <section class='intro'>
+      <SiteHeader home='/' />
+      <div class='heading'>
+        <p class='updated'>Última actualización: 20 de diciembre de 2026</p>
+        <h1>Política de<br /><em>privacidad.</em></h1>
+        <p class='lead'>
+          Granea es un editor de fotos de evuo. Puedes usar Granea sin cuenta. La app no tiene
+          publicidad, analítica ni almacenamiento en la nube operado por Granea.
+        </p>
+      </div>
+    </section>
+    <section class='legal'>
+      <nav aria-label='En esta página'>
+        {sections.map((section) => <a href={`#${section.id}`}>{section.title}</a>)}
+      </nav>
+      <div class='prose'>
+        <h2 id='fotos'>Fotos y ediciones</h2>
+        <p>
+          Granea importa solo las fotos que eliges a través del selector de fotos del sistema, el
+          selector de archivos o la cámara. Guarda una copia propia de cada foto importada, su vista
+          previa y las ediciones asociadas en el almacenamiento privado de tu dispositivo. Los
+          álbumes, los presets y las preferencias se guardan localmente. Granea no envía tus fotos
+          ni tus ediciones a evuo.
+        </p>
+        <p>
+          Puedes usar la cámara para tomar una foto que quieras editar. Cuando eliges guardar una
+          exportación, Granea escribe la imagen editada en la galería de fotos de tu dispositivo.
+          Cuando eliges compartir, tu dispositivo abre su hoja de compartir para que selecciones el
+          destinatario o la app. Ese destinatario o app trata esa copia según sus propias prácticas
+          de privacidad.
+        </p>
 
-      <p>
-        Granea es un editor de fotos de evuo. Puedes usar Granea sin cuenta. La
-        app no tiene publicidad, analítica ni almacenamiento en la nube operado
-        por Granea.
-      </p>
+        <h2 id='eliminar'>Eliminar datos</h2>
+        <p>
+          Puedes quitar fotos de Granea desde su biblioteca. Quitar una foto de Granea no borra el
+          original de la galería de tu dispositivo ni ninguna copia que hayas exportado o compartido
+          antes. Desinstalar la app borra su almacenamiento privado del dispositivo. Las copias que
+          conserven las copias de seguridad del sistema dependen de la configuración de respaldo de
+          tu dispositivo.
+        </p>
 
-      <h2>Fotos y ediciones</h2>
-      <p>
-        Granea importa solo las fotos que eliges a través del selector de fotos
-        del sistema, el selector de archivos o la cámara. Guarda una copia
-        propia de cada foto importada, su vista previa y las ediciones
-        asociadas en el almacenamiento privado de tu dispositivo. Los álbumes,
-        las recetas y las preferencias se guardan localmente. Granea no envía
-        tus fotos ni tus ediciones a evuo.
-      </p>
-      <p>
-        Puedes usar la cámara para tomar una foto que quieras editar. Cuando
-        eliges guardar una exportación, Granea escribe la imagen editada en la
-        galería de fotos de tu dispositivo. Cuando eliges compartir, tu
-        dispositivo abre su hoja de compartir para que selecciones el
-        destinatario o la app. Ese destinatario o app trata esa copia según sus
-        propias prácticas de privacidad.
-      </p>
-
-      <h2>Eliminar datos</h2>
-      <p>
-        Puedes quitar fotos de Granea desde su biblioteca. Quitar una foto de
-        Granea no borra el original de la galería de tu dispositivo ni ninguna
-        copia que hayas exportado o compartido antes. Desinstalar la app borra
-        su almacenamiento privado del dispositivo. Las copias que conserven las
-        copias de seguridad del sistema dependen de la configuración de respaldo
-        de tu dispositivo.
-      </p>
-
-      <h2>Contacto</h2>
-      <p>
-        Si tienes preguntas sobre el tratamiento de datos de Granea, escribe a
-        evuo a <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
-      </p>
-    </div>
+        <h2 id='contacto'>Contacto</h2>
+        <p>
+          Si tienes preguntas sobre el tratamiento de datos de Granea, escribe a evuo a{' '}
+          <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+        </p>
+      </div>
+    </section>
   </main>
+  <SiteFooter home='/' />
 </Layout>
 
 <style>
-  .legal {
-    padding-block: clamp(3rem, 8vw, 6rem);
+  .intro {
+    position: relative;
+    isolation: isolate;
+    padding: 0 var(--pad);
+    background:
+      linear-gradient(#0007, #111110 92%),
+      url(/photos/sierra.jpg) center 62% / cover;
   }
 
-  .prose {
-    max-width: 46rem;
+  .heading {
+    padding: 9vw 0 6vw;
   }
 
-  .back {
-    display: flex;
-    width: fit-content;
-    align-items: center;
-    min-height: 2.75rem;
-    margin-bottom: 2rem;
-    color: var(--muted);
-    font-size: 0.92rem;
-    transition: color 0.2s var(--ease);
-  }
-
-  .back:hover {
-    color: var(--text);
-  }
-
-  h1 {
-    margin-top: 1rem;
-    font-family: var(--font-display);
-    font-size: clamp(2.6rem, 8vw, 4.5rem);
-    font-weight: 400;
-    letter-spacing: -0.04em;
-    line-height: 1;
+  .heading h1 {
+    font-size: clamp(72px, 9vw, 168px);
   }
 
   .updated {
-    margin-top: 1rem;
-    color: var(--faint);
-    font-size: 0.9rem;
+    margin: 0 0 28px;
+    color: #d6c7b1;
+    font-size: 14px;
+    letter-spacing: 0;
   }
 
-  h2 {
-    margin: 3rem 0 0.9rem;
-    font-family: var(--font-display);
-    font-size: clamp(1.6rem, 4vw, 2.2rem);
-    font-weight: 400;
-    letter-spacing: -0.03em;
-    line-height: 1.05;
+  .lead {
+    max-width: 620px;
+    margin-bottom: 0;
   }
 
-  p {
-    margin-top: 1rem;
-    color: var(--muted);
-    font-size: 1.02rem;
-    line-height: 1.75;
+  .legal {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) 2fr;
+    gap: 7vw;
+    padding: 4vw var(--pad) 8vw;
+    border-top: 1px solid #494844;
   }
 
-  p:first-of-type {
-    color: var(--text);
+  .legal nav {
+    position: sticky;
+    top: 32px;
+    display: grid;
+    align-self: start;
+    gap: 14px;
+    font-size: 14px;
   }
 
-  a {
-    color: var(--sand);
+  .legal nav a {
+    color: #ccc8c0;
+  }
+
+  .legal nav a:hover {
+    color: #f6cf9d;
+  }
+
+  .prose {
+    max-width: 760px;
+  }
+
+  .prose h2 {
+    margin: 64px 0 0;
+    font-size: clamp(44px, 4.2vw, 76px);
+    scroll-margin-top: 32px;
+  }
+
+  .prose h2:first-child {
+    margin-top: 0;
+  }
+
+  .prose p {
+    color: #ccc8c0;
+    margin: 22px 0 0;
+  }
+
+  .prose a {
+    color: #f6cf9d;
     text-decoration: underline;
-    text-underline-offset: 3px;
+    text-underline-offset: 4px;
+  }
+
+  @media (max-width: 760px) {
+    .heading {
+      padding: 64px 0 48px;
+    }
+
+    .heading h1 {
+      font-size: clamp(56px, 15vw, 84px);
+    }
+
+    .legal {
+      display: block;
+      padding: 40px var(--pad) 65px;
+    }
+
+    .legal nav {
+      position: static;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 20px;
+      margin-bottom: 40px;
+    }
+
+    .prose h2 {
+      margin-top: 48px;
+      font-size: clamp(40px, 11vw, 60px);
+    }
   }
 </style>
