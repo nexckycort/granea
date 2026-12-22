@@ -235,6 +235,13 @@
     {
       "files": [
         "apps/mobile/src/editor/model.ts",
+        "apps/mobile/src/editor/versions.ts",
+        "apps/mobile/src/editor/recovery.ts",
+        "apps/mobile/src/analysis/statistics.ts",
+        "apps/mobile/src/analysis/horizon.ts",
+        "apps/mobile/src/camera/redevelop.ts",
+        "apps/mobile/src/creative/layout.ts",
+        "apps/mobile/src/memories/groups.ts",
         "apps/mobile/src/render/shader.ts",
         "apps/mobile/src/layers/layers.ts",
         "apps/mobile/src/layers/layer-shader.ts",

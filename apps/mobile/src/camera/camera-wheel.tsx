@@ -1,7 +1,8 @@
 import {LayoutGrid,Heart} from 'lucide-react-native';
-import {Sheet,Segments,Txt,s} from '../components/ui/ui';
+import {Chips,Sheet,Segments,Txt,s} from '../components/ui/ui';
 import {matchesCamera} from './catalog-search';
 import {finders} from './finder';
+import {allDecades,decadeOf,decades} from './collections';
 import {memo,useEffect,useMemo,useRef,useState} from 'react';
 import {FlatList,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import {useTranslation} from '../i18n/language-provider';
@@ -27,6 +28,7 @@ export function CameraWheel({items,look,select,favorites}:{favorites:Profile['id
  const [open,setOpen]=useState(false);
  const [query,setQuery]=useState('');
  const [mode,setMode]=useState('Todas');
+ const [decade,setDecade]=useState<typeof decades[number]|typeof allDecades>(allDecades);
  const [width,setWidth]=useState(0);
  const [sample,setSample]=useState<Sample>();
  const {seed,exposure,temperature,profile,film,flashTone,fish}=look;
@@ -39,8 +41,8 @@ export function CameraWheel({items,look,select,favorites}:{favorites:Profile['id
  const current=items.findIndex(item=>item.id===profile);
  const results=open?items.flatMap((item,index)=>{
   const favorite=favorites.includes(item.id);
-  if(mode==='Favoritas'&&!favorite)return [];
-  return matchesCamera(query,item.name,t(item.name),item.format,t(item.format),finders[item.id].code,t(item.tip))
+  if(mode==='Favoritas'&&!favorite||decade!==allDecades&&decadeOf[item.id]!==decade)return [];
+  return matchesCamera(query,item.name,t(item.name),item.format,t(item.format),finders[item.id].code,t(item.tip),t(decadeOf[item.id]))
    ?[{item,index,favorite}]:[];
  }):[];
  return <><View style={styles.wheel} onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
@@ -64,13 +66,14 @@ export function CameraWheel({items,look,select,favorites}:{favorites:Profile['id
     </Pressable>;
    }}/> :null}
  </View>
- <Pressable accessibilityRole="button" onPress={()=>{setMode('Todas');setQuery('');setOpen(true);}} style={styles.browse}>
+ <Pressable accessibilityRole="button" onPress={()=>{setMode('Todas');setDecade(allDecades);setQuery('');setOpen(true);}} style={styles.browse}>
   <LayoutGrid size={16} color={C.sand}/><Txt size={14} color={C.sand}>{t('Explorar cámaras')}</Txt>
  </Pressable>
  {open&&<Sheet visible title={t('Explorar cámaras')} onClose={()=>setOpen(false)}>
   <TextInput style={s.textInput} accessibilityLabel={t('Buscar cámara')} placeholder={t('Nombre, formato o escena')} placeholderTextColor={C.muted}
    autoCorrect={false} value={query} onChangeText={setQuery} returnKeyType="search"/>
   <Segments items={['Todas','Favoritas']} value={mode} onChange={setMode} underline/>
+  <Chips items={[allDecades,...decades]} value={decade} onChange={setDecade}/>
   <FlatList data={results} numColumns={2} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
    initialNumToRender={3} windowSize={3} keyExtractor={row=>row.item.id}
    ListEmptyComponent={<Txt style={{padding:16}}>{mode==='Favoritas'&&!favorites.length?t('Marca una cámara con el corazón para verla aquí.'):t('No se encontraron cámaras.')}</Txt>}
@@ -80,6 +83,7 @@ export function CameraWheel({items,look,select,favorites}:{favorites:Profile['id
     <View style={styles.photo}>{sample?<Thumbnail sample={sample} edit={edits[index]}/>:null}</View>
     <Txt weight="600" style={{textAlign:'center'}}>{t(item.name)}</Txt>
     <Txt size={12} color={C.muted}>{t(item.format)}</Txt>
+    <Txt size={12} color={C.muted}>{t(decadeOf[item.id])}</Txt>
     {favorite&&<Heart size={14} fill={C.amber} color={C.amber} style={{position:'absolute',top:8,right:8}}/>}
    </Pressable>}/>
  </Sheet>}

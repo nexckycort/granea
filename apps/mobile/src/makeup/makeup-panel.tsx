@@ -6,6 +6,7 @@ import {eyesActive} from './eye-tools';
 import {fitsSpatialBudget} from '../layers/layers';
 import type {Edit} from '../editor/model';
 import type {Face} from './face';
+import {PersonPicker} from './person-picker';
 import {applyMakeupLook,defaultMakeupStrength,makeupLooks,makeupPalettes,makeupPartNames,makeupParts,setMakeupPart,type Makeup,type MakeupLook,type MakeupPart} from './makeup';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
@@ -74,20 +75,20 @@ function Part({part,value,onChange}:{part:MakeupPart;value?:Makeup;onChange:(mak
  * `'failed'` when the scan did not run. Without a face the makeup has nowhere to go, so the
  * panel explains that instead of offering controls.
  */
-export function RetouchPanel({face,edit,change,panel}:{face:Face|null|undefined|'failed';edit:Edit;change:(patch:Partial<Edit>)=>void;panel:'Ojos'|'Maquillaje'}){
+export function RetouchPanel({face,edit,change,panel,select}:{select:(face:Face)=>void;face:Face|null|undefined|'failed';edit:Edit;change:(patch:Partial<Edit>)=>void;panel:'Ojos'|'Maquillaje'}){
  const t=useTranslation();
  const [tab,setTab]=useState(fullFace);
  if(!face||face==='failed')return <View style={styles.notice}>
   {face===undefined&&<ActivityIndicator color={C.sand}/>}
   <Txt size={13} color={C.muted} style={styles.message}>{t(notices[face??(face===null?'none':'scanning')])}</Txt>
  </View>;
- if(panel==='Ojos')return <EyePanel value={edit.eyes} canSharpen={fitsSpatialBudget(edit.layers??[],100)}
-  onChange={eyes=>change({eyes:eyesActive(eyes)?eyes:undefined})}/>;
+ if(panel==='Ojos')return <><PersonPicker face={face} select={select}/><EyePanel value={edit.eyes} canSharpen={fitsSpatialBudget(edit.layers??[],100)}
+  onChange={eyes=>change({eyes:eyesActive(eyes)?eyes:undefined})}/></>;
  const value=edit.makeup;
  const onChange=(makeup?:Makeup)=>change({makeup});
  const part=makeupParts.find(item=>makeupPartNames[item]===tab);
- return <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
+ return <><PersonPicker face={face} select={select}/><ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
   <Chips items={tabs} value={tab} onChange={setTab}/>
   {part?<Part key={part} part={part} value={value} onChange={onChange}/>:<Looks value={value} onChange={onChange}/>}
- </ScrollView>;
+ </ScrollView></>;
 }

@@ -83,15 +83,11 @@ export function joinRing(parts:unknown):number[]|undefined{
  return ring;
 }
 
-/**
- * Converts the faces reported by the native detector and keeps the largest one that has every region.
- * Returns `null` when no usable face was found.
- */
-export function pickFace(result:unknown):Face|null{
+/** Converts the faces reported by the native detector, dropping those that miss a region. */
+export function readFaces(result:unknown):{face:Face;area:number}[]{
  const faces=isObject(result)&&Array.isArray(result.faces)?result.faces as unknown[]:[];
- let best:Face|null=null,bestArea=0;
- for(const item of faces){
-  if(!isObject(item))continue;
+ return faces.flatMap(item=>{
+  if(!isObject(item))return [];
   const bounds=Array.isArray(item.bounds)?item.bounds as unknown[]:[];
   const width=bounds[2],height=bounds[3];
   const area=finite(width)&&finite(height)?width*height:0;
@@ -102,7 +98,13 @@ export function pickFace(result:unknown):Face|null{
    outline:joinRing(item.outline),lipsOuter:joinRing(item.lipsOuter),lipsInner:joinRing(item.lipsInner),
    eyes,brows,irises,pupils:item.pupils,noseBridge:joinRing(item.noseBridge),noseBase:joinRing(item.noseBase),
   });
-  if(face&&(!best||area>bestArea)){best=face;bestArea=area;}
- }
- return best;
+  return face?[{face,area}]:[];
+ });
+}
+
+/** Keeps the largest complete face, or returns `null` when no usable face was found. */
+export function pickFace(result:unknown):Face|null{
+ let best:{face:Face;area:number}|undefined;
+ for(const item of readFaces(result))if(!best||item.area>best.area)best=item;
+ return best?.face??null;
 }

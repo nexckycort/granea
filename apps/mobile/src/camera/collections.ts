@@ -1,0 +1,13 @@
+import type {CameraId} from './analog-camera';
+
+export const allDecades='Todas las décadas';
+export const decades=['Años 60','Años 70','Años 80','Años 90','Años 2000'] as const;
+
+/** The decade each fictional camera takes its look from. */
+export const decadeOf:Record<CameraId,typeof decades[number]>={
+ square:'Años 60',silver:'Años 60',slide:'Años 60',
+ field:'Años 70',instant:'Años 70',archive:'Años 70',burn:'Años 70',
+ wide:'Años 80',toy:'Años 80',
+ disposable:'Años 90',tape:'Años 90',dawn:'Años 90',
+ ccd:'Años 2000',coast:'Años 2000',
+};

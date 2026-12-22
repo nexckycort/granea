@@ -5,11 +5,13 @@ import {finders} from './finder';
 import {SignatureControl} from '../signature/signature-ui';
 import {CameraWheel} from './camera-wheel';
 import {LivePhotoCamera} from './live-photo-camera';
+import {CameraBusy,PendingRolls,useRollLab} from './roll-lab';
+import {Stack} from 'expo-router';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,Modal,ScrollView,View} from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import {Heart,ImageIcon,SlidersHorizontal} from 'lucide-react-native';
-import {cameras,captureFormats,defaultCameraPreferences as defaults,type CameraLook,type CaptureOptions,type CaptureFormat} from './analog-camera';
+import {cameras,captureFormats,captureOptions,defaultCameraPreferences as defaults,type CameraLook,type CaptureOptions,type CaptureFormat} from './analog-camera';
 import {loadCameraPreferences,saveCameraPreferences} from '../library/storage';
 import {C} from '../theme/theme';
 import {Button,Chips,Control,Header,IconButton,Segments,Sheet,Txt,s} from '../components/ui/ui';
@@ -25,9 +27,12 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
  const [importCount,setImportCount]=useState(0);
  const [busy,setBusy]=useState(false);
  const [settings,setSettings]=useState(false);
+ const [saving,setSaving]=useState(false);
  const [seed]=useState(()=>Math.floor(Math.random()*0x100000000));
  const change=(patch:Gear)=>setPrefs(p=>({...p,...patch}));
  const look=useMemo<CameraLook>(()=>({film:prefs.film,fish:prefs.fish,flashTone:prefs.flashTone,profile:prefs.profile,signature:prefs.signature,seed,exposure:prefs.exposure,temperature:prefs.temperature,crop:prefs.format}),[prefs.film,prefs.fish,prefs.flashTone,prefs.signature,prefs.profile,prefs.exposure,prefs.temperature,prefs.format,seed]);
+ const lab=useRollLab(prefs,rollId=>setPrefs(p=>p.roll?.id===rollId?{...p,roll:{...p.roll,id:'roll-'+Date.now(),used:0}}:p));
+ const locked=saving||!!lab.progress;
  const active=useRef(false);
  useEffect(()=>{
   active.current=true;
@@ -55,7 +60,7 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
    const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:1,allowsMultipleSelection:true,selectionLimit:12,orderedSelection:true});
    if(!result.canceled&&active.current&&result.assets.length){
     if(result.assets.length>1)setImportCount(result.assets.length);
-    await onCapture(result.assets,{...look,surprise:prefs.surprise},{});
+    await onCapture(result.assets,{...captureOptions(prefs,seed),dateStamp:false},{});
    }
   }catch(error){
    if(active.current)Alert.alert(t('Cámara analógica'),t(error instanceof Error?error.message:String(error)));
@@ -63,14 +68,26 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
    if(active.current){setBusy(false);setImportCount(0);}
   }
  }
+ async function capture(assets:ImagePicker.ImagePickerAsset[]){
+  const {roll}=prefs;
+  if(roll?.deferred){
+   await lab.keep(assets,prefs,roll,seed);
+   change({roll:{...roll,used:roll.used+assets.length}});
+   return;
+  }
+  setSaving(!!(prefs.keepOriginal||prefs.keepDeveloped));
+  try{
+   const used=await onCapture(assets,captureOptions(prefs,seed),prefs);
+   if(roll&&used)change({roll:{...roll,used:roll.used+used}});
+  }finally{setSaving(false);}
+ }
  return <View style={s.screen}>
+  <Stack.Screen options={{gestureEnabled:!locked}}/>
   <Header title={t('Cámara analógica')} back={back} right={<IconButton icon={Heart} label={t('Cambiar cámara favorita')} fill={favorite}
    onPress={()=>setPrefs(value=>({...value,favorites:favorite?value.favorites.filter(id=>id!==profile.id):[...value.favorites,profile.id]}))}/>}/>
   <ScrollView contentContainerStyle={{gap:10,paddingBottom:24}}>
-   {ready&&!developing&&<LivePhotoCamera look={look} timer={prefs.timer} gear={prefs} count={shots(prefs)} onCapture={async(asset,rest=[])=>{
-     const used=await onCapture([asset,...rest],{...look,stampStyle:prefs.stampStyle,dateStamp:prefs.dateStamp,surprise:prefs.surprise},prefs);
-     if(prefs.roll&&used)change({roll:{...prefs.roll,used:prefs.roll.used+used}});
-    }}
+   <PendingRolls rolls={lab.rolls} onPress={lab.ask}/>
+   {ready&&!developing&&!lab.progress&&<LivePhotoCamera look={look} timer={prefs.timer} gear={prefs} count={shots(prefs)} onCapture={(asset,rest=[])=>capture([asset,...rest])}
     leading={<IconButton icon={ImageIcon} label={t('Elegir foto')} disabled={busy} onPress={()=>void acquire()}/>}
     trailing={<IconButton icon={SlidersHorizontal} label={t('Ajustes de cámara')} color={settings?C.amber:C.ink} onPress={()=>setSettings(true)}/>}
     finderId={prefs.hideGuide?undefined:profile.id}
@@ -103,6 +120,7 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
      <Chips items={inks} value={prefs.stampStyle?.ink??inks[0]} onChange={ink=>setPrefs(p=>({...p,stampStyle:{...p.stampStyle,ink}}))}/>
     </>}
     <Button secondary onPress={()=>setPrefs(p=>({...p,surprise:!p.surprise}))}>{prefs.surprise?t('Desactivar textura sorpresa'):t('Revelar con textura sorpresa')}</Button>
+    <Button secondary onPress={()=>setPrefs(p=>({...p,vary:!p.vary}))}>{prefs.vary?t('Revelar todas las fotos igual'):t('Variar el revelado en cada foto')}</Button>
     <Button secondary onPress={()=>setPrefs(p=>({...p,hideGuide:!p.hideGuide}))}>{prefs.hideGuide?t('Mostrar guía del visor'):t('Ocultar guía del visor')}</Button>
     <GearSettings gear={prefs} change={change}/>
     <SignatureControl value={!!prefs.signature} onChange={signature=>setPrefs(p=>({...p,signature}))}/>
@@ -110,5 +128,6 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
     <Control name={t('Temperatura digital')} value={prefs.temperature} min={-50} max={50} onChange={temperature=>setPrefs(value=>({...value,temperature}))}/>
    </ScrollView>
   </Sheet>
+  {lab.progress?<CameraBusy>{t('Revelando {done} de {total}…',lab.progress)}</CameraBusy>:saving?<CameraBusy>{t('Guardando en la galería…')}</CameraBusy>:null}
  </View>;
 }

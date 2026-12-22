@@ -15,6 +15,10 @@ private const val CHECK_TAG = "GraneaFaceCheck"
 // React Native names the bundled `assets/portrait.jpg` this way in release builds.
 private const val CHECK_PHOTO = "assets_portrait"
 
+private const val MAX_FACES = 4
+// Matches `maxPeople` in src/makeup/people.ts.
+private const val MAX_PEOPLE = 10
+
 class GraneaFaceLandmarksModule : Module() {
   // Loading the model takes longer than a scan, so one detector serves every photo.
   private var detector: FaceMeshDetector? = null
@@ -23,10 +27,13 @@ class GraneaFaceLandmarksModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("GraneaFaceLandmarks")
     AsyncFunction("detect") { uri: String ->
-      val parsed = Uri.parse(uri)
-      require(parsed.scheme == "file")
-      val path = File(requireNotNull(parsed.path)).canonicalPath
-      mapOf("faces" to shared().detect(path))
+      mapOf("faces" to shared().detect(localPath(uri)))
+    }
+    // Group photos need a higher limit than a single scan. The panel asks once per photo, so this
+    // detector is closed right away instead of keeping a second copy of the model in memory.
+    AsyncFunction("detectPeople") { uri: String ->
+      val path = localPath(uri)
+      mapOf("faces" to FaceMeshDetector(applicationContext(), MAX_PEOPLE).use { it.detect(path) })
     }
     OnCreate { checkRelease() }
     OnActivityEntersForeground { checkRelease() }
@@ -38,11 +45,18 @@ class GraneaFaceLandmarksModule : Module() {
     }
   }
 
-  @Synchronized
-  private fun shared(): FaceMeshDetector {
-    val context = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
-    return detector ?: FaceMeshDetector(context).also { detector = it }
+  private fun localPath(uri: String): String {
+    val parsed = Uri.parse(uri)
+    require(parsed.scheme == "file")
+    return File(requireNotNull(parsed.path)).canonicalPath
   }
+
+  private fun applicationContext(): Context =
+    appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
+
+  @Synchronized
+  private fun shared(): FaceMeshDetector =
+    detector ?: FaceMeshDetector(applicationContext(), MAX_FACES).also { detector = it }
 
   /**
    * Release builds can fail every scan while debug builds work, because R8 removes what MediaPipe
