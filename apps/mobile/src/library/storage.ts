@@ -260,3 +260,14 @@ export async function starterLibrary(t:Translate,active:()=>boolean):Promise<Lib
  }
  return {...blank,photos,onboarded:true};
 }
+
+const presetKey='granea.favoritePresets';
+export async function loadPresetFavorites(){
+ const raw=await AsyncStorage.getItem(presetKey);
+ if(!raw)return [];
+ const ids:unknown=JSON.parse(raw);
+ return Array.isArray(ids)?ids.filter((id:unknown):id is string=>typeof id==='string'):[];
+}
+export function savePresetFavorites(ids:string[]){
+ return AsyncStorage.setItem(presetKey,JSON.stringify(ids));
+}

@@ -15,8 +15,8 @@ function touchGeometry(event:GestureResponderEvent){
   :{x:a.pageX,y:a.pageY,distance:0};
 }
 
-export function PreviewGestures({children,width,height,enabled,zoomable=true,onCompare}:{
- children:ReactNode;width:number;height:number;enabled:boolean;zoomable?:boolean;onCompare:(active:boolean)=>void;
+export function PreviewGestures({overlay,children,width,height,enabled,zoomable=true,onCompare}:{
+ overlay?:ReactNode;children:ReactNode;width:number;height:number;enabled:boolean;zoomable?:boolean;onCompare:(active:boolean)=>void;
 }){
  const t=useTranslation();
  const transform=useSharedValue(initial);
@@ -71,5 +71,6 @@ export function PreviewGestures({children,width,height,enabled,zoomable=true,onC
    }}
    onResponderRelease={endHold}
    onResponderTerminate={endHold}/>}
+  {overlay&&<Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill,animated]}>{overlay}</Animated.View>}
  </>;
 }
