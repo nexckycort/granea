@@ -39,12 +39,12 @@ export async function detectHair(uri:string,photo:Size,edge=defaultEdge):Promise
 /** Returns the model's mask for a base, or `undefined` when the colour analysis has to do the work. */
 export type MaskFinder=(base:Base)=>Promise<ConfidenceMask|undefined>;
 
-/** Finds the masks of one photo, each model at most once. A failing model only costs the better mask. */
-export function maskFinder(uri:string,size:Size):MaskFinder{
- const attempt=async(name:SegmentName,run:(module:SegmentationModule)=>Promise<unknown>)=>{
+/** Finds the masks of the photo file `source` prepares, each model at most once. A failing model only costs the better mask. */
+export function maskFinder(source:()=>Promise<string>,size:Size):MaskFinder{
+ const attempt=async(name:SegmentName,run:(module:SegmentationModule,uri:string)=>Promise<unknown>)=>{
   const module=detector(name);
   if(!module)return [];
-  try{return readPlanes(await run(module),size);}
+  try{return readPlanes(await run(module,await source()),size);}
   catch(error){
    console.warn('Granea: segmentation failed',error instanceof Error?error.message:error);
    return [];
@@ -52,8 +52,8 @@ export function maskFinder(uri:string,size:Size):MaskFinder{
  };
  let people:Promise<ConfidenceMask[]>|undefined,sky:Promise<ConfidenceMask[]>|undefined;
  return async base=>{
-  if(base==='sky')return (await (sky??=attempt('sky',module=>module.segmentSky(uri,size.width,size.height)))).at(0);
-  const [person,hair]=await (people??=attempt('person',module=>module.segmentPeople(uri,size.width,size.height)));
+  if(base==='sky')return (await (sky??=attempt('sky',(module,uri)=>module.segmentSky(uri,size.width,size.height)))).at(0);
+  const [person,hair]=await (people??=attempt('person',(module,uri)=>module.segmentPeople(uri,size.width,size.height)));
   // Without a person the subject can still be an object, which the colour analysis may find.
   const found=base==='hair'?hair:person;
   return found&&convincing(found)?found:undefined;
