@@ -2,22 +2,23 @@ import {PhotoTile} from './photo-tile';
 import {LibraryNav} from './library-nav';
 import {coverFrame} from './roll-order';
 import {FlatList,Image,Pressable,StyleSheet,Text,useWindowDimensions,View} from 'react-native';
-import {ArrowUpRight,CheckSquare,SettingsIcon} from 'lucide-react-native';
+import {ArrowUpRight,Check,CheckSquare,SettingsIcon} from 'lucide-react-native';
 import Svg,{Defs,LinearGradient,Rect,Stop} from 'react-native-svg';
 import {PhotoRender} from '../render/engine';
 import {images} from '../lib/images';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
-import {IconButton,Txt} from '../components/ui/ui';
+import {Button,IconButton,Txt} from '../components/ui/ui';
 import type {Photo} from '../editor/model';
 import type {LibraryBrowser} from './use-library-browser';
 
 type Props={
+ actions:()=>void;
  menu:(photo:Photo)=>void;photos:Photo[];browser:LibraryBrowser;open:(photo:Photo)=>void;
  camera:()=>void;settings:()=>void;add:()=>void;
 };
 
-export function Roll({menu,photos,browser,open,camera,settings,add}:Props){
+export function Roll({actions,menu,photos,browser,open,camera,settings,add}:Props){
  const t=useTranslation();
  const {width,height}=useWindowDimensions();
  const h=Math.min(530,Math.round(height*.49));
@@ -47,7 +48,7 @@ export function Roll({menu,photos,browser,open,camera,settings,add}:Props){
   </View>
   <View style={[styles.row,{paddingHorizontal:14,paddingVertical:7}]}>
    <Text style={styles.roll}>{t('Carrete')}</Text>
-   {['Álbumes','Favoritas','Lote'].map(label=><Pressable accessibilityRole="button" key={label} style={styles.link} onPress={()=>label==='Lote'?batch():browser.setSection(label)}>
+   {browser.selection?<Pressable style={styles.link} onPress={()=>browser.setSelected(photos.map(p=>p.id))}><Txt color={C.black}>{t('Seleccionar todo')}</Txt></Pressable>:['Álbumes' ,'Favoritas','Lote'].map(label=><Pressable accessibilityRole="button" key={label} style={styles.link} onPress={()=>label==='Lote'?batch():browser.setSection(label)}>
     <Txt color={C.black} size={12} weight="600">{t(label)}</Txt>
    </Pressable>)}
   </View>
@@ -55,14 +56,21 @@ export function Roll({menu,photos,browser,open,camera,settings,add}:Props){
  return <View style={{flex:1,backgroundColor:C.paper}}>
   <FlatList data={photos} keyExtractor={p=>p.id} numColumns={3} ListHeaderComponent={header}
    columnWrapperStyle={{paddingHorizontal:8,gap:4}} initialNumToRender={9} maxToRenderPerBatch={6} windowSize={5}
-   renderItem={({item:p,index})=><PhotoTile name={p.name} tap={()=>{batch();browser.setSelected([p.id]);}} edit={()=>open(p)} menu={()=>menu(p)}>
-    {p.history.length>1?<PhotoRender uri={p.thumb??p.preview} edit={p.edit} width={w} height={w*1.18} sourceW={p.width} sourceH={p.height}/>:<Image source={{uri:p.thumb??p.preview}} style={{width:w,height:w*1.18}}/>}
+   renderItem={({item:p,index})=><PhotoTile name={p.name} checked={browser.selected.includes(p.id)} tap={()=>{batch();browser.selectionToggle(p.id);}} edit={()=>{browser.finishSelection();open(p);}} menu={()=>menu(p)}>
+    {p.history.length>1?<PhotoRender uri={p.thumb??p.preview} face={p.face} edit={p.edit} width={w} height={w*1.18} sourceW={p.width} sourceH={p.height}/>:<Image source={{uri:p.thumb??p.preview}} style={{width:w,height:w*1.18}}/>}
+    {browser.selection&&<View pointerEvents="none" style={[styles.marker,browser.selected.includes(p.id)&&{backgroundColor:C.amber}]}>
+     {browser.selected.includes(p.id)&&<Check size={16} color={C.black}/>}
+    </View>}
     <Txt size={10} color={C.black} style={{paddingVertical:5,fontVariant:['tabular-nums']}}>{String(index+1).padStart(2,'0')}{p.favorite?'  ♥':''}</Txt>
    </PhotoTile>}/>
-  <LibraryNav active="Fotos" onChange={browser.setTab} camera={camera} add={add}/>
+  {browser.selection?<View style={{backgroundColor:C.bg,minHeight:65,paddingHorizontal:12,flexDirection:'row',alignItems:'center',gap:10}}>
+   <Button secondary style={{flex:1}} onPress={browser.finishSelection}>{t('Cancelar')}</Button>
+   <Button disabled={!browser.selected.length} style={{flex:1}} onPress={actions}>{t('Acciones ({count})',{count:browser.selected.length})}</Button>
+  </View>:<LibraryNav active="Fotos" onChange={browser.setTab} camera={camera} add={add}/>}
  </View>;
 }
 const styles=StyleSheet.create({
+ marker:{position:"absolute",top:7,right:7,width:24,height:24,borderRadius:12,borderColor:C.paper,borderWidth:1,backgroundColor:"#0005",alignItems:"center",justifyContent:"center"},
  row:{flexDirection:'row',alignItems:'center'},
  link:{minHeight:44,paddingHorizontal:6,justifyContent:'center'},
  title:{fontFamily:'InstrumentSerif_400Regular_Italic',color:C.paper,fontSize:54,flexShrink:1,letterSpacing:-1.6},

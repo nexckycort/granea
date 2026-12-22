@@ -1,22 +1,28 @@
+import {PhotoEditor} from './photo-editor';
+import {usePhotoPicker} from './photo-picker';
+import {routedPhotos} from './photo-source';
+import {useCatalog} from '../library/catalog-provider';
+import type {Photo} from '../editor/model';
+import {BackgroundSheet} from './background';
 import {showDialog} from '../components/ui/dialog';
-import {router,useFocusEffect} from 'expo-router';
+import {router,useFocusEffect,useLocalSearchParams} from 'expo-router';
 import {File} from 'expo-file-system';
 import {type ComponentRef,useCallback,useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,BackHandler,Pressable,ScrollView,StyleSheet,View} from 'react-native';
-import {ArrowLeft,Undo2,Redo2,Images,Check} from 'lucide-react-native';
-import {Button,Chips,Control,Header,IconButton,Title,Txt,s} from '../components/ui/ui';
+import {ArrowLeft,Undo2,Redo2,Images,Check,Copy,Trash2,Ellipsis} from 'lucide-react-native';
+import {Sheet,Button,Chips,Control,Header,IconButton,Title,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
-import {arrange,changePage,dimensions,onPage,reframe,template,type Board,type Print} from './composition';
+import {positionPrint,backdrop,paintBackground,arrange,changePage,dimensions,onPage,reframe,template,type Board,type Print} from './composition';
 import {BoardView} from './board-view';
 import {Designs,Frames,Ratios,Templates} from './choices';
-import {pickPictures,saveCollage} from './save';
+import {preparePicture,saveCollage} from './save';
 import type {Picture} from './layout';
 
 export function LayoutScreen(){return <Workspace structured/>;}
 export function FreeScreen(){return <Workspace structured={false}/>;}
-const tools=['Fotos','Marco','Páginas'] as const;
-type Tool=typeof tools[number]|'Encuadre'|'Espaciado'|'Diseño';
+const tools=['Fotos','Marco','Fondo'] as const;
+type Tool=typeof tools[number]|'Posición'|'Encuadre'|'Espaciado'|'Diseño';
 function Action({label,run}:{label:string;run:()=>void}){
  const t=useTranslation();
  return <Pressable accessibilityRole="button" onPress={run} style={ui.action}><Txt size={13}>{t(label)}</Txt></Pressable>;
@@ -28,11 +34,25 @@ function Workspace({structured}:{structured:boolean}){
  const [index,select]=useState<number>();
  const [tab,tool]=useState<Tool>(structured?'Diseño':'Fotos');
  const [preview,show]=useState(false),[busy,wait]=useState(false),[swap,exchange]=useState(false);
+ const pan=useRef(0);
+ const [manage,menu]=useState(false);
  const [area,measure]=useState({width:0,height:0});
  const [page,go]=useState(0);
  const list=useRef<ComponentRef<typeof ScrollView>>(null);
  const sliding=useRef({key:"",time:0});
  const files=useRef(new Set<string>());
+ const track=(uri:string)=>{files.current.add(uri);};
+ const picker=usePhotoPicker(track);
+ const [editing,edit]=useState(false);
+ const {db}=useCatalog();
+ const {ids}=useLocalSearchParams<{ids?:string}>();
+ const started=useRef(false);
+ useEffect(()=>{
+  if(!structured||started.current||!ids)return;
+  started.current=true;
+  const photos=routedPhotos(db.photos,ids);
+  if(photos.length>=2)void pick(undefined,photos);
+ },[structured,ids,db.photos]);
  useEffect(()=>{
   const temp=files.current;
   return ()=>{for(const uri of temp){try{new File(uri).delete();}catch{}}};
@@ -40,6 +60,10 @@ function Workspace({structured}:{structured:boolean}){
  const [w,h]=dimensions[board?.ratio??'4:5'];
  const pages=board?.pages??1;
  const width=Math.floor(Math.min(area.width*(pages>1?.86:.94),area.height*w/h));
+ const offset=useRef(0);
+ useEffect(()=>{
+  if(width&&pages>1)list.current?.scrollTo({x:width*offset.current,animated:false});
+ },[width,pages]);
  const current=index===undefined?undefined:board?.items[index];
  function reset(){
   select(undefined);exchange(false);tool(structured?'Diseño':'Fotos');
@@ -63,24 +87,27 @@ function Workspace({structured}:{structured:boolean}){
  }
  const back=useCallback(()=>{
   if(busy)return;
+  if(editing){edit(false);return;}
   if(preview){show(false);return;}
   if(!board){router.back();return;}
   if(index!==undefined){select(undefined);exchange(false);tool(structured?'Diseño':'Fotos');return;}
-  function leave(){set(undefined);undo([]);redo([]);go(0);tool(structured?'Diseño':'Fotos');}
-  if(board.items.some(i=>i.photo))showDialog(t(structured?'¿Descartar el diseño?':'¿Descartar el collage?'),t('Las fotos originales se conservarán.'),[
+  function leave(){offset.current=0;set(undefined);undo([]);redo([]);go(0);tool(structured?'Diseño':'Fotos');}
+  if(board.items.some(i=>i.photo)||board.background||board.overrides)showDialog(t(structured?'¿Descartar el diseño?':'¿Descartar el collage?'),t('Las fotos originales se conservarán.'),[
    {text:t('Cancelar'),style:'cancel'},{text:t('Descartar'),style:'destructive',onPress:leave},
   ]);else leave();
- },[board,busy,index,preview,structured,t]);
+ },[board,busy,editing,index,preview,structured,t]);
  useFocusEffect(useCallback(()=>{
   const listener=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true;});
   return ()=>listener.remove();
  },[back]));
  function fail(error:unknown){showDialog(t('No se pudo crear el collage.'),t(error instanceof Error?error.message:String(error)));}
- async function pick(target?:number){
+ async function pick(target?:number,initial?:Photo[],onEdit?:()=>void){
   if(busy)return;
   wait(true);
   try{
-   const photos=await pickPictures(target===undefined?0:1,uri=>files.current.add(uri));
+   const photos:Picture[]=[];
+   if(initial){for(const p of initial)photos.push(await preparePicture(p,track));}
+   else photos.push(...await picker.choose(target===undefined,onEdit));
    if(!photos.length)return;
    if(!board){
     if(photos.length<2){showDialog(t('Selecciona al menos dos fotos.'));return;}
@@ -98,13 +125,22 @@ function Workspace({structured}:{structured:boolean}){
      select(items.length-1);
     }
    }
-   commit({...board,items});tool('Fotos');
+   commit({...board,items});tool(target!==undefined?'Encuadre':'Fotos');
+  }catch(error){fail(error);}finally{wait(false);}
+ }
+ async function applyPhoto(source:Photo){
+  if(!current?.photo||busy)return;
+  wait(true);
+  try{
+   const photo=await preparePicture(source,track,current.photo);
+   patch({...current,photo});
+   edit(false);
   }catch(error){fail(error);}finally{wait(false);}
  }
  async function save(){
   if(!board||busy)return;
   for(let i=0;i<board.pages;i++){
-   if(!board.items.some(item=>item.photo&&onPage(item,board.ratio,i))){
+   if(!backdrop(board,i).value&&!board.items.some(item=>item.photo&&onPage(item,board.ratio,i))){
     show(false);jump(i);showDialog(t('Agrega una foto en cada página.'));return;
    }
   }
@@ -115,7 +151,7 @@ function Workspace({structured}:{structured:boolean}){
  if(!board)return structured?<View style={s.screen}><Header title="Layout" back={back}/>
   <View style={ui.intro}><Images size={54} color={C.amber}/><Title>{t('Seleccionar fotos')}</Title>
    <Txt color={C.muted}>{t('Selecciona al menos dos fotos.')}</Txt>
-   <Button disabled={busy} onPress={()=>void pick()}>{t('Desde el dispositivo')}</Button>{busy&&<ActivityIndicator/>}
+   <Button disabled={busy} onPress={()=>void pick()}>{t('Agregar fotos')}</Button>{picker.sheet}{busy&&<ActivityIndicator/>}
   </View></View>:<Templates begin={set}/>;
  const project=board;
  function choose(i:number){
@@ -124,16 +160,17 @@ function Workspace({structured}:{structured:boolean}){
    items[index]={...current,photo:items[i].photo};items[i]={...items[i],photo:current.photo};
    commit({...project,items});reset();return;
   }
-  if(!project.items[i].photo&&tab!=='Marco'){void pick(i);return;}
-  select(i);tool(structured?'Encuadre':'Fotos');
+  if(!project.items[i].photo){void pick(i);return;}
+  select(i);tool('Encuadre');void pick(i,undefined,()=>edit(true));
  }
  function crop(delta:Partial<Picture>){
   if(current?.photo)patch({...current,photo:{...current.photo,...delta}},true,String(index)+Object.keys(delta)[0]);
  }
  function jump(i:number){
-  go(i);requestAnimationFrame(()=>list.current?.scrollTo({x:i*width,animated:true}));
+  offset.current=i;go(i);requestAnimationFrame(()=>list.current?.scrollTo({x:i*width,animated:true}));
  }
  function pagesAction(action:Parameters<typeof changePage>[2]){
+  menu(false);reset();
   const next=changePage(project,page,action);
   commit(next);select(undefined);
   jump(Math.max(0,Math.min(next.pages-1,page+(action==='left'?-1:action==='remove'?0:1))));
@@ -147,9 +184,11 @@ function Workspace({structured}:{structured:boolean}){
   else{items.push(action==='copy'?{...current,x:current.x+30,y:current.y+30}:current);select(items.length-1);}
   commit({...project,items});
  }
- const enabled=board.items.some(p=>p.photo)&&!busy;
+ const enabled=!!(board.items.some(p=>p.photo)||board.background||board.overrides?.some(Boolean))&&!busy;
  const photo=current?.photo;
  return <View style={s.screen}>
+  <View style={{flex:1,opacity:editing?0:1}} pointerEvents={editing?'none':'auto'}
+   importantForAccessibility={editing?'no-hide-descendants':'auto'} accessibilityElementsHidden={editing}>
   <View style={ui.header}>
    <IconButton icon={ArrowLeft} label={t('Volver')} onPress={back}/>
    {!preview&&<><IconButton icon={Undo2} label={t('Deshacer')} disabled={!past.length||busy} onPress={()=>travel(true)}/>
@@ -160,19 +199,39 @@ function Workspace({structured}:{structured:boolean}){
    </Pressable>
   </View>
   <View style={ui.stage} onLayout={e=>measure(e.nativeEvent.layout)}>
-   {width>0&&<ScrollView horizontal ref={list} key={width} contentOffset={{x:page*width,y:0}}
-    scrollEnabled={pages>1&&index===undefined} snapToInterval={width} decelerationRate="fast" showsHorizontalScrollIndicator={false}
+   {width>0&&<ScrollView horizontal ref={list} key={width}
+    scrollEnabled={preview&&pages>1} decelerationRate="fast" showsHorizontalScrollIndicator={false}
+    scrollEventThrottle={32} onScroll={e=>{offset.current=e.nativeEvent.contentOffset.x/width;}}
+
     onScrollEndDrag={e=>go(Math.max(0,Math.min(pages-1,Math.round(e.nativeEvent.contentOffset.x/width))))}
     onMomentumScrollEnd={e=>go(Math.max(0,Math.min(pages-1,Math.round(e.nativeEvent.contentOffset.x/width))))}
     contentContainerStyle={{alignItems:'center',paddingHorizontal:(area.width-width)/2}}>
+    {/* Android can intercept a drag before a state change disables native scrolling. */}
+    <View onStartShouldSetResponder={()=>!preview&&!structured}
+     onResponderGrant={e=>{pan.current=e.nativeEvent.pageX+offset.current*width;reset();}}
+     onResponderMove={e=>{
+      const x=Math.max(0,Math.min((pages-1)*width,pan.current-e.nativeEvent.pageX));
+      offset.current=x/width;
+      list.current?.scrollTo({x,animated:false});
+      go(Math.round(x/width));
+     }}>
     <BoardView board={board} width={width} selected={index} choose={preview?undefined:choose}
-     move={structured?undefined:(item,first)=>patch({...item,x:Math.max(-item.width/2,Math.min(w*pages-item.width/2,item.x)),y:Math.max(-item.height/2,Math.min(h-item.height/2,item.y))},first)}/>
+     start={i=>{select(i);tool('Fotos');}}
+     move={structured||preview?undefined:(item,first,id)=>{
+      const moved=positionPrint(board,item);
+      commit({...board,items:board.items.map((p,i)=>i===id?moved:p)},first);
+     }}/>
+    </View>
    </ScrollView>}
+   {!structured&&current&&!current.locked&&!preview&&<View style={ui.floating}>
+    <IconButton icon={Copy} label={t('Duplicar')} onPress={()=>layer('copy')}/>
+    <IconButton icon={Trash2} label={t('Eliminar')} onPress={()=>layer('delete')}/>
+   </View>}
   </View>
   <View style={ui.info}>
-   {pages>1&&<Action label={'‹'} run={()=>jump(Math.max(0,page-1))}/>}
    <Txt size={12} color={C.muted}>{w} × {h} px · JPG {pages>1?t('{current} de {total}',{current:page+1,total:pages}):''}</Txt>
-   {pages>1&&<Action label={'›'} run={()=>jump(Math.min(pages-1,page+1))}/>}
+   {!structured&&!preview&&page===pages-1&&<Action label="+ Agregar página" run={()=>pagesAction('add')}/>}
+   {!structured&&!preview&&pages>1&&<IconButton icon={Ellipsis} label={t('Más opciones')} onPress={()=>menu(true)}/>}
   </View>
   {preview?<View style={ui.panel}><Button disabled={busy} onPress={()=>void save()}>{t('Guardar en el dispositivo')}</Button></View>:
   <View style={ui.panel}>
@@ -186,25 +245,24 @@ function Workspace({structured}:{structured:boolean}){
    </>:<>
     <Ratios value={board.ratio} pick={ratio=>commit(arrange({...board,ratio}))}/>
     <Designs board={board} pick={design=>commit(arrange({...board,design}))}/>
-   </>:tab==='Páginas'?<ScrollView horizontal contentContainerStyle={ui.row}>
-    <Action label={'+ Agregar página'} run={()=>pagesAction('add')}/><Action label={'Duplicar'} run={()=>pagesAction('copy')}/>
-    {page>0&&<Action label={'Mover a la izquierda'} run={()=>pagesAction('left')}/>}
-    {page<pages-1&&<Action label={'Mover a la derecha'} run={()=>pagesAction('right')}/>}
-    {pages>1&&<Action label={'Eliminar'} run={()=>pagesAction('remove')}/>}
-   </ScrollView>:!current?<Button secondary onPress={()=>void pick()}>{t('Agregar fotos')}</Button>:null}
+   </>:tab==='Posición'?<View style={ui.row}>
+    <Action label="Al frente" run={()=>layer('front')}/><Action label="Al fondo" run={()=>layer('back')}/>
+   </View>:!current?<Button secondary onPress={()=>void pick()}>{t('Agregar fotos')}</Button>:null}
    {current&&index!==undefined?<View style={ui.row}>
     <ScrollView horizontal contentContainerStyle={ui.row}>
      {structured?<Action label={swap?'Selecciona otra foto':'Intercambiar'} run={()=>exchange(!swap)}/>:<>
-      <Action label={'Marco'} run={()=>tool('Marco')}/>{photo&&<Action label={'Encuadre'} run={()=>tool('Encuadre')}/>}
-      <Action label={'Duplicar'} run={()=>layer('copy')}/><Action label={'Al frente'} run={()=>layer('front')}/><Action label={'Al fondo'} run={()=>layer('back')}/>
-      <Action label={'Eliminar'} run={()=>layer('delete')}/>
+      {!current.locked&&<>
+       <Action label="Marco" run={()=>tool('Marco')}/><Action label="Posición" run={()=>tool('Posición')}/>
+      </>}
+      <Action label={current.locked?'Desbloquear':'Bloquear'} run={()=>{patch({...current,locked:!current.locked});tool('Fotos');}}/>
+      {photo&&!current.locked&&<Action label="Encuadre" run={()=>tool('Encuadre')}/>}
      </>}
-     <Action label={'Reemplazar'} run={()=>void pick(index)}/>
+     {structured&&<Action label="Reemplazar" run={()=>void pick(index)}/>}
     </ScrollView>
     <IconButton icon={Check} label={t('Listo')} onPress={reset}/>
-   </View>:structured?<Chips items={['Diseño','Espaciado'] as const} value={tab==='Espaciado'?tab:'Diseño'} onChange={tool}/>:<Chips items={tools} value={tab==='Páginas'?tab:'Fotos'} onChange={v=>{
+   </View>:structured?<Chips items={['Diseño','Espaciado'] as const} value={tab==='Espaciado'?tab:'Diseño'} onChange={tool}/>:<Chips items={tools} value={tab==='Fondo'?tab:'Fotos'} onChange={v=>{
     if(v==='Marco'){
-     const i=board.items.findIndex(item=>Math.floor((item.x+item.width/2)/w)===page);
+     const i=board.items.findIndex(item=>!item.locked&&Math.floor((item.x+item.width/2)/w)===page);
      if(i<0){void pick();return;}
      select(i);
     }
@@ -212,10 +270,25 @@ function Workspace({structured}:{structured:boolean}){
    }}/>}
    {tab==='Marco'&&current&&<Frames selected={current.frame} close={()=>{if(!current.photo)reset();else tool('Fotos');}} pick={frame=>{patch(reframe(current,frame));if(!current.photo)reset();else tool('Fotos');}}/>}
   </View>}
-  {busy&&<View style={ui.busy}><ActivityIndicator color={C.amber}/></View>}
+  {manage&&<Sheet visible title={t('{current} de {total}',{current:page+1,total:pages})} onClose={()=>menu(false)}>
+   <View style={{gap:8}}>
+    <Action label="Duplicar" run={()=>pagesAction('copy')}/>
+    {page>0&&<Action label="Mover a la izquierda" run={()=>pagesAction('left')}/>}
+    {page<pages-1&&<Action label="Mover a la derecha" run={()=>pagesAction('right')}/>}
+    <Action label="Eliminar" run={()=>pagesAction('remove')}/>
+   </View>
+  </Sheet>}
+  {tab==='Fondo'&&<BackgroundSheet ratio={w/h} pages={pages} initial={backdrop(board,page).value} continuous={!board.overrides?.[page]}
+   close={reset} apply={(value,all)=>{commit(paintBackground(board,page,value,all));reset();}}
+   track={track} fail={fail}/>}
+  {picker.sheet}
+  </View>
+  {editing&&photo&&<PhotoEditor picture={photo} cancel={()=>edit(false)} confirm={source=>void applyPhoto(source)}/>}
+  {busy&&!picker.sheet&&<View style={ui.busy}><ActivityIndicator color={C.amber}/></View>}
  </View>;
 }
 const ui=StyleSheet.create({
+ floating:{position:"absolute",alignSelf:"center",top:2,flexDirection:"row",backgroundColor:C.panel,borderRadius:24},
  intro:{flex:1,alignItems:'center',justifyContent:'center',gap:22},
  stage:{flex:1,overflow:'hidden'},header:{flexDirection:'row',alignItems:'center',paddingHorizontal:8},
  panel:{paddingHorizontal:16,paddingBottom:14,paddingTop:10,borderTopWidth:1,borderColor:C.line,gap:5},

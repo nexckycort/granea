@@ -5,8 +5,9 @@ export type Ratio=typeof ratios[number];
 export const dimensions:Record<Ratio,[number,number]>={'4:5':[1080,1350],'3:4':[1080,1440],'9:16':[1080,1920],'1:1':[1080,1080],'21:9':[2520,1080]};
 export const templates=['Protagonista','Dos instantáneas','Cuatro instantáneas','Álbum','Editorial','Tira fotográfica'];
 export const styles=['Sin marco','Clásico','Cuadrado','Vertical','Wide','Mini','Crema','Papel','Desgastado','Irregular','Película negra','Negativo','Circular'];
-export type Print=Box&{angle:number;frame:number;photo?:Picture};
-export type Board={ratio:Ratio;pages:number;items:Print[];design:number;gap:number;margin:number};
+export type Print=Box&{locked?:boolean;angle:number;frame:number;photo?:Picture};
+export type Background={color:string;photo?:Picture};
+export type Board={background?:Background;overrides?:(Background|undefined)[];ratio:Ratio;pages:number;items:Print[];design:number;gap:number;margin:number};
 export function template(design:number,ratio:Ratio,page=0):Print[]{
  const [w,h]=dimensions[ratio];
  const patterns=[
@@ -57,7 +58,7 @@ export function changePage(board:Board,page:number,action:'add'|'copy'|'remove'|
   return order.flatMap((p,i)=>p===home?[{...item,x:item.x+(i-home)*w}]:[]);
  });
  if(action==='add')items.push(...template(board.design,board.ratio,page+1));
- return {...board,items,pages:order.length};
+ return {...board,items,pages:order.length,overrides:board.overrides&&order.map(i=>board.overrides?.[i])};
 }
 export function windowBox({width:w,height:h,frame:f}:Print){
  const m=Math.min(w,h)*[0,.055,.065,.03,.05,.07,.06,.065,.075,.07,.065,.12,.09][f];
@@ -80,4 +81,28 @@ export function onPage(item:Print,ratio:Ratio,page:number){
  const u=Math.abs(c),v=Math.abs(s);
  return Math.abs(x)*2<w+u*item.width+v*item.height&&Math.abs(y)*2<h+v*item.width+u*item.height
   &&Math.abs(c*x+s*y)*2<item.width+u*w+v*h&&Math.abs(c*y-s*x)*2<item.height+u*h+v*w;
+}
+
+export function backdrop(board:Board,page:number){
+ const [width,height]=dimensions[board.ratio];
+ const local=board.overrides?.[page];
+ const value=local??board.background;
+ const print:Print={x:local?0:-page*width,y:0,width:local?width:width*board.pages,height,frame:0,angle:0,photo:value?.photo};
+ return {value,print};
+}
+export function paintBackground(board:Board,page:number,value:Background,all:boolean):Board{
+ if(all)return {...board,background:value,overrides:undefined};
+ const overrides=[...board.overrides??[]];
+ overrides[page]=value;
+ return {...board,overrides};
+}
+
+// Keep a print centred on a nearby cut while rotating or resizing it.
+export function positionPrint(board:Board,item:Print){
+ const [w,h]=dimensions[board.ratio];
+ const centre=item.x+item.width/2;
+ const cut=Math.round(centre/w)*w;
+ const snap=cut>0&&cut<w*board.pages&&Math.abs(centre-cut)<w*.018;
+ return {...item,x:Math.max(0,Math.min(w*board.pages,snap?cut:centre))-item.width/2,
+  y:Math.max(-item.height/2,Math.min(h-item.height/2,item.y))};
 }
