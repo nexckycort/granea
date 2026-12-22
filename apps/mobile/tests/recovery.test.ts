@@ -1,8 +1,10 @@
+import {setTimeout as wait} from 'node:timers/promises';
+import {watchCheckpoints} from '../src/library/checkpoints';
 import {test} from 'bun:test';
 import assert from 'node:assert/strict';
 import {createRecovery} from '../src/editor/recovery';
 import {freshEdit,type Photo} from '../src/editor/model';
-import {blank,encodeLibrary,decodeLibrary} from '../src/library/library-codec';
+import {blank,encodeLibrary,decodeLibrary,type Library} from '../src/library/library-codec';
 
 const edit=freshEdit();
 const photo:Photo={id:'p',uri:'file:///docs/granea-photos/p.jpg',preview:'file:///docs/granea-photos/p-preview.jpg',width:400,height:300,name:'P',created:1,favorite:false,edit,history:[{name:'Original',edit,time:1}]};
@@ -54,4 +56,53 @@ test('a background checkpoint survives a cold start through the real library cod
  assert.equal(saved.edit.exposure,33);
  assert.equal(saved.history[0].edit.exposure,0);
  assert.equal(saved.uri,photo.uri);
+});
+
+test('a quiet foreground draft recovers after restart and cancel immediately restores the latest live library',async()=>{
+ const drafts=createRecovery();
+ const writes:Library[]=[];
+ let live:Library=db;
+ const watcher=watchCheckpoints(()=>live,value=>writes.push(value),drafts,10,100);
+ try{
+  const clear=drafts.register(photo,changed);
+  clear();
+  const cancel=drafts.register(photo,{...changed,exposure:53});
+  await Promise.resolve();
+  assert.equal(writes.length,0);
+  await wait(30);
+  assert.equal(writes.length,1);
+  const restored=decodeLibrary(encodeLibrary(writes[0]),'file:///docs/').library.photos[0];
+  assert.equal(restored.edit.exposure,53);
+  assert.equal(restored.history.length,2);
+  assert.equal(restored.history[0].edit.exposure,0);
+  live={...db,photos:[{...photo,favorite:true}]};
+  watcher.schedule();
+  cancel();
+  await Promise.resolve();
+  assert.equal(writes.at(-1),live);
+  await wait(30);
+  assert.equal(writes.length,2);
+ }finally{watcher.dispose();}
+});
+
+test('the deadline bounds checkpoints, background flush reads current data and cleanup stops writes',async()=>{
+ const drafts=createRecovery();
+ const writes:Library[]=[];
+ let live:Library=db;
+ const watcher=watchCheckpoints(()=>live,value=>writes.push(value),drafts,100,10);
+ drafts.register(photo,changed);
+ await wait(30);
+ assert.equal(writes[0].photos[0].edit.exposure,33);
+ drafts.register(photo,{...edit,exposure:70});
+ watcher.flush();
+ assert.equal(writes[1].photos[0].edit.exposure,70);
+ live={...db,photos:[{...photo,edit:{...edit,contrast:12}}]};
+ watcher.schedule();
+ watcher.flush();
+ assert.equal(writes[2],live);
+ watcher.schedule();
+ watcher.dispose();
+ drafts.register(photo,changed);
+ await wait(30);
+ assert.equal(writes.length,3);
 });
