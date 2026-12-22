@@ -56,3 +56,15 @@ test('JPG output has format-specific dimensions and ordered names',()=>{
  expect(filename('a',0,1)).toBe('Granea-a.jpg');
  expect(filename('a',2,3)).toBe('Granea-a-03.jpg');
 });
+
+test('photo strip stacks four shots without overlap and continues on the next story',()=>{
+ const p=insert(start('Historia','Fotomatón'),photos.slice(0,5));
+ expect(pageCount(p)).toBe(2);
+ const strip=slots(p,0);
+ expect(strip).toHaveLength(4);
+ for(const [i,slot] of strip.entries()){
+  expect(slot.x).toBe(strip[0].x);
+  if(i)expect(slot.y).toBeGreaterThan(strip[i-1].y+strip[i-1].height);
+ }
+ expect(slots(p,1)[0].index).toBe(4);
+});
