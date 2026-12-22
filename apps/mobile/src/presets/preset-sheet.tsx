@@ -9,13 +9,13 @@ export function PresetSheet() {
   const t = useTranslation();
   const { setDB, buzz } = useCatalog();
   const { active } = useEditing();
-  const { recipeDraft, setRecipeDraft } = usePresetDraft();
+  const { recipeDraft, dismissDraft } = usePresetDraft();
   if (!recipeDraft) return null;
   return (
     <NameSheet
       title={t('Guardar preset')}
       placeholder={t('Nombre del preset')}
-      onClose={() => setRecipeDraft(null)}
+      onClose={() => dismissDraft()}
       onSave={(name) => {
         const recipe: Recipe = {
           id: uid(),
@@ -24,7 +24,7 @@ export function PresetSheet() {
           edit: recipeDraft,
         };
         setDB((d) => ({ ...d, recipes: [recipe, ...d.recipes] }));
-        setRecipeDraft(null);
+        dismissDraft();
         if (active)
           recipeThumbnail(active.preview)
             .then((image) =>

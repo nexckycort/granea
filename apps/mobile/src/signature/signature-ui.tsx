@@ -45,7 +45,8 @@ export function SignatureGuide({width,height,ink=ivory}:{width:number;height:num
 // Only the bounded export preview needs a readback. Never sample live camera frames on JS.
 export function SignedPreview({width,height,children}:{width:number;height:number;children:ReactNode}){
  const ref=useCanvasRef();
- const [ink,setInk]=useState(ivory);
+ const [sample,setSample]=useState<{width:number;height:number;ink:ReturnType<typeof signatureInk>}>();
+ const ink=sample?.width===width&&sample.height===height?sample.ink:ivory;
  useEffect(()=>{
   let active=true;
   const frame=requestAnimationFrame(()=>{
@@ -54,7 +55,7 @@ export function SignedPreview({width,height,children}:{width:number;height:numbe
      if(!active)return;
      const w=image.width(),h=image.height();
      const pixels=image.readPixels(0,0,{width:w,height:h,colorType:ColorType.RGBA_8888,alphaType:AlphaType.Premul});
-     if(pixels instanceof Uint8Array)setInk(signatureInk(pixels,w,h));
+     if(pixels instanceof Uint8Array)setSample({width,height,ink:signatureInk(pixels,w,h)});
     }finally{image.dispose();}
    }).catch(()=>{});
   });

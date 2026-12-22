@@ -23,9 +23,11 @@ export function RecipeLibrary({recipes,onChange,onApply}:{recipes:Recipe[];onCha
  const t=useTranslation();
  const [tab,setTab]=useState('Mis presets');
  const [category,setCategory]=useState('Todos');
- const [draft,setDraft]=useState<Recipe>();
- const [sharing,setSharing]=useState(false);
- const [scanning,setScanning]=useState(false);
+ const [sheet,show]=useState<{kind:'closed'|'scan'}|{kind:'edit'|'share';recipe:Recipe}>({kind:'closed'});
+ const draft='recipe' in sheet?sheet.recipe:undefined;
+ const sharing=sheet.kind==='share',scanning=sheet.kind==='scan';
+ const setDraft=(recipe?:Recipe)=>show(recipe?{kind:'edit',recipe}:{kind:'closed'});
+ const setScanning=(scan:boolean)=>show({kind:scan?'scan':'closed'});
  const [author,setAuthor]=useState('');
  const [signature,setSignature]=useState('');
  const displayed=tab==='Descubrir'?builtInRecipes:tab==='Favoritos'?recipes.filter(recipe=>recipe.favorite):recipes;
@@ -45,8 +47,8 @@ export function RecipeLibrary({recipes,onChange,onApply}:{recipes:Recipe[];onCha
    await Sharing.shareAsync(file.uri,{mimeType:'application/json',UTI:'public.json'});
   }catch(error){report(error);}
  }
- const close=()=>{setDraft(undefined);setSharing(false);};
- function shareQr(recipe:Recipe){setAuthor(recipeAuthor(recipe)||signature);setSharing(true);}
+ const close=()=>{show({kind:'closed'});};
+ function shareQr(recipe:Recipe){setAuthor(recipeAuthor(recipe)||signature);show({kind:'share',recipe});}
  function sign(recipe:Recipe,value:string){
   setAuthor(value);
   // Editing the credit of someone else's preset must not become the default for the next one.
