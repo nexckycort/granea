@@ -1,11 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
 import type {Photo} from '../editor/model';
-import {addStrokes} from './build';
+import {detectFace} from '../makeup/use-face-scans';
+import {addHairSelection,addStrokes} from './build';
 import {openPhoto,writeCopy} from './files';
+import type {HairSelector} from './hair-mask';
 import {defaults,emptyHistory,push,redo,retune,undo,type Settings,type Stroke,type Tool} from './model';
 import type {Renderer} from './raster';
 
-type Work='opening'|'applying'|'saving'|null;
+type Work='opening'|'applying'|'selecting'|'saving'|null;
 /** One frame for the busy indicator to appear before work that blocks JavaScript. */
 const frame=()=>new Promise<void>(resolve=>{requestAnimationFrame(()=>setTimeout(resolve,0));});
 
@@ -59,6 +61,17 @@ export function useRetouch(photo:Photo,onError:(error:unknown)=>void){
   open.current=true;
   show(push(from,operations));
  });
+ const selectHair=(select:HairSelector)=>run('selecting',async()=>{
+  if(!renderer)return;
+  const from=settle(),cancelled=()=>!mounted.current;
+  const face=photo.face??await detectFace(photo.preview);
+  if(cancelled())return;
+  if(!face)throw new Error('No se encontró una cara en esta foto. Pinta el cabello con el pincel.');
+  const operations=await addHairSelection({operations:from.current,face,settings:settings.Cabello,open:open.current,select,render:renderer.render,cancelled});
+  if(!operations||cancelled())return;
+  open.current=true;
+  show(push(from,operations));
+ });
  function adjust(tool:Tool,change:Partial<Settings>){
   const next={...settings[tool],...change};
   setSettings({...settings,[tool]:next});
@@ -86,9 +99,10 @@ export function useRetouch(photo:Photo,onError:(error:unknown)=>void){
   if(mounted.current)done();
  });
  return {
-  image,base:renderer?.base,work,failed,settings,apply,adjust,save,
+  image,base:renderer?.base,work,failed,settings,apply,selectHair,adjust,save,
   undo:()=>step(undo),redo:()=>step(redo),
   canUndo:history.past.length>0,canRedo:history.future.length>0,changed:history.current.length>0,
+  hairSelected:history.current.at(-1)?.kind==='hair',
   leaveTool:()=>{open.current=false;},
  };
 }

@@ -2,12 +2,18 @@ export const tools=['Corrector','Clonar','Borrar','Suavizar','Ojeras','Dientes',
 export type Tool=typeof tools[number];
 
 /** Flat `x0,y0,x1,y1…` pairs normalized to the photo. The radius is a fraction of its shorter side. */
-export type Stroke={points:number[];radius:number};
+export type Stroke={
+ points:number[];radius:number;
+ /** Takes away from the selection below it instead of adding to it. */
+ erase?:true;
+};
 export type Box={x:number;y:number;width:number;height:number};
 export type Point={x:number;y:number};
 export type Lab=[number,number,number];
 /** Small RGBA texture laid over `box`, which is normalized to the photo. */
 export type Grid={box:Box;cols:number;rows:number};
+/** Automatic selection: its strength, one byte per cell. */
+export type HairMask=Grid&{alpha:Uint8Array};
 
 /**
  * Every decision is taken once on the bounded preview and stored in normalized units. Preview and
@@ -18,7 +24,8 @@ export type Operation=
  |{kind:'patch';strokes:Stroke[];grid:Grid;offsets:Uint8Array;tone:Uint8Array;range:number}
  |{kind:'tone';strokes:Stroke[];grid:Grid;tone:Uint8Array;range:number;amount:number}
  |{kind:'teeth';strokes:Stroke[];reference:Lab;amount:number}
- |{kind:'hair';strokes:Stroke[];reference:Lab;amount:number;color:HairColor;reach:number};
+ /** Strokes refine the automatic selection, or stand alone without one. */
+ |{kind:'hair';strokes:Stroke[];selection?:HairMask;reference:Lab;amount:number;color:HairColor;reach:number};
 
 export const hairColors={
  Negro:'#1C1817',Castaño:'#5A3823',Chocolate:'#45271F',Cobrizo:'#A64F23',Rojo:'#8E1F22',
@@ -53,6 +60,17 @@ export function strokeBounds(strokes:Stroke[],width:number,height:number,spread=
   }
  }
  return clip({x:left,y:top,width:right-left,height:bottom-top},width,height);
+}
+
+/** Pixels an operation can change. */
+export function operationBounds(operation:Operation,width:number,height:number):Box{
+ const selection=operation.kind==='hair'?operation.selection:undefined;
+ const strokes=operation.strokes.length?strokeBounds(operation.strokes,width,height):undefined;
+ if(!selection)return strokes??{x:0,y:0,width:0,height:0};
+ const box=clip(scaled(selection.box,width,height),width,height);
+ if(!strokes)return box;
+ const x=Math.min(box.x,strokes.x),y=Math.min(box.y,strokes.y);
+ return {x,y,width:Math.max(box.x+box.width,strokes.x+strokes.width)-x,height:Math.max(box.y+box.height,strokes.y+strokes.height)-y};
 }
 
 /** Expands to whole pixels and cuts to the image. The size is zero when nothing overlaps. */

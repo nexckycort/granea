@@ -23,7 +23,8 @@ half4 main(float2 p){
   float2 corner=float2(mod(float(i),2.),floor(float(i)/2.));
   float2 w=mix(1.-f,f,corner);
   float3 code=floor(float3(offsets.eval(clamp(base+corner,float2(0.),cells-1.)+.5).rgb)*255.+.5);
-  float2 offset=code.xy*4.+float2(mod(code.z,4.),floor(code.z/4.))-512.;
+  float2 offset=code.xy*4.+float2(mod(code.z,4.),mod(floor(code.z/4.),4.))-512.
+   +float2(mod(floor(code.z/16.),4.),floor(code.z/64.))*.25;
   // Whole pixels only: a fractional offset would soften the copied texture.
   sum+=w.x*w.y*float3(source.eval(p+floor(offset*grid.zw+.5)).rgb);
  }
@@ -133,11 +134,14 @@ half4 main(float2 p){
  return half4(half3(toRgb(mix(lab,float3(light,tint),strength))),1.)*below.a;
 }`;
 
-/** Dyes go only so far in lightness: dark hair lifted to platinum would show nothing but noise. */
-export function hairUniforms(color:HairColor,reference:Lab,reach:number){
+/**
+ * An automatic selection already leaves skin and background out, so highlights may differ more from the
+ * typical color. Dyes go only so far in lightness: dark hair lifted to platinum would show nothing but noise.
+ */
+export function hairUniforms(color:HairColor,reference:Lab,reach:number,selected=false){
  const dye=hexLab(hairColors[color]);
  const from=Math.max(.12,Math.min(.92,reference[0]));
  const to=Math.max(from-.3,Math.min(from+.26,dye[0]));
  const curve=Math.max(.45,Math.min(2.4,Math.log(Math.max(.05,Math.min(.95,to)))/Math.log(from)));
- return {dye:[Math.max(.12,from**curve),dye[1],dye[2]],curve,tolerance:.05+reach*.25};
+ return {dye:[Math.max(.12,from**curve),dye[1],dye[2]],curve,tolerance:(.05+reach*.25)*(selected?1.3:1)};
 }

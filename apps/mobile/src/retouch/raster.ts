@@ -1,5 +1,5 @@
 import {AlphaType,BlendMode,BlurStyle,ColorType,FilterMode,ImageFormat,MipmapMode,PaintStyle,Skia,StrokeCap,StrokeJoin,TileMode,type SkCanvas,type SkImage,type SkRuntimeEffect,type SkShader,type SkSurface} from '@shopify/react-native-skia';
-import {clip,grow,scaled,strokeBounds,type Box,type Grid,type Operation,type Stroke} from './model';
+import {clip,grow,operationBounds,scaled,type Box,type Grid,type HairMask,type Operation,type Stroke} from './model';
 import {cloneSource,hairSource,hairUniforms,patchSource,teethSource,toneSource} from './shaders';
 
 type Own=<T extends {dispose():void}>(resource:T)=>T;
@@ -42,7 +42,7 @@ function effect(source:string){
 /** `cover` reaches full strength across the whole brush, for marks that must hide what is below. */
 function drawMask(canvas:SkCanvas,strokes:Stroke[],side:number,width:number,height:number,cover:boolean){
  withResources(own=>{
-  for(const {points,radius} of strokes){
+  for(const {points,radius,erase} of strokes){
    const r=radius*side;
    const builder=own(Skia.PathBuilder.Make());
    builder.moveTo(points[0]!*width,points[1]!*height);
@@ -52,6 +52,7 @@ function drawMask(canvas:SkCanvas,strokes:Stroke[],side:number,width:number,heig
    const paint=own(Skia.Paint());
    paint.setAntiAlias(true);
    paint.setColor(Skia.Color('white'));
+   if(erase)paint.setBlendMode(BlendMode.DstOut);
    paint.setStyle(PaintStyle.Stroke);
    paint.setStrokeCap(StrokeCap.Round);
    paint.setStrokeJoin(StrokeJoin.Round);
@@ -62,11 +63,21 @@ function drawMask(canvas:SkCanvas,strokes:Stroke[],side:number,width:number,heig
  });
 }
 
+function drawSelection(canvas:SkCanvas,{box,cols,rows,alpha}:HairMask,width:number,height:number){
+ const data=new Uint8Array(cols*rows*4);
+ for(let i=0;i<alpha.length;i++)data.fill(alpha[i]!,i*4,i*4+4);
+ withResources(own=>{
+  const image=own(makeImage(own,data,cols,rows,AlphaType.Premul));
+  canvas.drawImageRectOptions(image,Skia.XYWHRect(0,0,cols,rows),rect(scaled(box,width,height)),FilterMode.Linear,MipmapMode.None,own(Skia.Paint()));
+ });
+}
+
 /** Mask of `area`, in pixels of an image of the given size, drawn at the requested texture size. */
-function maskImage(strokes:Stroke[],area:Box,width:number,height:number,cols:number,rows:number,cover:boolean){
+function maskImage(strokes:Stroke[],area:Box,width:number,height:number,cols:number,rows:number,cover:boolean,selection?:HairMask){
  return sketch(cols,rows,canvas=>{
   canvas.scale(cols/area.width,rows/area.height);
   canvas.translate(-area.x,-area.y);
+  if(selection)drawSelection(canvas,selection,width,height);
   drawMask(canvas,strokes,Math.min(width,height),width,height,cover);
  });
 }
@@ -140,7 +151,7 @@ function* tilesOf(area:Box){
 
 /** Replays one operation on a surface of any size. Only the pixels around its strokes are touched. */
 export function applyOperation({surface,canvas}:Workspace,width:number,height:number,operation:Operation){
- const area=strokeBounds(operation.strokes,width,height);
+ const area=operationBounds(operation,width,height);
  if(!area.width||!area.height)return;
  withResources(own=>{
   const placed=(image:SkImage,x:number,y:number,scaleX=1,scaleY=1,filter=FilterMode.Nearest)=>{
@@ -150,7 +161,7 @@ export function applyOperation({surface,canvas}:Workspace,width:number,height:nu
   };
   const ratio=Math.min(1,scratchEdge/Math.max(area.width,area.height));
   const cols=Math.max(1,Math.round(area.width*ratio)),rows=Math.max(1,Math.round(area.height*ratio));
-  const mask=placed(maskImage(operation.strokes,area,width,height,cols,rows,operation.kind==='patch'),
+  const mask=placed(maskImage(operation.strokes,area,width,height,cols,rows,operation.kind==='patch',operation.kind==='hair'?operation.selection:undefined),
    area.x,area.y,area.width/cols,area.height/rows,FilterMode.Linear);
   const program=prepare(operation,width,height,own);
   const replace=own(Skia.Paint());
@@ -231,7 +242,7 @@ function prepare(operation:Operation,width:number,height:number,own:Own):Program
    const near=Math.max(1,Math.min(width,height)*.0035),uniforms=[...operation.reference,operation.amount,near];
    const margin=Math.ceil(near)+1;
    if(operation.kind==='teeth')return {source:teethSource,uniforms,textures:[],margin};
-   const {dye,curve,tolerance}=hairUniforms(operation.color,operation.reference,operation.reach);
+   const {dye,curve,tolerance}=hairUniforms(operation.color,operation.reference,operation.reach,operation.selection!==undefined);
    return {source:hairSource,uniforms:[...uniforms,...dye,curve,tolerance],textures:[],margin};
   }
  }
@@ -239,8 +250,8 @@ function prepare(operation:Operation,width:number,height:number,own:Own):Program
 function farthest(offsets:Uint8Array){
  let reach=0;
  for(let i=0;i<offsets.length;i+=4)
-  reach=Math.max(reach,Math.abs(offsets[i]!*4+(offsets[i+2]!&3)-512),Math.abs(offsets[i+1]!*4+(offsets[i+2]!>>2)-512));
- return reach;
+  reach=Math.max(reach,Math.abs(offsets[i]!*4-510),Math.abs(offsets[i+1]!*4-510));
+ return reach+2;
 }
 
 function drawPhoto(target:Workspace,image:SkImage,width:number,height:number){
