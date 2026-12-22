@@ -3,7 +3,7 @@ import { PasteOptions } from './paste-options';
 import { pasteSelected, type PasteGroup } from '../editor/selective-paste';
 import { router } from 'expo-router';
 import {
-  Pencil, Copy, ClipboardPaste,
+  LayoutGrid, Pencil, Copy, ClipboardPaste,
   Bookmark,
   Download,
   Folder,
@@ -188,6 +188,16 @@ export function LibraryHome() {
       >
         <ScrollView>
         <Group>
+          {selected.length>=2&&<Row icon={LayoutGrid} title={t('Crear Layout')} onPress={()=>{
+            setBatchMenu(false);
+            router.push({pathname:'/layout-grid',params:{ids:JSON.stringify(selected)}});
+            finishSelection();
+          }}/>}
+          {selected.length===1&&<Row icon={Copy} title={t('Copiar edición')} onPress={()=>{setBatchMenu(false);copyPhotoEdit(selected[0]);}}/>}
+          {copiedEdit&&<>
+            <Row icon={ClipboardPaste} title={t('Pegar edición')} onPress={()=>pasteEdit(copiedEdit,selected)}/>
+            <Row icon={ClipboardPaste} title={t('Pegar ajustes')} onPress={()=>{setBatchMenu(false);setChoosingGroups(true);}}/>
+          </>}
           {batchMenu&&<AutoBatch selected={selected} done={()=>{setBatchMenu(false);finishSelection();}}/>}
           <Row
             title={t('Exportar lote')}

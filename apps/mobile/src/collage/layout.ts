@@ -1,10 +1,11 @@
+import type {Photo} from "../editor/model";
 export const formats=['Post','Carrusel','Historia'] as const;
 export const designs=['Una instantánea','Dúo','Álbum','Fotomatón'] as const;
 export const frames=['Sin marco','Instantánea'] as const;
 export type Format=typeof formats[number];
 export type Design=typeof designs[number];
 export type Box={x:number;y:number;width:number;height:number};
-export type Picture={uri:string;preview:string;sourceWidth?:number;sourceHeight?:number;zoom:number;horizontal:number;vertical:number};
+export type Picture={source?:Photo;uri:string;preview:string;sourceWidth?:number;sourceHeight?:number;zoom:number;horizontal:number;vertical:number};
 export type Project={
  format:Format;design:Design;framed:boolean;pages:number;photos:(Picture|null)[];
 };

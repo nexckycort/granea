@@ -5,10 +5,10 @@ import {categories,type Panel} from './editor-categories';
 import {useTranslation} from '../i18n/language-provider';
 import {IconButton,Title} from '../components/ui/ui';
 
-export function EditorNav({current,open}:{current:string;open:(panel:Panel)=>void}){
+export function EditorNav({current,open,focused}:{focused?:boolean;current:string;open:(panel:Panel)=>void}){
  const t=useTranslation();
  return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bar} contentContainerStyle={styles.tabs}>
-  {categories.map(({name,panels})=>{
+  {(focused?categories.filter(c=>["Presets","Luz","Color"].includes(c.name)):categories).map(({name,panels})=>{
    const selected=current===name;
    return <Pressable key={name} accessibilityRole="tab" accessibilityState={{selected}}
     style={styles.tab} onPress={()=>open(panels[0])}>

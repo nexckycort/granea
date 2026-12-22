@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {arrange,changePage,dimensions,grids,onPage,ratios,reframe,styles,template,templates,windowBox,type Board} from '../src/collage/composition';
+import {arrange,backdrop,paintBackground,positionPrint,changePage,dimensions,grids,onPage,ratios,reframe,styles,template,templates,windowBox,type Board} from '../src/collage/composition';
 
 test('every grid partitions the page exactly once with one cell per photo',()=>{
  for(let n=2;n<=24;n++)for(const cells of grids(n)){
@@ -52,4 +52,28 @@ test('only visible pages receive a crossing print, including its rotated corners
  expect(onPage(item,'4:5',1)).toBe(false);
  expect(onPage({...item,angle:45},'4:5',1)).toBe(true);
  expect(onPage({...item,angle:45},'4:5',2)).toBe(false);
+});
+
+test('panorama and one rotated print share one coordinate space through replacement and reframing',()=>{
+ const photo={uri:'panorama',preview:'small',zoom:1.3,horizontal:.2,vertical:-.15};
+ const board:Board={design:0,ratio:'4:5',gap:0,margin:0,pages:2,items:[],background:{color:'#ffffff',photo}};
+ const first=backdrop(board,0).print,second=backdrop(board,1).print;
+ expect(first.width).toBe(2160);
+ expect(second.x).toBe(-1080);
+ expect(first.photo).toBe(second.photo);
+ const item=positionPrint(board,{...template(0,'4:5')[0],width:600,x:773,angle:-12,photo});
+ const replacement={...photo,uri:'portrait'};
+ const changed=reframe({...item,photo:replacement},6);
+ expect(changed.photo).toBe(replacement);
+ expect(changed.angle).toBe(-12);
+ expect(changed.x+changed.width/2).toBeCloseTo(1080);
+ expect([0,1].every(i=>onPage(changed,board.ratio,i))).toBe(true);
+ const three=changePage({...board,items:[changed]},1,'add');
+ expect(backdrop(three,2).print.width).toBe(3240);
+ expect(three.items.filter(i=>i.photo===replacement)).toHaveLength(1);
+ const local=paintBackground(three,1,{color:'#ffccee'},false);
+ expect(backdrop(local,1).value?.color).toBe('#ffccee');
+ expect(backdrop(local,2).print.x).toBe(-2160);
+ expect(backdrop(changePage(local,1,'left'),0).value?.color).toBe('#ffccee');
+ expect(paintBackground(local,2,board.background!,true).overrides).toBeUndefined();
 });

@@ -1,4 +1,7 @@
-import {dimensions,onPage,type Board} from './composition';
+import {renderFile} from '../render/engine';
+import {defaults,type Photo} from '../editor/model';
+import {withSource} from './photo-source';
+import {backdrop,dimensions,onPage,type Board} from './composition';
 import {drawPrint} from './print';
 import {BlurStyle,ClipOp,FilterMode,ImageFormat,MipmapMode,Skia,type SkCanvas,type SkImage} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
@@ -16,6 +19,13 @@ export async function jpeg(uri:string,edge:number,width=0,height=0){
   try{return await image.saveAsync({format:SaveFormat.JPEG,compress:.98});}
   finally{image.release();}
  }finally{context.release();}
+}
+
+const output={...defaults,format:'PNG' as const,signature:false};
+export async function preparePicture(photo:Photo,track:(uri:string)=>void,previous?:Picture){
+ const preview=await renderFile({...photo,uri:photo.preview},photo.edit,output,undefined,960);
+ track(preview);
+ return withSource(photo,preview,previous);
 }
 
 export async function pickPictures(limit:number,track:(uri:string)=>void){
@@ -63,14 +73,18 @@ async function renderPage(project:Project|Board,page:number){
  if(!surface)throw new Error('No se pudo crear el collage.');
  try{
   const canvas=surface.getCanvas();
-  canvas.clear(Skia.Color(C.paper));
+  const bg='items' in project?backdrop(project,page):undefined;
+  canvas.clear(Skia.Color(bg?.value?.color??C.paper));
   const prints='items' in project?project.items.filter(item=>onPage(item,project.ratio,page)).map(item=>({...item,x:item.x-page*width})):visibleSlots(project,page).map(slot=>({...slot,photo:project.photos[slot.index]}));
-  for(const slot of prints){
+  for(const slot of bg?.print.photo?[bg.print,...prints]:prints){
    const radius=Math.hypot(slot.width,slot.height)/2;
    if(slot.x+slot.width/2+radius<0||slot.x+slot.width/2-radius>width)continue;
    const photo=slot.photo;
    if(!photo)continue;
-   const file=new File((await jpeg(photo.uri,Math.ceil(Math.max(width,height,slot.width,slot.height)*photo.zoom),photo.sourceWidth,photo.sourceHeight)).uri);
+   const edge=Math.ceil(Math.max(width,height,slot.width,slot.height)*photo.zoom);
+   const file=new File(photo.source
+    ?await renderFile(photo.source,photo.source.edit,output,undefined,edge)
+    :(await jpeg(photo.uri,edge,photo.sourceWidth,photo.sourceHeight)).uri);
    try{
     const data=Skia.Data.fromBytes(await file.bytes());
     try{
