@@ -92,14 +92,14 @@ export function LibraryHome() {
     setBatchMenu(false);
     buzz();
   }
-  function removeSelected() {
+  function confirmRemoval(ids: string[], onRemoved: () => void) {
     showDialog(
-      t('Eliminar fotos'),
+      t(ids.length === 1 ? 'Eliminar de Granea' : 'Eliminar fotos'),
       t(
-        selected.length === 1
+        ids.length === 1
           ? 'Se eliminará {count} proyecto de Granea. La foto original se conservará.'
           : 'Se eliminarán {count} proyectos de Granea. Las fotos originales se conservarán.',
-        { count: selected.length },
+        { count: ids.length },
       ),
       [
         { text: t('Cancelar'), style: 'cancel' },
@@ -109,10 +109,9 @@ export function LibraryHome() {
           onPress: () => {
             setDB((d) => ({
               ...d,
-              photos: d.photos.filter((p) => !selected.includes(p.id)),
+              photos: d.photos.filter((p) => !ids.includes(p.id)),
             }));
-            finishSelection();
-            setBatchMenu(false);
+            onRemoved();
           },
         },
       ],
@@ -169,6 +168,12 @@ export function LibraryHome() {
           <Row title={photo.favorite?t('Quitar de favoritas'):t('Añadir a favoritas')} icon={Heart} onPress={()=>{toggleFavorite(photo.id);setTarget(undefined);}}/>
           <Row title={t('Exportar')} icon={Download} onPress={()=>{setTarget(undefined);showExport([photo.id]);}}/>
           <Row title={t('Mover a álbum')} icon={FolderPlus} onPress={()=>{setTarget(undefined);browser.setSelection(true);setSelected([photo.id]);setAlbumMenu(true);}}/>
+          <Row title={t('Eliminar de Granea')} icon={Trash2} divider={false}
+            onPress={() => confirmRemoval([photo.id], () => {
+              setSelected((ids) => ids.filter((id) => id !== photo.id));
+              setTarget(undefined);
+            })}
+          />
         </Group></ScrollView>
       </Sheet>}
       <Sheet
@@ -226,7 +231,10 @@ export function LibraryHome() {
           <Row
             title={t('Eliminar de Granea')}
             icon={Trash2}
-            onPress={removeSelected}
+            onPress={() => confirmRemoval(selected, () => {
+              finishSelection();
+              setBatchMenu(false);
+            })}
           />
         </Group>
         </ScrollView>
