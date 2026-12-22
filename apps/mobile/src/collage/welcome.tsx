@@ -17,7 +17,7 @@ export function Welcome({begin}:{begin:(format:Format,design:Design)=>void}){
  const width=Math.min(170,useWindowDimensions().width*.33);
  useEffect(()=>{
   let active=true;
-  Promise.all([images.coast,images.flowers,images.mountain].map(assetFile)).then(files=>{
+  Promise.all([images.coast,images.flowers,images.mountain,images.portrait].map(assetFile)).then(files=>{
    if(active)setExamples(files.map(({uri})=>({uri,preview:uri,zoom:1,horizontal:0,vertical:0})));
   }).catch(()=>{});
   return ()=>{active=false;};

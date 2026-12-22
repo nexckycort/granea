@@ -1,5 +1,5 @@
 export const formats=['Post','Carrusel','Historia'] as const;
-export const designs=['Una instantánea','Dúo','Álbum'] as const;
+export const designs=['Una instantánea','Dúo','Álbum','Fotomatón'] as const;
 export const frames=['Sin marco','Instantánea'] as const;
 export type Format=typeof formats[number];
 export type Design=typeof designs[number];
@@ -33,6 +33,13 @@ export function insert(p:Project,items:Picture[],target?:number):Project{
 }
 
 function layout(design:Design,n:number,cross:boolean):number[][]{
+ if(design==='Fotomatón'){
+  const columns=Math.ceil(n/4);
+  const width=Math.min(.48,.88/columns);
+  return Array.from({length:n},(_,i)=>[
+   .5-width*columns/2+Math.floor(i/4)*width+.008,.04+i%4*.23,width-.016,.218,0,
+  ]);
+ }
  if(n===1)return [[.115,.145,.77,.71,0]];
  if(n===2&&design==='Dúo')return [[.055,.21,.43,.58,0],[.515,.21,.43,.58,0]];
  if(n===3&&design==='Álbum')return [

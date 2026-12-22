@@ -1,5 +1,6 @@
 export const photoTranslations: Readonly<Record<string, string>> = {
   "Cámaras analógicas": "Analog cameras",
+  "Fotomatón": "Photo strip",
   "Cámara analógica": "Analog camera",
   "Cambiar cámara favorita": "Toggle favorite camera",
   "Exposición digital": "Digital exposure",
