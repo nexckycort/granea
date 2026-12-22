@@ -300,3 +300,15 @@ test('camera fisheye maps matching sample centers identically at preview and exp
  assert.deepEqual(sample(3),preview);
  lens.delete();
 },30_000);
+
+test('selective edits keep their position and feather at export resolution',()=>{
+ const point={x:.25,y:.5,radius:.25,temperature:0,exposure:30,saturation:0,contrast:0};
+ const edit={...freshEdit(),points:[point,{...point,x:.75,exposure:-30}]};
+ const sample=(x:number,factor:number)=>render(edit,320*factor,240*factor,{},{
+  x:x*factor,y:120*factor,width:factor,height:factor,
+ })[0]!;
+ assert.ok(sample(80,1)>160);
+ assert.ok(sample(240,1)<110);
+ assert.ok(Math.abs(sample(160,1)-128)<3);
+ for(const x of [80,110,160,212,240])assert.ok(Math.abs(sample(x,1)-sample(x,4))<4);
+});

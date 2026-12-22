@@ -1,3 +1,4 @@
+import type {Point} from '../selective/points';
 import type {PhotoStamp} from '../stamp/photo-stamp';
 import type {Composition} from '../composition/composition';
 import type {CameraLook} from '../camera/analog-camera';
@@ -12,6 +13,7 @@ export type Channel = 'RGB'|'R'|'G'|'B';
 export type ColorBand = 'Rojo'|'Naranja'|'Amarillo'|'Verde'|'Cian'|'Azul'|'Violeta'|'Magenta';
 export type Mask = {type:'Radial'|'Degradado'|'Pincel'; x:number;y:number;radius:number;exposure:number;contrast:number;saturation:number;invert:boolean};
 export type Edit = {
+  points?:Point[];
   layers?: EffectLayer[];
   develop?: Develop;
   composition?: Composition;
@@ -155,7 +157,7 @@ export function addStep(photo:Photo,edit:Edit,name:string):Photo{
 
 export function photoRecipeEdit(current:Edit,recipe:Recipe):Edit{
  const {crop,rotation,flip,straighten,perspective,composition,stamp}=current;
- return {...scaleRecipe(recipe.edit,recipe.strength??100),crop,rotation,flip,straighten,perspective,composition,stamp};
+ return {...scaleRecipe(recipe.edit,recipe.strength??100),points:current.points,crop,rotation,flip,straighten,perspective,composition,stamp};
 }
 
 export function applyPhotoRecipe(photo:Photo,recipe:Recipe):Photo{
@@ -169,7 +171,7 @@ export function applyPhotoRecipe(photo:Photo,recipe:Recipe):Photo{
  */
 export function pastedEdit(current:Edit,copied:Edit):Edit{
  const {crop,rotation,flip,straighten,perspective,composition,stamp,mask}=current;
- return {...copied,crop,rotation,flip,straighten,perspective,composition,stamp,mask};
+ return {...copied,points:current.points,crop,rotation,flip,straighten,perspective,composition,stamp,mask};
 }
 
 export function pastePhotoEdit(photo:Photo,copied:Edit):Photo{

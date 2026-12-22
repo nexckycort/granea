@@ -1,3 +1,4 @@
+import {pointShader,pointLimit,pointUniforms} from '../selective/points';
 import {line,type Edit, effective, cropSize, bands} from '../editor/model.ts';
 function buildShader(detail:boolean){return `
 uniform shader photo;
@@ -23,6 +24,8 @@ uniform float3 hsl4;
 uniform float3 hsl5;
 uniform float3 hsl6;
 uniform float3 hsl7;
+uniform float3 pointPosition[${pointLimit}];
+uniform float4 pointAdjust[${pointLimit}];
 uniform float4 maskA; // type, center, radius
 uniform float4 maskB; // exposure, contrast, saturation, invert
 
@@ -125,6 +128,7 @@ ${detail?` // Detail radii scale with the output so a 360 dp preview and a full-
   mc=(mc-.5)*(1.+maskB.y)+.5;mc=sat(mc,1.+maskB.z);
   c=mix(c,mc,m);
  }
+ ${pointShader}
  float edge=smoothstep(.2,.75,length(uv-.5));
  c*=1.-detail.x*edge*.75;
  c+=grainNoise(uv)*color.w*.24;
@@ -147,7 +151,7 @@ export function uniforms(edit:Edit,w:number,h:number,sourceW:number,sourceH:numb
  const n=(x:number)=>x/100;
  const cur=(c:number[])=>c.slice(0,4);
  const m=e.mask;
- const u:Record<string,number[]>={size:[w,h],geom:[r.w/r.sourceW*scale*fillX,r.h/r.sourceH*scale*fillY,a,e.flip?-1:1],geometry:[r.sourceW/r.sourceH,sourceW/sourceH,n(e.perspective),r.sourceH/sourceH],
+ const u:Record<string,number[]>={...pointUniforms(e.points),size:[w,h],geom:[r.w/r.sourceW*scale*fillX,r.h/r.sourceH*scale*fillY,a,e.flip?-1:1],geometry:[r.sourceW/r.sourceH,sourceW/sourceH,n(e.perspective),r.sourceH/sourceH],
   light:[n(e.exposure)*2,n(e.contrast),n(e.highlights),n(e.shadows)],tone:[n(e.whites),n(e.blacks),n(e.temperature),n(e.tint)],color:[n(e.vibrance),n(e.saturation),n(e.fade),n(e.grain)],detail:[n(e.vignette),n(e.sharpness),n(e.blur),n(e.clarity)],
   curveLuma:cur(e.luminanceCurve??line),lumaEnd:[(e.luminanceCurve??line)[4]],curve0:cur(e.curves.RGB),curve1:cur(e.curves.R),curve2:cur(e.curves.G),curve3:cur(e.curves.B),ends:[e.curves.RGB[4],e.curves.R[4],e.curves.G[4],e.curves.B[4]],
   maskA:m?[m.type==='Degradado'?2:m.type==='Pincel'?3:1,m.x,m.y,m.radius]:[0,.5,.5,.3],

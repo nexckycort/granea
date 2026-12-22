@@ -1,3 +1,4 @@
+import {readPoints} from '../selective/points';
 import {validateComposition} from '../composition/composition';
 import {validateLayers} from '../layers/layers';
 import {validateDevelop} from './develop';
@@ -49,6 +50,8 @@ export function decodeEdit(value:unknown):Edit|undefined{
  edit.flip=value.flip===true;
  edit.straighten=bounded(value.straighten,-45,45,0);
  edit.perspective=bounded(value.perspective,-45,45,0);
+ const points=readPoints(value.points);
+ if(points)edit.points=points;
  edit.mask=mask(value.mask);
  if(value.layers!==undefined)edit.layers=validateLayers(value.layers);
  const develop=validateDevelop(value.develop);
