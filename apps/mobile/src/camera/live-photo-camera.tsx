@@ -1,3 +1,5 @@
+import {FinderGuide} from './finder-guide';
+import {finders} from './finder';
 import {SignatureGuide} from '../signature/signature-ui';
 import {useIsFocused} from 'expo-router';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
@@ -7,7 +9,7 @@ import {File} from 'expo-file-system';
 import type {ImagePickerAsset} from 'expo-image-picker';
 import {Camera as NativeCamera,useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-vision-camera';
 import {SkiaCamera,type SkiaCameraRef} from 'react-native-vision-camera-skia';
-import {cameraEdit,cameras,type CameraLook} from './analog-camera';
+import {cameraEdit,cameras,type CameraId,type CameraLook} from './analog-camera';
 import {freshEdit} from '../editor/model';
 import {createLiveFrameRenderer} from './live-camera-renderer';
 import {C} from '../theme/theme';
@@ -18,7 +20,7 @@ const android=Platform.OS==="android";
 const nativePreview={width:640,height:480};
 const constraints=[{fps:30}];
 
-export function LivePhotoCamera({look,timer,onCapture,alignment,deck,leading,trailing}:{deck?:React.ReactNode;leading?:React.ReactNode;trailing?:React.ReactNode;look:CameraLook;timer:number;alignment?:{uri:string;aspect:number};onCapture:(asset:ImagePickerAsset)=>Promise<void>}){
+export function LivePhotoCamera({look,finderId,timer,onCapture,alignment,deck,leading,trailing}:{finderId?:CameraId;deck?:React.ReactNode;leading?:React.ReactNode;trailing?:React.ReactNode;look:CameraLook;timer:number;alignment?:{uri:string;aspect:number};onCapture:(asset:ImagePickerAsset)=>Promise<void>}){
  const t=useTranslation();
  const [compatibility,setCompatibility]=useState(false);
  const [showGuide,setShowGuide]=useState(true);
@@ -45,6 +47,7 @@ export function LivePhotoCamera({look,timer,onCapture,alignment,deck,leading,tra
  const outputs=useMemo(()=>[photoOutput],[photoOutput]);
  const onFrame=useMemo(()=>createLiveFrameRenderer(alignment?freshEdit():cameraEdit(look)),[look,alignment]);
  const profile=cameras.find(camera=>camera.id===look.profile)??cameras[0];
+ const shutter=alignment?{accent:C.paper,radius:30}:finders[profile.id];
  const [ratioW,ratioH]=(look.crop??profile.crop).split(':').map(Number);
  const {width:screenWidth,height:screenHeight}=useWindowDimensions();
  const aspect=alignment?.aspect??ratioW/ratioH;
@@ -113,6 +116,7 @@ export function LivePhotoCamera({look,timer,onCapture,alignment,deck,leading,tra
    {alignment&&showGuide&&<View pointerEvents="none" style={StyleSheet.absoluteFill}>
     <Image source={{uri:alignment.uri}} resizeMode="cover" style={[StyleSheet.absoluteFill,{opacity:.4}]}/>
    </View>}
+   {finderId&&!alignment?<FinderGuide id={finderId}/>:null}
    {look.signature?<SignatureGuide width={previewWidth} height={previewWidth/aspect}/>:null}
    <View style={styles.overlay}>
     {device.hasFlash?<View style={styles.round}><IconButton icon={flash?Zap:ZapOff} label={t(flash?'Desactivar flash':'Activar flash')} disabled={busy} onPress={()=>setFlash(value=>!value)}/></View>:<View/>}
@@ -123,8 +127,8 @@ export function LivePhotoCamera({look,timer,onCapture,alignment,deck,leading,tra
   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',width:'82%'}}>
    <View style={styles.side}>{leading}</View>
    <Pressable accessibilityRole="button" accessibilityLabel={t('Capturar foto')} disabled={!started||busy||adjusting||!foreground} onPress={()=>void capture()}
-    style={({pressed})=>({padding:4,borderWidth:2,borderRadius:40,borderColor:C.paper,opacity:(pressed||!started||!foreground) ? .5 : 1})}>
-    <View style={{height:60,width:60,borderRadius:30,justifyContent:'center',alignItems:'center',backgroundColor:busy?C.amber:C.paper}}>
+    style={({pressed})=>({padding:4,borderWidth:2,borderRadius:shutter.radius+6,borderColor:shutter.accent,opacity:(pressed||!started||!foreground) ? .5 : 1})}>
+    <View style={{height:60,width:60,borderRadius:shutter.radius,justifyContent:'center',alignItems:'center',backgroundColor:busy?C.paper:shutter.accent}}>
      {remaining>0?<Txt color={C.black}>{remaining} s</Txt>:null}
     </View>
    </Pressable>

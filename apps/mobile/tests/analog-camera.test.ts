@@ -62,3 +62,13 @@ test('optional film texture and local date are editable and leave the source unc
  assert.equal(photo.edit.stamp,undefined);
  assert.equal(result.cameraLook&&'surprise' in result.cameraLook,false);
 });
+
+test('each camera has a unique finder and hiding guides stays out of the edit',async()=>{
+ const {finders}=await import('../src/camera/finder');
+ assert.equal(new Set(cameras.map(camera=>finders[camera.id].code)).size,cameras.length);
+ const visible=decodeCameraPreferences({profile:'tape',hideGuide:'true'});
+ const hidden=decodeCameraPreferences({profile:'tape',hideGuide:true});
+ assert.equal(visible.hideGuide,false);
+ assert.equal(hidden.hideGuide,true);
+ assert.deepEqual(cameraEdit({...visible,seed:1}),cameraEdit({...hidden,seed:1}));
+});

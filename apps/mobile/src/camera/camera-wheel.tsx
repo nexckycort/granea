@@ -1,3 +1,4 @@
+import {finders} from './finder';
 import {memo,useEffect,useMemo,useRef,useState} from 'react';
 import {FlatList,Pressable,StyleSheet,Text,View} from 'react-native';
 import {useTranslation} from '../i18n/language-provider';
@@ -44,10 +45,10 @@ export function CameraWheel({items,look,select}:{items:Profile[];look:CameraLook
     const selected=index===current;
     return <Pressable style={styles.item} accessibilityRole="button" accessibilityState={{selected}}
      onPress={()=>{select(item);ref.current?.scrollToIndex({index,animated:true});}}>
-     <View style={[styles.frame,selected&&styles.selected]}>
+     <View style={[styles.frame,selected&&{borderColor:finders[item.id].accent}]}>
       <View style={styles.photo}>{sample?<Thumbnail sample={sample} edit={edits[index]}/>:null}</View>
      </View>
-     <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name,selected&&styles.active]}>{t(item.name)}</Text>
+     <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name,selected&&{color:finders[item.id].accent}]}>{t(item.name)}</Text>
     </Pressable>;
    }}/> :null}
  </View>;
@@ -57,8 +58,6 @@ const styles=StyleSheet.create({
  wheel:{height:106},
  item:{width:step,alignItems:'center',gap:3},
  frame:{padding:2,borderRadius:11,borderWidth:2,borderColor:'transparent'},
- selected:{borderColor:C.amber},
  photo:{width:size,height:size,borderRadius:7,overflow:'hidden',backgroundColor:C.surface},
  name:{maxWidth:step-4,fontFamily:'InstrumentSerif_400Regular_Italic',fontSize:17,color:C.muted},
- active:{color:C.amber},
 });
