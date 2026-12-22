@@ -1,4 +1,6 @@
 export const photoTranslations: Readonly<Record<string, string>> = {
+  "Mostrar guía del visor": "Show viewfinder guide",
+  "Ocultar guía del visor": "Hide viewfinder guide",
   "No se pudo ajustar el ISO": "Could not set ISO",
   "Exposición de cámara": "Camera exposure",
   "Sellar fecha al disparar": "Stamp date on capture",

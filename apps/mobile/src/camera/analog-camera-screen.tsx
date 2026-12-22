@@ -1,3 +1,4 @@
+import {finders} from './finder';
 import {SignatureControl} from '../signature/signature-ui';
 import {CameraWheel} from './camera-wheel';
 import {LivePhotoCamera} from './live-photo-camera';
@@ -61,15 +62,16 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
    {ready&&<LivePhotoCamera look={look} timer={prefs.timer} onCapture={asset=>onCapture(asset,{...look,dateStamp:prefs.dateStamp,surprise:prefs.surprise})}
     leading={<IconButton icon={ImageIcon} label={t('Elegir foto')} disabled={busy} onPress={()=>void acquire()}/>}
     trailing={<IconButton icon={SlidersHorizontal} label={t('Ajustes de cámara')} color={settings?C.amber:C.ink} onPress={()=>setSettings(true)}/>}
+    finderId={prefs.hideGuide?undefined:profile.id}
     deck={<View style={{width:'100%',alignItems:'center'}}>
      <View style={{width:'100%'}}><CameraWheel look={look} key={prefs.favorites.join(',')} items={ordered} select={item=>setPrefs(p=>({...p,profile:item.id}))}/></View>
-     <Txt color={C.amber} size={11} style={{letterSpacing:1}}>{prefs.format??t(profile.format)}</Txt>
+     <Txt color={finders[profile.id].accent} size={11} style={{letterSpacing:1}}>{prefs.format??t(profile.format)}</Txt>
     </View>}/>}
   </ScrollView>
   <Sheet visible={settings} title={t('Ajustes de cámara')} onClose={()=>setSettings(false)}>
    <ScrollView contentContainerStyle={{gap:12}}>
     <View style={{gap:4}}>
-     <Txt size={17} color={C.amber}>{t(profile.name)}</Txt>
+     <Txt size={17} color={finders[profile.id].accent}>{t(profile.name)}</Txt>
      <Txt size={14} color={C.ink}>{t(profile.tip)}</Txt>
     </View>
     <Txt size={13} color={C.muted}>{t('Formato')}</Txt>
@@ -79,6 +81,7 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
     <Segments items={['0 s','3 s','10 s']} value={prefs.timer+' s'} underline onChange={value=>setPrefs(p=>({...p,timer:parseInt(value,10)}))}/>
     <Button secondary onPress={()=>setPrefs(p=>({...p,dateStamp:!p.dateStamp}))}>{prefs.dateStamp?t('Desactivar fecha de captura'):t('Sellar fecha al disparar')}</Button>
     <Button secondary onPress={()=>setPrefs(p=>({...p,surprise:!p.surprise}))}>{prefs.surprise?t('Desactivar textura sorpresa'):t('Revelar con textura sorpresa')}</Button>
+    <Button secondary onPress={()=>setPrefs(p=>({...p,hideGuide:!p.hideGuide}))}>{prefs.hideGuide?t('Mostrar guía del visor'):t('Ocultar guía del visor')}</Button>
     <SignatureControl value={!!prefs.signature} onChange={signature=>setPrefs(p=>({...p,signature}))}/>
     <Control name={t('Exposición digital')} value={prefs.exposure} min={-50} max={50} onChange={exposure=>setPrefs(value=>({...value,exposure}))}/>
     <Control name={t('Temperatura digital')} value={prefs.temperature} min={-50} max={50} onChange={temperature=>setPrefs(value=>({...value,temperature}))}/>

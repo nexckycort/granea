@@ -79,7 +79,7 @@ export function makeNegative(photo:Photo,{dateStamp,surprise,...look}:CaptureOpt
  return {...addStep(photo,edit,camera?.name??'Cámara analógica'),cameraLook};
 }
 
-export type CameraPreferences={dateStamp?:boolean;surprise?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
+export type CameraPreferences={hideGuide?:boolean;dateStamp?:boolean;surprise?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
 export const defaultCameraPreferences:CameraPreferences={profile:'field',favorites:[],exposure:0,temperature:0,timer:0};
 const timers=[0,3,10];
 
@@ -87,6 +87,7 @@ export function decodeCameraPreferences(value:unknown):CameraPreferences{
  if(!isObject(value))return defaultCameraPreferences;
  const id=(item:unknown)=>cameras.find(camera=>camera.id===item)?.id;
  return {
+  hideGuide:value.hideGuide===true,
   dateStamp:value.dateStamp===true,surprise:value.surprise===true,
   signature:value.signature===true,
   profile:id(value.profile)??defaultCameraPreferences.profile,
