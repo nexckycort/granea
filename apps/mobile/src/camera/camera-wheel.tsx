@@ -1,9 +1,10 @@
+import {useResource} from '../lib/use-resource';
 import {LayoutGrid,Heart} from 'lucide-react-native';
 import {Chips,Sheet,Segments,Txt,s} from '../components/ui/ui';
 import {matchesCamera} from './catalog-search';
 import {finders} from './finder';
 import {allDecades,decadeOf,decades} from './collections';
-import {memo,useEffect,useMemo,useRef,useState} from 'react';
+import {memo,useMemo,useRef,useState} from 'react';
 import {FlatList,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import {useTranslation} from '../i18n/language-provider';
 import {assetFile} from '../lib/asset-file';
@@ -22,6 +23,8 @@ const Thumbnail=memo(function Thumbnail({sample,edit}:{sample:Sample;edit:Return
  return <PhotoRender uri={sample.uri} edit={edit} sourceW={sample.width??1080} sourceH={sample.height??1350} width={size} height={size}/>;
 });
 
+const loadSample=()=>assetFile(images.portrait);
+
 export function CameraWheel({items,look,select,favorites}:{favorites:Profile['id'][];items:Profile[];look:CameraLook;select:(item:Profile)=>void}){
  const t=useTranslation();
  const ref=useRef<FlatList<Profile>>(null);
@@ -30,14 +33,10 @@ export function CameraWheel({items,look,select,favorites}:{favorites:Profile['id
  const [mode,setMode]=useState('Todas');
  const [decade,setDecade]=useState<typeof decades[number]|typeof allDecades>(allDecades);
  const [width,setWidth]=useState(0);
- const [sample,setSample]=useState<Sample>();
+ const resource=useResource(loadSample);
+ const sample=resource.kind==='ready'?resource.value:undefined;
  const {seed,exposure,temperature,profile,film,flashTone,fish}=look;
  const edits=useMemo(()=>items.map(({id})=>cameraEdit({profile:id,seed,exposure,temperature,film,flashTone,fish,crop:'1:1'})),[items,seed,exposure,temperature,film,flashTone,fish]);
- useEffect(()=>{
-  let active=true;
-  assetFile(images.portrait).then(file=>{if(active)setSample(file);}).catch(()=>{});
-  return ()=>{active=false;};
- },[]);
  const current=items.findIndex(item=>item.id===profile);
  const results=open?items.flatMap((item,index)=>{
   const favorite=favorites.includes(item.id);

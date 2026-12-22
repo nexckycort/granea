@@ -1,3 +1,4 @@
+import {temporaryOutput} from './temporary-output';
 import {requireOptionalNativeModule} from 'expo';
 import {File,Paths} from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -24,13 +25,14 @@ export async function exportMotionGif(photo:Photo,settings:ExportSettings,shareT
  const images:DecodedImages=new Map();
  const frames:string[]=[];
  const output=new File(Paths.cache,'granea-motion-'+uid()+'.gif');
- let sharing=false;
+ const gif=temporaryOutput(()=>{if(output.exists)output.delete();});
  try{
   for(let frame=0;frame<frameCount;frame++){
    checkExportSignal(signal);
    const phase=frame/frameCount;
    const edit={...photo.edit,composition:{...composition,source:second,motion:{...motion,phase}}};
    frames.push(await renderFile(source,edit,{...settings,format:'PNG',size:'Original'},signal,640,images));
+   checkExportSignal(signal);
    onProgress((frame+1)/(frameCount+1));
   }
   checkExportSignal(signal);
@@ -38,11 +40,11 @@ export async function exportMotionGif(photo:Photo,settings:ExportSettings,shareT
   const uri=await encoder.encode(frames,output.uri,delay);
   checkExportSignal(signal);
   onProgress(1);
-  sharing=true;
+  gif.handOff();
   await Sharing.shareAsync(uri,{mimeType:'image/gif',UTI:'com.compuserve.gif',dialogTitle:shareTitle});
  }finally{
   disposeImages(images);
   for(const uri of frames){try{new File(uri).delete();}catch{}}
-  if(!sharing){try{if(output.exists)output.delete();}catch{}}
+  gif.release();
  }
 }

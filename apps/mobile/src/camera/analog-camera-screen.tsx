@@ -1,3 +1,4 @@
+import {useResource} from '../lib/use-resource';
 import {CameraBody,GearSettings} from './gear';
 import {shots,type Gear} from './film';
 import {dates,inks,fonts} from '../stamp/photo-stamp';
@@ -23,10 +24,14 @@ const formatLabels:Record<CaptureFormat,string>={'1:1':'1:1','4:5':'4:5 · Feed'
 
 export function AnalogCameraScreen({back,onCapture,developing}:{developing:boolean;back:()=>void;onCapture:(assets:ImagePicker.ImagePickerAsset[],look:CaptureOptions,gear:Gear)=>Promise<number>}){
  const t=useTranslation();
- const [prefs,setPrefs]=useState(defaults);
- const [ready,setReady]=useState(false);
- const [importCount,setImportCount]=useState(0);
- const [busy,setBusy]=useState(false);
+ const [override,overridePrefs]=useState<typeof defaults>();
+ const loaded=useResource(loadCameraPreferences);
+ const ready=loaded.kind!=='loading';
+ const prefs=override??(loaded.kind==='ready'?loaded.value:defaults);
+ const setPrefs=(update:(prefs:typeof defaults)=>typeof defaults)=>overridePrefs(value=>update(value??prefs));
+ const [source,setSource]=useState<{kind:'idle'|'picking'}|{kind:'importing';count:number}>({kind:'idle'});
+ const busy=source.kind!=='idle';
+ const importCount=source.kind==='importing'?source.count:0;
  const [settings,setSettings]=useState(false);
  const [saving,setSaving]=useState(false);
  const [seed]=useState(()=>Math.floor(Math.random()*0x100000000));
@@ -37,7 +42,7 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
  const active=useRef(false);
  useEffect(()=>{
   active.current=true;
-  loadCameraPreferences().then(value=>{if(active.current)setPrefs(value);}).catch(()=>{}).finally(()=>{if(active.current)setReady(true);});
+
   return ()=>{active.current=false;};
  },[]);
  const unsaved=useRef<typeof prefs|null>(null);
@@ -56,17 +61,17 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
 
  async function acquire(){
   if(busy)return;
-  setBusy(true);
+  setSource({kind:'picking'});
   try{
    const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:1,allowsMultipleSelection:true,selectionLimit:12,orderedSelection:true});
    if(!result.canceled&&active.current&&result.assets.length){
-    if(result.assets.length>1)setImportCount(result.assets.length);
+    if(result.assets.length>1)setSource({kind:'importing',count:result.assets.length});
     await onCapture(result.assets,{...captureOptions(prefs,seed),dateStamp:false},{});
    }
   }catch(error){
    if(active.current)showDialog(t('Cámara analógica'),t(error instanceof Error?error.message:String(error)));
   }finally{
-   if(active.current){setBusy(false);setImportCount(0);}
+   if(active.current){setSource({kind:'idle'});}
   }
  }
  async function capture(assets:ImagePicker.ImagePickerAsset[]){

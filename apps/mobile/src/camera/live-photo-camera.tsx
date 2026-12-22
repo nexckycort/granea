@@ -30,17 +30,25 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
  const [facing,setFacing]=useState<'back'|'front'>('back');
  const camera=useRef<SkiaCameraRef>(null);
  const [session,setSession]=useState<SkiaCameraRef['controller']>();
- const [iso,setIso]=useState<number>();
- const [adjusting,setAdjusting]=useState(false);
+ const [isoState,setExposure]=useState<{iso?:number;phase:'ready'|'adjusting'}>({phase:'ready'});
+ const {iso}=isoState;
+ const adjusting=isoState.phase==='adjusting';
+ const setIso=(iso?:number)=>setExposure({phase:'ready',iso});
  const [ev,setEv]=useState<number>();
  const [zoom,setZoom]=useState<number>();
  const [flash,setFlash]=useState(false);
- const [started,setStarted]=useState(false);
- const [busy,setBusy]=useState(false);
+ const [sessionState,setSessionState]=useState<'stopped'|'started'|'failed'>('stopped');
+ const started=sessionState==='started';
+ const error=sessionState==='failed';
+ const setStarted=(ready:boolean)=>setSessionState(previous=>previous==='failed'?previous:ready?'started':'stopped');
+ const [capturePhase,setCapture]=useState<{kind:'idle'}|{kind:'countdown';seconds:number}|{kind:'shooting';index:number}>({kind:'idle'});
+ const busy=capturePhase.kind!=='idle';
+ const shot=capturePhase.kind==='shooting'?capturePhase.index:0;
+ const remaining=capturePhase.kind==='countdown'?capturePhase.seconds:0;
  const capturing=useRef(false);
- const [shot,setShot]=useState(0);
- const [remaining,setRemaining]=useState(0);
- const [error,setError]=useState<string>();
+
+
+
  const focused=useIsFocused();
  const [appActive,setAppActive]=useState(AppState.currentState!=='background'&&AppState.currentState!=='inactive');
  const foreground=focused&&appActive;
@@ -65,7 +73,7 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
   active.current=true;
   const subscription=AppState.addEventListener('change',state=>{
    setAppActive(state==='active');
-   if(state!=='active'){generation.current++;setStarted(false);setRemaining(0);}
+   if(state!=='active'){generation.current++;setStarted(false);}
   });
   return ()=>{active.current=false;generation.current++;subscription.remove();};
  },[]);
@@ -77,17 +85,17 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
   const frames:ImagePickerAsset[]=[];
   const token=++generation.current;
   const valid=()=>active.current&&generation.current===token;
-  setBusy(true);
+
   try{
    for(let seconds=timer;seconds>0;seconds--){
     if(!valid())return;
-    setRemaining(seconds);
+    setCapture({kind:'countdown',seconds});
     await new Promise(resolve=>setTimeout(resolve,1000));
    }
    if(!valid())return;
-   setRemaining(0);
+
    for(let i=0;i<count&&valid();i++){
-    setShot(i+1);
+    setCapture({kind:'shooting',index:i+1});
     const photo=await photoOutput.capturePhotoToFile({flashMode:flash&&device?.hasFlash?'on':'off'},{});
     const uri='file://'+photo.filePath;
     const rotated=photo.orientation==="left"||photo.orientation==="right";
@@ -99,7 +107,7 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
   }finally{
    capturing.current=false;
    for(const frame of frames){try{new File(frame.uri).delete();}catch{}}
-   if(active.current){setBusy(false);setShot(0);setRemaining(0);}
+   if(active.current){setCapture({kind:'idle'});}
   }
  }
 
@@ -108,7 +116,7 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
   if(!granted)showDialog(t('Cámara'),t('Permite el acceso a la cámara en los ajustes del dispositivo.'));
  })}>{t('Permitir acceso a la cámara')}</Button>);
  if(!device)return fallback(<Txt>{t('Cámara no disponible en este dispositivo.')}</Txt>);
- if(error)return fallback(<View style={{gap:6}}><Txt>{t('No se pudo iniciar la cámara.')}</Txt><Button onPress={()=>{setError(undefined);setStarted(false);}}>{t('Reintentar cámara')}</Button></View>);
+ if(error)return fallback(<View style={{gap:6}}><Txt>{t('No se pudo iniciar la cámara.')}</Txt><Button onPress={()=>{setSessionState('stopped');}}>{t('Reintentar cámara')}</Button></View>);
 
  const manual=Platform.OS==='ios'&&device.supportsExposureLocking&&!alignment&&started;
  const controller=manual?session:undefined;
@@ -125,10 +133,10 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
     value={iso===undefined?'ISO Auto':'ISO '+iso} onChange={label=>{
      const next=label==='ISO Auto'?undefined:Number(label.slice(4));
      const duration=Math.min(controller.maxExposureDuration,Math.max(controller.minExposureDuration,controller.exposureDuration||1/125));
-     setAdjusting(true);
+     setExposure({phase:'adjusting',iso});
      const update=next===undefined?controller.resetFocus():controller.setExposureLocked(duration,next);
      void update.then(()=>{if(camera.current?.controller===controller)setIso(next);})
-      .catch(()=>showDialog(t('No se pudo ajustar el ISO'))).finally(()=>setAdjusting(false));
+      .catch(()=>showDialog(t('No se pudo ajustar el ISO'))).finally(()=>{if(camera.current?.controller===controller)setExposure(value=>({...value,phase:'ready'}));});
     }}/>
   </View>:null}
   {iso===undefined&&device.supportsExposureBias&&device.maxExposureBias>device.minExposureBias&&!alignment?<View style={{width:'88%'}} pointerEvents={busy?'none':'auto'}>
@@ -145,10 +153,10 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
   <View style={{width:previewWidth,aspectRatio:aspect,overflow:'hidden',backgroundColor:'#111'}}>
    {compatibility?<NativeCamera exposure={bias} enableNativeZoomGesture enableNativeTapToFocusGesture={device.supportsFocusMetering} device={device} isActive={foreground} outputs={outputs} constraints={constraints}
     style={StyleSheet.absoluteFill} onStarted={()=>setStarted(true)} onStopped={()=>setStarted(false)}
-    onError={reason=>{generation.current++;setStarted(false);setError(reason.message);setZoom(undefined);setEv(undefined);}}/>
+    onError={()=>{generation.current++;setSessionState('failed');setZoom(undefined);setEv(undefined);}}/>
    :<SkiaCamera zoom={gear&&interactive&&zoom!==undefined?Math.max(minimum,Math.min(maximum,zoom)):undefined} ref={camera} exposure={bias} device={device} isActive={foreground} outputs={outputs} constraints={constraints} targetResolution={nativePreview}
     style={StyleSheet.absoluteFill} onFrame={onFrame} onStarted={()=>{setStarted(true);setSession(camera.current?.controller);}} onStopped={()=>{setStarted(false);setSession(undefined);setIso(undefined);}}
-    onError={reason=>{generation.current++;setStarted(false);setError(reason.message);setZoom(undefined);setEv(undefined);}}/>}
+    onError={()=>{generation.current++;setSessionState('failed');setZoom(undefined);setEv(undefined);}}/>}
    {!compatibility&&started&&!busy&&!adjusting&&iso===undefined&&device.supportsFocusMetering?<Pressable accessible={false} style={StyleSheet.absoluteFill}
     onPress={({nativeEvent:{locationX:x,locationY:y}})=>{camera.current?.focusTo({x,y}).catch(()=>{});}}/>:null}
    {alignment&&showGuide&&<View pointerEvents="none" style={StyleSheet.absoluteFill}>
