@@ -37,7 +37,7 @@ import { LibraryScreen } from '../library/library-screen';
 import { usePresetDraft } from '../presets/preset-draft-provider';
 export function LibraryHome() {
   const t = useTranslation();
-  const { db, setDB, update, markOnboard, toggleFavorite, buzz } = useCatalog();
+  const { db, setDB, update, entry, markOnboard, toggleFavorite, buzz } = useCatalog();
   const { active, setCurrent, openPhoto, copiedEdit, setCopiedEdit } =
     useEditing();
   const { showExport } = useExportQueue();
@@ -49,16 +49,18 @@ export function LibraryHome() {
     setSection,
     selected,
     setSelected,
-    setRecipeFor,
     finishSelection,
   } = browser;
   const [target,setTarget]=useState<string>();
   const photo=db.photos.find(p=>p.id===target);
-  const [creating, setCreating] = useState(false);
-  const [choosingGroups, setChoosingGroups] = useState(false);
-  const [batchMenu, setBatchMenu] = useState(false);
-  const [albumMenu, setAlbumMenu] = useState(false);
-  const [recipeMenu, setRecipeMenu] = useState(false);
+  const [sheet,showSheet]=useState<'creating'|'choosingGroups'|'batchMenu'|'albumMenu'|'recipeMenu'|null>(null);
+  function closeSheet(name:typeof sheet){showSheet(current=>current===name?null:current);}
+  const creating=sheet==='creating';
+  const choosingGroups=sheet==='choosingGroups';
+  const batchMenu=sheet==='batchMenu';
+  const albumMenu=sheet==='albumMenu';
+  const recipeMenu=sheet==='recipeMenu';
+
   const recipes = [...db.recipes, ...builtInRecipes];
   function applyRecipe(recipe: Recipe, ids: string[]) {
     setDB((d) => ({
@@ -68,8 +70,8 @@ export function LibraryHome() {
       ),
     }));
     finishSelection();
-    setRecipeFor(null);
-    setBatchMenu(false);
+
+    closeSheet('batchMenu');
     buzz();
   }
   function copyPhotoEdit(id: string) {
@@ -89,7 +91,7 @@ export function LibraryHome() {
       ),
     }));
     finishSelection();
-    setBatchMenu(false);
+    closeSheet('batchMenu');
     buzz();
   }
   function confirmRemoval(ids: string[], onRemoved: () => void) {
@@ -117,7 +119,7 @@ export function LibraryHome() {
       ],
     );
   }
-  if (!db.onboarded)
+  if (entry==='welcome')
     return (
       <WelcomeScreen
         onStart={() => {
@@ -136,17 +138,17 @@ export function LibraryHome() {
         browser={browser}
         active={active}
         setImportMenu={setImportMenu}
-        setBatchMenu={setBatchMenu}
+        setBatchMenu={visible=>showSheet(visible?'batchMenu':null)}
         openSettings={() => router.push('/settings')}
         createAlbum={() => {
-          setCreating(true);
+          showSheet('creating');
         }}
         openAnalogCamera={() => router.push('/camera')}
         openPhoto={openPhoto}
         saveRecipe={saveRecipe}
         applyRecipe={applyRecipe}
         copied={copiedEdit !== null}
-        chooseGroups={() => setChoosingGroups(true)}
+        chooseGroups={() => showSheet('choosingGroups')}
         copyEdit={copyPhotoEdit}
         pasteEdit={(ids) => {
           if (copiedEdit) pasteEdit(copiedEdit, ids);
@@ -154,20 +156,20 @@ export function LibraryHome() {
         setRecipes={(recipes) => update({ recipes })}
       />
       {choosingGroups && copiedEdit && <PasteOptions count={selected.length}
-        close={() => setChoosingGroups(false)}
+        close={() => closeSheet('choosingGroups')}
         apply={groups => {
-          setChoosingGroups(false);
+          closeSheet('choosingGroups');
           pasteEdit(copiedEdit, selected, groups);
         }}
       />}
       {photo&&<Sheet visible title={t('Opciones de foto')} onClose={()=>setTarget(undefined)}>
         <ScrollView><Group>
           <Row title={t('Editar')} icon={Pencil} onPress={()=>{setTarget(undefined);finishSelection();openPhoto(photo.id);}}/>
-          <Row title={t('Copiar edición')} icon={Copy} onPress={()=>{setTarget(undefined);copyPhotoEdit(photo.id);browser.setSelection(true);}}/>
+          <Row title={t('Copiar edición')} icon={Copy} onPress={()=>{setTarget(undefined);copyPhotoEdit(photo.id);browser.startSelection();}}/>
           {copiedEdit&&<Row title={t('Pegar edición')} icon={ClipboardPaste} onPress={()=>{setTarget(undefined);pasteEdit(copiedEdit,[photo.id]);}}/>}
           <Row title={photo.favorite?t('Quitar de favoritas'):t('Añadir a favoritas')} icon={Heart} onPress={()=>{toggleFavorite(photo.id);setTarget(undefined);}}/>
           <Row title={t('Exportar')} icon={Download} onPress={()=>{setTarget(undefined);showExport([photo.id]);}}/>
-          <Row title={t('Mover a álbum')} icon={FolderPlus} onPress={()=>{setTarget(undefined);browser.setSelection(true);setSelected([photo.id]);setAlbumMenu(true);}}/>
+          <Row title={t('Mover a álbum')} icon={FolderPlus} onPress={()=>{setTarget(undefined);browser.startSelection();setSelected([photo.id]);showSheet('albumMenu');}}/>
           <Row title={t('Eliminar de Granea')} icon={Trash2} divider={false}
             onPress={() => confirmRemoval([photo.id], () => {
               setSelected((ids) => ids.filter((id) => id !== photo.id));
@@ -184,26 +186,26 @@ export function LibraryHome() {
             : '{count} fotos seleccionadas',
           { count: selected.length },
         )}
-        onClose={() => setBatchMenu(false)}
+        onClose={() => closeSheet('batchMenu')}
       >
         <ScrollView>
         <Group>
           {selected.length>=2&&<Row icon={LayoutGrid} title={t('Crear Layout')} onPress={()=>{
-            setBatchMenu(false);
+            closeSheet('batchMenu');
             router.push({pathname:'/layout-grid',params:{ids:JSON.stringify(selected)}});
             finishSelection();
           }}/>}
-          {selected.length===1&&<Row icon={Copy} title={t('Copiar edición')} onPress={()=>{setBatchMenu(false);copyPhotoEdit(selected[0]);}}/>}
+          {selected.length===1&&<Row icon={Copy} title={t('Copiar edición')} onPress={()=>{closeSheet('batchMenu');copyPhotoEdit(selected[0]);}}/>}
           {copiedEdit&&<>
             <Row icon={ClipboardPaste} title={t('Pegar edición')} onPress={()=>pasteEdit(copiedEdit,selected)}/>
-            <Row icon={ClipboardPaste} title={t('Pegar ajustes')} onPress={()=>{setBatchMenu(false);setChoosingGroups(true);}}/>
+            <Row icon={ClipboardPaste} title={t('Pegar ajustes')} onPress={()=>{closeSheet('batchMenu');showSheet('choosingGroups');}}/>
           </>}
-          {batchMenu&&<AutoBatch selected={selected} done={()=>{setBatchMenu(false);finishSelection();}}/>}
+          {batchMenu&&<AutoBatch selected={selected} done={()=>{closeSheet('batchMenu');finishSelection();}}/>}
           <Row
             title={t('Exportar lote')}
             icon={Download}
             onPress={() => {
-              setBatchMenu(false);
+              closeSheet('batchMenu');
               setCurrent(null);
               showExport(selected);
             }}
@@ -218,7 +220,7 @@ export function LibraryHome() {
                   selected.includes(p.id) ? { ...p, favorite: true } : p,
                 ),
               }));
-              setBatchMenu(false);
+              closeSheet('batchMenu');
               finishSelection();
             }}
           />
@@ -226,16 +228,16 @@ export function LibraryHome() {
             title={t('Mover a álbum')}
             icon={FolderPlus}
             onPress={() => {
-              setBatchMenu(false);
-              setAlbumMenu(true);
+              closeSheet('batchMenu');
+              showSheet('albumMenu');
             }}
           />
           <Row
             title={t('Aplicar preset')}
             icon={Bookmark}
             onPress={() => {
-              setBatchMenu(false);
-              setRecipeMenu(true);
+              closeSheet('batchMenu');
+              showSheet('recipeMenu');
             }}
           />
           <Row
@@ -243,7 +245,7 @@ export function LibraryHome() {
             icon={Trash2}
             onPress={() => confirmRemoval(selected, () => {
               finishSelection();
-              setBatchMenu(false);
+              closeSheet('batchMenu');
             })}
           />
         </Group>
@@ -252,7 +254,7 @@ export function LibraryHome() {
       <Sheet
         visible={recipeMenu}
         title={t('Aplicar preset')}
-        onClose={() => setRecipeMenu(false)}
+        onClose={() => closeSheet('recipeMenu')}
       >
         <ScrollView style={{ maxHeight: 360 }}>
           <Group>
@@ -263,7 +265,7 @@ export function LibraryHome() {
                 subtitle={t(r.description)}
                 icon={Bookmark}
                 onPress={() => {
-                  setRecipeMenu(false);
+                  closeSheet('recipeMenu');
                   applyRecipe(r, selected);
                 }}
               />
@@ -274,7 +276,7 @@ export function LibraryHome() {
       <Sheet
         visible={albumMenu}
         title={t('Mover a álbum')}
-        onClose={() => setAlbumMenu(false)}
+        onClose={() => closeSheet('albumMenu')}
       >
         <Group>
           {db.albums.map((a) => (
@@ -289,7 +291,7 @@ export function LibraryHome() {
                     selected.includes(p.id) ? { ...p, albumId: a.id } : p,
                   ),
                 }));
-                setAlbumMenu(false);
+                closeSheet('albumMenu');
                 finishSelection();
               }}
             />
@@ -304,7 +306,7 @@ export function LibraryHome() {
                   selected.includes(p.id) ? { ...p, albumId: undefined } : p,
                 ),
               }));
-              setAlbumMenu(false);
+              closeSheet('albumMenu');
               finishSelection();
             }}
           />
@@ -312,8 +314,8 @@ export function LibraryHome() {
             title={t('Crear álbum')}
             icon={Plus}
             onPress={() => {
-              setAlbumMenu(false);
-              setCreating(true);
+              closeSheet('albumMenu');
+              showSheet('creating');
             }}
           />
         </Group>
@@ -322,7 +324,7 @@ export function LibraryHome() {
         <NameSheet
           title={t('Nuevo álbum')}
           placeholder={t('Nombre del álbum')}
-          onClose={() => setCreating(false)}
+          onClose={() => closeSheet('creating')}
           onSave={(name) => {
             const id = uid();
             setDB((d) => ({
@@ -335,7 +337,7 @@ export function LibraryHome() {
             setSection('Álbumes');
             setAlbum(id);
             finishSelection();
-            setCreating(false);
+            closeSheet('creating');
             buzz();
           }}
         />

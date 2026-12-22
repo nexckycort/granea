@@ -1,3 +1,4 @@
+import {completeWelcome} from './library-session';
 import { useRequiredContext } from '../lib/use-required-context';
 import { createContext, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Vibration } from 'react-native';
@@ -11,12 +12,12 @@ import { useLibrary } from '../library/use-library';
 import { C } from '../theme/theme';
 function useCatalogState() {
   const t = useTranslation();
-  const { db, setDB, loaded, readOnly } = useLibrary(t);
+  const { db, setDB, loaded, readOnly, entry } = useLibrary(t);
   const settings = db.settings;
   const update = (delta: Partial<Library>) =>
     setDB((d) => ({ ...d, ...delta }));
   const markOnboard = () => {
-    update({ onboarded: true });
+    setDB(completeWelcome);
   };
   const buzz = () => {
     if (settings.haptics && Platform.OS === 'android') Vibration.vibrate(8);
@@ -54,6 +55,7 @@ function useCatalogState() {
     loaded,
     readOnly,
     update,
+    entry,
     markOnboard,
     buzz,
     savePhoto,

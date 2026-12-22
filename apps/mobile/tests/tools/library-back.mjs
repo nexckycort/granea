@@ -6,6 +6,11 @@ let cursor=0;
 const slots=[];
 mock.module('react',()=>({
  useCallback:fn=>fn,
+ useReducer(reducer,initial){
+  const i=cursor++;
+  if(!(i in slots))slots[i]=initial;
+  return [slots[i],action=>{slots[i]=reducer(slots[i],action);}];
+ },
  useState(initial){
   const i=cursor++;
   if(!(i in slots))slots[i]=initial;
@@ -41,7 +46,7 @@ for(const section of ['Álbumes','Favoritas']){
 const library=render();
 library.setSection('Álbumes');
 library.setAlbum('roll');
-library.setSelection(true);
+library.startSelection();
 library.selectionToggle('photo');
 const after=press();
 assert.equal(after.album,'roll');
@@ -53,7 +58,7 @@ assert.equal(press().section,'Recientes');
 render().choosePhotosForRecipe({id:'example'});
 assert.equal(press().tab,'Presets');
 assert.equal(press().tab,'Fotos');
-render().setChooseTool('Filtros');
+render().choosePhotoForTool('Filtros');
 assert.equal(press().tab,'Herramientas');
 assert.equal(press().tab,'Fotos');
 assert.equal(back(),false);

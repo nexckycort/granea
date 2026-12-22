@@ -1,9 +1,11 @@
+import {librarySession} from './library-session';
+import {createPersister} from './persister';
 import {useEffect,useRef,useState} from 'react';
 import {watchCheckpoints} from './checkpoints';
 import {useLatest} from '../lib/use-latest';
 import { AppState } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
-import {blank,clearStaleCache,createPersister,refreshDerivedFiles,load,starterLibrary,removeOrphanFiles,type Library} from './storage';
+import {blank,clearStaleCache,store,refreshDerivedFiles,load,starterLibrary,removeOrphanFiles,type Library} from './storage';
 import type {Translate} from '../i18n/copy';
 
 
@@ -13,7 +15,7 @@ async function backfillThumbnails(library:Library,active:()=>boolean,apply:(id:s
  for(const photo of library.photos){
   if(photo.thumb)continue;
   if(!active())return;
-  try{apply(photo.id,await refreshDerivedFiles(photo));}catch{}
+  try{const files=await refreshDerivedFiles(photo);if(active())apply(photo.id,files);}catch{}
  }
 }
 
@@ -30,7 +32,7 @@ export function useLibrary(t:Translate){
  const latest=useLatest(db);
  const checkpoints=useRef<ReturnType<typeof watchCheckpoints>|null>(null);
  const [writeError,setWriteError]=useState<unknown>(null);
- const [persister]=useState(()=>createPersister(setWriteError));
+ const [persister]=useState(()=>createPersister(store,setWriteError));
 
  useEffect(()=>{
   if(!writeError)return;
@@ -44,9 +46,11 @@ export function useLibrary(t:Translate){
   load().then(async ({library:saved,dropped,recovered,firstRun})=>{
    const library=firstRun?await starterLibrary(t,()=>active):saved;
    if(!active)return;
+   const session=librarySession(library,recovered,dropped);
+   if(session.persistence==='protect-backup')persister.protectBackup();
    setDB(library);setStatus('ready');
-   if(dropped||recovered)showDialog(t('Biblioteca recuperada'),t('Algunos datos dañados no se pudieron recuperar.'));
-   else persister.save(library).then(()=>removeOrphanFiles(library)).catch(()=>{});
+   if(session.persistence==='protect-backup')showDialog(t('Biblioteca recuperada'),t('Algunos datos dañados no se pudieron recuperar.'));
+   else persister.saveAndSweep(library,removeOrphanFiles).catch(()=>{});
    try{clearStaleCache();}catch{}
    void backfillThumbnails(library,()=>active,(id,files)=>setDB(d=>({...d,photos:d.photos.map(p=>p.id===id?{...p,...files}:p)})));
   },()=>{
@@ -77,5 +81,5 @@ export function useLibrary(t:Translate){
   if(status==='ready'&&db===latest.current)checkpoints.current?.schedule();
  },[db,status,latest]);
 
- return {db,setDB,loaded:status!=='loading',readOnly:status==='readOnly'};
+ return {db,setDB,entry:librarySession(db,false,0).entry,loaded:status!=='loading',readOnly:status==='readOnly'};
 }
