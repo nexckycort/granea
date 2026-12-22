@@ -1,4 +1,5 @@
-import {cameras,type CameraLook} from '../camera/analog-camera';
+import {optics} from '../camera/film';
+import {isCaptureFormat,cameras,type CameraLook} from '../camera/analog-camera';
 import {decodeEdit} from '../editor/edit-codec';
 import {decodeStoredFace} from '../makeup/face';
 import {defaults,freshEdit,type Album,type Edit,type Photo,type Recipe,type Settings,type Step} from '../editor/model';
@@ -6,7 +7,7 @@ import {bounded,finite,isObject,oneOf,text} from '../lib/validate';
 
 export type Library={photos:Photo[];albums:Album[];recipes:Recipe[];settings:Settings;onboarded:boolean};
 export const blank:Library={photos:[],albums:[],recipes:[],settings:defaults,onboarded:false};
-export const libraryVersion=7;
+export const libraryVersion=8;
 export const maxHistory=80;
 /** Every photo file lives below this folder of the app's document directory. */
 export const photoFolder='granea-photos';
@@ -84,7 +85,7 @@ function cameraLook(value:unknown):CameraLook|undefined{
  if(!isObject(value))return;
  const profile=cameras.find(camera=>camera.id===value.profile)?.id;
  if(!profile)return;
- return {profile,...(value.signature===true?{signature:true}:{}),seed:bounded(value.seed,0,2**32,0),exposure:bounded(value.exposure,-100,100,0),temperature:bounded(value.temperature,-100,100,0)};
+ return {profile,...optics(value),...(isCaptureFormat(value.crop)?{crop:value.crop}:{}),...(value.signature===true?{signature:true}:{}),seed:bounded(value.seed,0,2**32,0),exposure:bounded(value.exposure,-100,100,0),temperature:bounded(value.temperature,-100,100,0)};
 }
 
 export type DecodedLibrary={library:Library;dropped:number};

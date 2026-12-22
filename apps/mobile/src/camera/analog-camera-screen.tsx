@@ -1,3 +1,6 @@
+import {CameraBody,GearSettings} from './gear';
+import {shots,type Gear} from './film';
+import {dates,inks,fonts} from '../stamp/photo-stamp';
 import {finders} from './finder';
 import {SignatureControl} from '../signature/signature-ui';
 import {CameraWheel} from './camera-wheel';
@@ -15,14 +18,15 @@ import {useTranslation} from '../i18n/language-provider';
 const profileFormat='Del perfil';
 const formatLabels:Record<CaptureFormat,string>={'1:1':'1:1','4:5':'4:5 · Feed','9:16':'9:16 · Historia','3:4':'3:4','16:9':'16:9','3:2':'3:2','4:3':'4:3'};
 
-export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(asset:ImagePicker.ImagePickerAsset,look:CaptureOptions)=>Promise<void>}){
+export function AnalogCameraScreen({back,onCapture,developing}:{developing:boolean;back:()=>void;onCapture:(assets:ImagePicker.ImagePickerAsset[],look:CaptureOptions,gear:Gear)=>Promise<number>}){
  const t=useTranslation();
  const [prefs,setPrefs]=useState(defaults);
  const [ready,setReady]=useState(false);
  const [busy,setBusy]=useState(false);
  const [settings,setSettings]=useState(false);
  const [seed]=useState(()=>Math.floor(Math.random()*0x100000000));
- const look=useMemo<CameraLook>(()=>({profile:prefs.profile,signature:prefs.signature,seed,exposure:prefs.exposure,temperature:prefs.temperature,crop:prefs.format}),[prefs.signature,prefs.profile,prefs.exposure,prefs.temperature,prefs.format,seed]);
+ const change=(patch:Gear)=>setPrefs(p=>({...p,...patch}));
+ const look=useMemo<CameraLook>(()=>({film:prefs.film,fish:prefs.fish,flashTone:prefs.flashTone,profile:prefs.profile,signature:prefs.signature,seed,exposure:prefs.exposure,temperature:prefs.temperature,crop:prefs.format}),[prefs.film,prefs.fish,prefs.flashTone,prefs.signature,prefs.profile,prefs.exposure,prefs.temperature,prefs.format,seed]);
  const active=useRef(false);
  useEffect(()=>{
   active.current=true;
@@ -48,7 +52,7 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
   setBusy(true);
   try{
    const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:1});
-   if(!result.canceled&&active.current)await onCapture(result.assets[0],{surprise:prefs.surprise,profile:prefs.profile,signature:prefs.signature,exposure:prefs.exposure,temperature:prefs.temperature,crop:prefs.format});
+   if(!result.canceled&&active.current)await onCapture([result.assets[0]],{...look,surprise:prefs.surprise},{});
   }catch(error){
    if(active.current)Alert.alert(t('Cámara analógica'),t(error instanceof Error?error.message:String(error)));
   }finally{
@@ -59,11 +63,15 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
   <Header title={t('Cámara analógica')} back={back} right={<IconButton icon={Heart} label={t('Cambiar cámara favorita')} fill={favorite}
    onPress={()=>setPrefs(value=>({...value,favorites:favorite?value.favorites.filter(id=>id!==profile.id):[...value.favorites,profile.id]}))}/>}/>
   <ScrollView contentContainerStyle={{gap:10,paddingBottom:24}}>
-   {ready&&<LivePhotoCamera look={look} timer={prefs.timer} onCapture={asset=>onCapture(asset,{...look,dateStamp:prefs.dateStamp,surprise:prefs.surprise})}
+   {ready&&!developing&&<LivePhotoCamera look={look} timer={prefs.timer} gear={prefs} count={shots(prefs)} onCapture={async(asset,rest=[])=>{
+     const used=await onCapture([asset,...rest],{...look,stampStyle:prefs.stampStyle,dateStamp:prefs.dateStamp,surprise:prefs.surprise},prefs);
+     if(prefs.roll&&used)change({roll:{...prefs.roll,used:prefs.roll.used+used}});
+    }}
     leading={<IconButton icon={ImageIcon} label={t('Elegir foto')} disabled={busy} onPress={()=>void acquire()}/>}
     trailing={<IconButton icon={SlidersHorizontal} label={t('Ajustes de cámara')} color={settings?C.amber:C.ink} onPress={()=>setSettings(true)}/>}
     finderId={prefs.hideGuide?undefined:profile.id}
     deck={<View style={{width:'100%',alignItems:'center'}}>
+     <CameraBody gear={prefs} change={change} id={profile.id}/>
      <View style={{width:'100%'}}><CameraWheel look={look} key={prefs.favorites.join(',')} items={ordered} select={item=>setPrefs(p=>({...p,profile:item.id}))}/></View>
      <Txt color={finders[profile.id].accent} size={11} style={{letterSpacing:1}}>{prefs.format??t(profile.format)}</Txt>
     </View>}/>}
@@ -80,8 +88,14 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
     <Txt size={13} color={C.muted}>{t('Temporizador')}</Txt>
     <Segments items={['0 s','3 s','10 s']} value={prefs.timer+' s'} underline onChange={value=>setPrefs(p=>({...p,timer:parseInt(value,10)}))}/>
     <Button secondary onPress={()=>setPrefs(p=>({...p,dateStamp:!p.dateStamp}))}>{prefs.dateStamp?t('Desactivar fecha de captura'):t('Sellar fecha al disparar')}</Button>
+    {prefs.dateStamp&&<>
+     <Chips items={dates} value={prefs.stampStyle?.format??dates[0]} onChange={format=>setPrefs(p=>({...p,stampStyle:{...p.stampStyle,format}}))}/>
+     <Chips items={fonts} value={prefs.stampStyle?.font??fonts[0]} onChange={font=>setPrefs(p=>({...p,stampStyle:{...p.stampStyle,font}}))}/>
+     <Chips items={inks} value={prefs.stampStyle?.ink??inks[0]} onChange={ink=>setPrefs(p=>({...p,stampStyle:{...p.stampStyle,ink}}))}/>
+    </>}
     <Button secondary onPress={()=>setPrefs(p=>({...p,surprise:!p.surprise}))}>{prefs.surprise?t('Desactivar textura sorpresa'):t('Revelar con textura sorpresa')}</Button>
     <Button secondary onPress={()=>setPrefs(p=>({...p,hideGuide:!p.hideGuide}))}>{prefs.hideGuide?t('Mostrar guía del visor'):t('Ocultar guía del visor')}</Button>
+    <GearSettings gear={prefs} change={change}/>
     <SignatureControl value={!!prefs.signature} onChange={signature=>setPrefs(p=>({...p,signature}))}/>
     <Control name={t('Exposición digital')} value={prefs.exposure} min={-50} max={50} onChange={exposure=>setPrefs(value=>({...value,exposure}))}/>
     <Control name={t('Temperatura digital')} value={prefs.temperature} min={-50} max={50} onChange={temperature=>setPrefs(value=>({...value,temperature}))}/>

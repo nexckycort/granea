@@ -12,3 +12,10 @@ test('stamps round trip and keep proportional coordinates across render sizes',(
  assert.equal(exportPlacement.y,preview.y*10);
  assert.equal(validateStamp({...stamp,date:'yesterday'})?.date,undefined);
 });
+
+test('retro date formats keep the stored calendar date intact',()=>{
+ const base={text:'',date:'2026-12-22',position:'Top left',light:true,ink:'Amber'};
+ assert.equal(stampText(validateStamp({...base,format:'DD.MM.YY'})),'22.12.26');
+ assert.equal(stampText(validateStamp({...base,format:"'YY MM DD"})),"'26 12 22");
+ assert.equal(stampText(validateStamp({...base,format:'bad'})),'2026-12-22');
+});

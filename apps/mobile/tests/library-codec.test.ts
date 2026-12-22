@@ -170,7 +170,7 @@ test('older Lightroom edits keep legacy HSL when saved alongside warm imports',(
   const warm={...develop,warmHsl:true as const};
   library.photos.push(photo('new',{...freshEdit(),develop:warm}));
   const raw=encodeLibrary(library);
-  assert.equal(libraryVersion,7);
+  assert.equal(libraryVersion,8);
   const saved=decodeLibrary(raw,newRoot).library.photos;
   assert.deepEqual(saved.map(item=>item.edit.develop),[develop,warm]);
   assert.deepEqual(saved[1].history[1].edit.develop,warm);
@@ -225,4 +225,16 @@ test('version 6 preserves per-photo signatures until a default is chosen',()=>{
   const raw=typeof signature==='string'?JSON.stringify({...old,settings}):encodeLibrary({...old,settings:{...old.settings,signature}});
   assert.equal(decodeLibrary(raw,newRoot).library.settings.signature,typeof signature==='boolean'?signature:undefined);
  }
+});
+
+test('version seven photos keep their date and new film and stamp options survive a library reload',()=>{
+ const old=photo('film');
+ old.edit.stamp={text:'',date:'2026-12-22',position:'Bottom right',light:true};
+ const db=decodeLibrary(JSON.stringify({...blank,version:7,photos:[old]}),newRoot).library;
+ assert.equal(db.photos[0].edit.stamp?.date,'2026-12-22');
+ db.photos[0].cameraLook={profile:'ccd',film:'Digi 2003',flashTone:'Flash vintage',fish:true,seed:1,temperature:0,exposure:0,crop:'4:5'};
+ db.photos[0].edit.stamp={...old.edit.stamp,ink:'Amber',font:'Italic',format:'DD.MM.YY'};
+ const saved=decodeLibrary(encodeLibrary(db),newRoot).library.photos[0];
+ assert.deepEqual(saved.cameraLook,db.photos[0].cameraLook);
+ assert.deepEqual(saved.edit.stamp,db.photos[0].edit.stamp);
 });

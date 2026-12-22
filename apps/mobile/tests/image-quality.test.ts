@@ -274,3 +274,29 @@ test('inactive eye and detail tools do not multiply makeup samples or change pix
   assert.ok(needsNeighbors(uniforms({...freshEdit(),[key]:30},96,96,96,96)));
  }
 });
+
+test('camera fisheye maps matching sample centers identically at preview and export sizes',async()=>{
+ const {spatialShaderSource,spatialUniforms}=await import('../src/render/spatial-effects');
+ const lens=CK.RuntimeEffect.Make(spatialShaderSource)!;
+ const layer={id:'lens',type:'fisheye',amount:65,intensity:100,enabled:true} as const;
+ const sample=(scale:number)=>{
+  const width=201*scale,height=151*scale;
+  const input=source.makeShader([width,height,0,0,0,10]);
+  const u=spatialUniforms(layer,width,height);
+  const shader=lens.makeShaderWithChildren([...u.size,...u.parameters,...u.detailParameters],[input]);
+  const surface=CK.MakeSurface(width,height)!;
+  const paint=new CK.Paint();
+  paint.setShader(shader);
+  surface.getCanvas().drawRect(CK.XYWHRect(0,0,width,height),paint);
+  const image=surface.makeImageSnapshot();
+  const data=image.readPixels(0,0,{width,height,colorType:CK.ColorType.RGBA_8888,alphaType:CK.AlphaType.Unpremul,colorSpace:CK.ColorSpace.SRGB});
+  assert.ok(data instanceof Uint8Array);
+  const pixels=[5,23,52,73,100,126,154,180,195].map(x=>data[(Math.floor(height/2)*width+Math.floor((x+.5)*scale))*4]);
+  image.delete();surface.delete();paint.delete();shader.delete();input.delete();
+  return pixels;
+ };
+ const preview=sample(1);
+ assert.ok(new Set(preview).size>1);
+ assert.deepEqual(sample(3),preview);
+ lens.delete();
+});
