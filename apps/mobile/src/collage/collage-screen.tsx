@@ -1,3 +1,4 @@
+import type {BoothPlan} from './sequence';
 import {Booth} from './booth';
 import {useFocusEffect} from 'expo-router';
 import {Eye,Images,Plus} from 'lucide-react-native';
@@ -25,7 +26,7 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
  const [tab,setTab]=useState<typeof tabs[number]>('Fotos');
  const [selected,select]=useState<number>();
  const [preview,setPreview]=useState(false);
- const [booth,setBooth]=useState(false);
+ const [booth,setBooth]=useState<BoothPlan>();
  const [busy,setBusy]=useState(false);
  const [page,setPage]=useState(0);
  const [area,setArea]=useState({width:0,height:0});
@@ -42,7 +43,7 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
  const empty=pageNumbers.find(isEmpty);
  const back=useCallback(()=>{
   if(busy)return;
-  if(booth)setBooth(false);
+  if(booth)setBooth(undefined);
   else if(preview)setPreview(false);
   else if(selected!==undefined)select(undefined);
   else if(!count)close();
@@ -95,10 +96,16 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
   if(empty!==undefined){setPage(empty);Alert.alert(t('Agrega una foto en cada página.'));return;}
   select(undefined);setPreview(true);
  };
- if(booth)return <Booth project={project} close={()=>setBooth(false)} finish={photos=>{
+ if(booth)return <Booth plan={booth} project={project} close={()=>setBooth(undefined)} finish={photos=>{
   for(const item of photos){files.current.add(item.uri);files.current.add(item.preview);}
-  setProject(insert(project,photos,page*4));
-  setBooth(false);
+  const next=insert(project,photos,booth.index);
+  const old=project.photos[booth.index];
+  if(old)for(const uri of [old.uri,old.preview]){
+   if(!files.current.has(uri)||next.photos.some(item=>item?.uri===uri||item?.preview===uri))continue;
+   try{new File(uri).delete();files.current.delete(uri);}catch{}
+  }
+  setProject(next);
+  setBooth(undefined);
  }}/>;
  return <View style={s.screen} pointerEvents={busy?'none':'auto'}>
   <Header title={preview?t('Vista previa'):t('Collages')} back={back}
@@ -128,11 +135,12 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
   </View>:null}
   <View style={styles.footer}>
    {preview?<Button disabled={busy} onPress={()=>void save()}>{t('Exportar')}</Button>:<>
-    {project.design==='Fotomatón'&&tab==='Fotos'&&isEmpty(page)?<Button secondary onPress={()=>setBooth(true)}>{t('Tomar cuatro fotos')}</Button>:null}
+    {project.design==='Fotomatón'&&tab==='Fotos'&&isEmpty(page)?<Button secondary onPress={()=>setBooth({index:page*4,shots:4})}>{t('Tomar cuatro fotos')}</Button>:null}
     {tab==='Diseño'?<View><Chips items={designs} value={project.design} onChange={design=>{
      const next=changeDesign(project,design);setProject(next);setPage(Math.min(page,pageCount(next)-1));
     }}/></View>:tab==='Marco'?<Segments items={frames} value={frames[Number(project.framed)]} onChange={value=>setProject({...project,framed:value===frames[1]})}/>
     :photo?<View>
+     {project.design==='Fotomatón'&&selected!==undefined?<Button secondary onPress={()=>setBooth({index:selected,shots:1})}>{t('Repetir toma')}</Button>:null}
      <Control name={t('Ampliación')} min={100} max={250} resetValue={100} value={Math.round(photo.zoom*100)} onChange={value=>adjust({zoom:value/100})}/>
      <Control name={t('Posición horizontal')} value={Math.round(photo.horizontal*100)} onChange={value=>adjust({horizontal:value/100})}/>
      <Control name={t('Posición vertical')} value={Math.round(photo.vertical*100)} onChange={value=>adjust({vertical:value/100})}/>

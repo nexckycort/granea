@@ -3,15 +3,16 @@ import {Alert,AppState,ScrollView,StyleSheet,View} from 'react-native';
 import {useIsFocused} from 'expo-router';
 import {File} from 'expo-file-system';
 import {Camera,useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-vision-camera';
-import {Button,Header,Txt,s} from '../components/ui/ui';
+import {Button,Header,Segments,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
 import {aperture,slots,type Picture,type Project} from './layout';
 import {jpeg} from './save';
-import {takeStrip} from './sequence';
+import {delays,takeStrip,type BoothPlan,type Delay} from './sequence';
 
-export function Booth({project,close,finish}:{project:Project;close:()=>void;finish:(photos:Picture[])=>void}){
+export function Booth({project,plan,close,finish}:{project:Project;plan:BoothPlan;close:()=>void;finish:(photos:Picture[])=>void}){
  const t=useTranslation();
+ const [delay,setDelay]=useState<Delay>(3);
  const [front,setFront]=useState(true);
  const selfie=useCameraDevice('front');
  const rear=useCameraDevice('back');
@@ -25,7 +26,8 @@ export function Booth({project,close,finish}:{project:Project;close:()=>void;fin
  const running=useRef(false);
  const focused=useIsFocused();
  const [active,setActive]=useState(AppState.currentState==='active');
- const box=aperture(slots(project,0)[0]);
+ const position=project.format==='Post'?plan.index:plan.index%4;
+ const box=aperture(slots(project,0)[position]);
  useLayoutEffect(()=>{
   const listener=AppState.addEventListener('change',state=>{
    setActive(state==='active');
@@ -39,6 +41,7 @@ export function Booth({project,close,finish}:{project:Project;close:()=>void;fin
   const token=++generation.current;
   try{
    await takeStrip({
+    shots:plan.shots,delay,
     active:()=>generation.current===token,
     tick:(shot,seconds)=>setProgress({shot,seconds}),
     wait:()=>new Promise(resolve=>setTimeout(resolve,1000)),
@@ -74,9 +77,13 @@ export function Booth({project,close,finish}:{project:Project;close:()=>void;fin
       onStarted={()=>setReady(true)} onStopped={()=>{generation.current++;setReady(false);setProgress(undefined);}}
       onError={()=>{generation.current++;setReady(false);setProgress(undefined);Alert.alert(t('No se pudo capturar la foto'));}}/>
     </View>
-    <Txt color={C.amber} size={22}>{progress?t('{current} de {total}',{current:progress.shot,total:4}):t('Cuatro fotos con tres segundos para posar en cada una.')}</Txt>
+    <Txt color={C.amber} size={22}>{progress?t('{current} de {total}',{current:progress.shot,total:plan.shots}):plan.shots===1?t('Repetir foto {count}',{count:position+1}):t('Tomar cuatro fotos')}</Txt>
     {progress?<Txt size={42}>{progress.seconds||'●'}</Txt>:<>
-     <Button disabled={!ready} onPress={()=>void start()}>{t('Iniciar serie')}</Button>
+     <View style={{width:'100%',gap:6}}>
+      <Txt color={C.muted}>{t('Tiempo por toma')}</Txt>
+      <Segments items={delays.map(n=>n+' s')} value={delay+' s'} onChange={label=>setDelay(delays.find(n=>n+' s'===label)??3)}/>
+     </View>
+     <Button disabled={!ready} onPress={()=>void start()}>{plan.shots===1?t('Repetir toma'):t('Iniciar serie')}</Button>
      {selfie&&rear?<Button secondary onPress={()=>{setReady(false);setFront(!front);}}>{t('Cambiar cámara')}</Button>:null}
     </>}
     <Button secondary onPress={close}>{t('Cancelar')}</Button>

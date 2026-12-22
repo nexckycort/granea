@@ -68,3 +68,11 @@ test('photo strip stacks four shots without overlap and continues on the next st
  }
  expect(slots(p,1)[0].index).toBe(4);
 });
+
+test('retaking the second shot on page two leaves both strips in order',()=>{
+ const original=insert(start('Historia','Fotomatón'),photos.slice(0,8));
+ const index=slots(original,1)[1].index;
+ const result=insert(original,[photos[8]],index);
+ expect(result.photos.map(p=>p?.uri)).toEqual(['0','1','2','3','4','8','6','7']);
+ expect(original.photos[5]).toBe(photos[5]);
+});
