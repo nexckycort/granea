@@ -1,5 +1,5 @@
 // Start on the Spanish sample roll in an isolated QA install.
-import {find,openPhoto,run,tap,wait} from './device.mjs';
+import {find,openPhoto,run,snapshot,tap,wait} from './device.mjs';
 await tap('Retrato.jpg');
 await find('Retrato.jpg',true);
 await tap('Costa.jpg');
@@ -16,11 +16,13 @@ await wait(600);
 await tap('TODOS');
 const original=await find('Original');
 if(!original.selected)throw Error('Start with an unedited portrait');
-run('longpress','@'+(await find('F100')).ref,'650');
+const alreadyFavorite=snapshot().some(n=>n.label==='F100, Favoritos');
+if(!alreadyFavorite)run('longpress','@'+(await find('F100')).ref,'650');
 await tap('FAVORITOS');
 const favorite=await find('F100, Favoritos');
 run('longpress','@'+favorite.ref,'650');
 await tap('TODOS');
-await find('F100');
+const tile=await find('F100');
+if(alreadyFavorite)run('longpress','@'+tile.ref,'650');
 await tap('Volver');
 await find('Continuar');
