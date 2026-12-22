@@ -56,6 +56,8 @@ Use Argent on a supported device to investigate UI and performance issues. Follo
 
 `.oxlintrc.json` encodes recurring mistakes as errors. Each project rule has valid and invalid fixtures in `scripts/lint/rules.test.ts`. When the same kind of bug is fixed twice, add a rule there or a type-level guard, in that order of preference, before writing it down here.
 
+- Model mutually exclusive modes as a discriminated union and handle their transitions together. Keep independent controls separate. `typescript/switch-exhaustiveness-check` checks typed switches. Test transitions between modes, cancellation after the last await, and stale callbacks.
+- Sweep orphans only after the exact library snapshot has been committed. Test failed and superseded writes in `apps/mobile/tests/state-transitions.test.ts`.
 - `no-floating-promises`: in Expo SDK 58, `File.copy`, `File.move`, and `File.write` return promises. Unawaited calls raced with the code that read the file.
 - `no-unsafe-*` and `no-explicit-any` in app source: `JSON.parse`, `require`, and `Array.isArray` on `unknown` produce `any`. Parse into `unknown` and validate with the helpers in `validate.ts`.
 - Import boundaries: only `storage.ts` imports AsyncStorage, and the pure core modules listed in the config cannot import React Native, Expo, or Skia, so Bun tests can load them.

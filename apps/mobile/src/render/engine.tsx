@@ -130,17 +130,18 @@ function tileWorkspace(){
  * Hermes frees large typed arrays only on its next collection, so a fresh buffer per export piles up
  * 144 MB per 36 MP photo during batches. Back-to-back exports reuse one buffer, released when idle.
  */
-let pixelBuffer:Uint8Array|undefined;
-let releaseBuffer:ReturnType<typeof setTimeout>|undefined;
+type BufferState={kind:'empty'}|{kind:'active';pixels:Uint8Array}|{kind:'cached';pixels:Uint8Array;timer:ReturnType<typeof setTimeout>};
+let buffer:BufferState={kind:'empty'};
 function exportBuffer(size:number){
- clearTimeout(releaseBuffer);
- if(pixelBuffer?.length!==size)pixelBuffer=undefined;
- pixelBuffer??=new Uint8Array(size);
- return pixelBuffer;
+ if(buffer.kind==='cached')clearTimeout(buffer.timer);
+ const pixels=buffer.kind!=='empty'&&buffer.pixels.length===size?buffer.pixels:new Uint8Array(size);
+ buffer={kind:'active',pixels};
+ return pixels;
 }
 function releaseExportBuffer(){
- clearTimeout(releaseBuffer);
- releaseBuffer=setTimeout(()=>{pixelBuffer=undefined;},5000);
+ if(buffer.kind!=='active')return;
+ const timer=setTimeout(()=>{if(buffer.kind==='cached'&&buffer.timer===timer)buffer={kind:'empty'};},5000);
+ buffer={kind:'cached',pixels:buffer.pixels,timer};
 }
 
 /** Decoded sources shared by several renders of one photo. The owner disposes them with disposeImages. */

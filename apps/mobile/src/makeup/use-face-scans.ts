@@ -33,18 +33,18 @@ export function useFaceScans(photos:Photo[],apply:(id:string,face:Face|null)=>vo
  const [requested,setRequested]=useState<string|null>(null);
  // Failures are kept for the session only, so a build with the detector can try again.
  const [failed,setFailed]=useState<ReadonlySet<string>>(new Set());
- const scanning=useRef(false);
+ const scanning=useRef<string|null>(null);
  // Bumped when a scan ends, so the effect runs again for the next photo in line.
  const [finished,setFinished]=useState(0);
  const next=photos.find(photo=>photo.face===undefined&&!failed.has(photo.id)&&(photo.id===requested||makeupActive(photo.edit.makeup)||eyesActive(photo.edit.eyes)));
  const id=next?.id,uri=next?.preview;
  useEffect(()=>{
   if(!id||!uri||scanning.current)return;
-  scanning.current=true;
+  scanning.current=id;
   detectFace(uri).then(face=>apply(id,face),error=>{
    console.warn('Granea: face scan failed',error instanceof Error?error.message:error);
    setFailed(previous=>new Set(previous).add(id));
-  }).finally(()=>{scanning.current=false;setFinished(count=>count+1);});
+  }).finally(()=>{scanning.current=null;setRequested(value=>value===id?null:value);setFinished(count=>count+1);});
  },[id,uri,finished,apply]);
  const request=useCallback((photo:string)=>setRequested(photo),[]);
  return {request,failed};

@@ -23,13 +23,18 @@ private const val MAX_PEOPLE = 10
 
 class GraneaFaceLandmarksModule : Module() {
   // Loading the model takes longer than a scan, so one detector serves every photo.
-  private var detector: FaceMeshDetector? = null
+  private sealed interface DetectorState {
+    object Idle : DetectorState
+    class Ready(val instance: FaceMeshDetector) : DetectorState
+    object Closed : DetectorState
+  }
+  private var detector: DetectorState = DetectorState.Idle
   private var checked = false
 
   override fun definition() = ModuleDefinition {
     Name("GraneaFaceLandmarks")
     AsyncFunction("detect") { uri: String ->
-      mapOf("faces" to shared().detect(localPath(uri)))
+      mapOf("faces" to detectShared(localPath(uri)))
     }
     // Group photos need a higher limit than a single scan. The panel asks once per photo, so this
     // detector is closed right away instead of keeping a second copy of the model in memory.
@@ -50,8 +55,9 @@ class GraneaFaceLandmarksModule : Module() {
     OnActivityEntersForeground { checkRelease() }
     OnDestroy {
       synchronized(this@GraneaFaceLandmarksModule) {
-        detector?.close()
-        detector = null
+        val previous = detector
+        detector = DetectorState.Closed
+        if (previous is DetectorState.Ready) previous.instance.close()
       }
     }
   }
@@ -69,8 +75,17 @@ class GraneaFaceLandmarksModule : Module() {
     appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
 
   @Synchronized
-  private fun shared(): FaceMeshDetector =
-    detector ?: FaceMeshDetector(applicationContext(), MAX_FACES).also { detector = it }
+  private fun detectShared(path: String): List<Map<String, Any>> {
+    // Keep the lock through inference so teardown cannot close a detector in use.
+    val instance = when (val state = detector) {
+      DetectorState.Idle -> FaceMeshDetector(applicationContext(), MAX_FACES).also {
+        detector = DetectorState.Ready(it)
+      }
+      is DetectorState.Ready -> state.instance
+      DetectorState.Closed -> throw Exceptions.ReactContextLost()
+    }
+    return instance.detect(path)
+  }
 
   /**
    * Release builds can fail every scan while debug builds work, because R8 removes what MediaPipe
@@ -88,7 +103,7 @@ class GraneaFaceLandmarksModule : Module() {
       val result = JSONObject()
       try {
         val photo = samplePhoto(context).path
-        val faces = shared().detect(photo)
+        val faces = detectShared(photo)
         val outline = (faces.firstOrNull()?.get("outline") as? List<*>)?.firstOrNull() as? List<*>
         result.put("faces", faces.size).put("outlinePoints", (outline?.size ?: 0) / 2)
         // A failure here ends in `error` below, which fails the release check.
