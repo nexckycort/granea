@@ -1,15 +1,13 @@
-import {requireOptionalNativeModule} from 'expo';
 import {File,Paths} from 'expo-file-system';
 import {uid} from '../editor/model';
 import type {ImportItem} from '../library/storage';
+import {stageNegative,discardDeveloped} from '../raw/raw-files';
+import {cameraSettings} from '../raw/raw-model';
+import {nativeOptions,type RawModule} from '../raw/raw-module';
 import {developedName,developedSize,rawErrorMessage} from './raw-file';
 
-type RawModule={develop(inputUri:string,outputUri:string):Promise<unknown>};
 type PickedFile={uri:string;name:string};
 export type RawFailure={name:string;message:string};
-
-/** Missing in builds made before the module existed. */
-export const rawModule=()=>requireOptionalNativeModule<RawModule>('GraneaRaw');
 
 function discard(uri:string){
  // The picker hands over copies in the cache. Anything outside it could be the user's own file.
@@ -18,9 +16,9 @@ function discard(uri:string){
 }
 
 /**
- * Develops picked RAW copies one by one into JPEG files ready for the import flow. Each copy is
- * deleted as soon as it is used, because RAW files are large. After an abort nothing is left behind.
- * Results use the `granea-` prefix, so `clearStaleCache` removes them if the import never happens.
+ * Develops picked RAW copies one by one into JPEG files ready for the import flow. Each developed copy
+ * waits next to its JPEG until `keepNegative` stores it with the imported photo. After an abort nothing
+ * is left behind.
  */
 export async function developRawFiles(module:RawModule,files:PickedFile[],signal:AbortSignal,onProgress:(current:number)=>void){
  const items:ImportItem[]=[],failures:RawFailure[]=[];
@@ -29,13 +27,14 @@ export async function developRawFiles(module:RawModule,files:PickedFile[],signal
   onProgress(index+1);
   const output=new File(Paths.cache,'granea-raw-'+uid()+'.jpg').uri;
   try{
-   const size=developedSize(await module.develop(uri,output));
+   const size=developedSize(await module.develop(uri,output,nativeOptions(cameraSettings)));
+   await stageNegative(output,{uri,name});
    items.push({uri:output,name:developedName(name),...size});
   }catch(error){
-   discard(output);
+   discardDeveloped(output);
    failures.push({name,message:rawErrorMessage(error)});
   }finally{discard(uri);}
  }
- if(signal.aborted)for(const item of items.splice(0))discard(item.uri);
+ if(signal.aborted)for(const item of items.splice(0))discardDeveloped(item.uri);
  return {items,failures};
 }

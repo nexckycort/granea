@@ -36,3 +36,11 @@ test('retouch keeps the new pixels and reapplies crop and adjustments once',()=>
  expect(copy.history[0].edit).toEqual(edit);
  expect(source.history.at(-1)?.name).toBe('Color');
 });
+test('RAW redevelopment reapplies the crop and colour to a separate development',()=>{
+ const source=addStep(original,{...edit,crop:'1:1',contrast:25},'Color');
+ const copy=retouchedVersion(source,{...original,id:'raw-copy',uri:'file:///docs/granea-photos/raw-copy.jpg'},'Revelado RAW');
+ expect(copy.edit).toEqual(source.edit);
+ expect(copy.history.at(-1)?.name).toBe('Revelado RAW');
+ expect(copy.history[0].edit).toEqual(edit);
+ expect(source.history.at(-1)?.name).toBe('Color');
+});

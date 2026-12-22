@@ -82,12 +82,20 @@ private class Dng(
   }
 }
 
-private fun develop(file: File): Triple<Int, Int, Array<IntArray>> = RandomAccessFile(file, "r").use {
+private fun develop(
+  file: File, exposure: Double = 0.0, balance: Balance? = null, maxSide: Int = 0
+): Triple<Int, Int, Array<IntArray>> = RandomAccessFile(file, "r").use {
   val image = DngImage(it)
-  val rows = Array(image.crop.height) { IntArray(0) }
-  image.develop { y, row -> rows[y] = row.copyOf() }
-  Triple(image.crop.width, image.crop.height, rows)
+  val preview = if (maxSide > 0) DngPreview(image, maxSide) else null
+  val height = preview?.height ?: image.crop.height
+  val rows = Array(height) { IntArray(0) }
+  val write = { y: Int, row: IntArray -> rows[y] = row.copyOf() }
+  val recipe = image.recipe(exposure, balance)
+  if (preview == null) image.develop(recipe, write) else preview.develop(recipe, write)
+  Triple(preview?.width ?: image.crop.width, height, rows)
 }
+
+private fun asShot(file: File) = RandomAccessFile(file, "r").use { DngImage(it).recorded.light }
 
 private fun channels(pixel: Int) = listOf(pixel shr 16 and 255, pixel shr 8 and 255, pixel and 255)
 
@@ -158,6 +166,67 @@ fun main() {
         val expected = if (level == 1.0) 255 else 170
         develop(file.write()).third.forEach { row -> row.forEach { near(it, List(3) { expected }) } }
       }
+    },
+    "exposure is applied to linear light in stops" to {
+      val file = Dng(16, 16, code = flat(65535)).write()
+      // Linear 0.25, 0.1 and 0.025, then 1, 0.4 and 0.1, in sRGB.
+      develop(file, exposure = -1.0).third.forEach { row -> row.forEach { near(it, listOf(137, 89, 43)) } }
+      develop(file, exposure = 1.0).third.forEach { row -> row.forEach { near(it, listOf(255, 170, 89)) } }
+    },
+    "exposure recovers tones that the default development clips" to {
+      val file = Dng(16, 16, extra = listOf(Tag(50730, 10, listOf(1.0)))) { x, _, _ -> if (x < 8) 39321 else 52428 }.write()
+      val plain = develop(file).third[8]
+      check(plain[2] == plain[13])
+      val darker = develop(file, exposure = -1.0).third[8]
+      near(darker[2], List(3) { 203 })
+      near(darker[13], List(3) { 231 })
+    },
+    "temperature and tint survive a round trip and match daylight" to {
+      for (kelvin in listOf(2000.0, 2856.0, 4000.0, 5500.0, 6500.0, 9000.0, 12000.0)) for (tint in listOf(-80.0, 0.0, 10.0, 80.0)) {
+        val (x, y) = Balance(kelvin, tint).chromaticity()
+        val back = balanceOf(x, y)
+        check(abs(back.kelvin - kelvin) < kelvin / 500 && abs(back.tint - tint) < 0.5) { "$kelvin/$tint became ${back.kelvin}/${back.tint}" }
+      }
+      val d65 = balanceOf(0.3127, 0.3290)
+      check(abs(d65.kelvin - 6504) < 30 && d65.tint in 8.0..11.0) { "D65 is ${d65.kelvin}/${d65.tint}" }
+      val a = balanceOf(0.44757, 0.40745)
+      check(abs(a.kelvin - 2856) < 10 && abs(a.tint) < 1) { "A is ${a.kelvin}/${a.tint}" }
+    },
+    "choosing the recorded white balance changes nothing" to {
+      val forward = listOf(0.4361, 0.3851, 0.1431, 0.2225, 0.7169, 0.0606, 0.0139, 0.0971, 0.7141)
+      val neutral = Tag(50728, 5, listOf(0.7, 1.0, 0.8))
+      for (extra in listOf(listOf(neutral), listOf(neutral, Tag(50964, 10, forward)))) {
+        val file = Dng(16, 16, extra = extra) { x, y, sample -> flat(40000)(x, y, sample) }.write()
+        val expected = develop(file).third
+        develop(file, balance = asShot(file)).third.forEachIndexed { y, row -> row.forEachIndexed { x, pixel -> near(pixel, channels(expected[y][x])) } }
+      }
+    },
+    "a higher temperature warms the photo and a higher tint adds magenta" to {
+      val file = Dng(16, 16) { _, _, _ -> 20000 }.write()
+      val shot = asShot(file)
+      fun color(kelvin: Double, tint: Double) = channels(develop(file, balance = Balance(kelvin, tint)).third[8][8])
+      val (red, green, blue) = color(shot.kelvin, shot.tint)
+      check(abs(red - green) <= 1 && abs(blue - green) <= 1)
+      color(9000.0, shot.tint).let { (r, _, b) -> check(r > b + 10) { "9000 K gave $r/$b" } }
+      color(4000.0, shot.tint).let { (r, _, b) -> check(b > r + 10) { "4000 K gave $r/$b" } }
+      color(shot.kelvin, shot.tint + 50).let { (r, g, b) -> check(g < r - 5 && g < b - 5) { "tint gave $r/$g/$b" } }
+      // The ends of the controls stay usable.
+      for (kelvin in listOf(1500.0, 50000.0)) for (tint in listOf(-150.0, 150.0)) color(kelvin, tint)
+    },
+    "previews fit the requested side and match the full development" to {
+      for (samples in listOf(1, 3)) for (tile in listOf(null, 16 to 16)) {
+        val file = Dng(70, 46, samples = samples, tile = tile, extra = listOf(Tag(50719, 4, listOf(3, 1)), Tag(50720, 4, listOf(62, 42)))) { x, y, sample ->
+          (scene[if (samples == 3) sample else listOf(0, 1, 1, 2)[(y and 1) * 2 + (x and 1)]] * 65535).toInt()
+        }.write()
+        val (width, height, rows) = develop(file, maxSide = 20)
+        check(width <= 20 && width == 62 / (62 / width) && height in 10..14 && rows.size == height) { "$width x $height" }
+        rows.forEach { row -> row.forEach { near(it, encoded) } }
+        val adjusted = develop(file, 0.7, Balance(4200.0, 20.0)).third[20][30]
+        develop(file, 0.7, Balance(4200.0, 20.0), 20).third.forEach { row -> row.forEach { near(it, channels(adjusted)) } }
+      }
+      check(develop(Dng(20, 12, samples = 3) { _, _, _ -> 9 }.write(), maxSide = 20).first == 20)
+      // A strip thinner than the reduction still produces a photo.
+      check(develop(Dng(400, 8, code = flat(65535)).write(), maxSide = 10).second == 1)
     },
     "forward matrices and dual illuminants keep neutrals neutral" to {
       val forward = listOf(0.4361, 0.3851, 0.1431, 0.2225, 0.7169, 0.0606, 0.0139, 0.0971, 0.7141)
@@ -242,9 +311,15 @@ fun main() {
       RandomAccessFile(file, "rw").use { it.setLength(49_000_000) }
       val started = System.nanoTime()
       var last = 0
-      RandomAccessFile(file, "r").use { input -> DngImage(input).develop { y, _ -> last = y } }
+      RandomAccessFile(file, "r").use { input -> DngImage(input).let { it.develop(it.recipe(0.0, null)) { y, _ -> last = y } } }
       check(last == 3999)
-      println("     ${(System.nanoTime() - started) / 1_000_000} ms, heap limit ${Runtime.getRuntime().maxMemory() / 1_000_000} MB")
+      val previewStarted = System.nanoTime()
+      val preview = RandomAccessFile(file, "r").use { DngPreview(DngImage(it), 1280) }
+      // The file is closed: later adjustments only use what is in memory.
+      val adjusted = System.nanoTime()
+      preview.develop(preview.recipe(0.5, Balance(4000.0, 5.0))) { y, _ -> last = y }
+      check(last == 665)
+      println("     ${(previewStarted - started) / 1_000_000} ms, preview ${(adjusted - previewStarted) / 1_000_000} ms, adjustment ${(System.nanoTime() - adjusted) / 1_000_000} ms, heap limit ${Runtime.getRuntime().maxMemory() / 1_000_000} MB")
     }
   )
   var failed = 0

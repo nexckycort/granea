@@ -10,25 +10,15 @@ private val srgb = ByteArray(65536) { index ->
   (encoded * 255).roundToInt().toByte()
 }
 
-/**
- * Develops the visible area one row at a time and hands each to [write] as opaque ARGB. At most five
- * sensor rows are in memory. The array passed to [write] is reused.
- */
-internal fun DngImage.develop(write: (Int, IntArray) -> Unit) {
-  val gain = 2.0.pow(exposure).toFloat() * 65535f
-  val m = FloatArray(9) { color.toSrgb[it] * gain }
-  val rgb = FloatArray(crop.width * 3)
-  val pixels = IntArray(crop.width)
-  val rows = if (mosaic == null) null else MosaicRows(this)
-  val full = if (rows == null) FloatArray(active.width * 3) else null
+/** The user's settings resolved for one photo. [stops] is on top of the exposure the camera asks for. */
+internal class Recipe(val color: DngColor, exposure: Double, stops: Double) {
+  private val gain = 2.0.pow(exposure + stops).toFloat() * 65535f
+  private val m = FloatArray(9) { color.toSrgb[it] * gain }
 
-  fun encode(value: Float) = srgb[value.coerceIn(0f, 65535f).toInt()].toInt() and 255
-  for (y in 0 until crop.height) {
-    if (rows != null) rows.demosaic(y + crop.y, crop.x, crop.width, rgb)
-    else if (full != null) {
-      readRow(y + crop.y, full)
-      full.copyInto(rgb, 0, crop.x * 3, (crop.x + crop.width) * 3)
-    }
+  private fun encode(value: Float) = srgb[value.coerceIn(0f, 65535f).toInt()].toInt() and 255
+
+  /** Turns white balanced linear camera colors into opaque ARGB. */
+  fun print(rgb: FloatArray, pixels: IntArray) {
     for (x in pixels.indices) {
       val r = rgb[x * 3]
       val g = rgb[x * 3 + 1]
@@ -38,12 +28,35 @@ internal fun DngImage.develop(write: (Int, IntArray) -> Unit) {
         (encode(m[3] * r + m[4] * g + m[5] * b) shl 8) or
         encode(m[6] * r + m[7] * g + m[8] * b)
     }
+  }
+}
+
+internal fun DngImage.recipe(stops: Double, balance: Balance?) =
+  Recipe(if (balance == null) recorded else profile.resolve(balance), exposure, stops)
+
+/**
+ * Develops the visible area one row at a time and hands each to [write] as opaque ARGB. At most five
+ * sensor rows are in memory. The array passed to [write] is reused.
+ */
+internal fun DngImage.develop(recipe: Recipe, write: (Int, IntArray) -> Unit) {
+  val gains = recipe.color.gains
+  val rgb = FloatArray(crop.width * 3)
+  val pixels = IntArray(crop.width)
+  val rows = if (mosaic == null) null else MosaicRows(this, gains)
+  val full = if (rows == null) FloatArray(active.width * 3) else null
+  for (y in 0 until crop.height) {
+    if (rows != null) rows.demosaic(y + crop.y, crop.x, crop.width, rgb)
+    else if (full != null) {
+      readRow(y + crop.y, full, gains)
+      full.copyInto(rgb, 0, crop.x * 3, (crop.x + crop.width) * 3)
+    }
+    recipe.print(rgb, pixels)
     write(y, pixels)
   }
 }
 
 /** A sliding window of sensor rows, mirrored at the edges so the mosaic keeps its phase. */
-private class MosaicRows(private val image: DngImage) {
+private class MosaicRows(private val image: DngImage, private val gains: FloatArray) {
   private val width = image.active.width
   private val height = image.active.height
   private val mosaic = requireNotNull(image.mosaic)
@@ -56,7 +69,7 @@ private class MosaicRows(private val image: DngImage) {
     val slot = source % 5
     val line = window[slot]
     if (loaded[slot] != source) {
-      image.readRow(source, input)
+      image.readRow(source, input, gains)
       input.copyInto(line, 2)
       line[0] = input[2]
       line[1] = input[1]

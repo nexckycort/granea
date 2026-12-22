@@ -43,7 +43,9 @@ internal class DngImage(file: RandomAccessFile) {
   private val blackDown: DoubleArray?
   private val maps: List<GainMap>
 
-  val color: DngColor
+  val profile: DngProfile
+  /** Color under the white balance the camera recorded. */
+  val recorded: DngColor
   val exposure: Double
   val orientation: Int
 
@@ -108,8 +110,9 @@ internal class DngImage(file: RandomAccessFile) {
     maps = gainMaps(tiff.raw(image, 51009), true)
     gainMaps(tiff.raw(image, 51022), false)
 
-    color = profile().resolve()
-    // Darkening would turn clipped highlights gray, so only positive compensation applies.
+    profile = profile()
+    recorded = profile.resolve()
+    // Darkening on its own would turn clipped highlights gray, so only positive compensation applies.
     exposure = (shared(50730)?.firstOrNull() ?: 0.0).let { if (it.isFinite()) it.coerceIn(0.0, 5.0) else 0.0 }
     orientation = (tiff.number(main, 274) ?: 1.0).toInt().let { if (it in 1..8) it else 1 }
 
@@ -204,8 +207,8 @@ internal class DngImage(file: RandomAccessFile) {
     )
   }
 
-  /** Reads one row of the active area as white balanced linear light between 0 and 1. */
-  fun readRow(y: Int, output: FloatArray) {
+  /** Reads one row of the active area as linear light between 0 and 1, white balanced when there are [gains]. */
+  fun readRow(y: Int, output: FloatArray, gains: FloatArray?) {
     readCodes(y + active.y)
     val table = linearization
     val levelRow = y % blackRows * blackColumns * samples
@@ -222,8 +225,8 @@ internal class DngImage(file: RandomAccessFile) {
       }
     }
     for (map in maps) map.apply(y, output, active.width, active.height, samples)
+    if (gains == null) return
     // Clipping after the white balance keeps blown highlights neutral.
-    val gains = color.gains
     if (mosaic == null) {
       for (index in 0 until to) output[index] = minOf(1f, output[index] * gains[index % 3])
     } else {

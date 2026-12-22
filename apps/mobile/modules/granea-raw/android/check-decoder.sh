@@ -7,5 +7,5 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 main=src/main/java/cc/evuo/granea/raw
 "${KOTLINC:-kotlinc}" -include-runtime -d "$out/check.jar" \
-  "$main"/{Tiff,DngColor,GainMap,DngImage,DngDeveloper}.kt src/test/java
+  "$main"/{Tiff,WhiteBalance,DngColor,GainMap,DngImage,DngDeveloper,DngPreview}.kt src/test/java
 java -Xmx48m -cp "$out/check.jar" cc.evuo.granea.raw.DngCheckKt

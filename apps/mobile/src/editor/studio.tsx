@@ -1,7 +1,7 @@
 import {FlattenCopy} from './flatten-copy';
 import {lazy,Suspense,useState,useRef} from 'react';
 import {ActivityIndicator,Alert,Platform,ScrollView} from 'react-native';
-import {Target,Camera,ChartColumn,Copy,Contrast,PanelsTopLeft,Scissors,Brush} from 'lucide-react-native';
+import {Aperture,Target,Camera,ChartColumn,Copy,Contrast,PanelsTopLeft,Scissors,Brush} from 'lucide-react-native';
 import {Sheet,Group,Row} from '../components/ui/ui';
 import {NameSheet} from '../components/name-sheet';
 import {useCatalog} from '../library/catalog-provider';
@@ -11,6 +11,8 @@ import {useEditing} from './editing-provider';
 import type {Photo,Edit} from './model';
 import {applyBatch,negative,retouchedVersion,version} from './versions';
 
+import {findNegative,keepNegative} from '../raw/raw-files';
+const RawStudio=lazy(async()=>({default:(await import('../raw/raw-studio')).RawStudio}));
 const Negative=lazy(async()=>({default:(await import('../negative/negative')).Negative}));
 const Selective=lazy(async()=>({default:(await import('../selective/selective')).Selective}));
 const Darkroom=lazy(async()=>({default:(await import('../camera/darkroom')).Darkroom}));
@@ -18,13 +20,14 @@ const Analysis=lazy(async()=>({default:(await import('../analysis/analysis')).An
 const Creative=lazy(async()=>({default:(await import('../creative/creative')).Creative}));
 const Retouch=lazy(async()=>({default:(await import('../retouch/retouch')).Retouch}));
 const Cutout=lazy(async()=>({default:(await import('../cutout/cutout')).Cutout}));
-type Tool='negative'|'selective'|'cutout'|'retouch'|'menu'|'version'|'darkroom'|'analysis'|'creative';
+type Tool='raw'|'negative'|'selective'|'cutout'|'retouch'|'menu'|'version'|'darkroom'|'analysis'|'creative';
 type Props={photo:Photo;close:()=>void;apply:(edit:Edit,name:string)=>void};
 export function Studio({photo,close,apply}:Props){
  const {db,setDB,importBlocked}=useCatalog();
  const {setCurrent,setInitialPanel,setEditorVersion}=useEditing();
  const t=useTranslation();
  const [tool,setTool]=useState<Tool>('menu');
+ const [hasRaw]=useState(()=>!!findNegative(photo));
  const [flattening,setFlattening]=useState(false);
  const [visible,setVisible]=useState(true);
  const pending=useRef<Tool>('menu');
@@ -59,6 +62,8 @@ export function Studio({photo,close,apply}:Props){
  async function save(uri:string,makeup=false){
   if(importBlocked())throw new Error('No se pudo guardar la copia.');
   const copy=await importOne({uri},t);
+  if(tool==='raw'&&!await keepNegative(uri,copy))throw new Error('No se pudo guardar la copia.');
+  if(tool==='raw'){insert(retouchedVersion(photo,copy,'Revelado RAW'));return;}
   insert(tool==='retouch'?retouchedVersion(photo,copy):copy,makeup);
  }
  if(tool==='version')return <NameSheet title={t('Nueva versión')} placeholder={photo.name} onClose={close}
@@ -66,6 +71,7 @@ export function Studio({photo,close,apply}:Props){
  if(tool==='menu')return <Sheet visible={visible} onDismiss={()=>setTool(pending.current)} title={t('Laboratorio')} onClose={()=>{if(!flattening)close();}}>
   <ScrollView pointerEvents={flattening?'none':'auto'}><Group>
    {photo.face&&(photo.edit.makeup||photo.edit.eyes||!!photo.edit.people?.length)?<FlattenCopy photo={photo} save={uri=>save(uri,true)} busy={flattening} setBusy={setFlattening}/>:null}
+   {hasRaw&&<Row icon={Aperture} title={t('Revelado RAW')} onPress={()=>choose('raw')}/>}
    <Row icon={Camera} title={t('Cuarto oscuro')} subtitle={t('Cambia la cámara y compara películas')} onPress={()=>choose('darkroom')}/>
    <Row icon={ChartColumn} title={t('Análisis de color')} subtitle={t('Histograma, luz, horizonte y color de referencia')} onPress={()=>choose('analysis')}/>
    <Row icon={Target} title={t('Puntos de control')} onPress={()=>choose('selective')}/>
@@ -81,6 +87,7 @@ export function Studio({photo,close,apply}:Props){
   </Group></ScrollView>
  </Sheet>;
  return <Suspense fallback={<ActivityIndicator/>}>
+  {tool==='raw'&&<RawStudio photo={photo} close={close} save={save}/>}
   {tool==='negative'&&<Negative photo={photo} close={close} apply={edit=>apply(edit,'Escáner de negativos')}/>}
   {tool==='selective'&&<Selective photo={photo} close={close} apply={edit=>apply(edit,'Puntos de control')}/>}
   {tool==='darkroom'&&<Darkroom album={album} photo={photo} close={close} apply={edit=>apply(edit,'Cuarto oscuro')}/>}
