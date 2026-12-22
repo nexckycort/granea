@@ -1,5 +1,6 @@
-import {useCallback,useState} from 'react';
-import type {Panel} from '../editor/editor';
+import {useCallback,useReducer,useState} from 'react';
+import {photoSelection} from './photo-selection';
+import type {Panel} from '../editor/editor-categories';
 import type {Recipe} from '../editor/model';
 
 const libraryTabs=['Fotos','Presets','Herramientas'] as const;
@@ -8,21 +9,29 @@ export const isLibraryTab=(value:string):value is LibraryTab=>(libraryTabs as re
 
 /** Navigation and selection state of the library, shared by the library screen and the app sheets. */
 export function useLibraryBrowser(){
- const [tab,setTab]=useState<LibraryTab>('Fotos');
+ const [tab,changeTab]=useState<LibraryTab>('Fotos');
  const [section,setSection]=useState('Recientes');
  const [album,setAlbum]=useState<string|null>(null);
- const [selected,setSelected]=useState<string[]>([]);
- const [selection,setSelection]=useState(false);
- const [recipeFor,setRecipeFor]=useState<Recipe|null>(null);
- const [chooseTool,setChooseTool]=useState<Panel>(null);
- const selectionToggle=useCallback((id:string)=>setSelected(ids=>ids.includes(id)?ids.filter(x=>x!==id):[...ids,id]),[]);
- const finishSelection=useCallback(()=>{setSelection(false);setSelected([]);},[]);
+ const [mode,dispatch]=useReducer(photoSelection,{kind:'browse'});
+ const selection=mode.kind==='batch';
+ const selected=selection?mode.ids:[];
+ const recipeFor=selection?mode.recipe:null;
+ const chooseTool=mode.kind==='tool'?mode.panel:null;
+ const selectionToggle=useCallback((id:string)=>dispatch({type:'toggle',id}),[]);
+ const setSelected=useCallback((ids:string[]|((previous:string[])=>string[]))=>dispatch({type:'replace',ids}),[]);
+ const startSelection=useCallback(()=>dispatch({type:'start'}),[]);
+ const finishSelection=useCallback(()=>dispatch({type:'finish'}),[]);
+ const setTab=useCallback((tab:LibraryTab)=>{changeTab(tab);dispatch({type:'finish'});},[]);
+ const showRecent=useCallback(()=>{changeTab('Fotos');setSection('Recientes');setAlbum(null);},[]);
  const choosePhotosForRecipe=useCallback((recipe:Recipe)=>{
-  setRecipeFor(recipe);setTab('Fotos');setSection('Recientes');setAlbum(null);setSelection(true);setSelected([]);
- },[]);
+  showRecent();dispatch({type:'start',recipe});
+ },[showRecent]);
+ const choosePhotoForTool=useCallback((panel:NonNullable<Panel>)=>{
+  showRecent();dispatch({type:'tool',panel});
+ },[showRecent]);
  return {
-  tab,setTab,section,setSection,album,setAlbum,selected,setSelected,selection,setSelection,
-  recipeFor,setRecipeFor,chooseTool,setChooseTool,selectionToggle,finishSelection,choosePhotosForRecipe,
+  tab,setTab,section,setSection,album,setAlbum,selected,setSelected,selection,startSelection,
+  recipeFor,chooseTool,choosePhotoForTool,selectionToggle,finishSelection,choosePhotosForRecipe,
  };
 }
 

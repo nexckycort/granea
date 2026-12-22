@@ -47,6 +47,7 @@
     ],
     "typescript/no-empty-object-type": "error",
     "typescript/no-floating-promises": "error",
+    "typescript/switch-exhaustiveness-check": "error",
     "typescript/no-extra-non-null-assertion": "error",
     "typescript/no-wrapper-object-types": "error",
     "oxc/no-map-spread": "off",

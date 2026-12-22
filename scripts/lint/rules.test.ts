@@ -74,3 +74,11 @@ test('bundled assets are opened through assetFile only',()=>{
  const output=lint({'apps/mobile/src/Screen.tsx':asset,'apps/mobile/src/library/storage.ts':asset,'apps/mobile/src/lib/asset-file.ts':asset},'no-restricted-imports');
  expect(output.sort()).toEqual(['apps/mobile/src/Screen.tsx:1','apps/mobile/src/library/storage.ts:1']);
 });
+
+test('state transitions must handle every variant',()=>{
+ const output=lint({'apps/mobile/src/state.ts':`type EventKind='start'|'cancel';
+export function bad(event:EventKind){switch(event){case 'start':return true;}}
+export function good(event:EventKind){switch(event){case 'start':return true;case 'cancel':return false;}}
+`},'switch-exhaustiveness-check');
+ expect(output).toEqual(['apps/mobile/src/state.ts:2']);
+});

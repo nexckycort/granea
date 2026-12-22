@@ -4,6 +4,7 @@ import {assetFile} from '../lib/asset-file';
 import {Directory,File,Paths} from 'expo-file-system';
 import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
 import {Image} from 'react-native';
+import {photoFiles} from './library-session';
 import {NewerLibraryError,blank,contentKey,decodeLibrary,encodeLibrary,orphanFiles,photoFolder,type DecodedLibrary,type Library} from './library-codec';
 import {images} from '../lib/images';
 import {freshEdit,uid,type Photo} from '../editor/model';
@@ -87,29 +88,12 @@ export async function load():Promise<LoadResult>{
 }
 
 /** Writes a complete copy before replacing the library, keeping the previous version as a backup. */
-export async function store(value:Library){
+export async function store(value:Library,rotate=true){
  const next=libraryFile('next');
  await next.write(encodeLibrary(value));
  const current=libraryFile('library');
- if(current.exists)current.copySync(libraryFile('backup'),{overwrite:true});
+ if(rotate&&current.exists)current.copySync(libraryFile('backup'),{overwrite:true});
  next.moveSync(current,{overwrite:true});
-}
-
-/** Coalesces frequent library changes into sequential writes of the latest value. */
-export function createPersister(onError:(error:unknown)=>void){
- let latest:Library|null=null;
- let writing:Promise<void>|null=null;
- const drain=async()=>{
-  while(latest){
-   const value=latest;latest=null;
-   try{await store(value);}catch(error){onError(error);}
-  }
-  writing=null;
- };
- return {
-  save(value:Library){latest=value;writing??=drain();return writing;},
-  flush(){return writing??Promise.resolve();},
- };
 }
 
 export type ImportItem={uri:string;name?:string;width?:number;height?:number};
@@ -154,8 +138,7 @@ export async function refreshDerivedFiles(photo:Pick<Photo,'id'|'uri'|'preview'|
 export async function importOne(item:ImportItem,t:Translate,parentId?:string):Promise<Photo>{
  const id=uid();const d=parentId?new Directory(root(),parentId+'-sources'):root();
  if(parentId)d.create({idempotent:true});
- const created:File[]=[];
- const track=(file:File)=>{created.push(file);return file;};
+ const {track,finish}=photoFiles<File>();
  try{
   const ext=(item.name??item.uri).split('?')[0]?.match(/\.(jpe?g|png|webp|heic|heif)$/i)?.[1]?.toLowerCase()??'jpg';
   // Skia cannot decode HEIC on every device, so only formats it supports keep their original bytes.
@@ -179,9 +162,10 @@ export async function importOne(item:ImportItem,t:Translate,parentId?:string):Pr
   }
   const thumb=parentId?undefined:track(await renderJpeg(preview.uri,new File(d,id+'-thumb.jpg'),thumbResize(dim.width,dim.height),.82));
   const edit=freshEdit();
+  finish(thumb?[original,preview,thumb]:[original,preview]);
   return {id,uri:original.uri,preview:preview.uri,...(thumb?{thumb:thumb.uri}:{}),name:item.name??t('Foto')+' '+id,width:dim.width,height:dim.height,created:Date.now(),favorite:false,edit,history:[{name:'Original',edit,time:Date.now()}]};
  }catch(error){
-  for(const file of created){try{if(file.exists)file.delete();}catch{}}
+  finish();
   throw error;
  }
 }

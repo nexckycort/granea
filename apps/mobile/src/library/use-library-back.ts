@@ -4,15 +4,15 @@ import {BackHandler} from 'react-native';
 import type {LibraryBrowser} from './use-library-browser';
 
 export function useLibraryBack(browser:LibraryBrowser){
- const {tab,setTab,selection,finishSelection,recipeFor,setRecipeFor,chooseTool,setChooseTool,album,setAlbum,section,setSection}=browser;
+ const {tab,setTab,selection,finishSelection,recipeFor,chooseTool,album,setAlbum,section,setSection}=browser;
  useFocusEffect(useCallback(()=>{
   const subscription=BackHandler.addEventListener('hardwareBackPress',()=>{
    if(tab!=='Fotos')setTab('Fotos');
    else if(selection){
     finishSelection();
-    if(recipeFor){setRecipeFor(null);setTab('Presets');}
+    if(recipeFor){setTab('Presets');}
    }else if(chooseTool){
-    setChooseTool(null);
+    finishSelection();
     setTab('Herramientas');
    }else if(album)setAlbum(null);
    else if(section!=='Recientes')setSection('Recientes');
@@ -20,5 +20,5 @@ export function useLibraryBack(browser:LibraryBrowser){
    return true;
   });
   return ()=>subscription.remove();
- },[tab,setTab,selection,finishSelection,recipeFor,setRecipeFor,chooseTool,setChooseTool,album,setAlbum,section,setSection]));
+ },[tab,setTab,selection,finishSelection,recipeFor,chooseTool,album,setAlbum,section,setSection]));
 }
