@@ -5,16 +5,16 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,ScrollView,View} from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import {Heart,ImageIcon,SlidersHorizontal} from 'lucide-react-native';
-import {cameras,captureFormats,defaultCameraPreferences as defaults,type CameraLook,type CaptureFormat} from './analog-camera';
+import {cameras,captureFormats,defaultCameraPreferences as defaults,type CameraLook,type CaptureOptions,type CaptureFormat} from './analog-camera';
 import {loadCameraPreferences,saveCameraPreferences} from '../library/storage';
 import {C} from '../theme/theme';
-import {Chips,Control,Header,IconButton,Segments,Sheet,Txt,s} from '../components/ui/ui';
+import {Button,Chips,Control,Header,IconButton,Segments,Sheet,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 
 const profileFormat='Del perfil';
 const formatLabels:Record<CaptureFormat,string>={'1:1':'1:1','4:5':'4:5 · Feed','9:16':'9:16 · Historia','3:4':'3:4','16:9':'16:9','3:2':'3:2','4:3':'4:3'};
 
-export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(asset:ImagePicker.ImagePickerAsset,look:Omit<CameraLook,'seed'>&{seed?:number})=>Promise<void>}){
+export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(asset:ImagePicker.ImagePickerAsset,look:CaptureOptions)=>Promise<void>}){
  const t=useTranslation();
  const [prefs,setPrefs]=useState(defaults);
  const [ready,setReady]=useState(false);
@@ -47,7 +47,7 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
   setBusy(true);
   try{
    const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:1});
-   if(!result.canceled&&active.current)await onCapture(result.assets[0],{profile:prefs.profile,signature:prefs.signature,exposure:prefs.exposure,temperature:prefs.temperature,crop:prefs.format});
+   if(!result.canceled&&active.current)await onCapture(result.assets[0],{surprise:prefs.surprise,profile:prefs.profile,signature:prefs.signature,exposure:prefs.exposure,temperature:prefs.temperature,crop:prefs.format});
   }catch(error){
    if(active.current)Alert.alert(t('Cámara analógica'),t(error instanceof Error?error.message:String(error)));
   }finally{
@@ -58,7 +58,7 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
   <Header title={t('Cámara analógica')} back={back} right={<IconButton icon={Heart} label={t('Cambiar cámara favorita')} fill={favorite}
    onPress={()=>setPrefs(value=>({...value,favorites:favorite?value.favorites.filter(id=>id!==profile.id):[...value.favorites,profile.id]}))}/>}/>
   <ScrollView contentContainerStyle={{gap:10,paddingBottom:24}}>
-   {ready&&<LivePhotoCamera look={look} timer={prefs.timer} onCapture={asset=>onCapture(asset,look)}
+   {ready&&<LivePhotoCamera look={look} timer={prefs.timer} onCapture={asset=>onCapture(asset,{...look,dateStamp:prefs.dateStamp,surprise:prefs.surprise})}
     leading={<IconButton icon={ImageIcon} label={t('Elegir foto')} disabled={busy} onPress={()=>void acquire()}/>}
     trailing={<IconButton icon={SlidersHorizontal} label={t('Ajustes de cámara')} color={settings?C.amber:C.ink} onPress={()=>setSettings(true)}/>}
     deck={<View style={{width:'100%',alignItems:'center'}}>
@@ -68,11 +68,17 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
   </ScrollView>
   <Sheet visible={settings} title={t('Ajustes de cámara')} onClose={()=>setSettings(false)}>
    <ScrollView contentContainerStyle={{gap:12}}>
+    <View style={{gap:4}}>
+     <Txt size={17} color={C.amber}>{t(profile.name)}</Txt>
+     <Txt size={14} color={C.ink}>{t(profile.tip)}</Txt>
+    </View>
     <Txt size={13} color={C.muted}>{t('Formato')}</Txt>
     <Chips items={[profileFormat,...captureFormats.map(format=>formatLabels[format])]} value={prefs.format?formatLabels[prefs.format]:profileFormat}
      onChange={label=>setPrefs(value=>({...value,format:captureFormats.find(format=>formatLabels[format]===label)}))}/>
     <Txt size={13} color={C.muted}>{t('Temporizador')}</Txt>
     <Segments items={['0 s','3 s','10 s']} value={prefs.timer+' s'} underline onChange={value=>setPrefs(p=>({...p,timer:parseInt(value,10)}))}/>
+    <Button secondary onPress={()=>setPrefs(p=>({...p,dateStamp:!p.dateStamp}))}>{prefs.dateStamp?t('Desactivar fecha de captura'):t('Sellar fecha al disparar')}</Button>
+    <Button secondary onPress={()=>setPrefs(p=>({...p,surprise:!p.surprise}))}>{prefs.surprise?t('Desactivar textura sorpresa'):t('Revelar con textura sorpresa')}</Button>
     <SignatureControl value={!!prefs.signature} onChange={signature=>setPrefs(p=>({...p,signature}))}/>
     <Control name={t('Exposición digital')} value={prefs.exposure} min={-50} max={50} onChange={exposure=>setPrefs(value=>({...value,exposure}))}/>
     <Control name={t('Temperatura digital')} value={prefs.temperature} min={-50} max={50} onChange={temperature=>setPrefs(value=>({...value,temperature}))}/>

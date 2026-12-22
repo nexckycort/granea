@@ -22,8 +22,8 @@ test('translate effect, camera and color band names shown in the editor', async 
   const { effects } = await import('../src/layers/layers.ts');
   const { cameras } = await import('../src/camera/analog-camera.ts');
   const { bands } = await import('../src/editor/model.ts');
-  const shared = new Set(['Gamma', 'Bloom', '3D LUT', 'Patio 120', 'Magenta', 'CCD · 4:3', '35 mm · 3:2', '120 · 1:1', '120 · 4:3']);
-  const names = [...effects.map(effect => effect.name), ...cameras.flatMap(camera => [camera.name, camera.format]), ...bands];
+  const shared = new Set(['Gamma', 'Bloom', '3D LUT', 'Patio 120', 'Magenta', 'CCD · 4:3', 'VHS · 4:3', '35 mm · 3:2', '120 · 1:1', '120 · 4:3']);
+  const names = [...effects.map(effect => effect.name), ...cameras.flatMap(camera => [camera.name, camera.format, camera.tip]), ...bands];
   expect(names.filter(name => !shared.has(name) && translators.en(name) === name)).toEqual([]);
 });
 
