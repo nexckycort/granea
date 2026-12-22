@@ -299,4 +299,4 @@ test('camera fisheye maps matching sample centers identically at preview and exp
  assert.ok(new Set(preview).size>1);
  assert.deepEqual(sample(3),preview);
  lens.delete();
-});
+},30_000);

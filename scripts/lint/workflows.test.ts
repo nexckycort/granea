@@ -23,3 +23,23 @@ test('workflows pin third-party actions to a commit SHA',()=>{
   .flatMap(name=>unpinnedActions(readFileSync(join(workflows,name),'utf8')).map(action=>`${name}: ${action}`));
  expect(found).toEqual([]);
 });
+
+test('each release submits its own artifact independently and Play uses OIDC',()=>{
+ const read=(name:string)=>readFileSync(join(workflows,name+'.yml'),'utf8');
+ const release=read('mobile-release');
+ for(const platform of ['android','ios']){
+  const job=release.split('  submit-'+platform+':')[1].split(/\n  [\w-]+:/)[0];
+  expect(job).toContain('needs: build-'+platform+'\n');
+  expect(job).toContain('id-token: write');
+  expect(job).toContain('run_id: ${{ github.run_id }}');
+  expect(job).toContain('platform: '+platform);
+ }
+ const submit=read('store-submit');
+ expect(submit).toContain('google-github-actions/auth@');
+ expect(submit).toContain('access_token_scopes: https://www.googleapis.com/auth/androidpublisher');
+ expect(submit).toContain('steps.google.outputs.access_token');
+ expect(submit).toContain('/tracks/internal');
+ const build=read('mobile-build');
+ expect(build).toContain('git ls-files -z -- modules/');
+ expect(build).toContain('check-android-artifact.ts');
+});

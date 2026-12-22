@@ -1,0 +1,18 @@
+import {find,tap} from './device.mjs';
+const ready=()=>find('Capturar foto');
+await tap('Cámara');
+await ready();
+await tap('2×');
+await find('2×',true);
+await tap('1×');
+await find('1×',true);
+await tap('Cambiar cámara');
+await ready();
+await tap('Cambiar cámara');
+await ready();
+await tap('Volver');
+await tap('Cámara');
+await ready();
+await tap('Volver');
+await find('Cámara');
+console.log('Camera startup, zoom, lens switches and re-entry passed');

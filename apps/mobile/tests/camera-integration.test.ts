@@ -1,0 +1,13 @@
+import {test,expect} from 'bun:test';
+
+// Each harness mocks different native modules and needs its own module registry.
+function integration(name:string){
+ const result=Bun.spawnSync([process.execPath,import.meta.dir+'/tools/'+name+'-integration.mjs']);
+ if(result.exitCode!==0)throw new Error(result.stderr.toString());
+ expect(result.exitCode).toBe(0);
+}
+
+test('camera only forwards user controls to a started foreground session',()=>integration('camera'));
+test('camera settings toggle the horizon and forward only shared gravity readings',()=>integration('level'));
+test('captures open the editor from the camera with the correct roll and composition',()=>integration('capture'));
+test('Skia preview releases replaced images in the UI runtime',()=>integration('texture'));

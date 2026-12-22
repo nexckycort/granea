@@ -1,0 +1,35 @@
+# Regression coverage through build 17
+
+The Android flows require an unlocked, onboarded Spanish QA phone, camera permission, the bundled Retrato.jpg sample and a 2× rear camera. Start on Fotos. Set AGENT_DEVICE to the executable bound to that phone. Run each flow separately.
+
+```sh
+node scripts/e2e/android-camera.mjs
+node scripts/e2e/android-guides.mjs
+# Single-shot mode, non-private scene. Leaves a new photo in the test library.
+node scripts/e2e/android-capture.mjs
+node scripts/e2e/android-makeup.mjs
+```
+
+These are opt-in device checks. The normal CI test command runs the component and model tests without operating a phone. A passing UI selection does not prove visual fidelity.
+
+Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 device incidents and release landmark check. “Partial” means the test covers a related contract but cannot detect the full incident.
+
+| Incident | Integration coverage | E2E coverage | Remaining gap |
+| --- | --- | --- | --- |
+| Inactive camera on open, build 17 | LivePhotoCamera with mocked native outputs, zoom and exposure | android-camera.mjs passed after local fix, failed before | EV on a physical camera |
+| Hermes OOM when switching on the level | GearSettings and Guides with mocked gravity, plus 3,000 frames through the installed SkiaCamera with simulated texture disposal | android-guides.mjs failed before the texture patch and passed after it on Xiaomi 2107113SG | Native allocation growth and long sessions |
+| First makeup look or lipstick #58 | CanvasKit pixel rendering in image-quality.test.ts | android-makeup.mjs passed on Xiaomi 2107113SG | Repeat on 14T Pro GPU |
+| Release landmark detection with R8 | releaseFaceCheck.test.ts checks wiring | test:release-face on release emulator | Separate from routine CI |
+| Camera return #71 | Partial. CameraScreen passes the captured photo to editing with routing mocked | android-capture.mjs passed on Xiaomi 2107113SG | Repeat on iOS |
+| Android native buffers and portable shaders #17 | Partial. CanvasKit shader tests | Partial. Camera preview opens on device | Buffer stability and pixel fidelity |
+| Library upgrade #26 | Partial. library-codec.test.ts validates migrations | Missing | Upgrade a populated installation |
+| Saved HSL #50 | develop-shader.test.ts | Missing | Reopen an older edit on device |
+| Export memory #27 | Partial. export-plan and image-quality tests | Missing | Repeated exports with GPU memory measurements |
+| Editor controls #28 | Partial. layer-grading and shader tests | Missing | Compare editor selections to exported pixels |
+| Translation #18 | Partial. Localization keys and coverage | Missing | Inspect rendered copy in both locales |
+| Import placement #35, sample clarity #36, icons #20 and #69, privacy link 5f77f45 | Missing for the reported layout, assets and navigation | Missing | Physical screen checks |
+| Landing #41, #43, #44, #45 | Missing. Type checks cannot detect stale copy or images | Missing | Browser content and image checks |
+| Missing Expo modules #54, Play auth #57, independent delivery #68 | Partial. workflows.test.ts checks wiring and release validates artifacts | Live delivery only | Expired credentials and simultaneous Play edits |
+| CI setup 9f0450b, 9c7e533, ff0048e, 70401b6 | Partial. Existing workflow runs exercise installation and build | No isolated reproduction | Cold caches and constrained runners |
+
+For every new user-visible regression, reproduce the failure in a device flow and add a focused integration test. Record which checks were actually run. Never run a live store submission as a routine test.

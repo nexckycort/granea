@@ -46,6 +46,8 @@ Use the existing theme, icon system, and reusable controls. Apply the [React Nat
 
 ## Testing
 
+For each user-visible bug, add an integration regression test and an end-to-end scenario for the affected flow. Record device prerequisites and any unverified coverage in docs/regression-coverage.md.
+
 Run `pnpm run check` from the root. It runs oxlint, workspace type checks, unit tests including the CanvasKit shader tests in `apps/mobile/tests`, and the lint rule tests in `scripts/lint`.
 Enable the pre-commit hooks once per clone with `git config core.hooksPath .githooks`.
 Use Argent on a supported device to investigate UI and performance issues. Follow the relevant [Argent skill](.agents/skills/) for the task.

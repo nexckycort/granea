@@ -1,0 +1,74 @@
+// Isolate native mocks from other Bun suites. Render the real camera component
+// with a small hook host and inspect the props sent to both native views.
+import {mock} from 'bun:test';
+import assert from 'node:assert/strict';
+const state=[];
+let cursor=0;
+let focused=true;
+const hooks={
+ useState(initial){
+  const i=cursor++;
+  if(!(i in state))state[i]=initial;
+  return [state[i],next=>{state[i]=next;}];
+ },
+ useEffect(){},useRef:current=>({current}),useMemo:fn=>fn(),
+ createElement:(type,props,...children)=>({type,props:{...props,children}}),
+};
+const jsx=(type,props)=>({type,props});
+mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
+mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
+mock.module('react',()=>({...hooks,default:hooks}));
+mock.module('react-native',()=>({
+ AppState:{currentState:'active'},Platform:{OS:'android'},StyleSheet:{create:x=>x},
+ useWindowDimensions:()=>({width:400,height:800}),View:'view',Pressable:'press',Image:'image',Alert:{},
+}));
+const device={minZoom:1,maxZoom:5,minExposureBias:-2,maxExposureBias:2,supportsExposureBias:true};
+mock.module('react-native-vision-camera',()=>({
+ Camera:'native',useCameraDevice:()=>device,useCameraPermission:()=>({hasPermission:true}),usePhotoOutput:()=>({}),
+}));
+mock.module('react-native-vision-camera-skia',()=>({SkiaCamera:'skia'}));
+mock.module('expo-router',()=>({useIsFocused:()=>focused}));
+mock.module('expo-file-system',()=>({File:class{}}));
+mock.module('lucide-react-native',()=>({SwitchCamera:'switch',Zap:'flash',ZapOff:'off'}));
+mock.module('../../src/camera/gear',()=>({Guides:'guides'}));
+mock.module('../../src/camera/finder-guide',()=>({FinderGuide:'finder'}));
+mock.module('../../src/signature/signature-ui',()=>({SignatureGuide:'signature'}));
+mock.module('../../src/camera/live-camera-renderer',()=>({createLiveFrameRenderer:()=>()=>{}}));
+mock.module('../../src/components/ui/ui',()=>({Button:'button',Chips:'chips',Control:'control',IconButton:'icon',Txt:'txt'}));
+mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>s=>s}));
+const {LivePhotoCamera}=await import('../../src/camera/live-photo-camera.tsx');
+function render(){
+ cursor=0;
+ const views={};
+ function visit(item){
+  if(Array.isArray(item))return item.forEach(visit);
+  if(!item?.props)return;
+  views[item.type]=item.props;
+  visit(item.props.children);
+ }
+ visit(LivePhotoCamera({gear:{},look:{profile:'field',seed:1,temperature:0,exposure:0},timer:0}));
+ return views;
+}
+function idle(view){
+ assert.equal(view.zoom,undefined);
+ assert.equal(view.exposure,undefined);
+}
+idle(render().skia);
+render().skia.onStarted();
+idle(render().skia);
+render().chips.onChange('2×');
+render().control.onChange(1);
+assert.equal(render().skia.zoom,2);
+assert.equal(render().skia.exposure,1);
+focused=false;
+idle(render().skia);
+focused=true;
+render().skia.onStopped();
+idle(render().skia);
+render().button.onPress();
+idle(render().native);
+render().native.onStarted();
+assert.equal(render().native.exposure,1);
+render().native.onError(new Error('Camera is not active'));
+render().button.onPress();
+idle(render().native);
