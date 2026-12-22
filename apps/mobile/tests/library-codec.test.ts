@@ -170,7 +170,7 @@ test('older Lightroom edits keep legacy HSL when saved alongside warm imports',(
   const warm={...develop,warmHsl:true as const};
   library.photos.push(photo('new',{...freshEdit(),develop:warm}));
   const raw=encodeLibrary(library);
-  assert.equal(libraryVersion,8);
+  assert.equal(libraryVersion,9);
   const saved=decodeLibrary(raw,newRoot).library.photos;
   assert.deepEqual(saved.map(item=>item.edit.develop),[develop,warm]);
   assert.deepEqual(saved[1].history[1].edit.develop,warm);
@@ -237,4 +237,19 @@ test('version seven photos keep their date and new film and stamp options surviv
  const saved=decodeLibrary(encodeLibrary(db),newRoot).library.photos[0];
  assert.deepEqual(saved.cameraLook,db.photos[0].cameraLook);
  assert.deepEqual(saved.edit.stamp,db.photos[0].edit.stamp);
+});
+
+test('v8 edits migrate without control points, v9 preserves them in history and never pastes locations',()=>{
+ const legacy=decodeLibrary(JSON.stringify({...blank,version:8,photos:[photo('a')]}),newRoot).library;
+ assert.equal(legacy.photos[0].edit.points,undefined);
+ const point={x:.5,y:.3,radius:.25,temperature:40,exposure:55,saturation:-30,contrast:25};
+ const edit={...freshEdit(),points:[point]};
+ const saved=decodeLibrary(encodeLibrary({...blank,photos:[photo('a',edit)]}),newRoot).library.photos[0];
+ assert.deepEqual(saved.edit.points,[point]);
+ assert.deepEqual(saved.history[1].edit.points,[point]);
+ assert.equal(pastePhotoEdit(legacy.photos[0],edit).edit.points,undefined);
+ assert.deepEqual(pastePhotoEdit(saved,freshEdit()).edit.points,[point]);
+ const bad=decodeEdit({...edit,points:[null,{},...Array(12).fill({...point,radius:0,x:4,exposure:450})]});
+ assert.ok(bad?.points&&bad.points.length<=6);
+ assert.deepEqual(bad.points[0],{...point,radius:.03,x:1,exposure:100});
 });
