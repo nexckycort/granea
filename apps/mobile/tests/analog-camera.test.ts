@@ -72,3 +72,23 @@ test('each camera has a unique finder and hiding guides stays out of the edit',a
  assert.equal(hidden.hideGuide,true);
  assert.deepEqual(cameraEdit({...visible,seed:1}),cameraEdit({...hidden,seed:1}));
 });
+
+test('roll limits reject partial bursts and invalid preferences fall back safely',async()=>{
+ const {shots}=await import('../src/camera/film');
+ const prefs=decodeCameraPreferences({drive:'Ráfaga ×6',roll:{id:'roll-1',size:24,used:18}});
+ assert.equal(shots(prefs),6);
+ assert.equal(shots({...prefs,roll:{id:'roll-2',size:36,used:31}}),0);
+ assert.equal(shots({drive:'Movimiento ×2'}),2);
+ assert.equal(shots({drive:'Ráfaga ×3'}),3);
+ assert.equal(shots(decodeCameraPreferences({drive:77,roll:{size:2}})),1);
+});
+
+test('film combinations are deterministic on every body and leave the lens last',async()=>{
+ const {stocks,flashes}=await import('../src/camera/film');
+ for(const {id:profile} of cameras)for(const film of stocks)for(const flashTone of flashes){
+  const look={profile,film,flashTone,fish:true,seed:42,exposure:0,temperature:0};
+  const edit=cameraEdit(look);
+  assert.equal(edit.layers?.at(-1)?.type,'fisheye');
+  assert.deepEqual(cameraEdit(look),edit);
+ }
+});

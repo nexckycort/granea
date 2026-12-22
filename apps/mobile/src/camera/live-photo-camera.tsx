@@ -1,3 +1,5 @@
+import {Guides} from './gear';
+import type {Gear} from './film';
 import {FinderGuide} from './finder-guide';
 import {finders} from './finder';
 import {SignatureGuide} from '../signature/signature-ui';
@@ -20,7 +22,7 @@ const android=Platform.OS==="android";
 const nativePreview={width:640,height:480};
 const constraints=[{fps:30}];
 
-export function LivePhotoCamera({look,finderId,timer,onCapture,alignment,deck,leading,trailing}:{finderId?:CameraId;deck?:React.ReactNode;leading?:React.ReactNode;trailing?:React.ReactNode;look:CameraLook;timer:number;alignment?:{uri:string;aspect:number};onCapture:(asset:ImagePickerAsset)=>Promise<void>}){
+export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alignment,deck,leading,trailing}:{gear?:Gear;count?:number;finderId?:CameraId;deck?:React.ReactNode;leading?:React.ReactNode;trailing?:React.ReactNode;look:CameraLook;timer:number;alignment?:{uri:string;aspect:number};onCapture:(asset:ImagePickerAsset,remaining?:ImagePickerAsset[])=>Promise<void>}){
  const t=useTranslation();
  const [compatibility,setCompatibility]=useState(false);
  const [showGuide,setShowGuide]=useState(true);
@@ -30,9 +32,12 @@ export function LivePhotoCamera({look,finderId,timer,onCapture,alignment,deck,le
  const [iso,setIso]=useState<number>();
  const [adjusting,setAdjusting]=useState(false);
  const [ev,setEv]=useState(0);
+ const [zoom,setZoom]=useState(1);
  const [flash,setFlash]=useState(false);
  const [started,setStarted]=useState(false);
  const [busy,setBusy]=useState(false);
+ const capturing=useRef(false);
+ const [shot,setShot]=useState(0);
  const [remaining,setRemaining]=useState(0);
  const [error,setError]=useState<string>();
  const focused=useIsFocused();
@@ -64,7 +69,10 @@ export function LivePhotoCamera({look,finderId,timer,onCapture,alignment,deck,le
  },[]);
 
  async function capture(){
-  if(!started||busy)return;
+  if(!started||busy||capturing.current)return;
+  if(!count){Alert.alert(t('No quedan suficientes fotos. Cambia el rollo o el modo de disparo.'));return;}
+  capturing.current=true;
+  const frames:ImagePickerAsset[]=[];
   const token=++generation.current;
   const valid=()=>active.current&&generation.current===token;
   setBusy(true);
@@ -76,20 +84,20 @@ export function LivePhotoCamera({look,finderId,timer,onCapture,alignment,deck,le
    }
    if(!valid())return;
    setRemaining(0);
-   const photo=await photoOutput.capturePhotoToFile({flashMode:flash&&device?.hasFlash?'on':'off'},{});
-   const uri='file://'+photo.filePath;
-   try{
-    if(valid()){
-     const rotated=photo.orientation==="left"||photo.orientation==="right";
-     await onCapture({uri,width:rotated?photo.height:photo.width,height:rotated?photo.width:photo.height});
-    }
-   }finally{
-    try{new File(uri).delete();}catch{}
+   for(let i=0;i<count&&valid();i++){
+    setShot(i+1);
+    const photo=await photoOutput.capturePhotoToFile({flashMode:flash&&device?.hasFlash?'on':'off'},{});
+    const uri='file://'+photo.filePath;
+    const rotated=photo.orientation==="left"||photo.orientation==="right";
+    frames.push({uri,width:rotated?photo.height:photo.width,height:rotated?photo.width:photo.height});
    }
+   if(valid())await onCapture(frames[0],frames.slice(1));
   }catch(reason){
    if(valid())Alert.alert(t('No se pudo capturar la foto'),reason instanceof Error?reason.message:String(reason));
   }finally{
-   if(active.current){setBusy(false);setRemaining(0);}
+   capturing.current=false;
+   for(const frame of frames){try{new File(frame.uri).delete();}catch{}}
+   if(active.current){setBusy(false);setShot(0);setRemaining(0);}
   }
  }
 
@@ -102,13 +110,16 @@ export function LivePhotoCamera({look,finderId,timer,onCapture,alignment,deck,le
 
  const manual=Platform.OS==='ios'&&device.supportsExposureLocking&&!alignment&&started;
  const controller=manual?session:undefined;
+ const minimum=session?.minZoom??device.minZoom;
+ const maximum=session?.maxZoom??device.maxZoom;
+ const zoomSteps=[...new Set([minimum,1,1.5,2,3,5].filter(n=>n<=maximum&&n>=minimum))];
  const exposure=Math.max(device.minExposureBias,Math.min(device.maxExposureBias,ev));
  return <View style={{gap:6,alignItems:'center',flexShrink:1}}>
   <View style={{width:previewWidth,aspectRatio:aspect,overflow:'hidden',backgroundColor:'#111'}}>
    {compatibility?<NativeCamera exposure={device.supportsExposureBias&&iso===undefined?exposure:undefined} enableNativeZoomGesture enableNativeTapToFocusGesture={device.supportsFocusMetering} device={device} isActive={foreground} outputs={outputs} constraints={constraints}
     style={StyleSheet.absoluteFill} onStarted={()=>setStarted(true)} onStopped={()=>setStarted(false)}
     onError={reason=>{generation.current++;setStarted(false);setError(reason.message);}}/>
-   :<SkiaCamera ref={camera} exposure={device.supportsExposureBias&&iso===undefined?exposure:undefined} device={device} isActive={foreground} outputs={outputs} constraints={constraints} targetResolution={nativePreview}
+   :<SkiaCamera zoom={gear?Math.max(minimum,Math.min(maximum,zoom)):undefined} ref={camera} exposure={device.supportsExposureBias&&iso===undefined?exposure:undefined} device={device} isActive={foreground} outputs={outputs} constraints={constraints} targetResolution={nativePreview}
     style={StyleSheet.absoluteFill} onFrame={onFrame} onStarted={()=>{setStarted(true);setSession(camera.current?.controller);}} onStopped={()=>{setStarted(false);setSession(undefined);setIso(undefined);}}
     onError={reason=>{generation.current++;setStarted(false);setError(reason.message);}}/>}
    {!compatibility&&started&&!busy&&!adjusting&&iso===undefined&&device.supportsFocusMetering?<Pressable accessible={false} style={StyleSheet.absoluteFill}
@@ -116,23 +127,27 @@ export function LivePhotoCamera({look,finderId,timer,onCapture,alignment,deck,le
    {alignment&&showGuide&&<View pointerEvents="none" style={StyleSheet.absoluteFill}>
     <Image source={{uri:alignment.uri}} resizeMode="cover" style={[StyleSheet.absoluteFill,{opacity:.4}]}/>
    </View>}
+   {gear&&foreground&&<Guides grid={gear.grid} level={gear.level}/>}
+   {gear&&!compatibility&&zoomSteps.length>1&&<View style={{position:'absolute',bottom:6,alignSelf:'center',backgroundColor:'#111c',paddingHorizontal:12,borderRadius:20}} pointerEvents={busy?'none':'auto'}>
+    <Chips items={zoomSteps.map(n=>Number(n.toFixed(2))+'×')} value={zoom+'×'} onChange={label=>setZoom(parseFloat(label))}/>
+   </View>}
    {finderId&&!alignment?<FinderGuide id={finderId}/>:null}
    {look.signature?<SignatureGuide width={previewWidth} height={previewWidth/aspect}/>:null}
    <View style={styles.overlay}>
     {device.hasFlash?<View style={styles.round}><IconButton icon={flash?Zap:ZapOff} label={t(flash?'Desactivar flash':'Activar flash')} disabled={busy} onPress={()=>setFlash(value=>!value)}/></View>:<View/>}
-    {other?<View style={styles.round}><IconButton icon={SwitchCamera} label={t('Cambiar cámara')} disabled={busy||adjusting} onPress={()=>{setStarted(false);setFlash(false);setIso(undefined);setFacing(facing==='back'?'front':'back');}}/></View>:null}
+    {other?<View style={styles.round}><IconButton icon={SwitchCamera} label={t('Cambiar cámara')} disabled={busy||adjusting} onPress={()=>{setStarted(false);setZoom(1);setFlash(false);setIso(undefined);setFacing(facing==='back'?'front':'back');}}/></View>:null}
    </View>
   </View>
-  {deck}
+  <View style={{width:'100%'}} pointerEvents={busy?'none':'auto'}>{deck}</View>
   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',width:'82%'}}>
-   <View style={styles.side}>{leading}</View>
+   <View style={styles.side} pointerEvents={busy?'none':'auto'}>{leading}</View>
    <Pressable accessibilityRole="button" accessibilityLabel={t('Capturar foto')} disabled={!started||busy||adjusting||!foreground} onPress={()=>void capture()}
     style={({pressed})=>({padding:4,borderWidth:2,borderRadius:shutter.radius+6,borderColor:shutter.accent,opacity:(pressed||!started||!foreground) ? .5 : 1})}>
     <View style={{height:60,width:60,borderRadius:shutter.radius,justifyContent:'center',alignItems:'center',backgroundColor:busy?C.paper:shutter.accent}}>
-     {remaining>0?<Txt color={C.black}>{remaining} s</Txt>:null}
+     {remaining>0?<Txt color={C.black}>{remaining} s</Txt>:shot>0&&count>1?<Txt color={C.black}>{shot}/{count}</Txt>:null}
     </View>
    </Pressable>
-   <View style={[styles.side,{alignItems:'flex-end'}]}>{trailing}</View>
+   <View style={[styles.side,{alignItems:'flex-end'}]} pointerEvents={busy?'none':'auto'}>{trailing}</View>
   </View>
   {controller&&controller.maxISO>0?<View pointerEvents={busy||adjusting?'none':'auto'}>
    <Chips items={['ISO Auto',...[50,100,200,400,800,1600,3200].filter(n=>n>=controller.minISO&&n<=controller.maxISO).map(n=>'ISO '+n)]}

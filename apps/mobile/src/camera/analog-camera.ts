@@ -1,7 +1,8 @@
-import {blankStamp} from '../stamp/photo-stamp';
+import {blankStamp,dates,inks,fonts,type PhotoStamp} from '../stamp/photo-stamp';
 import type {EffectId} from '../layers/layers';
 import {addStep,clamp,freshEdit,type Edit,type Photo} from '../editor/model';
-import {bounded,isObject} from '../lib/validate';
+import {filmLayers,optics,drives,type Gear,type Optics} from './film';
+import {bounded,isObject,oneOf} from '../lib/validate';
 
 type CameraProfile = {
  id:string;
@@ -34,7 +35,7 @@ export const cameras = [
 export type CameraId = typeof cameras[number]['id'];
 export const captureFormats = ['1:1','4:5','9:16','3:4','16:9','3:2','4:3'] as const;
 export type CaptureFormat = typeof captureFormats[number];
-export type CameraLook = {profile:CameraId;signature?:boolean;seed:number;exposure:number;temperature:number;crop?:CaptureFormat};
+export type CameraLook = Optics & {profile:CameraId;signature?:boolean;seed:number;exposure:number;temperature:number;crop?:CaptureFormat};
 
 export const isCaptureFormat = (value:unknown):value is CaptureFormat => captureFormats.some(format=>format===value);
 
@@ -52,15 +53,16 @@ export function cameraEdit(look:CameraLook):Edit{
   crop:isCaptureFormat(look.crop)?look.crop:profile.crop,
   exposure:clamp(profile.exposure+look.exposure+variation*3,-100,100),
   temperature:clamp(profile.temperature+look.temperature+variation*4,-100,100),
-  layers:profile.effects.map(([type,amount],index)=>({
+  layers:[...profile.effects,...filmLayers(look)].map(([type,amount],index)=>({
    id:profile.id+'-'+index,type,amount:amount+(type==='grain'?variation*3:0),
    intensity:type==='posterize'?25:100,enabled:true,
   })),
  };
 }
 
-export type CaptureOptions=Omit<CameraLook,'seed'>&{seed?:number;dateStamp?:boolean;surprise?:boolean};
-export function makeNegative(photo:Photo,{dateStamp,surprise,...look}:CaptureOptions):Photo{
+type StampStyle=Pick<PhotoStamp,'ink'|'font'|'format'>;
+export type CaptureOptions=Omit<CameraLook,'seed'>&{seed?:number;stampStyle?:StampStyle;dateStamp?:boolean;surprise?:boolean};
+export function makeNegative(photo:Photo,{dateStamp,stampStyle,surprise,...look}:CaptureOptions):Photo{
  const cameraLook:CameraLook={...look,seed:look.seed??cameraSeed(photo.id)};
  const camera=cameras.find(item=>item.id===look.profile);
  const edit=cameraEdit(cameraLook);
@@ -68,18 +70,21 @@ export function makeNegative(photo:Photo,{dateStamp,surprise,...look}:CaptureOpt
   const day=new Date(photo.created);
   if(Number.isFinite(day.getTime())){
    day.setMinutes(day.getMinutes()-day.getTimezoneOffset());
-   edit.stamp={...blankStamp,date:day.toISOString().slice(0,10)};
+   edit.stamp={...blankStamp,...stampStyle,date:day.toISOString().slice(0,10)};
   }
  }
  if(surprise){
   const seed=cameraSeed(photo.id);
   const type=(['dust','scratches','light-leak'] as const)[seed%3];
-  edit.layers=[...edit.layers??[],{id:'surprise-'+seed,type,amount:12+Math.floor(seed/3)%24,intensity:100,enabled:true}];
+  const layers=edit.layers??[];
+  const index=look.fish?layers.length-1:layers.length;
+  layers.splice(index,0,{id:'surprise-'+seed,type,amount:12+Math.floor(seed/3)%24,intensity:100,enabled:true});
+  edit.layers=layers;
  }
  return {...addStep(photo,edit,camera?.name??'Cámara analógica'),cameraLook};
 }
 
-export type CameraPreferences={hideGuide?:boolean;dateStamp?:boolean;surprise?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
+export type CameraPreferences=Gear&{stampStyle?:StampStyle;hideGuide?:boolean;dateStamp?:boolean;surprise?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
 export const defaultCameraPreferences:CameraPreferences={profile:'field',favorites:[],exposure:0,temperature:0,timer:0};
 const timers=[0,3,10];
 
@@ -87,6 +92,12 @@ export function decodeCameraPreferences(value:unknown):CameraPreferences{
  if(!isObject(value))return defaultCameraPreferences;
  const id=(item:unknown)=>cameras.find(camera=>camera.id===item)?.id;
  return {
+  ...optics(value),grid:value.grid===true,level:value.level===true,drive:oneOf(drives,value.drive,'Una foto'),
+  roll:isObject(value.roll)&&typeof value.roll.id==='string'&&value.roll.id.startsWith('roll-')&&(value.roll.size===24||value.roll.size===36)
+   ?{id:value.roll.id,size:value.roll.size,used:Math.floor(bounded(value.roll.used,0,value.roll.size,0))}:undefined,
+  stampStyle:isObject(value.stampStyle)?{
+   font:oneOf(fonts,value.stampStyle.font,'Inter'),ink:oneOf(inks,value.stampStyle.ink,'Classic'),format:oneOf(dates,value.stampStyle.format,dates[0]),
+  }:undefined,
   hideGuide:value.hideGuide===true,
   dateStamp:value.dateStamp===true,surprise:value.surprise===true,
   signature:value.signature===true,

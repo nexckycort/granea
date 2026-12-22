@@ -23,8 +23,8 @@ export function CameraWheel({items,look,select}:{items:Profile[];look:CameraLook
  const ref=useRef<FlatList<Profile>>(null);
  const [width,setWidth]=useState(0);
  const [sample,setSample]=useState<Sample>();
- const {seed,exposure,temperature,profile}=look;
- const edits=useMemo(()=>items.map(({id})=>cameraEdit({profile:id,seed,exposure,temperature,crop:'1:1'})),[items,seed,exposure,temperature]);
+ const {seed,exposure,temperature,profile,film,flashTone,fish}=look;
+ const edits=useMemo(()=>items.map(({id})=>cameraEdit({profile:id,seed,exposure,temperature,film,flashTone,fish,crop:'1:1'})),[items,seed,exposure,temperature,film,flashTone,fish]);
  useEffect(()=>{
   let active=true;
   assetFile(images.portrait).then(file=>{if(active)setSample(file);}).catch(()=>{});
