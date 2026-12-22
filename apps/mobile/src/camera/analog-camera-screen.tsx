@@ -81,27 +81,7 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
    if(roll&&used)change({roll:{...roll,used:roll.used+used}});
   }finally{setSaving(false);}
  }
- return <View style={s.screen}>
-  <Stack.Screen options={{gestureEnabled:!locked}}/>
-  <Header title={t('Cámara analógica')} back={back} right={<IconButton icon={Heart} label={t('Cambiar cámara favorita')} fill={favorite}
-   onPress={()=>setPrefs(value=>({...value,favorites:favorite?value.favorites.filter(id=>id!==profile.id):[...value.favorites,profile.id]}))}/>}/>
-  <ScrollView contentContainerStyle={{gap:10,paddingBottom:24}}>
-   <PendingRolls rolls={lab.rolls} onPress={lab.ask}/>
-   {ready&&!developing&&!lab.progress&&<LivePhotoCamera look={look} timer={prefs.timer} gear={prefs} count={shots(prefs)} onCapture={(asset,rest=[])=>capture([asset,...rest])}
-    leading={<IconButton icon={ImageIcon} label={t('Elegir foto')} disabled={busy} onPress={()=>void acquire()}/>}
-    trailing={<IconButton icon={SlidersHorizontal} label={t('Ajustes de cámara')} color={settings?C.amber:C.ink} onPress={()=>setSettings(true)}/>}
-    finderId={prefs.hideGuide?undefined:profile.id}
-    deck={<View style={{width:'100%',alignItems:'center'}}>
-     <CameraBody gear={prefs} change={change} id={profile.id}/>
-     <View style={{width:'100%'}}><CameraWheel favorites={prefs.favorites} look={look} key={prefs.favorites.join(',')} items={ordered} select={item=>setPrefs(p=>({...p,profile:item.id}))}/></View>
-     <Txt color={finders[profile.id].accent} size={11} style={{letterSpacing:1}}>{prefs.format??t(profile.format)}</Txt>
-    </View>}/>}
-  </ScrollView>
-  <Modal transparent visible={importCount>0} onRequestClose={()=>{}}>
-   <View style={{flex:1,backgroundColor:'#000b',justifyContent:'center',alignItems:'center',gap:14}}>
-    <ActivityIndicator color={C.amber}/><Txt>{t('Importando {count} fotos…',{count:importCount})}</Txt>
-   </View>
-  </Modal>
+ const cameraSettings=(controls:React.ReactNode)=>(
   <Sheet visible={settings} title={t('Ajustes de cámara')} onClose={()=>setSettings(false)}>
    <ScrollView contentContainerStyle={{gap:12}}>
     <View style={{gap:4}}>
@@ -122,12 +102,35 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
     <Button secondary onPress={()=>setPrefs(p=>({...p,surprise:!p.surprise}))}>{prefs.surprise?t('Desactivar textura sorpresa'):t('Revelar con textura sorpresa')}</Button>
     <Button secondary onPress={()=>setPrefs(p=>({...p,vary:!p.vary}))}>{prefs.vary?t('Revelar todas las fotos igual'):t('Variar el revelado en cada foto')}</Button>
     <Button secondary onPress={()=>setPrefs(p=>({...p,hideGuide:!p.hideGuide}))}>{prefs.hideGuide?t('Mostrar guía del visor'):t('Ocultar guía del visor')}</Button>
+    {controls}
     <GearSettings gear={prefs} change={change}/>
     <SignatureControl value={!!prefs.signature} onChange={signature=>setPrefs(p=>({...p,signature}))}/>
     <Control name={t('Exposición digital')} value={prefs.exposure} min={-50} max={50} onChange={exposure=>setPrefs(value=>({...value,exposure}))}/>
     <Control name={t('Temperatura digital')} value={prefs.temperature} min={-50} max={50} onChange={temperature=>setPrefs(value=>({...value,temperature}))}/>
    </ScrollView>
   </Sheet>
+ );
+ return <View style={s.screen}>
+  <Stack.Screen options={{gestureEnabled:!locked}}/>
+  <Header title={t('Cámara analógica')} back={back} right={<IconButton icon={Heart} label={t('Cambiar cámara favorita')} fill={favorite}
+   onPress={()=>setPrefs(value=>({...value,favorites:favorite?value.favorites.filter(id=>id!==profile.id):[...value.favorites,profile.id]}))}/>}/>
+  <View style={{flex:1,paddingBottom:8}}>
+   {lab.rolls.length>0&&<ScrollView horizontal style={{flexGrow:0}}><PendingRolls rolls={lab.rolls} onPress={lab.ask}/></ScrollView>}
+   {ready&&!developing&&!lab.progress&&<LivePhotoCamera renderSettings={cameraSettings} look={look} timer={prefs.timer} gear={prefs} count={shots(prefs)} onCapture={(asset,rest=[])=>capture([asset,...rest])}
+    leading={<IconButton icon={ImageIcon} label={t('Elegir foto')} disabled={busy} onPress={()=>void acquire()}/>}
+    trailing={<IconButton icon={SlidersHorizontal} label={t('Ajustes de cámara')} color={settings?C.amber:C.ink} onPress={()=>setSettings(true)}/>}
+    finderId={prefs.hideGuide?undefined:profile.id}
+    deck={<View style={{width:'100%',alignItems:'center'}}>
+     <CameraBody gear={prefs} change={change} id={profile.id}/>
+     <View style={{width:'100%'}}><CameraWheel favorites={prefs.favorites} look={look} key={prefs.favorites.join(',')} items={ordered} select={item=>setPrefs(p=>({...p,profile:item.id}))}/></View>
+     <Txt color={finders[profile.id].accent} size={11} style={{letterSpacing:1}}>{prefs.format??t(profile.format)}</Txt>
+    </View>}/>}
+  </View>
+  <Modal transparent visible={importCount>0} onRequestClose={()=>{}}>
+   <View style={{flex:1,backgroundColor:'#000b',justifyContent:'center',alignItems:'center',gap:14}}>
+    <ActivityIndicator color={C.amber}/><Txt>{t('Importando {count} fotos…',{count:importCount})}</Txt>
+   </View>
+  </Modal>
   {lab.progress?<CameraBusy>{t('Revelando {done} de {total}…',lab.progress)}</CameraBusy>:saving?<CameraBusy>{t('Guardando en la galería…')}</CameraBusy>:null}
  </View>;
 }

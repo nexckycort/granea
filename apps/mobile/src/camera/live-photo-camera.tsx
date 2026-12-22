@@ -5,7 +5,7 @@ import {finders} from './finder';
 import {SignatureGuide} from '../signature/signature-ui';
 import {useIsFocused} from 'expo-router';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Alert,AppState,Image,Platform,Pressable,StyleSheet,View,useWindowDimensions} from 'react-native';
+import {Alert,AppState,Image,Platform,Pressable,ScrollView,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {SwitchCamera,Zap,ZapOff} from 'lucide-react-native';
 import {File} from 'expo-file-system';
 import type {ImagePickerAsset} from 'expo-image-picker';
@@ -22,7 +22,7 @@ const android=Platform.OS==="android";
 const nativePreview={width:640,height:480};
 const constraints=[{fps:30}];
 
-export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alignment,deck,leading,trailing}:{gear?:Gear;count?:number;finderId?:CameraId;deck?:React.ReactNode;leading?:React.ReactNode;trailing?:React.ReactNode;look:CameraLook;timer:number;alignment?:{uri:string;aspect:number};onCapture:(asset:ImagePickerAsset,remaining?:ImagePickerAsset[])=>Promise<void>}){
+export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alignment,deck,leading,trailing,renderSettings}:{renderSettings?:(controls:React.ReactNode)=>React.ReactNode;gear?:Gear;count?:number;finderId?:CameraId;deck?:React.ReactNode;leading?:React.ReactNode;trailing?:React.ReactNode;look:CameraLook;timer:number;alignment?:{uri:string;aspect:number};onCapture:(asset:ImagePickerAsset,remaining?:ImagePickerAsset[])=>Promise<void>}){
  const t=useTranslation();
  const [compatibility,setCompatibility]=useState(false);
  const [showGuide,setShowGuide]=useState(true);
@@ -54,10 +54,11 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
  const profile=cameras.find(camera=>camera.id===look.profile)??cameras[0];
  const shutter=alignment?{accent:C.paper,radius:30}:finders[profile.id];
  const [ratioW,ratioH]=(look.crop??profile.crop).split(':').map(Number);
- const {width:screenWidth,height:screenHeight}=useWindowDimensions();
+ const {width:screenWidth}=useWindowDimensions();
+ const [slot,setSlot]=useState({width:0,height:0});
  const aspect=alignment?.aspect??ratioW/ratioH;
- // With a deck the viewfinder shares the screen with the profile wheel, the shutter row and the header.
- const previewWidth=Math.min(screenWidth,(deck?Math.max(200,screenHeight-400):380)*aspect);
+ // Measure after the header, pending rolls, film wheel and shutter take their space.
+ const previewWidth=deck?Math.min(slot.width,slot.height*aspect):Math.min(screenWidth,380*aspect);
 
  useEffect(()=>{
   active.current=true;
@@ -101,7 +102,7 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
   }
  }
 
- const fallback=(message:React.ReactNode)=><View style={{gap:12}}>{message}{deck}<View style={{flexDirection:"row",justifyContent:"space-around"}}>{leading}{trailing}</View></View>;
+ const fallback=(message:React.ReactNode)=><View style={{gap:12}}>{message}{deck}<View style={{flexDirection:"row",justifyContent:"space-around"}}>{leading}{trailing}</View>{renderSettings?.(null)}</View>;
  if(!permission.hasPermission)return fallback(<Button onPress={()=>void permission.requestPermission().then(granted=>{
   if(!granted)Alert.alert(t('Cámara'),t('Permite el acceso a la cámara en los ajustes del dispositivo.'));
  })}>{t('Permitir acceso a la cámara')}</Button>);
@@ -117,7 +118,29 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
  // CameraX rejects even neutral zoom and EV requests before the session starts.
  const interactive=foreground&&started;
  const bias=interactive&&ev!==undefined&&device.supportsExposureBias&&iso===undefined?exposure:undefined;
- return <View style={{gap:6,alignItems:'center',flexShrink:1}}>
+ const controls=<>
+  {controller&&controller.maxISO>0?<View pointerEvents={busy||adjusting?'none':'auto'}>
+   <Chips items={['ISO Auto',...[50,100,200,400,800,1600,3200].filter(n=>n>=controller.minISO&&n<=controller.maxISO).map(n=>'ISO '+n)]}
+    value={iso===undefined?'ISO Auto':'ISO '+iso} onChange={label=>{
+     const next=label==='ISO Auto'?undefined:Number(label.slice(4));
+     const duration=Math.min(controller.maxExposureDuration,Math.max(controller.minExposureDuration,controller.exposureDuration||1/125));
+     setAdjusting(true);
+     const update=next===undefined?controller.resetFocus():controller.setExposureLocked(duration,next);
+     void update.then(()=>{if(camera.current?.controller===controller)setIso(next);})
+      .catch(()=>Alert.alert(t('No se pudo ajustar el ISO'))).finally(()=>setAdjusting(false));
+    }}/>
+  </View>:null}
+  {iso===undefined&&device.supportsExposureBias&&device.maxExposureBias>device.minExposureBias&&!alignment?<View style={{width:'88%'}} pointerEvents={busy?'none':'auto'}>
+   <Control name={t('Exposición de cámara')} min={device.minExposureBias} max={device.maxExposureBias} step={0.1} value={exposure} format={v=>v.toFixed(1)+' EV'} onChange={setEv}/>
+  </View>:null}
+  {compatibility&&<Txt size={12}>{t('El perfil elegido se aplica después de capturar.')}</Txt>}
+  {android&&<Button secondary disabled={busy} onPress={()=>{setStarted(false);setCompatibility(value=>!value);}}>
+   {t(compatibility?'Activar filtros en vivo':'Usar visor sin filtro')}
+  </Button>}
+ </>;
+ return <View style={[{gap:6,alignItems:'center'},deck?styles.camera:{flexShrink:1}]}>
+  <View style={deck?styles.slot:undefined} onLayout={deck?({nativeEvent:{layout:{width,height}}})=>setSlot({width,height}):undefined}>
+   {previewWidth>0&&(
   <View style={{width:previewWidth,aspectRatio:aspect,overflow:'hidden',backgroundColor:'#111'}}>
    {compatibility?<NativeCamera exposure={bias} enableNativeZoomGesture enableNativeTapToFocusGesture={device.supportsFocusMetering} device={device} isActive={foreground} outputs={outputs} constraints={constraints}
     style={StyleSheet.absoluteFill} onStarted={()=>setStarted(true)} onStopped={()=>setStarted(false)}
@@ -140,8 +163,9 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
     {device.hasFlash?<View style={styles.round}><IconButton icon={flash?Zap:ZapOff} label={t(flash?'Desactivar flash':'Activar flash')} disabled={busy} onPress={()=>setFlash(value=>!value)}/></View>:<View/>}
     {other?<View style={styles.round}><IconButton icon={SwitchCamera} label={t('Cambiar cámara')} disabled={busy||adjusting} onPress={()=>{setStarted(false);setZoom(undefined);setEv(undefined);setFlash(false);setIso(undefined);setFacing(facing==='back'?'front':'back');}}/></View>:null}
    </View>
+  </View>)}
   </View>
-  <View style={{width:'100%'}} pointerEvents={busy?'none':'auto'}>{deck}</View>
+  {deck&&<ScrollView style={styles.deck} contentContainerStyle={{width:'100%'}} bounces={false} pointerEvents={busy?'none':'auto'}>{deck}</ScrollView>}
   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',width:'82%'}}>
    <View style={styles.side} pointerEvents={busy?'none':'auto'}>{leading}</View>
    <Pressable accessibilityRole="button" accessibilityLabel={t('Capturar foto')} disabled={!started||busy||adjusting||!foreground} onPress={()=>void capture()}
@@ -152,29 +176,15 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
    </Pressable>
    <View style={[styles.side,{alignItems:'flex-end'}]} pointerEvents={busy?'none':'auto'}>{trailing}</View>
   </View>
-  {controller&&controller.maxISO>0?<View pointerEvents={busy||adjusting?'none':'auto'}>
-   <Chips items={['ISO Auto',...[50,100,200,400,800,1600,3200].filter(n=>n>=controller.minISO&&n<=controller.maxISO).map(n=>'ISO '+n)]}
-    value={iso===undefined?'ISO Auto':'ISO '+iso} onChange={label=>{
-     const next=label==='ISO Auto'?undefined:Number(label.slice(4));
-     const duration=Math.min(controller.maxExposureDuration,Math.max(controller.minExposureDuration,controller.exposureDuration||1/125));
-     setAdjusting(true);
-     const update=next===undefined?controller.resetFocus():controller.setExposureLocked(duration,next);
-     void update.then(()=>{if(camera.current?.controller===controller)setIso(next);})
-      .catch(()=>Alert.alert(t('No se pudo ajustar el ISO'))).finally(()=>setAdjusting(false));
-    }}/>
-  </View>:null}
-  {iso===undefined&&device.supportsExposureBias&&device.maxExposureBias>device.minExposureBias&&!alignment?<View style={{width:'88%'}} pointerEvents={busy?'none':'auto'}>
-   <Control name={t('Exposición de cámara')} min={device.minExposureBias} max={device.maxExposureBias} step={0.1} value={exposure} format={v=>v.toFixed(1)+' EV'} onChange={setEv}/>
-  </View>:null}
-  {compatibility&&<Txt size={12}>{t('El perfil elegido se aplica después de capturar.')}</Txt>}
-  {android&&<Button secondary disabled={busy} onPress={()=>{setStarted(false);setCompatibility(value=>!value);}}>
-   {t(compatibility?'Activar filtros en vivo':'Usar visor sin filtro')}
-  </Button>}
+  {renderSettings?renderSettings(controls):controls}
   {alignment&&<Button secondary onPress={()=>setShowGuide(value=>!value)}>{t(showGuide?'Ocultar guía de alineación':'Mostrar guía de alineación')}</Button>}
  </View>;
 }
 
 const styles=StyleSheet.create({
+ camera:{flex:1},
+ slot:{flex:1,width:'100%',alignItems:'center',justifyContent:'center'},
+ deck:{flexGrow:0,maxHeight:'46%',width:'100%'},
  overlay:{position:'absolute',top:8,left:8,right:8,flexDirection:'row',justifyContent:'space-between'},
  round:{borderRadius:22,backgroundColor:'#0008'},
  side:{width:64,alignItems:'flex-start'},
