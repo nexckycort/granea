@@ -8,11 +8,18 @@ import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
 import {CutoutCanvas,type Behind,type Tool} from './cutout-canvas';
 import {allowGallery,exportCutout,moveToGallery,type Backdrop} from './cutout-engine';
-import {addStroke,baseOf,clearMarks,hasMarks,noEdits,togglePoint,undo,type Target} from './cutout-model';
+import {addStroke,baseOf,clearMarks,hasMarks,noEdits,targets,togglePoint,undo,type Target} from './cutout-model';
 import {BackdropPanel,MaskPanel,RefinePanel,type OutputSize} from './cutout-panels';
 import {defaultEdge} from './cutout-shader';
+import {canDetectHair} from './detect-masks';
 import {useBackdrop,useCutout} from './use-cutout';
 
+const emptyNotes:Record<Target,string>={
+ Sujeto:'No se encontró un sujeto. Márcalo en Refinar con un punto o con el pincel.',
+ Fondo:'No se encontró un sujeto. Márcalo en Refinar con un punto o con el pincel.',
+ Cabello:'No se encontró cabello. Márcalo en Refinar con un punto o con el pincel.',
+ Cielo:'No se encontró cielo. Márcalo en Refinar con un punto o con el pincel.',
+};
 const tabs=['Máscara','Refinar','Fondo nuevo'] as const;
 
 /**
@@ -24,6 +31,7 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
  const t=useTranslation();
  const [tab,setTab]=useState<typeof tabs[number]>('Máscara');
  const [target,setTarget]=useState<Target>('Sujeto');
+ const [options]=useState(()=>canDetectHair()?targets:targets.filter(item=>item!=='Cabello'));
  const [keep,setKeep]=useState(true);
  const [edits,setEdits]=useState(noEdits);
  const [edge,setEdge]=useState(defaultEdge);
@@ -88,10 +96,13 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
  const width=Math.floor(Math.min(area.width,area.height*ratio)),height=Math.floor(width/ratio);
  const empty=!!found&&found.coverage===0&&!marks.strokes.length;
  const note=!found?t('Analizando la foto…')
-  :empty?t(target==='Cielo'?'No se encontró cielo. Márcalo en Refinar con un punto o con el pincel.':'No se encontró un sujeto. Márcalo en Refinar con un punto o con el pincel.')
+  :empty?t(emptyNotes[target])
   :target==='Cielo'&&found.doubtful?t('Revisa el cielo en Refinar. Las paredes y los fondos lisos pueden confundirse con el cielo.')
+  :found.doubtful&&found.detected?t('Resultado dudoso. Revísalo y corrígelo en Refinar.')
   :found.doubtful?t('Resultado dudoso: los colores de ambos lados se parecen. Corrígelo en Refinar.')
   :t('Lo que se quitará aparece en rojo.');
+ const method=!found?'':found.detected?t('Selección con un modelo que funciona en tu dispositivo, sin conexión. Revisa el pelo fino, las transparencias y los bordes con poco contraste.')
+  :t('Selección por color y contraste, sin inteligencia artificial. Revisa el pelo, las transparencias y los bordes con poco contraste.');
  return <Modal visible animationType="slide" onRequestClose={dismiss}>
   <SafeAreaView style={s.screen}>
    <Header title={t('Recortar sujeto')} back={dismiss} right={busy||!ready?<ActivityIndicator color={C.amber}/>
@@ -112,7 +123,7 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
    </View>
    <View style={styles.panel} pointerEvents={busy?'none':'auto'}>
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-     {tab==='Máscara'?<MaskPanel target={target} keep={keep} note={note} onTarget={choose} onKeep={setKeep}/>
+     {tab==='Máscara'?<MaskPanel options={options} target={target} keep={keep} note={note} method={method} onTarget={choose} onKeep={setKeep}/>
       :tab==='Refinar'?<RefinePanel tool={tool} edge={edge} canUndo={edits[base].past.length>0} onTool={setTool} onEdge={setEdge}
        onUndo={()=>setEdits(old=>undo(old,base))} onClear={()=>setEdits(old=>clearMarks(old,base))}/>
       :<BackdropPanel photos={others} backdrop={backdrop} size={size} onBackdrop={setBackdrop} onSize={setSize}/>}

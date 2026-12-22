@@ -3,17 +3,22 @@ import ImageIO
 import Vision
 
 func detectGraneaFaces(_ uri: String) throws -> [String: Any] {
-  // The file is decoded as stored, without EXIF rotation, so landmarks match how Skia draws it.
-  guard let url = URL(string: uri), url.isFileURL,
-        let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-        let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-    throw FaceLandmarksError.unreadableImage
-  }
+  let image = try readGraneaPhoto(uri)
   // Vision ships with the system, so detection needs no model in the app and no network.
   let request = VNDetectFaceLandmarksRequest()
   try VNImageRequestHandler(cgImage: image, orientation: .up, options: [:]).perform([request])
   let size = CGSize(width: image.width, height: image.height)
   return ["faces": (request.results ?? []).compactMap { describe($0, size) }]
+}
+
+/// Decodes the file as stored, without EXIF rotation, so results match how Skia draws it.
+func readGraneaPhoto(_ uri: String) throws -> CGImage {
+  guard let url = URL(string: uri), url.isFileURL,
+        let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+        let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+    throw FaceLandmarksError.unreadableImage
+  }
+  return image
 }
 
 private func describe(_ face: VNFaceObservation, _ size: CGSize) -> [String: Any]? {

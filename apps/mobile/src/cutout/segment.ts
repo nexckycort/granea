@@ -1,4 +1,5 @@
 import type {Face} from '../makeup/face';
+import {certainty,type ConfidenceMask} from './confidence';
 import type {Base,Point} from './cutout-model';
 import {cleanRegions,colorEvidence,colorFeatures,neighborLinks,palette,relax,signedDistance,squaredDistance,type Raster} from './mask-math';
 
@@ -12,6 +13,8 @@ export type Segmentation={
  coverage:number;
  /** True when the colours of both sides overlap or almost nothing was found, so the user should check it. */
  doubtful:boolean;
+ /** True when a trained model found the shape, false when it comes from colour and contrast alone. */
+ detected:boolean;
 };
 
 const gaussian=(x:number,y:number,cx:number,cy:number,rx:number,ry:number)=>Math.exp(-(((x-cx)/rx)**2+((y-cy)/ry)**2)/2);
@@ -139,13 +142,25 @@ function subjectStart({width,height}:Raster,points:readonly Point[],face?:Face|n
  return {weight,place,importance};
 }
 
+/** The model already knows where things are. Colours only settle the places it is unsure about. */
+function detectedStart({confidence}:ConfidenceMask){
+ const weight=new Float32Array(confidence.length),place=new Float32Array(confidence.length);
+ for(let i=0;i<weight.length;i++){
+  weight[i]=confidence[i]/255;
+  // Limited so that the points of the user, which add up to 5, still win over a confident model.
+  place[i]=Math.max(-3.5,Math.min(3.5,2*Math.log((weight[i]+.01)/(1.01-weight[i]))));
+ }
+ return {weight,place,importance:undefined};
+}
+
 /**
- * Colour and contrast segmentation without a trained model. It knows nothing about what objects are: the
+ * Turns the model's mask into the final one, following photo edges and the user's points. Without a
+ * model it works from colour and contrast and knows nothing about what objects are: the
  * subject is what sits near the centre, the detected face or the user's points and differs from the
  * borders, and the sky is the smooth area reaching the top. It yields between phases so callers can
  * keep the interface responsive.
  */
-export function* segmentation(raster:Raster,base:Base,points:readonly Point[],face?:Face|null):Generator<undefined,Segmentation>{
+export function* segmentation(raster:Raster,base:Base,points:readonly Point[],face?:Face|null,detected?:ConfidenceMask):Generator<undefined,Segmentation>{
  const {width,height}=raster,count=width*height;
  const features=colorFeatures(raster);
  const colors=palette(raster,features);
@@ -153,22 +168,24 @@ export function* segmentation(raster:Raster,base:Base,points:readonly Point[],fa
  const links=neighborLinks(features,width,height);
  const {bias,locked}=applyPoints(points,features,width,height);
  yield;
- const start=base==='sky'?skyStart(raster,features,bias):subjectStart(raster,points,face);
- if(!start)return {mask:new Uint8Array(count),coverage:0,doubtful:true};
+ // Hair has no colour of its own to look for, so without a model only the user can point at it.
+ const start=detected?detectedStart(detected):base==='hair'?detectedStart({width,height,confidence:new Uint8Array(count)}):base==='sky'?skyStart(raster,features,bias):subjectStart(raster,points,face);
+ if(!start)return {mask:new Uint8Array(count),coverage:0,doubtful:true,detected:false};
  const weight=start.weight;
  for(let i=0;i<count;i++)if(bias[i])weight[i]=Math.max(0,Math.min(1,weight[i]+bias[i]/5));
  const belief=new Float32Array(count),evidence=new Float32Array(count);
  let typical=new Float32Array(0);
- for(let round=0;round<3;round++){
+ const colorShare=detected?.25:1,rounds=detected?1:3;
+ for(let round=0;round<rounds;round++){
   typical=colorEvidence(colors,weight,start.importance);
-  for(let i=0;i<count;i++)evidence[i]=typical[colors.color[i]]+start.place[i]+bias[i];
+  for(let i=0;i<count;i++)evidence[i]=colorShare*typical[colors.color[i]]+start.place[i]+bias[i];
   relax(belief,evidence,links,width,8);
   for(let i=0;i<count;i++)weight[i]=(belief[i]+1)/2;
   yield;
  }
  const inside=new Uint8Array(count);
  for(let i=0;i<count;i++)inside[i]=locked[i]?Number(locked[i]===1):Number(belief[i]>0);
- cleanRegions(inside,locked,width,base==='sky'?.01:.12);
+ cleanRegions(inside,locked,width,detected||base!=='subject'?.01:.12);
  // How much more typical of its own side each side's colours are, averaged so a small subject counts as much.
  let area=0,insideFit=0,outsideFit=0;
  for(let i=0;i<count;i++){
@@ -184,7 +201,13 @@ export function* segmentation(raster:Raster,base:Base,points:readonly Point[],fa
  }
  const uncertainSky=base==='sky'&&blue<area*.15;
  const coverage=area/count;
+ if(detected){
+  yield;
+  // The sky model can take a plain wall for sky, and then it tends to fill the whole photo.
+  const doubtful=coverage<.002||base==='sky'&&coverage>.9||!points.length&&certainty(detected).mean<.8;
+  return {mask:signedDistance(inside,width),coverage,doubtful,detected:true};
+ }
  const separation=insideFit/Math.max(1,area)+outsideFit/Math.max(1,count-area);
  yield;
- return {mask:signedDistance(inside,width),coverage,doubtful:uncertainSky||coverage<.01||coverage>.9||separation<3};
+ return {mask:signedDistance(inside,width),coverage,doubtful:uncertainSky||coverage<.01||coverage>.9||separation<3,detected:false};
 }

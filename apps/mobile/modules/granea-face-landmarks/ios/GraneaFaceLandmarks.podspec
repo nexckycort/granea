@@ -10,7 +10,7 @@ Pod::Spec.new do |s|
   s.platform = :ios, '16.0'
   s.static_framework = true
   s.dependency 'ExpoModulesCore'
-  s.frameworks = 'Vision', 'ImageIO'
+  s.frameworks = 'Vision', 'ImageIO', 'CoreVideo'
   s.source_files = '**/*.swift'
   s.swift_version = '5.9'
 end

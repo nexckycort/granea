@@ -1,0 +1,55 @@
+import {mock} from 'bun:test';
+import assert from 'node:assert/strict';
+let native=null;
+mock.module('expo',()=>({requireOptionalNativeModule:name=>{assert.equal(name,'GraneaFaceLandmarks');return native;}}));
+const {canDetectHair,detectHair,maskFinder}=await import('../../src/cutout/detect-masks');
+const warnings=[];
+console.warn=(...text)=>warnings.push(text.join(' '));
+const size={width:4,height:3},plane=value=>Array.from({length:12},()=>value);
+
+// No native module, then a build from before segmentation existed.
+for(const module of [null,{}]){
+ native=module;
+ assert.equal(canDetectHair(),false);
+ assert.equal(await detectHair('file:///a.jpg',size),null);
+ for(const base of ['subject','hair','sky'])assert.equal(await maskFinder('file:///a.jpg',size)(base),undefined);
+}
+
+const calls=[];
+native={
+ segments:['person','hair','sky'],
+ segmentPeople:async(...args)=>{calls.push(['people',...args]);return Uint8Array.from([...plane(240),...plane(250)]);},
+ segmentSky:async(...args)=>{calls.push(['sky',...args]);return Uint8Array.from(plane(10));},
+};
+assert.equal(canDetectHair(),true);
+const find=maskFinder('file:///a.jpg',size);
+const [subject,hair]=await Promise.all([find('subject'),find('hair')]);
+await find('subject');
+assert.equal(subject.confidence[0],240);
+assert.equal(hair.confidence[0],250);
+// A photo without sky keeps the model's answer, so colours do not turn a wall into sky.
+assert.equal((await find('sky')).confidence[0],10);
+assert.deepEqual(calls,[['people','file:///a.jpg',4,3],['sky','file:///a.jpg',4,3]]);
+
+// The mask keeps the shape of the photo at the requested edge.
+native.segmentPeople=async(uri,width,height)=>{calls.push([uri,width,height]);return new Uint8Array(width*height*2).fill(250);};
+const large=await detectHair('file:///b.jpg',{width:4000,height:3000},512);
+assert.deepEqual([large.width,large.height,large.confidence.length],[512,384,512*384]);
+assert.equal((await detectHair('file:///b.jpg',{width:3000,height:4000})).height,256);
+native.segmentPeople=async(uri,width,height)=>new Uint8Array(width*height*2);
+assert.equal(await detectHair('file:///b.jpg',size),null);
+assert.equal(await maskFinder('file:///b.jpg',size)('subject'),undefined);
+
+// Vision only finds people.
+native={segments:['person'],segmentPeople:async()=>Uint8Array.from(plane(255))};
+assert.equal(canDetectHair(),false);
+assert.equal(await detectHair('file:///c.jpg',size),null);
+assert.equal((await maskFinder('file:///c.jpg',size)('subject')).confidence[0],255);
+assert.equal(await maskFinder('file:///c.jpg',size)('sky'),undefined);
+
+// A broken scan falls back in the cutout tool and rejects for other callers.
+native={segments:['person','hair','sky'],segmentPeople:async()=>{throw new Error('broken');},segmentSky:async()=>new Uint8Array(5)};
+const broken=maskFinder('file:///d.jpg',size);
+assert.deepEqual([await broken('subject'),await broken('hair'),await broken('sky')],[undefined,undefined,undefined]);
+assert.equal(warnings.length,2);
+await assert.rejects(detectHair('file:///d.jpg',size),/broken/);
