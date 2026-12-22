@@ -1,6 +1,6 @@
 // Spanish QA library with Pared.png, 120x90, top 45% RGB(120,125,130), rest RGB(60,95,40).
-import {find,tap,run} from './device.mjs';
-await tap('Pared.png');
+import {openPhoto,find,tap,run} from './device.mjs';
+await openPhoto('Pared.png');
 await tap('Laboratorio');
 await tap('Recorte y fondos');
 await tap('Cielo');

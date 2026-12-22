@@ -1,10 +1,10 @@
 // Runs on the starter library, which includes Portrait.jpg. Works in airplane mode.
-import {find,snapshot,tap,run} from './device.mjs';
+import {openPhoto,find,snapshot,tap,run} from './device.mjs';
 const model='Selección con un modelo que funciona en tu dispositivo, sin conexión. Revisa el pelo fino, las transparencias y los bordes con poco contraste.';
 const missing=label=>{if(snapshot().some(n=>n.label===label))throw new Error('Unexpected: '+label);};
 
 await find('Continuar');
-await tap(snapshot().some(n=>n.label==='Retrato.jpg')?'Retrato.jpg':'Portrait.jpg');
+await openPhoto(snapshot().some(n=>n.label==='Retrato.jpg')?'Retrato.jpg':'Portrait.jpg');
 await tap('Laboratorio');
 await tap('Recorte y fondos');
 // The caption names the model only when its mask was used, so it also proves the native scan ran.

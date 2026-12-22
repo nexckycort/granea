@@ -1,8 +1,8 @@
 // Spanish QA library with the bundled portrait. Exercise selection and undo without saving.
 import assert from 'node:assert/strict';
-import {find,run,snapshot,tap} from './device.mjs';
+import {openPhoto,find,run,snapshot,tap} from './device.mjs';
 await find('Continuar');
-await tap(snapshot().some(n=>n.label==='Retrato.jpg')?'Retrato.jpg':'Portrait.jpg');
+await openPhoto(snapshot().some(n=>n.label==='Retrato.jpg')?'Retrato.jpg':'Portrait.jpg');
 await tap('Laboratorio');
 await tap('Retoque con pincel');
 await find('Foto. Pinta con un dedo y amplía con dos.');

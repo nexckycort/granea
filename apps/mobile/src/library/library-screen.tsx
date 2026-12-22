@@ -1,3 +1,4 @@
+import {PhotoTile} from './photo-tile';
 import {useState} from 'react';
 import {Memories} from '../memories/memories';
 import {useLibraryBack} from './use-library-back';
@@ -20,6 +21,7 @@ const gridGap=3;
 const toolItems:{name:string;panel:Panel;icon:LucideIcon}[]=[{name:'Collages',panel:null,icon:LayoutGrid},{name:'Recortar',panel:'Recortar',icon:Crop},{name:'Rotar',panel:'Recortar',icon:RotateCcw},{name:'Perspectiva',panel:'Perspectiva',icon:ScanLine},{name:'Enderezar',panel:'Recortar',icon:Focus},{name:'Grano',panel:'Grano',icon:Circle},{name:'Viñeta',panel:'Viñeta',icon:Frame},{name:'Nitidez',panel:'Detalles',icon:Triangle},{name:'Desenfoque',panel:'Detalles',icon:Droplets}];
 
 type LibraryScreenProps = {
+  menu:(photo:Photo)=>void;
   db: Library;
   browser: LibraryBrowser;
   active: Photo | undefined;
@@ -47,11 +49,14 @@ export function LibraryScreen(props: LibraryScreenProps) {
  const { tab, setTab, section, setSection, album, setAlbum, selected, setSelected, selection, setSelection, recipeFor, setRecipeFor, chooseTool, setChooseTool, selectionToggle, finishSelection, choosePhotosForRecipe } = browser;
  function photoTile(p:Photo,size:number){
   const checked=selected.includes(p.id);
-  return <Pressable key={p.id} accessibilityLabel={p.name} accessibilityRole="button" onLongPress={()=>{setSelection(true);selectionToggle(p.id);}} onPress={()=>{if(selection)selectionToggle(p.id);else if(chooseTool){openPhoto(p.id,chooseTool);setChooseTool(null);}else openPhoto(p.id,p.history.length<=1?'Filtros':undefined)}} style={{width:size,height:size*1.15,borderRadius:5,overflow:'hidden',backgroundColor:C.surface}}>
+  return <PhotoTile key={p.id} name={p.name} checked={checked}
+   tap={()=>{if(chooseTool){openPhoto(p.id,chooseTool);setChooseTool(null);}else{setSelection(true);selectionToggle(p.id);}}}
+   menu={chooseTool||recipeFor?undefined:()=>props.menu(p)}
+   edit={chooseTool||recipeFor?undefined:()=>{finishSelection();openPhoto(p.id,p.history.length<=1?'Filtros':undefined);}} style={{width:size,height:size*1.15,borderRadius:5,overflow:'hidden',backgroundColor:C.surface}}>
    {p.history.length>1?<PhotoRender uri={p.thumb??p.preview} face={p.face} edit={p.edit} width={size} height={size*1.15} sourceW={p.width} sourceH={p.height}/>:<Image source={{uri:p.thumb??p.preview}} style={StyleSheet.absoluteFill} resizeMode="cover"/>}
    {p.favorite&&!selection&&<View style={{position:'absolute',top:6,right:6,padding:4,backgroundColor:'#0008',borderRadius:12}}><Heart size={14} color={C.sand} fill={C.sand}/></View>}
    {selection&&<View style={{position:'absolute',top:7,right:7,width:23,height:23,borderRadius:13,backgroundColor:checked?C.sand:'#0004',borderWidth:1,borderColor:C.sand,alignItems:'center',justifyContent:'center'}}>{checked&&<Check size={15} color={C.black}/>}</View>}
-  </Pressable>
+  </PhotoTile>
  }
  const showing=db.photos.filter(p=>album?p.albumId===album:section==='Favoritas'?p.favorite:true);
  const selectedRecipe=recipeFor;
@@ -60,7 +65,7 @@ export function LibraryScreen(props: LibraryScreenProps) {
  const canPaste=!selectedRecipe&&copied&&selected.length>0;
 
   if(tab==='Fotos'&&section==='Recientes'&&!album&&!selection&&!chooseTool){
-   return <Roll photos={db.photos} browser={browser} open={p=>openPhoto(p.id,'Filtros')} camera={openAnalogCamera} settings={openSettings} add={()=>setImportMenu(true)}/>;
+   return <Roll menu={props.menu} photos={db.photos} browser={browser} open={p=>openPhoto(p.id,'Filtros')} camera={openAnalogCamera} settings={openSettings} add={()=>setImportMenu(true)}/>;
   }
   const tile=(width-16-gridGap*2)/3;
   return <View style={s.screen}>

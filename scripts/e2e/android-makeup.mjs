@@ -1,6 +1,6 @@
 // Use the bundled portrait on a Spanish test library. Discard the trial edits.
-import {run,find,tap,snapshot,wait} from './device.mjs';
-await tap('Retrato.jpg');
+import {openPhoto,run,find,tap,snapshot,wait} from './device.mjs';
+await openPhoto('Retrato.jpg');
 await find('Exportar');
 if(!snapshot().some(n=>n.label==='Retoque')){
  const {x,y,width,height}=(await find('Efectos')).rect;

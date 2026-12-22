@@ -32,7 +32,7 @@ function useEditingState() {
     setCurrent(id);
     setInitialPanel(panel);
     setEditorVersion((v) => v + 1);
-    router.push('/editor');
+    router.navigate('/editor');
     buzz();
   };
   return {

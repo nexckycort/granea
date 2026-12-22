@@ -3,6 +3,7 @@ import { PasteOptions } from './paste-options';
 import { pasteSelected, type PasteGroup } from '../editor/selective-paste';
 import { router } from 'expo-router';
 import {
+  Pencil, Copy, ClipboardPaste,
   Bookmark,
   Download,
   Folder,
@@ -35,7 +36,7 @@ import { LibraryScreen } from '../library/library-screen';
 import { usePresetDraft } from '../presets/preset-draft-provider';
 export function LibraryHome() {
   const t = useTranslation();
-  const { db, setDB, update, markOnboard, buzz } = useCatalog();
+  const { db, setDB, update, markOnboard, toggleFavorite, buzz } = useCatalog();
   const { active, setCurrent, openPhoto, copiedEdit, setCopiedEdit } =
     useEditing();
   const { showExport } = useExportQueue();
@@ -50,6 +51,8 @@ export function LibraryHome() {
     setRecipeFor,
     finishSelection,
   } = browser;
+  const [target,setTarget]=useState<string>();
+  const photo=db.photos.find(p=>p.id===target);
   const [creating, setCreating] = useState(false);
   const [choosingGroups, setChoosingGroups] = useState(false);
   const [batchMenu, setBatchMenu] = useState(false);
@@ -128,6 +131,7 @@ export function LibraryHome() {
     <>
       {' '}
       <LibraryScreen
+        menu={p=>setTarget(p.id)}
         db={db}
         browser={browser}
         active={active}
@@ -156,6 +160,16 @@ export function LibraryHome() {
           pasteEdit(copiedEdit, selected, groups);
         }}
       />}
+      {photo&&<Sheet visible title={t('Opciones de foto')} onClose={()=>setTarget(undefined)}>
+        <ScrollView><Group>
+          <Row title={t('Editar')} icon={Pencil} onPress={()=>{setTarget(undefined);finishSelection();openPhoto(photo.id);}}/>
+          <Row title={t('Copiar edición')} icon={Copy} onPress={()=>{setTarget(undefined);copyPhotoEdit(photo.id);browser.setSelection(true);}}/>
+          {copiedEdit&&<Row title={t('Pegar edición')} icon={ClipboardPaste} onPress={()=>{setTarget(undefined);pasteEdit(copiedEdit,[photo.id]);}}/>}
+          <Row title={photo.favorite?t('Quitar de favoritas'):t('Añadir a favoritas')} icon={Heart} onPress={()=>{toggleFavorite(photo.id);setTarget(undefined);}}/>
+          <Row title={t('Exportar')} icon={Download} onPress={()=>{setTarget(undefined);showExport([photo.id]);}}/>
+          <Row title={t('Mover a álbum')} icon={FolderPlus} onPress={()=>{setTarget(undefined);browser.setSelection(true);setSelected([photo.id]);setAlbumMenu(true);}}/>
+        </Group></ScrollView>
+      </Sheet>}
       <Sheet
         visible={batchMenu}
         title={t(
