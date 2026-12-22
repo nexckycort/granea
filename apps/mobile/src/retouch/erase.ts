@@ -1,4 +1,4 @@
-import {cellsOf,distanceInside,type Field} from './field';
+import {cellsOf,distanceInside,shrinkField,type Field} from './field';
 import {decodeOffset,encodeOffset} from './membrane';
 
 /**
@@ -6,20 +6,7 @@ import {decodeOffset,encodeOffset} from './membrane';
  * file prepares each level and turns the matches into offsets. The search itself runs on the GPU in
  * complete.ts, because it reads millions of pixels.
  */
-export type Offsets={dx:Int16Array;dy:Int16Array};
-
-function half({cols,rows,rgb,hole}:Field):Field{
- const w=cols>>1,h=rows>>1;
- const output:Field={cols:w,rows:h,rgb:new Float32Array(w*h*3),hole:new Uint8Array(w*h)};
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const cells=[0,1,cols,cols+1].map(step=>y*2*cols+x*2+step);
-  const known=cells.filter(i=>!hole[i]);
-  output.hole[y*w+x]=known.length<4?1:0;
-  const from=known.length?known:cells;
-  for(let c=0;c<3;c++)output.rgb[(y*w+x)*3+c]=from.reduce((sum,i)=>sum+rgb[i*3+c]!,0)/from.length;
- }
- return output;
-}
+export type Offsets={dx:Float32Array;dy:Float32Array};
 
 /** Cells that can be the centre of a copied patch: the whole patch is inside and known. */
 function validSources({cols,rows,hole}:Field,radius:number){
@@ -36,7 +23,7 @@ export function makeLevels(field:Field){
   // Thickness sets the depth of the pyramid: shrinking a thin strap further would only lose its edges.
   const thickness=distanceInside(last.hole,last.cols,last.rows).reduce((most,value)=>Math.max(most,value),0);
   if(thickness<=6||levels.length===5||Math.min(last.cols,last.rows)<28)return levels;
-  const smaller=half(last);
+  const smaller=shrinkField(last);
   if(!validSources(smaller,2).includes(1))return levels;
   levels.push(smaller);
  }
@@ -113,7 +100,7 @@ export function startMatches(field:Field,valid:Uint8Array,coarse?:Matches){
 export function settleOffsets(field:Field,valid:Uint8Array,matches:Uint8Array):Offsets{
  const {cols,rows,rgb,hole}=field;
  const cells=cellsOf(hole);
- const dx=new Int16Array(cols*rows),dy=new Int16Array(cols*rows);
+ const dx=new Float32Array(cols*rows),dy=new Float32Array(cols*rows);
  for(const p of cells){
   const [x,y]=decodeOffset(matches,p);
   dx[p]=x-p%cols;dy[p]=y-(p/cols|0);

@@ -3,10 +3,13 @@ import {referenceColor} from './color';
 import {completeHole} from './complete';
 import type {Offsets} from './erase';
 import {makeField} from './field';
+import type {HairSelector} from './hair-mask';
 import {healOffset} from './heal';
 import {blendPatch,patchBox} from './membrane';
-import {clip,grow,normalized,strokeBounds,type Box,type Operation,type Settings,type Stroke,type Tool} from './model';
+import type {Face} from '../makeup/face';
+import {clip,grow,normalized,scaled,strokeBounds,type Box,type Operation,type Settings,type Stroke,type Tool} from './model';
 import {readArea,readMask,shrinkArea,withResources} from './raster';
+import {rebuildHole} from './rebuild';
 import {smoothTone} from './smooth';
 import {underEyeTone} from './tone';
 
@@ -18,19 +21,26 @@ const noSource=()=>new Error('No hay suficiente zona limpia alrededor. Usa un pi
 async function patch(image:SkImage,strokes:Stroke[],erase:boolean,cancelled:()=>boolean):Promise<Operation|undefined>{
  const width=image.width(),height=image.height();
  const hole=strokeBounds(strokes,width,height);
- const size=Math.max(hole.width,hole.height);
- if(size>Math.min(width,height)*(erase?.45:.6))throw new Error('La zona es demasiado grande. Retoca un área más pequeña o hazlo por partes.');
+ const size=Math.max(hole.width,hole.height),side=Math.min(width,height);
+ // A standing person may take the whole height if there is enough scene beside them.
+ const slim=erase&&Math.min(hole.width,hole.height)<side*.55&&size<Math.max(width,height)*.95;
+ if(size>side*(erase?.95:.6)&&!slim)throw new Error('La zona es demasiado grande. Retoca un área más pequeña o hazlo por partes.');
  const cell=Math.max(1,size/(erase?72:44));
  const window=clip(grow(hole,Math.max(size*(erase?.95:1.6),cell*36)),width,height);
  const {cols,rows}=cells(window,cell);
  const field=makeField(readArea(image,window,cols,rows),readMask(strokes,window,width,height,cols,rows,true),cols,rows);
  let offsets:Offsets|undefined;
  if(erase){
-  offsets=await completeHole(field,cancelled);
+  // Copies are lined up on a finer grid, as far as the photo and the shared surface have detail.
+  const scale=[4,2,1].find(value=>value<=cell&&Math.max(cols,rows)*value<=1024)??1;
+  const detail={pixels:readArea(image,window,cols*scale,rows*scale),cols:cols*scale,rows:rows*scale,scale};
+  offsets=await rebuildHole(field,detail,cancelled);
+  if(cancelled())return;
+  offsets??=await completeHole(field,cancelled);
   if(cancelled())return;
  }else{
   const found=healOffset(field);
-  if(found)offsets={dx:new Int16Array(cols*rows).fill(found[0]),dy:new Int16Array(cols*rows).fill(found[1])};
+  if(found)offsets={dx:new Float32Array(cols*rows).fill(found[0]),dy:new Float32Array(cols*rows).fill(found[1])};
  }
  const result=offsets&&blendPatch(field,offsets.dx,offsets.dy,erase?48:100,erase?.03:0);
  if(!result)throw noSource();
@@ -65,6 +75,13 @@ function reference(image:SkImage,stroke:Stroke,brightest?:number){
 const joins=(last:Operation|undefined,tool:Tool)=>
  last!==undefined&&(last.kind==='hair'&&tool==='Cabello'||last.kind==='teeth'&&tool==='Dientes');
 
+/** Hair of another shade gets its own operation, so what is taken away must leave all of them. */
+function trailingHair(operations:Operation[]){
+ let count=0;
+ while(operations.at(-1-count)?.kind==='hair')count++;
+ return count;
+}
+
 /**
  * Adds a brush mark to the list of operations. `render` gives the image that a list produces, and
  * `open` is true while the tool of the last operation is still in use.
@@ -81,8 +98,13 @@ export async function addStrokes({operations,strokes,tool,settings,offset,open,r
   const made=await patch(render(operations),strokes,tool==='Borrar',cancelled);
   return made&&[...operations,made];
  }
+ if(tool==='Cabello'&&stroke.erase){
+  const count=trailingHair(operations);
+  return count?operations.map((item,i)=>i<operations.length-count?item:{...item,strokes:[...item.strokes,...strokes]}):undefined;
+ }
  if(tool==='Suavizar'||tool==='Ojeras')return [...operations,tone(render(operations),stroke,tool,amount)];
- const last=open?operations.at(-1):undefined;
+ // Strokes over an automatic selection refine it, even after undoing or changing tools.
+ const previous=operations.at(-1),last=open||previous?.kind==='hair'&&previous.selection?previous:undefined;
  const before=joins(last,tool)?operations.slice(0,-1):operations;
  const color=reference(render(before),stroke,tool==='Dientes'?.5:1);
  if(!color)return;
@@ -93,4 +115,23 @@ export async function addStrokes({operations,strokes,tool,settings,offset,open,r
  }
  return [...operations,tool==='Dientes'?{kind:'teeth',strokes,reference:color,amount}
   :{kind:'hair',strokes,reference:color,amount,color:settings.color,reach:settings.reach/100}];
+}
+
+/** Dyes the hair that `select` finds. Strokes painted before stay as refinements of the selection. */
+export async function addHairSelection({operations,face,settings,open,select,render,cancelled}:{
+ operations:Operation[];face:Face;settings:Settings;open:boolean;select:HairSelector;
+ render:(operations:Operation[])=>SkImage;cancelled:()=>boolean;
+}):Promise<Operation[]|undefined>{
+ const last=operations.at(-1),current=last?.kind==='hair'&&(open||last.selection)?last:undefined;
+ const before=current?operations.slice(0,-1):operations,image=render(before);
+ const width=image.width(),height=image.height();
+ const read=(box:Box,cols:number,rows:number)=>readArea(image,scaled(box,width,height),cols,rows);
+ const selection=await select({face,width,height,read,cancelled});
+ if(cancelled())return;
+ const color=selection&&referenceColor(read(selection.box,selection.cols,selection.rows),selection.alpha);
+ if(!color)throw new Error('No se distinguió el cabello en esta foto. Píntalo con el pincel.');
+ return [...before,{
+  kind:'hair',strokes:current?.strokes??[],selection,reference:color,
+  amount:settings.amount/100,color:settings.color,reach:settings.reach/100,
+ }];
 }

@@ -1,13 +1,16 @@
+import {detectHair} from '../cutout/detect-masks';
 import {maximumPixels} from './raster';
 import {useRef,useState} from 'react';
-import {ActivityIndicator,Alert,Modal,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {ActivityIndicator,Alert,Modal,StyleSheet,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Crosshair,Eye,EyeOff,Redo2,Undo2,X} from 'lucide-react-native';
 import {Button,Chips,Control,IconButton,Txt,s} from '../components/ui/ui';
 import type {Photo} from '../editor/model';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
-import {adjustable,hairColors,hairNames,tools,type Point,type Stroke,type Tool} from './model';
+import {withHairDetection,type HairSelector} from './hair-mask';
+import {HairPanel,type HairBrush} from './hair-panel';
+import {adjustable,tools,type Point,type Stroke,type Tool} from './model';
 import {Stage} from './stage';
 import {useRetouch} from './use-retouch';
 
@@ -18,14 +21,15 @@ const hints:Record<Tool,string>={
  Suavizar:'Pinta la piel. Los poros y los bordes se conservan.',
  Ojeras:'Pinta la zona oscura bajo cada ojo.',
  Dientes:'Pinta los dientes. Los labios y las encías quedan fuera.',
- Cabello:'Pinta el cabello. Los tonos distintos a él se respetan.',
+ Cabello:'Selecciona el cabello y corrige los bordes con el pincel, o píntalo a mano.',
 };
 
 /**
  * Full-screen retouching of a photo. `save` receives a new temporary file with every pixel of the
- * original size, and the screen closes when it resolves. The original file is only read.
+ * original size, and the screen closes when it resolves. The original file is only read. `selectHair`
+ * replaces the built-in hair selection, for example with an on-device model.
  */
-export function Retouch({photo,close,save}:{photo:Photo;close:()=>void;save:(uri:string)=>Promise<void>}){
+export function Retouch({photo,close,save,selectHair=withHairDetection(({width,height})=>detectHair(photo.preview,{width,height}))}:{photo:Photo;close:()=>void;save:(uri:string)=>Promise<void>;selectHair?:HairSelector}){
  const t=useTranslation();
  const retouch=useRetouch(photo,error=>Alert.alert(t('No se pudo completar el retoque.'),error instanceof Error&&error.message?t(error.message):undefined));
  const {image,base,work,settings,adjust}=retouch;
@@ -35,11 +39,12 @@ export function Retouch({photo,close,save}:{photo:Photo;close:()=>void;save:(uri
  const [pending,setPending]=useState<Stroke[]>([]);
  const [source,setSource]=useState<Point>();
  const [picking,setPicking]=useState(true);
+ const [hairBrush,setHairBrush]=useState<HairBrush>('Añadir');
  const [offset,setOffset]=useState<{dx:number;dy:number}>();
  // The offset is fixed by the first touch and needed when that same stroke ends.
  const stroke=useRef<{dx:number;dy:number}|undefined>(undefined);
  const busy=work!==null,current=settings[tool];
- const choosing=tool==='Clonar'&&picking;
+ const choosing=tool==='Clonar'&&picking,erasing=tool==='Cabello'&&retouch.hairSelected&&hairBrush==='Quitar';
 
  function select(next:Tool){
   if(busy||next===tool)return;
@@ -60,7 +65,7 @@ export function Retouch({photo,close,save}:{photo:Photo;close:()=>void;save:(uri
  }
  function finish(mark:Stroke){
   if(tool==='Borrar')setPending(marks=>[...marks,mark]);
-  else void retouch.apply([mark],tool,stroke.current);
+  else void retouch.apply([erasing?{...mark,erase:true}:mark],tool,stroke.current);
  }
  async function erase(){
   await retouch.apply(pending,'Borrar');
@@ -80,7 +85,7 @@ export function Retouch({photo,close,save}:{photo:Photo;close:()=>void;save:(uri
    {text:t('Seguir retocando'),style:'cancel'},{text:t('Descartar'),style:'destructive',onPress:close},
   ]);
  }
- const status=work==='saving'?t('Guardando a tamaño completo…'):work==='applying'?t('Aplicando…'):choosing?t('Toca la zona que quieres copiar.'):t(hints[tool]);
+ const status=work==='saving'?t('Guardando a tamaño completo…'):work==='applying'?t('Aplicando…'):work==='selecting'?t('Buscando el cabello…'):choosing?t('Toca la zona que quieres copiar.'):t(hints[tool]);
  return <Modal visible animationType="slide" onRequestClose={leave}>
   <SafeAreaView style={s.screen}>
    <View style={styles.bar}>
@@ -107,15 +112,8 @@ export function Retouch({photo,close,save}:{photo:Photo;close:()=>void;save:(uri
     <Control name={t('Tamaño')} min={4} max={70} resetValue={14} value={current.size} format={value=>String(Math.round(value))}
      onChange={size=>{setSizing(true);adjust(tool,{size});}}/>
     {adjustable(tool)&&<Control name={t('Intensidad')} min={5} max={100} resetValue={60} value={current.amount} format={value=>Math.round(value)+' %'} onChange={amount=>adjust(tool,{amount})}/>}
-    {tool==='Cabello'&&<>
-     <Control name={t('Alcance del tono')} min={0} max={100} resetValue={50} value={current.reach} format={value=>Math.round(value)+' %'} onChange={reach=>adjust(tool,{reach})}/>
-     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.colors}>
-      {hairNames.map(name=><Pressable key={name} accessibilityRole="button" accessibilityLabel={t(name)} accessibilityState={{selected:current.color===name}}
-       onPress={()=>adjust(tool,{color:name})} style={[styles.color,{borderColor:current.color===name?C.amber:'transparent'}]}>
-       <View style={[styles.swatch,{backgroundColor:hairColors[name]}]}/>
-      </Pressable>)}
-     </ScrollView>
-    </>}
+    {tool==='Cabello'&&<HairPanel settings={current} selected={retouch.hairSelected} brush={hairBrush} onBrush={setHairBrush}
+     onSelect={()=>{setHairBrush('Añadir');void retouch.selectHair(selectHair);}} onChange={change=>adjust(tool,change)}/>}
     {tool==='Clonar'&&source&&<Button secondary icon={Crosshair} disabled={picking} onPress={()=>setPicking(true)}>{t('Elegir otro origen')}</Button>}
     {tool==='Borrar'&&pending.length>0&&<View style={styles.row}>
      <Button secondary style={styles.half} onPress={()=>setPending([])}>{t('Limpiar')}</Button>
@@ -136,7 +134,4 @@ const styles=StyleSheet.create({
  badge:{position:'absolute',top:10,left:10,backgroundColor:C.black,paddingHorizontal:8,paddingVertical:5,borderRadius:6},
  panel:{paddingHorizontal:18,paddingTop:8,paddingBottom:6,gap:4},
  status:{flexDirection:'row',alignItems:'center',gap:8,minHeight:36},
- colors:{gap:4,paddingVertical:4},
- color:{width:44,height:44,borderRadius:22,borderWidth:2,alignItems:'center',justifyContent:'center'},
- swatch:{width:32,height:32,borderRadius:16},
 });
