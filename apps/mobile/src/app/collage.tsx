@@ -1,1 +1,1 @@
-export {CollageScreen as default} from '../collage/collage-screen';
+export {FreeScreen as default} from '../collage/workspace';
