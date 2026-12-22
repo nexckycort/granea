@@ -22,17 +22,17 @@ export function PreviewGestures({overlay,children,width,height,enabled,zoomable=
  const transform=useSharedValue(initial);
  const current=useRef(initial);
  const start=useRef<{gesture:NonNullable<ReturnType<typeof touchGeometry>>;transform:Transform}|undefined>(undefined);
- const hold=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
- const comparing=useRef(false);
+ const hold=useRef<{kind:'idle'|'comparing'}|{kind:'waiting';timer:ReturnType<typeof setTimeout>}>({kind:'idle'});
  const animated=useAnimatedStyle(()=>({transform:[
   {translateX:transform.value.x},{translateY:transform.value.y},{scale:transform.value.scale},
  ]}));
  function endHold(){
-  if(hold.current!==undefined){clearTimeout(hold.current);hold.current=undefined;}
-  if(comparing.current){comparing.current=false;onCompare(false);}
+  if(hold.current.kind==='waiting')clearTimeout(hold.current.timer);
+  if(hold.current.kind==='comparing')onCompare(false);
+  hold.current={kind:'idle'};
  }
  useEffect(()=>()=>{
-  if(hold.current!==undefined)clearTimeout(hold.current);
+  if(hold.current.kind==='waiting')clearTimeout(hold.current.timer);
  },[]);
  const endHoldLatest=useLatest(endHold);
  useEffect(()=>{
@@ -51,7 +51,7 @@ export function PreviewGestures({overlay,children,width,height,enabled,zoomable=
     const gesture=touchGeometry(event);
     if(!gesture)return;
     start.current={gesture,transform:current.current};
-    if(gesture.distance===0)hold.current=setTimeout(()=>{comparing.current=true;onCompare(true);},220);
+    if(gesture.distance===0)hold.current={kind:'waiting',timer:setTimeout(()=>{hold.current={kind:'comparing'};onCompare(true);},220)};
    }}
    onResponderMove={event=>{
     const next=touchGeometry(event);

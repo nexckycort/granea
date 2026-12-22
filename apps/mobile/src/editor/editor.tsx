@@ -1,3 +1,4 @@
+import {panelSession,timeline,travel} from './editor-state';
 import {FaceRings} from '../makeup/face-rings';
 import {useSelectedPerson} from '../makeup/use-selected-person';
 import {eyeSharpness,personRetouch,setPersonRetouch,shareableEdit} from '../makeup/person-edit';
@@ -34,15 +35,19 @@ const lightControls:{name:string;k:NumKey}[]=[{name:'Exposición',k:'exposure'},
 
 export function Editor({focused,photo,onSave,onBack,onExport,onHistory,onRecipe,onFavorite,initialPanel,recipes,onRecipes,copied,onCopy,onFace,faceFailed}:{focused?:boolean;photo:Photo;onFace:(id:string)=>void;faceFailed:boolean;recipes:Recipe[];onRecipes:(recipes:Recipe[])=>void;copied:Edit|null;onCopy:(edit:Edit)=>void;onSave:(photo:Photo)=>void;onBack:()=>void;onExport:(photo:Photo)=>void;onHistory:(photo:Photo)=>void;onRecipe:(edit:Edit)=>void;onFavorite:()=>void;initialPanel?:Panel}){
  const t = useTranslation();
- const draft=usePanelHistory(photo.edit);const {edit,update,reset:setEdit}=draft;const [panel,setPanel]=useState<Panel>(initialPanel??null);const [base,setBase]=useState(photo.edit);
- const [history,setHistory]=useState(photo.history);const [redo,setRedo]=useState<typeof history>([]);
+ const draft=usePanelHistory(photo.edit);const {edit,update,reset:setEdit}=draft;const [session,setSession]=useState(()=>panelSession(initialPanel??null,photo.edit));
+ const {panel,base,activity}=session;
+ const playing=activity==='playing',painting=activity==='painting';
+ const setPlaying=(active:boolean)=>setSession(s=>({...s,activity:active?'playing':'idle'}));
+ const setPainting=(active:boolean)=>setSession(s=>({...s,activity:active?'painting':'idle'}));
+ const [steps,setSteps]=useState(()=>timeline(photo.history));
+ const {history,redo}=steps;
  const person=useSelectedPerson(photo);
  useRecovery(photo,edit,!focused&&panel!==null,person.face);
  const [studio,setStudio]=useState(false);
  const currentPhoto=React.useMemo(()=>({...photo,edit,history}),[photo,edit,history]);
  const [holding,setHolding]=useState(false);
- const [playing,setPlaying]=useState(false);
- const [painting,setPainting]=useState(false);
+
  const [band,setBand]=useState<ColorBand>('Rojo');const [compare,setCompare]=useState<'off'|'before'|'split'>('off');const [divider,setDivider]=useState(.5);
  const [menu,setMenu]=useState(false);const [previewBox,setBox]=useState({w:320,h:420});
  const {height:screenH}=useWindowDimensions();
@@ -56,18 +61,23 @@ export function Editor({focused,photo,onSave,onBack,onExport,onHistory,onRecipe,
   const current={...photo,face:person.face,edit:history.at(-1)?.edit??photo.edit,history};
   const next=addStep(current,edit,name);
   if(next===current)return next;
-  setHistory(next.history);setRedo([]);onSave(next);return next;
+  setSteps(timeline(next.history));onSave(next);return next;
  };
- const open=(p:Panel)=>{if(p===panel)return;setPainting(false);setPlaying(false);if(panel)flush(panel);setEdit(edit);setBase(edit);setPanel(p);setCompare('off');};
- const commit=()=>{setCompare('off');setPlaying(false);flush(panel??'Ajustes');setEdit(edit);setPanel(null);};
- const cancel=()=>{person.cancel();setCompare('off');setPlaying(false);setEdit(base);setPanel(null);};
+ const open=(p:Panel)=>{if(p===panel)return;if(panel)flush(panel);setEdit(edit);setSession(panelSession(p,edit));setCompare('off');};
+ const commit=()=>{flush(panel??'Ajustes');setEdit(edit);setSession(panelSession(null,edit));setCompare('off');};
+ const cancel=()=>{person.cancel();setEdit(base);setSession(panelSession(null,edit));setCompare('off');};
  const savePhoto=()=>flush(panel??'Edición');
- const paste=(source:Edit)=>{person.commit(edit);const p=pastePhotoEdit({...photo,history,edit},source);setEdit(p.edit);setHistory(p.history);setRedo([]);onSave(p);setPanel(null);};
+ const paste=(source:Edit)=>{person.commit(edit);const p=pastePhotoEdit({...photo,history,edit},source);setEdit(p.edit);setSteps(timeline(p.history));onSave(p);setSession(panelSession(null,edit));setCompare('off');};
  const back=()=>{savePhoto();onBack();};
  const onHardwareBack=useLatest(()=>{if(panel)cancel();else back();return true;});
  useFocusEffect(useCallback(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>onHardwareBack.current());return()=>sub.remove();},[onHardwareBack]));
- const undo=()=>{if(history.length<2)return;const previous=history.slice(0,-1);setRedo(r=>[history[history.length-1],...r]);setHistory(previous);setEdit(previous[previous.length-1].edit);onSave({...photo,history:previous,edit:previous[previous.length-1].edit});};
- const redoIt=()=>{if(!redo.length)return;const [next,...rest]=redo;const h=[...history,next];setRedo(rest);setHistory(h);setEdit(next.edit);onSave({...photo,history:h,edit:next.edit});};
+ const move=(direction:'undo'|'redo')=>{
+  const next=travel(steps,direction);
+  if(next===steps)return;
+  const edit=next.history[next.history.length-1].edit;
+  setSteps(next);setEdit(edit);onSave({...photo,history:next.history,edit});
+ };
+ const undo=()=>move('undo'),redoIt=()=>move('redo');
  const geometry=cropSize(photo.width,photo.height,edit);const ratio=geometry.w/geometry.h;
  const pw=Math.max(1,Math.min(previewBox.w,previewBox.h*ratio));const ph=pw/ratio;
  const control=(k:NumKey,name:string,min=-100,max=100,format?:(v:number)=>string)=><Control key={k} name={t(name)} value={edit[k]} onChange={v=>change({[k]:v})} min={min} max={max} format={format}/>;
@@ -120,10 +130,10 @@ export function Editor({focused,photo,onSave,onBack,onExport,onHistory,onRecipe,
  {panel?<View style={{backgroundColor:C.bg,paddingHorizontal:17,paddingBottom:7,maxHeight:panelMax,borderTopWidth:1,borderColor:C.line}}><PanelTitle title={t(category?.name??panel)} cancel={cancel} commit={commit}/>{category&&category.panels.length>1&&<View style={{paddingBottom:6}}><Chips items={[...category.panels]} value={filmPanel?'Película':panel} onChange={next=>open(next as Panel)}/></View>}{panelBody()}</View>:<View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,paddingVertical:5}}><IconButton icon={Eye} label={t('Ver original')} color={compare==='before'?C.sand:C.muted} onPress={()=>setCompare(c=>c==='before'?'off':'before')}/><IconButton icon={SplitSquareHorizontal} label={t('Comparar antes y después')} color={compare==='split'?C.sand:C.muted} onPress={()=>setCompare(c=>c==='split'?'off':'split')}/></View>}
  {studio&&<Studio photo={currentPhoto} close={()=>setStudio(false)} apply={(next,name)=>{
   const result=addStep({...photo,edit,history},next,name);
-  setEdit(result.edit);setHistory(result.history);setRedo([]);onSave(result);setStudio(false);
+  setEdit(result.edit);setSteps(timeline(result.history));onSave(result);setStudio(false);
  }}/>}
  <EditorNav focused={focused} current={category?.name??''} open={next=>{if(next==='Filtros'&&panel==='Filtros')commit();else open(next);}}/>
- <Sheet visible={menu} title={t('Opciones de edición')} onClose={()=>setMenu(false)}><Group><Row title={photo.favorite?t('Quitar de favoritas'):t('Añadir a favoritas')} icon={Heart} onPress={()=>{onFavorite();setMenu(false);}}/><Row title={t('Copiar edición')} icon={Copy} onPress={()=>{setMenu(false);onCopy(shareableEdit(edit));}}/>{copied&&<Row title={t('Pegar edición')} icon={ClipboardPaste} onPress={()=>{setMenu(false);paste(copied);}}/>}<Row title={t('Guardar como preset')} icon={Bookmark} onPress={()=>{setMenu(false);onRecipe(shareableEdit(edit));}}/><Row title={t('Historial de edición')} icon={History} onPress={()=>{setMenu(false);onHistory(savePhoto());}}/><Row title={t('Restablecer edición')} icon={RotateCcw} onPress={()=>{setMenu(false);showDialog(t('Restablecer edición'),t('Se creará un nuevo estado sin ajustes.'),[{text:t('Cancelar')},{text:t('Restablecer'),onPress:()=>{person.cancel();const next=freshEdit();setEdit(next);const p=addStep({...photo,history,edit},next,'Restablecer');setHistory(p.history);setRedo([]);onSave(p);setPanel(null);}}]);}}/></Group></Sheet>
+ <Sheet visible={menu} title={t('Opciones de edición')} onClose={()=>setMenu(false)}><Group><Row title={photo.favorite?t('Quitar de favoritas'):t('Añadir a favoritas')} icon={Heart} onPress={()=>{onFavorite();setMenu(false);}}/><Row title={t('Copiar edición')} icon={Copy} onPress={()=>{setMenu(false);onCopy(shareableEdit(edit));}}/>{copied&&<Row title={t('Pegar edición')} icon={ClipboardPaste} onPress={()=>{setMenu(false);paste(copied);}}/>}<Row title={t('Guardar como preset')} icon={Bookmark} onPress={()=>{setMenu(false);onRecipe(shareableEdit(edit));}}/><Row title={t('Historial de edición')} icon={History} onPress={()=>{setMenu(false);onHistory(savePhoto());}}/><Row title={t('Restablecer edición')} icon={RotateCcw} onPress={()=>{setMenu(false);showDialog(t('Restablecer edición'),t('Se creará un nuevo estado sin ajustes.'),[{text:t('Cancelar')},{text:t('Restablecer'),onPress:()=>{person.cancel();const next=freshEdit();setEdit(next);const p=addStep({...photo,history,edit},next,'Restablecer');setSteps(timeline(p.history));onSave(p);setSession(panelSession(null,edit));setCompare('off');}}]);}}/></Group></Sheet>
  </View>
 }
 

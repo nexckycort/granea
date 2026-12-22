@@ -13,10 +13,13 @@ export function MotionPhotoPreview({playing,edit,...props}:PreviewProps&{playing
  useEffect(()=>{
   if(!enabled)return;
   let timer:ReturnType<typeof setInterval>|undefined;
-  const start=Date.now();
+  let elapsed=0;
+  let start=Date.now();
   const update=(state:string)=>{
-   if(timer!==undefined)clearInterval(timer);
-   if(state==='active')timer=setInterval(()=>setPhase(((Date.now()-start)*motion.speed/1000)%1),50);
+   if(timer!==undefined){clearInterval(timer);timer=undefined;elapsed+=Date.now()-start;}
+   if(state!=='active')return;
+   start=Date.now();
+   timer=setInterval(()=>setPhase(((elapsed+Date.now()-start)*motion.speed/1000)%1),50);
   };
   const subscription=AppState.addEventListener('change',update);
   update(AppState.currentState??'active');

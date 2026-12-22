@@ -12,8 +12,8 @@ export function usePanelHistory(initial:Edit){
  const end=()=>{gesture.current=null;};
  return {
   edit:draft.edit,update,
-  reset:(edit:Edit)=>dispatch({type:'reset',edit}),
-  undo:()=>dispatch({type:'undo'}),redo:()=>dispatch({type:'redo'}),
+  reset:(edit:Edit)=>{end();dispatch({type:'reset',edit});},
+  undo:()=>{end();dispatch({type:'undo'});},redo:()=>{end();dispatch({type:'redo'});},
   canUndo:draft.past.length>0,canRedo:draft.future.length>0,
   touches:{
    onStartShouldSetResponderCapture:()=>{gesture.current=++sequence.current;return false;},

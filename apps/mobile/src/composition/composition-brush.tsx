@@ -16,6 +16,7 @@ export function CompositionBrush({edit,width,height,sourceWidth,sourceHeight,onC
  useLayoutEffect(()=>{latest.current=edit.composition;},[edit.composition]);
  const {geom,geometry}=uniforms(edit,width,height,sourceWidth,sourceHeight);
  function paint(x:number,y:number,start=false){
+  if(!start&&!last.current)return;
   const composition=latest.current;
   if(!composition?.mask||composition.mask.segments.length>=maxMaskSegments)return;
   const rawY=(y/height-.5)*geom[1];
@@ -35,5 +36,6 @@ export function CompositionBrush({edit,width,height,sourceWidth,sourceHeight,onC
   onStartShouldSetResponder={()=>true}
   onResponderGrant={event=>paint(event.nativeEvent.locationX,event.nativeEvent.locationY,true)}
   onResponderMove={event=>paint(event.nativeEvent.locationX,event.nativeEvent.locationY)}
-  onResponderRelease={event=>paint(event.nativeEvent.locationX,event.nativeEvent.locationY)}/>;
+  onResponderTerminate={()=>{last.current=undefined;}}
+  onResponderRelease={event=>{paint(event.nativeEvent.locationX,event.nativeEvent.locationY);last.current=undefined;}}/>;
 }

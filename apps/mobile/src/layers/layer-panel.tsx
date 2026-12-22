@@ -27,8 +27,9 @@ export function LayerPanel({layers,onChange,eyeSharpness}:{eyeSharpness?:number;
  const [selected,setSelected]=useState<string>();
  const [adding,setAdding]=useState(false);
  const [copied,setCopied]=useState(false);
+ const origin=useRef<number|null>(null);
  const [dragging,setDragging]=useState(false);
- const origin=useRef(0);
+ const endDrag=()=>{origin.current=null;setDragging(false);};
  const layer=layers.find(item=>item.id===selected);
  const definition=effects.find(item=>item.id===layer?.type);
  const update=(id:string,values:Partial<EffectLayer>)=>commit(layers.map(item=>item.id===id?{...item,...values}:item));
@@ -72,8 +73,8 @@ export function LayerPanel({layers,onChange,eyeSharpness}:{eyeSharpness?:number;
     onAccessibilityAction={event=>move(index,clamp(index+(event.nativeEvent.actionName==='increment'?1:-1),0,layers.length-1))}
     onStartShouldSetResponder={()=>true}
     onResponderGrant={event=>{origin.current=event.nativeEvent.pageY;setDragging(true);}}
-    onResponderRelease={event=>{setDragging(false);move(index,clamp(index+Math.round((event.nativeEvent.pageY-origin.current)/rowHeight),0,layers.length-1));}}
-    onResponderTerminate={()=>setDragging(false)}>
+    onResponderRelease={event=>{const start=origin.current;endDrag();if(start===null)return;move(index,clamp(index+Math.round((event.nativeEvent.pageY-start)/rowHeight),0,layers.length-1));}}
+    onResponderTerminate={endDrag}>
     <Layers size={18} color="white"/>
    </View>
    <View style={{flex:1}}><Row title={t(effects.find(effect=>effect.id===item.type)?.name??item.type)} onPress={()=>setSelected(item.id)}/></View>

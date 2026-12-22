@@ -12,10 +12,14 @@ import { useCatalog } from '../library/catalog-provider';
 import { useFaceScans } from '../makeup/use-face-scans';
 function useEditingState() {
   const { db, setDB, buzz } = useCatalog();
-  const [current, setCurrent] = useState<string | null>(null);
-  const [initialPanel, setInitialPanel] = useState<Panel>();
-  const [editorVersion, setEditorVersion] = useState(0);
-  const [copiedEdit, setCopiedEdit] = useState<Edit | null>(null);
+  const [session, change] = useState<{current:string|null;initialPanel?:Panel;editorVersion:number}>({current:null,editorVersion:0});
+  const {current,initialPanel,editorVersion}=session;
+  const setCurrent=(current:string|null)=>change(s=>({...s,current,initialPanel:undefined}));
+  const setInitialPanel=(initialPanel?:Panel)=>change(s=>({...s,initialPanel}));
+  const setEditorVersion=(update:(version:number)=>number)=>change(s=>({...s,editorVersion:update(s.editorVersion)}));
+  const [clipboard,copy]=useState<{kind:'empty'}|{kind:'edit';edit:Edit}>({kind:'empty'});
+  const copiedEdit=clipboard.kind==='edit'?clipboard.edit:null;
+  const setCopiedEdit=(edit:Edit)=>copy({kind:'edit',edit});
   const faces = useFaceScans(
     db.photos,
     useCallback(
@@ -29,9 +33,7 @@ function useEditingState() {
   );
   const active = db.photos.find((p) => p.id === current);
   const openPhoto = (id: string, panel?: Panel) => {
-    setCurrent(id);
-    setInitialPanel(panel);
-    setEditorVersion((v) => v + 1);
+    change(s=>({current:id,initialPanel:panel,editorVersion:s.editorVersion+1}));
     router.navigate('/editor');
     buzz();
   };

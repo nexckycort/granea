@@ -21,11 +21,13 @@ const modeNames:Mode[]=['Half Frame','Doble exposición','Wiggle','Parallax'];
 export function CompositionPanel({photoId,alignment,value,onChange,painting,onPainting,playing,onPlaying}:{photoId:string;alignment:{uri:string;aspect:number};value?:Composition;onChange:(value?:Composition)=>void;painting:boolean;onPainting:(painting:boolean)=>void;playing:boolean;onPlaying:(playing:boolean)=>void}){
  const t=useTranslation();
  const [initialMode,setInitialMode]=useState<Mode>('Half Frame');
- const [captureGuide,setCaptureGuide]=useState(false);
+ const [sourceMode,setSourceMode]=useState<'idle'|'guide'|'camera'|'library'>('idle');
+ const captureGuide=sourceMode==='guide';
+ const setCaptureGuide=(show:boolean)=>setSourceMode(show?'guide':'idle');
  const mode=modeNames.find(key=>modes[key]===value?.kind)??initialMode;
  const kind=modes[mode];
  const [editing,setEditing]=useState<'first'|'second'>('second');
- const [busy,setBusy]=useState(false);
+ const busy=sourceMode==='camera'||sourceMode==='library';
  const inFlight=useRef(false);
  async function attach(item:ImagePicker.ImagePickerAsset){
   const {uri,preview,width,height}=await importOne(item,t,photoId);
@@ -36,7 +38,7 @@ export function CompositionPanel({photoId,alignment,value,onChange,painting,onPa
  async function select(source:'camera'|'library'){
   if(inFlight.current)return;
   inFlight.current=true;
-  setBusy(true);
+  setSourceMode(source);
   try{
    if(source==='camera'&&!(await ImagePicker.requestCameraPermissionsAsync()).granted)throw new Error(t('Permite el acceso a la cámara en los ajustes del dispositivo.'));
    const options={mediaTypes:['images'] as ['images'],quality:1};
@@ -47,7 +49,7 @@ export function CompositionPanel({photoId,alignment,value,onChange,painting,onPa
    showDialog(t('Segunda foto'),t(error instanceof Error?error.message:String(error)));
   }finally{
    inFlight.current=false;
-   setBusy(false);
+   setSourceMode('idle');
   }
  }
  const motion=value?.motion??defaultMotion;
