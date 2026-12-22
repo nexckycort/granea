@@ -41,7 +41,9 @@ jobs:
       - name: Validate Android CR2 release pools with Ninja
         if: matrix.platform == 'android'
         run: |
-          sdkmanager "cmake;3.22.1"
+          if [[ ! -x "$ANDROID_HOME/cmake/3.22.1/bin/ninja" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "cmake;3.22.1"
+          fi
           export PATH="$ANDROID_HOME/cmake/3.22.1/bin:$PATH"
           bash modules/granea-raw/android/check-release-pools.sh
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
