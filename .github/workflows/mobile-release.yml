@@ -14,10 +14,6 @@ permissions:
   actions: read
   contents: read
 
-concurrency:
-  group: mobile-release-build
-  cancel-in-progress: false
-
 jobs:
   build-ios:
     if: github.ref == 'refs/heads/main' && (inputs.platform == 'all' || inputs.platform == 'ios')
