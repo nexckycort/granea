@@ -1,4 +1,6 @@
-export type ExportResult = { count: number } | { error: string };
+import type { Photo } from '../editor/model';
+
+export type ExportResult = { count: number } | { error: string; retry?: () => void };
 
 export type ExportState =
   | { kind: 'idle' }
@@ -23,4 +25,10 @@ export function exportState(state: ExportState, action: Action): ExportState {
 // A native save can resolve after cancellation, even on the last photo.
 export function savedResult(signal: AbortSignal, share: boolean, count: number): ExportResult | null {
   return signal.aborted || share ? null : { count };
+}
+
+/** What a retry still has to save after a batch stops, so photos already in the gallery are not duplicated. */
+export function pendingPhotos(photos: Photo[], saved: Photo[]) {
+  const ids = new Set(saved.map(photo => photo.id));
+  return photos.filter(photo => !ids.has(photo.id));
 }

@@ -30,6 +30,8 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
  const booth=mode.kind==='booth'?mode.plan:undefined;
  const setBooth=(plan?:BoothPlan)=>transition(plan?{kind:'booth',plan}:{kind:'edit'});
  const setPreview=(show:boolean)=>transition({kind:show?'preview':'edit'});
+ const [resume,setResume]=useState<{project:Project;saved:number}>();
+ const pending=resume?.project===project?resume.saved:0;
  const [job,setJob]=useState<'idle'|'adding'|'saving'>('idle');
  const busy=job!=='idle';
  const [page,go]=useState(0);
@@ -89,11 +91,13 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
  async function save(){
   if(busy)return;
   setJob('saving');
-  let saved=0;
+  let saved=pending;
   try{
-   await saveCollage(project,n=>{saved=n;});
+   await saveCollage(project,n=>{saved=n;},pending);
+   setResume(undefined);
    showDialog(t('Collage guardado'),t('Páginas guardadas en tu galería: {count}',{count:saved}));
   }catch(error){
+   if(saved)setResume({project,saved});
    showDialog(t('No se pudo crear el collage.'),saved?t('Páginas guardadas en tu galería: {count}',{count:saved}):error instanceof Error&&error.message==='Permite que Granea guarde fotos en los ajustes del dispositivo.'?t('Permite que Granea guarde fotos en los ajustes del dispositivo.'):t('Vuelve a intentarlo con otras fotos.'));
   }finally{setJob('idle');}
  }
@@ -139,7 +143,7 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
     <Pressable onPress={()=>{setProject({...project,pages:total-1});setPage(total-2);}}><Txt>{t('Quitar página')}</Txt></Pressable>:null}
   </View>:null}
   <View style={styles.footer}>
-   {preview?<Button disabled={busy} onPress={()=>void save()}>{t('Exportar')}</Button>:<>
+   {preview?<Button disabled={busy} onPress={()=>void save()}>{pending?t('Reintentar pendientes'):t('Exportar')}</Button>:<>
     {project.design==='Fotomatón'&&tab==='Fotos'&&isEmpty(page)?<Button secondary onPress={()=>setBooth({index:page*4,shots:4})}>{t('Tomar cuatro fotos')}</Button>:null}
     {tab==='Diseño'?<View><Chips items={designs} value={project.design} onChange={design=>{
      const next=changeDesign(project,design);setProject(next);setPage(Math.min(page,pageCount(next)-1));

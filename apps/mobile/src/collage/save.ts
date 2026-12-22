@@ -108,11 +108,12 @@ async function renderPage(project:Project|Board,page:number){
  }finally{surface.dispose();}
 }
 
-export async function saveCollage(project:Project|Board,onPage:(page:number)=>void){
+/** `start` skips pages that an earlier attempt already saved. */
+export async function saveCollage(project:Project|Board,onPage:(page:number)=>void,start=0){
  const permission=await MediaLibrary.requestPermissionsAsync(true,['photo']);
  if(!permission.granted)throw new Error('Permite que Granea guarde fotos en los ajustes del dispositivo.');
  const id=Date.now().toString(),total="items" in project?project.pages:pageCount(project);
- for(let page=0;page<total;page++){
+ for(let page=start;page<total;page++){
   const file=new File(Paths.cache,filename(id,page,total));
   try{
    const bytes=await renderPage(project,page);
@@ -120,6 +121,6 @@ export async function saveCollage(project:Project|Board,onPage:(page:number)=>vo
    await file.write(bytes);
    await MediaLibrary.Asset.create(file.uri);
    onPage(page+1);
-  }finally{if(file.exists)file.delete();}
+  }finally{try{if(file.exists)file.delete();}catch{}}
  }
 }

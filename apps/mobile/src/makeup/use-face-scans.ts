@@ -1,9 +1,9 @@
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {requireOptionalNativeModule} from 'expo';
 import {pickFace,type Face} from './face';
 import {pickPeople} from './people';
-import {eyesActive} from './eye-tools';
-import {makeupActive} from './makeup';
+import {faceQueue,needsFace} from './face-queue';
+import {useLatest} from '../lib/use-latest';
 import type {Photo} from '../editor/model';
 
 type FaceLandmarksModule={detect(uri:string):Promise<unknown>;detectPeople(uri:string):Promise<unknown>};
@@ -34,18 +34,30 @@ export function useFaceScans(photos:Photo[],apply:(id:string,face:Face|null)=>vo
  // Failures are kept for the session only, so a build with the detector can try again.
  const [failed,setFailed]=useState<ReadonlySet<string>>(new Set());
  const scanning=useRef<string|null>(null);
+ const latest=useLatest(photos);
+ const scan=useMemo(()=>faceQueue(detectFace,apply),[apply]);
  // Bumped when a scan ends, so the effect runs again for the next photo in line.
  const [finished,setFinished]=useState(0);
- const next=photos.find(photo=>photo.face===undefined&&!failed.has(photo.id)&&(photo.id===requested||makeupActive(photo.edit.makeup)||eyesActive(photo.edit.eyes)));
- const id=next?.id,uri=next?.preview;
+ const next=photos.find(photo=>photo.face===undefined&&!failed.has(photo.id)&&(photo.id===requested||needsFace(photo)));
  useEffect(()=>{
-  if(!id||!uri||scanning.current)return;
+  if(!next||scanning.current)return;
+  const {id}=next;
   scanning.current=id;
-  detectFace(uri).then(face=>apply(id,face),error=>{
+  scan(next).catch(error=>{
    console.warn('Granea: face scan failed',error instanceof Error?error.message:error);
    setFailed(previous=>new Set(previous).add(id));
   }).finally(()=>{scanning.current=null;setRequested(value=>value===id?null:value);setFinished(count=>count+1);});
- },[id,uri,finished,apply]);
+ },[next,finished,scan]);
  const request=useCallback((photo:string)=>setRequested(photo),[]);
- return {request,failed};
+ /** Exports wait for the landmarks, so a photo is never saved without the makeup its edit carries. */
+ const prepare=useCallback(async(photo:Photo)=>{
+  if(!needsFace(photo)||photo.face!==undefined)return photo;
+  const current=latest.current.find(item=>item.id===photo.id)??photo;
+  try{return {...photo,face:await scan(current)};}
+  catch(error){
+   console.warn('Granea: face scan failed',error instanceof Error?error.message:error);
+   throw new Error('No se pudo detectar el rostro.');
+  }
+ },[latest,scan]);
+ return {request,failed,prepare};
 }
