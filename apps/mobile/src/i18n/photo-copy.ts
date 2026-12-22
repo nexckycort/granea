@@ -1,4 +1,5 @@
 export const photoTranslations: Readonly<Record<string, string>> = {
+  "No se pudo iniciar la cámara.": "Could not start the camera.",
   "Película siguiente": "Next film",
   "Película anterior": "Previous film",
   "Simulación de flash": "Flash simulation",

@@ -31,8 +31,8 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
  const [session,setSession]=useState<SkiaCameraRef['controller']>();
  const [iso,setIso]=useState<number>();
  const [adjusting,setAdjusting]=useState(false);
- const [ev,setEv]=useState(0);
- const [zoom,setZoom]=useState(1);
+ const [ev,setEv]=useState<number>();
+ const [zoom,setZoom]=useState<number>();
  const [flash,setFlash]=useState(false);
  const [started,setStarted]=useState(false);
  const [busy,setBusy]=useState(false);
@@ -106,22 +106,25 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
   if(!granted)Alert.alert(t('Cámara'),t('Permite el acceso a la cámara en los ajustes del dispositivo.'));
  })}>{t('Permitir acceso a la cámara')}</Button>);
  if(!device)return fallback(<Txt>{t('Cámara no disponible en este dispositivo.')}</Txt>);
- if(error)return fallback(<View style={{gap:6}}><Txt>{error}</Txt><Button onPress={()=>{setError(undefined);setStarted(false);}}>{t('Reintentar cámara')}</Button></View>);
+ if(error)return fallback(<View style={{gap:6}}><Txt>{t('No se pudo iniciar la cámara.')}</Txt><Button onPress={()=>{setError(undefined);setStarted(false);}}>{t('Reintentar cámara')}</Button></View>);
 
  const manual=Platform.OS==='ios'&&device.supportsExposureLocking&&!alignment&&started;
  const controller=manual?session:undefined;
  const minimum=session?.minZoom??device.minZoom;
  const maximum=session?.maxZoom??device.maxZoom;
  const zoomSteps=[...new Set([minimum,1,1.5,2,3,5].filter(n=>n<=maximum&&n>=minimum))];
- const exposure=Math.max(device.minExposureBias,Math.min(device.maxExposureBias,ev));
+ const exposure=Math.max(device.minExposureBias,Math.min(device.maxExposureBias,ev??0));
+ // CameraX rejects even neutral zoom and EV requests before the session starts.
+ const interactive=foreground&&started;
+ const bias=interactive&&ev!==undefined&&device.supportsExposureBias&&iso===undefined?exposure:undefined;
  return <View style={{gap:6,alignItems:'center',flexShrink:1}}>
   <View style={{width:previewWidth,aspectRatio:aspect,overflow:'hidden',backgroundColor:'#111'}}>
-   {compatibility?<NativeCamera exposure={device.supportsExposureBias&&iso===undefined?exposure:undefined} enableNativeZoomGesture enableNativeTapToFocusGesture={device.supportsFocusMetering} device={device} isActive={foreground} outputs={outputs} constraints={constraints}
+   {compatibility?<NativeCamera exposure={bias} enableNativeZoomGesture enableNativeTapToFocusGesture={device.supportsFocusMetering} device={device} isActive={foreground} outputs={outputs} constraints={constraints}
     style={StyleSheet.absoluteFill} onStarted={()=>setStarted(true)} onStopped={()=>setStarted(false)}
-    onError={reason=>{generation.current++;setStarted(false);setError(reason.message);}}/>
-   :<SkiaCamera zoom={gear?Math.max(minimum,Math.min(maximum,zoom)):undefined} ref={camera} exposure={device.supportsExposureBias&&iso===undefined?exposure:undefined} device={device} isActive={foreground} outputs={outputs} constraints={constraints} targetResolution={nativePreview}
+    onError={reason=>{generation.current++;setStarted(false);setError(reason.message);setZoom(undefined);setEv(undefined);}}/>
+   :<SkiaCamera zoom={gear&&interactive&&zoom!==undefined?Math.max(minimum,Math.min(maximum,zoom)):undefined} ref={camera} exposure={bias} device={device} isActive={foreground} outputs={outputs} constraints={constraints} targetResolution={nativePreview}
     style={StyleSheet.absoluteFill} onFrame={onFrame} onStarted={()=>{setStarted(true);setSession(camera.current?.controller);}} onStopped={()=>{setStarted(false);setSession(undefined);setIso(undefined);}}
-    onError={reason=>{generation.current++;setStarted(false);setError(reason.message);}}/>}
+    onError={reason=>{generation.current++;setStarted(false);setError(reason.message);setZoom(undefined);setEv(undefined);}}/>}
    {!compatibility&&started&&!busy&&!adjusting&&iso===undefined&&device.supportsFocusMetering?<Pressable accessible={false} style={StyleSheet.absoluteFill}
     onPress={({nativeEvent:{locationX:x,locationY:y}})=>{camera.current?.focusTo({x,y}).catch(()=>{});}}/>:null}
    {alignment&&showGuide&&<View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -129,13 +132,13 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
    </View>}
    {gear&&foreground&&<Guides grid={gear.grid} level={gear.level}/>}
    {gear&&!compatibility&&zoomSteps.length>1&&<View style={{position:'absolute',bottom:6,alignSelf:'center',backgroundColor:'#111c',paddingHorizontal:12,borderRadius:20}} pointerEvents={busy?'none':'auto'}>
-    <Chips items={zoomSteps.map(n=>Number(n.toFixed(2))+'×')} value={zoom+'×'} onChange={label=>setZoom(parseFloat(label))}/>
+    <Chips items={zoomSteps.map(n=>Number(n.toFixed(2))+'×')} value={(zoom??1)+'×'} onChange={label=>setZoom(parseFloat(label))}/>
    </View>}
    {finderId&&!alignment?<FinderGuide id={finderId}/>:null}
    {look.signature?<SignatureGuide width={previewWidth} height={previewWidth/aspect}/>:null}
    <View style={styles.overlay}>
     {device.hasFlash?<View style={styles.round}><IconButton icon={flash?Zap:ZapOff} label={t(flash?'Desactivar flash':'Activar flash')} disabled={busy} onPress={()=>setFlash(value=>!value)}/></View>:<View/>}
-    {other?<View style={styles.round}><IconButton icon={SwitchCamera} label={t('Cambiar cámara')} disabled={busy||adjusting} onPress={()=>{setStarted(false);setZoom(1);setFlash(false);setIso(undefined);setFacing(facing==='back'?'front':'back');}}/></View>:null}
+    {other?<View style={styles.round}><IconButton icon={SwitchCamera} label={t('Cambiar cámara')} disabled={busy||adjusting} onPress={()=>{setStarted(false);setZoom(undefined);setEv(undefined);setFlash(false);setIso(undefined);setFacing(facing==='back'?'front':'back');}}/></View>:null}
    </View>
   </View>
   <View style={{width:'100%'}} pointerEvents={busy?'none':'auto'}>{deck}</View>
