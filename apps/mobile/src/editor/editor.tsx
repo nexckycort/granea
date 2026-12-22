@@ -1,4 +1,4 @@
-import {panelSession,timeline,travel} from './editor-state';
+import {panelSession,timeline,toggleActivity,travel} from './editor-state';
 import {FaceRings} from '../makeup/face-rings';
 import {useSelectedPerson} from '../makeup/use-selected-person';
 import {eyeSharpness,personRetouch,setPersonRetouch,shareableEdit} from '../makeup/person-edit';
@@ -38,8 +38,8 @@ export function Editor({focused,photo,onSave,onBack,onExport,onHistory,onRecipe,
  const draft=usePanelHistory(photo.edit);const {edit,update,reset:setEdit}=draft;const [session,setSession]=useState(()=>panelSession(initialPanel??null,photo.edit));
  const {panel,base,activity}=session;
  const playing=activity==='playing',painting=activity==='painting';
- const setPlaying=(active:boolean)=>setSession(s=>({...s,activity:active?'playing':'idle'}));
- const setPainting=(active:boolean)=>setSession(s=>({...s,activity:active?'painting':'idle'}));
+ const setPlaying=(active:boolean)=>setSession(s=>toggleActivity(s,'playing',active));
+ const setPainting=(active:boolean)=>setSession(s=>toggleActivity(s,'painting',active));
  const [steps,setSteps]=useState(()=>timeline(photo.history));
  const {history,redo}=steps;
  const person=useSelectedPerson(photo);
@@ -47,7 +47,6 @@ export function Editor({focused,photo,onSave,onBack,onExport,onHistory,onRecipe,
  const [studio,setStudio]=useState(false);
  const currentPhoto=React.useMemo(()=>({...photo,edit,history}),[photo,edit,history]);
  const [holding,setHolding]=useState(false);
-
  const [band,setBand]=useState<ColorBand>('Rojo');const [compare,setCompare]=useState<'off'|'before'|'split'>('off');const [divider,setDivider]=useState(.5);
  const [menu,setMenu]=useState(false);const [previewBox,setBox]=useState({w:320,h:420});
  const {height:screenH}=useWindowDimensions();

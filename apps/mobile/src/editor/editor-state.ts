@@ -1,8 +1,17 @@
 import type {Edit,Step} from './model';
 import type {Panel} from './editor-categories';
 
-export function panelSession(panel:Panel,base:Edit){
- return {panel,base,activity:'idle' as 'idle'|'painting'|'playing'};
+type Activity='idle'|'painting'|'playing';
+export type PanelSession={panel:Panel;base:Edit;activity:Activity};
+
+export function panelSession(panel:Panel,base:Edit):PanelSession{
+ return {panel,base,activity:'idle'};
+}
+
+/** Starting an activity replaces the other one. Stopping one that is not running changes nothing. */
+export function toggleActivity(session:PanelSession,activity:'painting'|'playing',active:boolean):PanelSession{
+ if(active)return {...session,activity};
+ return session.activity===activity?{...session,activity:'idle'}:session;
 }
 
 export type Timeline={history:Step[];redo:Step[]};
