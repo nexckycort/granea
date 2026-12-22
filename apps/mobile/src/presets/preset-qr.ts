@@ -1,3 +1,4 @@
+import {shareableEdit} from '../makeup/person-edit';
 import {bands,freshEdit,type Channel,type Edit,type Recipe} from '../editor/model';
 import {fitsSpatialBudget} from '../layers/layers';
 import {isObject} from '../lib/validate';
@@ -45,7 +46,7 @@ function changes(edit:Edit){
 export function encodePresetQr(recipe:Recipe,author:string){
  if(recipe.edit.layers?.some(layer=>layer.lut))throw new Error('Los presets con LUT 3D no caben en un código QR. Usa Exportar preset JSON.');
  const json=compact({
-  n:plainText(recipe.name,80),a:plainText(author,authorLimit)||undefined,c:recipe.category,s:recipe.strength,e:changes(recipe.edit),
+  n:plainText(recipe.name,80),a:plainText(author,authorLimit)||undefined,c:recipe.category,s:recipe.strength,e:changes(shareableEdit(recipe.edit)),
  });
  // QR readers disagree on the charset of byte segments, so the code carries only ASCII.
  const code=prefix+json.replace(/[\u0080-\uffff]/g,unit=>'\\u'+unit.charCodeAt(0).toString(16).padStart(4,'0'));

@@ -1,3 +1,4 @@
+import {neutralEyes} from '../src/makeup/eye-tools';
 import {expect,test} from 'bun:test';
 import {cameraEdit,cameras,cameraSeed,makeNegative} from '../src/camera/analog-camera';
 import {stocks} from '../src/camera/film';
@@ -96,4 +97,13 @@ test('album development matches individual previews without transferring the fir
  expect(result.get(imported)?.mask).toEqual(worked.mask);
  expect(result.get(imported)?.stamp).toEqual(worked.stamp);
  expect(photos).toEqual(before);
+});
+
+test('changing film preserves independent retouching and control points on each photo',()=>{
+ const people=[{id:'other',eyes:{...neutralEyes,lens:55}}];
+ const points=[{x:.3,y:.45,radius:.1,temperature:0,saturation:0,contrast:0,exposure:22}];
+ const look=startingLook(photo);
+ const result=redevelop({...worked,people,points},look,look.profile,'Cine 800',100);
+ expect(result.people).toEqual(people);
+ expect(result.points).toEqual(points);
 });

@@ -6,6 +6,7 @@ import {bands,freshEdit,line,presets,recipeNumericKeys,type Channel,type Edit,ty
 import {validateStamp} from '../stamp/photo-stamp';
 import {decodeEyes} from '../makeup/eye-tools';
 import {validateMakeup} from '../makeup/makeup';
+import {validatePeople} from '../makeup/person-edit';
 import {bounded,isObject,oneOf} from '../lib/validate';
 
 const channels:Channel[]=['RGB','R','G','B'];
@@ -64,5 +65,7 @@ export function decodeEdit(value:unknown):Edit|undefined{
  if(eyes)edit.eyes=eyes;
  const makeup=validateMakeup(value.makeup);
  if(makeup)edit.makeup=makeup;
+ const people=validatePeople(value.people);
+ if(people)edit.people=people;
  return edit;
 }

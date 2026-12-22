@@ -1,3 +1,5 @@
+import {neutralEyes} from '../src/makeup/eye-tools';
+import {portableRecipe,decodeRecipe} from '../src/presets/recipe-file';
 import {readFileSync} from 'node:fs';
 import {expect,test} from 'bun:test';
 import {builtInRecipes,freshEdit,type Edit,type Recipe} from '../src/editor/model';
@@ -94,4 +96,14 @@ test('presets that cannot fit are refused before drawing a card',()=>{
  expect(()=>encodePresetQr(recipe({layers:[{id:'a',type:'cube-lut',amount:100,intensity:100,enabled:true,lut}]}),'')).toThrow('LUT 3D');
  const layers=Array.from({length:24},(_,index)=>({id:String(index),type:'split-tone' as const,amount:33.3333,intensity:66.6667,enabled:true,radius:12.3456,angle:45.6789}));
  expect(()=>encodePresetQr(recipe({layers}),'')).toThrow('demasiados ajustes');
+});
+test('QR and JSON share a look without identifying people or carrying local coordinates',()=>{
+ const source=recipe({people:[{id:'private-person',eyes:{...neutralEyes,sharpness:44}}],points:[{x:.1,y:.3,radius:.2,contrast:4,exposure:0,temperature:0,saturation:0}]});
+ const json=portableRecipe(source),qr=encodePresetQr(source,'');
+ for(const data of [json,qr])expect(data).not.toContain('private-person');
+ for(const {edit} of [decodeRecipe(json),decodePresetQr(qr)]){
+  expect(edit.eyes?.sharpness).toBe(44);
+  expect(edit.points).toBeUndefined();
+  expect(edit.people).toBeUndefined();
+ }
 });

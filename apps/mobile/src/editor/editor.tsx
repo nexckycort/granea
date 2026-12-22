@@ -1,4 +1,5 @@
 import {useSelectedPerson} from '../makeup/use-selected-person';
+import {eyeSharpness,personRetouch,setPersonRetouch,shareableEdit} from '../makeup/person-edit';
 import {Curves} from './curves';
 import {Studio} from './studio';
 import {useRecovery} from './use-recovery';
@@ -49,7 +50,7 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
 
  useEffect(()=>{if(photo.face===undefined&&(panel==='Maquillaje'||panel==='Ojos'||edit.makeup||edit.eyes))onFace(photo.id);},[photo.face,photo.id,panel,edit.makeup,edit.eyes,onFace]);
  const flush=(name:string)=>{
-  person.commit();
+  person.commit(edit);
   const current={...photo,face:person.face,edit:history.at(-1)?.edit??photo.edit,history};
   const next=addStep(current,edit,name);
   if(next===current)return next;
@@ -59,7 +60,7 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
  const commit=()=>{setCompare('off');setPlaying(false);flush(panel??'Ajustes');setEdit(edit);setPanel(null);};
  const cancel=()=>{person.cancel();setCompare('off');setPlaying(false);setEdit(base);setPanel(null);};
  const savePhoto=()=>flush(panel??'Edición');
- const paste=(source:Edit)=>{person.cancel();const p=pastePhotoEdit({...photo,history,edit},source);setEdit(p.edit);setHistory(p.history);setRedo([]);onSave(p);setPanel(null);};
+ const paste=(source:Edit)=>{person.commit(edit);const p=pastePhotoEdit({...photo,history,edit},source);setEdit(p.edit);setHistory(p.history);setRedo([]);onSave(p);setPanel(null);};
  const back=()=>{savePhoto();onBack();};
  const onHardwareBack=useLatest(()=>{if(panel)cancel();else back();return true;});
  useFocusEffect(useCallback(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>onHardwareBack.current());return()=>sub.remove();},[onHardwareBack]));
@@ -75,8 +76,8 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
  function panelBody(){
   if(panel==='Fecha y texto')return <PhotoStampPanel stamp={edit.stamp} captured={photo.created} onChange={stamp=>change({stamp})}/>;
   if(panel==='Composición')return <CompositionPanel photoId={photo.id} alignment={{uri:photo.preview,aspect:photo.width/photo.height}} value={edit.composition} onChange={composition=>change({composition})} painting={painting} onPainting={setPainting} playing={playing} onPlaying={setPlaying}/>;
-  if(panel==='Maquillaje'||panel==='Ojos')return <RetouchPanel panel={panel} select={person.select} face={faceFailed?'failed':person.face} edit={edit} change={change}/>;
-  if(panel==='Capas')return <LayerPanel eyeSharpness={edit.eyes?.sharpness} layers={edit.layers??[]} onChange={layers=>change({layers})}/>;
+  if(panel==='Maquillaje'||panel==='Ojos')return <RetouchPanel panel={panel} select={person.select} face={faceFailed?'failed':person.selected} layers={edit.layers} value={personRetouch(edit,person.id)} change={patch=>update(value=>setPersonRetouch(value,person.id,patch))}/>;
+  if(panel==='Capas')return <LayerPanel eyeSharpness={eyeSharpness(edit)} layers={edit.layers??[]} onChange={layers=>change({layers})}/>;
   if(panel==='Filtros')return <PresetGallery photo={photo} edit={edit} recipes={recipes} onRecipes={onRecipes}
    onFilter={selectFilter} onRecipe={selectRecipe}
    onIntensity={intensity=>change({intensity})}/>;
@@ -120,7 +121,7 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
   setEdit(result.edit);setHistory(result.history);setRedo([]);onSave(result);setStudio(false);
  }}/>}
  <EditorNav current={category?.name??''} open={next=>{if(next==='Filtros'&&panel==='Filtros')commit();else open(next);}}/>
- <Sheet visible={menu} title={t('Opciones de edición')} onClose={()=>setMenu(false)}><Group><Row title={photo.favorite?t('Quitar de favoritas'):t('Añadir a favoritas')} icon={Heart} onPress={()=>{onFavorite();setMenu(false);}}/><Row title={t('Copiar edición')} icon={Copy} onPress={()=>{setMenu(false);onCopy(edit);}}/>{copied&&<Row title={t('Pegar edición')} icon={ClipboardPaste} onPress={()=>{setMenu(false);paste(copied);}}/>}<Row title={t('Guardar como preset')} icon={Bookmark} onPress={()=>{setMenu(false);onRecipe(edit);}}/><Row title={t('Historial de edición')} icon={History} onPress={()=>{setMenu(false);onHistory(savePhoto());}}/><Row title={t('Restablecer edición')} icon={RotateCcw} onPress={()=>{setMenu(false);Alert.alert(t('Restablecer edición'),t('Se creará un nuevo estado sin ajustes.'),[{text:t('Cancelar')},{text:t('Restablecer'),onPress:()=>{person.cancel();const next=freshEdit();setEdit(next);const p=addStep({...photo,history,edit},next,'Restablecer');setHistory(p.history);setRedo([]);onSave(p);setPanel(null);}}]);}}/></Group></Sheet>
+ <Sheet visible={menu} title={t('Opciones de edición')} onClose={()=>setMenu(false)}><Group><Row title={photo.favorite?t('Quitar de favoritas'):t('Añadir a favoritas')} icon={Heart} onPress={()=>{onFavorite();setMenu(false);}}/><Row title={t('Copiar edición')} icon={Copy} onPress={()=>{setMenu(false);onCopy(shareableEdit(edit));}}/>{copied&&<Row title={t('Pegar edición')} icon={ClipboardPaste} onPress={()=>{setMenu(false);paste(copied);}}/>}<Row title={t('Guardar como preset')} icon={Bookmark} onPress={()=>{setMenu(false);onRecipe(shareableEdit(edit));}}/><Row title={t('Historial de edición')} icon={History} onPress={()=>{setMenu(false);onHistory(savePhoto());}}/><Row title={t('Restablecer edición')} icon={RotateCcw} onPress={()=>{setMenu(false);Alert.alert(t('Restablecer edición'),t('Se creará un nuevo estado sin ajustes.'),[{text:t('Cancelar')},{text:t('Restablecer'),onPress:()=>{person.cancel();const next=freshEdit();setEdit(next);const p=addStep({...photo,history,edit},next,'Restablecer');setHistory(p.history);setRedo([]);onSave(p);setPanel(null);}}]);}}/></Group></Sheet>
  </View>
 }
 

@@ -1,15 +1,39 @@
-import {useState} from 'react';
+import {useMemo,useState} from 'react';
 import {useCatalog} from '../library/catalog-provider';
-import type {Photo} from '../editor/model';
-import type {Face} from './face';
+import {uid,type Edit,type Photo} from '../editor/model';
+import {maxOtherFaces,type Face,type PersonFace,type PhotoFace} from './face';
+import {personIndex} from './people';
 
+function withPeople(face:PhotoFace|null|undefined,added:PersonFace[]){
+ if(!face)return face;
+ const others=face.others??[];
+ const missing=added.filter(person=>!others.some(other=>other.id===person.id));
+ return missing.length?{...face,others:[...others,...missing]}:face;
+}
+
+/**
+ * Whom the retouch panels edit. Landmarks of people picked for the first time stay here until the panel
+ * is saved, and only those that were retouched are stored with the photo.
+ */
 export function useSelectedPerson(photo:Photo){
  const {setDB}=useCatalog();
- const [selected,select]=useState<Face>();
- function commit(){
-  if(!selected)return;
-  setDB(db=>({...db,photos:db.photos.map(p=>p.id===photo.id?{...p,face:selected}:p)}));
-  select(undefined);
+ const [added,setAdded]=useState<PersonFace[]>([]);
+ const [id,setId]=useState<string>();
+ const face=useMemo(()=>withPeople(photo.face,added),[photo.face,added]);
+ function select(person:Face){
+  if(!face)return;
+  const others=face.others??[];
+  const index=personIndex([face,...others],person);
+  if(index>=0){setId(others[index-1]?.id);return;}
+  if(others.length>=maxOtherFaces)return;
+  const next={...person,id:uid()};
+  setAdded([...added,next]);
+  setId(next.id);
  }
- return {face:selected??photo.face,select,commit,cancel:()=>select(undefined)};
+ function commit(edit:Edit){
+  const used=added.filter(person=>edit.people?.some(item=>item.id===person.id));
+  if(used.length)setDB(db=>({...db,photos:db.photos.map(p=>p.id===photo.id?{...p,face:withPeople(p.face,used)}:p)}));
+ }
+ function cancel(){setAdded([]);setId(undefined);}
+ return {id,face,selected:face?.others?.find(person=>person.id===id)??face,select,commit,cancel};
 }

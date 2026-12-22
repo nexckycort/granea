@@ -19,6 +19,13 @@ export type Face={
  irises?:[Contour,Contour];
 };
 
+/** Someone other than the main face who was retouched. The id links the landmarks to `Edit.people`. */
+export type PersonFace=Face&{id:string};
+/** The main face of a photo, which wears `Edit.makeup` and `Edit.eyes`, and the other retouched people. */
+export type PhotoFace=Face&{others?:PersonFace[]};
+/** The detector reports ten people, and the main face may come from a different scan than all of them. */
+export const maxOtherFaces=10;
+
 const maxPoints=80;
 // Landmarks of a face cut by the frame can fall slightly outside the photo.
 const lowest=-.5,highest=1.5;
@@ -53,8 +60,18 @@ export function decodeFace(value:unknown):Face|undefined{
 }
 
 /** `undefined` means the photo was never scanned, `null` that the scan found no face. */
-export function decodeStoredFace(value:unknown):Face|null|undefined{
- return value===null?null:decodeFace(value);
+export function decodeStoredFace(value:unknown):PhotoFace|null|undefined{
+ if(value===null)return null;
+ const face=decodeFace(value);
+ if(!face||!isObject(value)||!Array.isArray(value.others))return face;
+ const others=new Map<string,PersonFace>();
+ for(const item of value.others as unknown[]){
+  if(others.size>=maxOtherFaces)break;
+  if(!isObject(item)||typeof item.id!=='string'||!item.id||item.id.length>40||others.has(item.id))continue;
+  const other=decodeFace(item);
+  if(other)others.set(item.id,{id:item.id,...other});
+ }
+ return others.size?{...face,others:[...others.values()]}:face;
 }
 
 const distance=(a:number[],ai:number,b:number[],bi:number)=>Math.hypot(a[ai]!-b[bi]!,a[ai+1]!-b[bi+1]!);
