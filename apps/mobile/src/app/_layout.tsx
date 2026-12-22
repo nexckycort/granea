@@ -41,7 +41,7 @@ function Navigation() {
           contentStyle: { backgroundColor: C.bg },
         }}
       >
-        {['editor', 'import', 'export', 'collage'].map((name) => (
+        {['editor', 'import', 'export', 'collage', 'layout-grid', 'booth'].map((name) => (
           <Stack.Screen
             key={name}
             name={name}

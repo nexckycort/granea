@@ -1,3 +1,5 @@
+import {dimensions,onPage,type Board} from './composition';
+import {drawPrint} from './print';
 import {BlurStyle,ClipOp,FilterMode,ImageFormat,MipmapMode,Skia,type SkCanvas,type SkImage} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
 import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
@@ -55,23 +57,35 @@ function draw(canvas:SkCanvas,slot:Slot,photo:Picture,image:SkImage){
  }finally{paint.dispose();canvas.restore();}
 }
 
-async function renderPage(project:Project,page:number){
- const height=pageHeight(project.format);
- const surface=Skia.Surface.Make(1080,height);
+async function renderPage(project:Project|Board,page:number){
+ const [width,height]="ratio" in project?dimensions[project.ratio]:[1080,pageHeight(project.format)];
+ const surface=Skia.Surface.Make(width,height);
  if(!surface)throw new Error('No se pudo crear el collage.');
  try{
   const canvas=surface.getCanvas();
   canvas.clear(Skia.Color(C.paper));
-  for(const slot of visibleSlots(project,page)){
-   const photo=project.photos[slot.index];
+  const prints='items' in project?project.items.filter(item=>onPage(item,project.ratio,page)).map(item=>({...item,x:item.x-page*width})):visibleSlots(project,page).map(slot=>({...slot,photo:project.photos[slot.index]}));
+  for(const slot of prints){
+   const radius=Math.hypot(slot.width,slot.height)/2;
+   if(slot.x+slot.width/2+radius<0||slot.x+slot.width/2-radius>width)continue;
+   const photo=slot.photo;
    if(!photo)continue;
-   const file=new File((await jpeg(photo.uri,Math.ceil(1920*photo.zoom),photo.sourceWidth,photo.sourceHeight)).uri);
+   const file=new File((await jpeg(photo.uri,Math.ceil(Math.max(width,height,slot.width,slot.height)*photo.zoom),photo.sourceWidth,photo.sourceHeight)).uri);
    try{
     const data=Skia.Data.fromBytes(await file.bytes());
     try{
      const image=Skia.Image.MakeImageFromEncoded(data);
      if(!image)throw new Error('No se pudo crear el collage.');
-     try{draw(canvas,slot,photo,image);surface.flush();}finally{image.dispose();}
+     try{
+      if('frame' in slot){
+       canvas.save();
+       canvas.translate(slot.x,slot.y);
+       canvas.rotate(slot.angle,slot.width/2,slot.height/2);
+       drawPrint(canvas,slot,image);
+       canvas.restore();
+      }else draw(canvas,slot,photo,image);
+      surface.flush();
+     }finally{image.dispose();}
     }finally{data.dispose();}
    }finally{file.delete();}
   }
@@ -80,10 +94,10 @@ async function renderPage(project:Project,page:number){
  }finally{surface.dispose();}
 }
 
-export async function saveCollage(project:Project,onPage:(page:number)=>void){
+export async function saveCollage(project:Project|Board,onPage:(page:number)=>void){
  const permission=await MediaLibrary.requestPermissionsAsync(true,['photo']);
  if(!permission.granted)throw new Error('Permite que Granea guarde fotos en los ajustes del dispositivo.');
- const id=Date.now().toString(),total=pageCount(project);
+ const id=Date.now().toString(),total="items" in project?project.pages:pageCount(project);
  for(let page=0;page<total;page++){
   const file=new File(Paths.cache,filename(id,page,total));
   try{

@@ -1,6 +1,6 @@
 import type {BoothPlan} from './sequence';
 import {Booth} from './booth';
-import {useFocusEffect} from 'expo-router';
+import {router,useFocusEffect} from 'expo-router';
 import {Eye,Images,Plus} from 'lucide-react-native';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import { ActivityIndicator, BackHandler, FlatList, Pressable, StyleSheet, View } from 'react-native';
@@ -12,13 +12,12 @@ import {C} from '../theme/theme';
 import {capacity,changeDesign,designs,frames,insert,pageCount,pageHeight,slots,start,type Picture,type Project} from './layout';
 import {Paper} from './paper';
 import {pickPictures,saveCollage} from './save';
-import {Welcome} from './welcome';
+
 
 const tabs=['Fotos','Diseño','Marco'] as const;
 export function CollageScreen(){
- const [initial,setInitial]=useState<Project>();
- if(!initial)return <Welcome begin={(format,design)=>setInitial(start(format,design))}/>;
- return <Editor initial={initial} close={()=>setInitial(undefined)}/>;
+ const [initial]=useState<Project>(()=>start('Post','Fotomatón'));
+ return <Editor initial={initial} close={()=>router.back()}/>;
 }
 
 function Editor({initial,close}:{initial:Project;close:()=>void}){
