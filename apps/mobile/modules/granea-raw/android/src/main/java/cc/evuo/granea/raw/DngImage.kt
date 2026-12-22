@@ -11,22 +11,22 @@ private const val LINEAR_RAW = 34892
 internal class Area(val x: Int, val y: Int, val width: Int, val height: Int)
 
 /** The uncompressed sensor image of a DNG file and everything needed to develop it. */
-internal class DngImage(file: RandomAccessFile) {
+internal class DngImage(file: RandomAccessFile) : SensorImage {
   private val tiff = Tiff(file)
   private val main = tiff.directories.first()
   private val image = selectImage()
 
   private val bits: Int
   /** One for a Bayer mosaic, three for an image that already has full color. */
-  val samples: Int
+  override val samples: Int
   private val width = dimension(256)
   private val height = dimension(257)
   /** The part of the sensor that received light. */
-  val active: Area
+  override val active: Area
   /** The part of the active area meant to be seen. */
-  val crop: Area
+  override val crop: Area
   /** Color of each position of the 2x2 mosaic, or null for full color images. */
-  val mosaic: IntArray?
+  override val mosaic: IntArray?
 
   private val tileWidth: Int
   private val tileHeight: Int
@@ -43,11 +43,11 @@ internal class DngImage(file: RandomAccessFile) {
   private val blackDown: DoubleArray?
   private val maps: List<GainMap>
 
-  val profile: DngProfile
+  override val profile: DngProfile
   /** Color under the white balance the camera recorded. */
-  val recorded: DngColor
-  val exposure: Double
-  val orientation: Int
+  override val recorded: DngColor
+  override val exposure: Double
+  override val orientation: Int
 
   private val buffer: ByteArray
   private val codes: IntArray
@@ -208,7 +208,7 @@ internal class DngImage(file: RandomAccessFile) {
   }
 
   /** Reads one row of the active area as linear light between 0 and 1, white balanced when there are [gains]. */
-  fun readRow(y: Int, output: FloatArray, gains: FloatArray?) {
+  override fun readRow(y: Int, output: FloatArray, gains: FloatArray?) {
     readCodes(y + active.y)
     val table = linearization
     val levelRow = y % blackRows * blackColumns * samples

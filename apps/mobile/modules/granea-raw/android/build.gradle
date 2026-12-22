@@ -8,4 +8,12 @@ version = '0.1.0'
 
 android {
   namespace 'cc.evuo.granea.raw'
+  externalNativeBuild { cmake { path file("CMakeLists.txt"); version "3.22.1" } }
+  defaultConfig {
+    consumerProguardFiles "consumer-rules.pro"
+    def architectures = project.findProperty("reactNativeArchitectures")
+    if (architectures) {
+      ndk { abiFilters(*architectures.split(",")) }
+    }
+  }
 }

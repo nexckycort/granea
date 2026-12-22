@@ -1,0 +1,1 @@
+-keep class cc.evuo.granea.raw.CanonDecoder { native <methods>; }

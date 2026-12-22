@@ -29,8 +29,8 @@ export function Roll({photos,browser,open,camera,settings,add}:Props){
     {lead?<PhotoRender uri={lead.preview} edit={lead.edit} width={width} height={h} sourceW={lead.width} sourceH={lead.height}/>:<Image source={images.cover} style={[StyleSheet.absoluteFill,{width,height:h}]}/>}
     <Svg width={width} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
      <Defs><LinearGradient id="veil" x1="0" y1="0" x2="0%" y2="100%">
-      <Stop offset="0" stopColor={C.black} stopOpacity=".62"/><Stop offset=".36" stopColor={C.black} stopOpacity=".02"/>
-      <Stop offset=".58" stopColor={C.black} stopOpacity=".02"/><Stop offset="1" stopColor={C.black} stopOpacity=".82"/>
+      <Stop offset="0" stopColor={C.black} stopOpacity=".62"/><Stop offset="36%" stopColor={C.black} stopOpacity=".02"/>
+      <Stop offset="58%" stopColor={C.black} stopOpacity=".02"/><Stop offset="1" stopColor={C.black} stopOpacity=".82"/>
      </LinearGradient></Defs><Rect width="100%" height="100%" fill="url(#veil)"/>
     </Svg>
     <View style={{position:'absolute',left:18,right:18,bottom:15}}>

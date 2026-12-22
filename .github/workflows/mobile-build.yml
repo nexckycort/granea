@@ -119,6 +119,9 @@ jobs:
           abis=$(unzip -Z1 "$bundle" | cut -d/ -f1-3 | grep '^base/lib/' | cut -d/ -f3 | LC_ALL=C sort -u | paste -sd, -)
           echo "Android ABIs: $abis" | tee -a "$GITHUB_STEP_SUMMARY"
           [[ "$abis" == "arm64-v8a,armeabi-v7a" ]]
+          for abi in arm64-v8a armeabi-v7a; do
+            unzip -tq "$bundle" "base/lib/$abi/libgranea_cr2.so"
+          done
       - if: inputs.platform == 'ios'
         run: |
           unzip -p "$RUNNER_TEMP/granea.ipa" Payload/Granea.app/Granea > "$RUNNER_TEMP/Granea"

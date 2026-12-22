@@ -2,7 +2,7 @@ import {AlphaType,ColorType,FilterMode,ImageFormat,MipmapMode,PaintStyle,Skia,St
 import {File,Paths} from 'expo-file-system';
 import * as MediaLibrary from 'expo-media-library';
 import {checkExportSignal,copyTile,exportTiles,photoExportPlan,tileEdge} from '../export/export-plan';
-import {defaults,uid,type Photo,type Settings} from '../editor/model';
+import {defaults,freshEdit,uid,type Edit,type Photo,type Settings} from '../editor/model';
 import {renderFile} from '../render/engine';
 import {coverCrop,fitEdge,type Base,type Point,type Stroke} from './cutout-model';
 import {cutoutShaderSource,cutoutUniforms,type Look,type Size} from './cutout-shader';
@@ -12,8 +12,8 @@ import {maskEdge,segmentation,type Segmentation} from './segment';
 
 const previewEdge=1280;
 const brushEdge=1024;
-/** `file` holds the edited photo for the detectors, which read files. `closeWorkspace` deletes it. */
-export type Workspace={photo:SkImage;guide:SkImage;raster:Raster;file:File;find:MaskFinder};
+/** `close` deletes the file prepared for the detectors. */
+export type Workspace={photo:SkImage;guide:SkImage;raster:Raster;find:MaskFinder;close:()=>void};
 export type Backdrop={kind:'none'}|{kind:'color';color:string}|{kind:'photo';photo:Photo};
 
 let runtime:ReturnType<typeof Skia.RuntimeEffect.Make>|undefined;
@@ -56,15 +56,19 @@ export const loadPreview=(photo:Photo,signal?:AbortSignal)=>decodeEdited(photo,'
 export async function openWorkspace(photo:Photo,signal?:AbortSignal):Promise<Workspace>{
  // A shader the graphics driver rejects must fail here, where the error is shown, and not while drawing.
  cutoutEffect();
- const file=await editedFile(photo,'Original',signal,previewEdge);
- try{
-  const image=await decode(file);
-  checkExportSignal(signal);
-  const {guide,raster}=reduce(image);
-  return {photo:image,guide,raster,file,find:maskFinder(file.uri,{width:raster.width,height:raster.height})};
- }catch(error){file.delete();throw error;}
+ const image=await loadPreview(photo,signal);
+ checkExportSignal(signal);
+ const {guide,raster}=reduce(image);
+ let file:Promise<File>|undefined;
+ const source=async()=>(await (file??=editedFile({...photo,edit:framing(photo.edit)},'Original',signal,previewEdge))).uri;
+ const close=()=>{file?.then(item=>{if(item.exists)item.delete();}).catch(()=>{});};
+ return {photo:image,guide,raster,find:maskFinder(source,{width:raster.width,height:raster.height}),close};
 }
-export function closeWorkspace({file}:Workspace){if(file.exists)file.delete();}
+
+/** Strong looks hide people and skies from the models, so they see the photo framed as edited but in its own colours. */
+function framing({crop,rotation,flip,straighten,perspective,composition}:Edit):Edit{
+ return {...freshEdit(),crop,rotation,flip,straighten,perspective,composition};
+}
 
 /** The small copy that is analysed, as pixels and as the image the shader compares colours with. */
 function reduce(image:SkImage){

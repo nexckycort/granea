@@ -148,3 +148,16 @@ test('only the newest value waits while a preview is being developed',async()=>{
  jobs.push(5);
  expect(seen).toEqual([1,3,5]);
 });
+
+test('Canon CR2 survives the picker cache, repeated development and a new file name',async()=>{
+ const source=await imported('canon','IMG_7022.CR2');
+ const negative=raw.findNegative(source);
+ if(!negative)throw new Error('missing CR2');
+ expect(negative.file).toBe('granea-raw-canon.cr2');
+ const jpeg=await raw.developCopy(negative,settings);
+ const copy=photo('canon-copy');
+ expect(await raw.keepNegative(jpeg,copy)).toBe(true);
+ raw.discardDeveloped(jpeg);
+ expect(raw.findNegative(copy)).toEqual({...negative,settings});
+ expect(disk.get(documents+'granea-raw/files/granea-raw-canon.cr2')?.text).toBe('sensor data of canon');
+});

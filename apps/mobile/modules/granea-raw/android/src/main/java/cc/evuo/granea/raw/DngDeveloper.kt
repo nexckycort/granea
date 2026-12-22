@@ -31,14 +31,14 @@ internal class Recipe(val color: DngColor, exposure: Double, stops: Double) {
   }
 }
 
-internal fun DngImage.recipe(stops: Double, balance: Balance?) =
+internal fun SensorImage.recipe(stops: Double, balance: Balance?) =
   Recipe(if (balance == null) recorded else profile.resolve(balance), exposure, stops)
 
 /**
  * Develops the visible area one row at a time and hands each to [write] as opaque ARGB. At most five
  * sensor rows are in memory. The array passed to [write] is reused.
  */
-internal fun DngImage.develop(recipe: Recipe, write: (Int, IntArray) -> Unit) {
+internal fun SensorImage.develop(recipe: Recipe, write: (Int, IntArray) -> Unit) {
   val gains = recipe.color.gains
   val rgb = FloatArray(crop.width * 3)
   val pixels = IntArray(crop.width)
@@ -56,7 +56,7 @@ internal fun DngImage.develop(recipe: Recipe, write: (Int, IntArray) -> Unit) {
 }
 
 /** A sliding window of sensor rows, mirrored at the edges so the mosaic keeps its phase. */
-private class MosaicRows(private val image: DngImage, private val gains: FloatArray) {
+private class MosaicRows(private val image: SensorImage, private val gains: FloatArray) {
   private val width = image.active.width
   private val height = image.active.height
   private val mosaic = requireNotNull(image.mosaic)
