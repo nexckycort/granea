@@ -3,6 +3,7 @@
 The Android flows require an unlocked, onboarded Spanish QA phone, camera permission, the bundled Retrato.jpg sample and a 2× rear camera. Start on Fotos. Set AGENT_DEVICE to the executable bound to that phone. Run each flow separately.
 
 ```sh
+node scripts/e2e/android-library-back.mjs
 node scripts/e2e/android-camera.mjs
 node scripts/e2e/android-guides.mjs
 # Single-shot mode, non-private scene. Leaves a new photo in the test library.
