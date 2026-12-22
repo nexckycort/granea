@@ -7,7 +7,8 @@ import {Button,Txt} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 import {useCatalog} from '../library/catalog-provider';
 import {C} from '../theme/theme';
-import {developRawFiles,rawModule} from './develop-raw';
+import {rawModule} from '../raw/raw-module';
+import {developRawFiles} from './develop-raw';
 import {useImports} from './imports-provider';
 
 /** Picks RAW files, develops them on the device and continues with the regular import flow. */
@@ -54,6 +55,6 @@ export function RawImport(){
 
  return <View style={{gap:8}}>
   <Button secondary icon={Aperture} disabled={picking} onPress={()=>{void run();}}>{progress?t('Revelando {current} de {total}',progress):t('Importar RAW')}</Button>
-  <Txt size={12} color={C.muted}>{Platform.OS==='ios'?t('DNG y los RAW de cámara que reconoce tu dispositivo. El archivo RAW no se modifica.'):t('Solo DNG sin comprimir. El archivo RAW no se modifica.')}</Txt>
+  <Txt size={12} color={C.muted}>{Platform.OS==='ios'?t('DNG y los RAW de cámara que reconoce tu dispositivo. El archivo RAW no se modifica.'):t('Solo DNG sin comprimir. El archivo RAW no se modifica.')} {t('Granea guarda una copia privada para volver a revelarlo.')}</Txt>
  </View>;
 }

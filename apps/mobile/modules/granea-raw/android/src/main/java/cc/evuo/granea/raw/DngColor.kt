@@ -4,7 +4,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /** Camera color from the DNG tags, turned into white balance gains and one matrix to linear sRGB. */
-internal class DngColor(val gains: FloatArray, val toSrgb: FloatArray)
+internal class DngColor(val gains: FloatArray, val toSrgb: FloatArray, val light: Balance)
 
 internal class DngProfile(
   val neutral: DoubleArray,
@@ -65,22 +65,21 @@ internal fun illuminantTemperature(code: Int): Double? = when (code) {
   else -> null
 }
 
-/** Follows the "Mapping Camera Color Space to CIE XYZ Space" chapter of the DNG specification. */
-internal fun DngProfile.resolve(): DngColor {
-  val peak = neutral.max()
-  if (neutral.any { !it.isFinite() || it <= 0 || peak / it > 64 }) damaged("Invalid white balance")
-  val neutral = DoubleArray(3) { this.neutral[it] / peak }
-
+private fun DngProfile.blend(matrices: List<DoubleArray>, kelvin: Double): DoubleArray {
   val first = illuminants.getOrNull(0)
   val second = illuminants.getOrNull(1)
-  fun blend(matrices: List<DoubleArray>, kelvin: Double): DoubleArray {
-    if (matrices.size < 2 || first == null || second == null || first == second) return matrices[0]
-    val weight = ((1 / kelvin - 1 / second) / (1 / first - 1 / second)).coerceIn(0.0, 1.0)
-    return DoubleArray(9) { matrices[0][it] * weight + matrices[1][it] * (1 - weight) }
-  }
-  fun calibration(kelvin: Double) =
-    multiply(diagonal(balance), if (calibrations.isEmpty()) identity else blend(calibrations, kelvin))
+  if (matrices.size < 2 || first == null || second == null || first == second) return matrices[0]
+  val weight = ((1 / kelvin - 1 / second) / (1 / first - 1 / second)).coerceIn(0.0, 1.0)
+  return DoubleArray(9) { matrices[0][it] * weight + matrices[1][it] * (1 - weight) }
+}
 
+private fun DngProfile.calibration(kelvin: Double) =
+  multiply(diagonal(balance), if (calibrations.isEmpty()) identity else blend(calibrations, kelvin))
+
+/** What the sensor reads for a neutral surface, and the light that explains it. */
+private class WhitePoint(val neutral: DoubleArray, val xyz: DoubleArray, val x: Double, val y: Double, val cameraToXyz: DoubleArray)
+
+private fun DngProfile.whitePoint(neutral: DoubleArray): WhitePoint {
   // The white point selects the matrix that in turn gives the white point, so this converges on both.
   var x = 0.3457
   var y = 0.3585
@@ -99,18 +98,41 @@ internal fun DngProfile.resolve(): DngColor {
     y = nextY
     if (moved < 1e-7) break
   }
+  return WhitePoint(neutral, white, x, y, cameraToXyz)
+}
+
+/** The neutral the camera would have recorded under the chosen light. */
+private fun DngProfile.neutralUnder(light: Balance): DoubleArray {
+  val (x, y) = light.chromaticity()
+  val kelvin = temperature(x, y)
+  val camera = apply(multiply(calibration(kelvin), blend(colorMatrices, kelvin)), doubleArrayOf(x / y, 1.0, (1 - x - y) / y))
+  val peak = camera.max()
+  if (camera.any { !it.isFinite() } || peak <= 0) damaged("Invalid color matrix")
+  // Extreme lights can fall outside what the sensor sees, where a channel would need endless gain.
+  return DoubleArray(3) { (camera[it] / peak).coerceAtLeast(1.0 / 64) }
+}
+
+/**
+ * Follows the "Mapping Camera Color Space to CIE XYZ Space" chapter of the DNG specification. The
+ * white balance stored by the camera applies unless [chosen] replaces it.
+ */
+internal fun DngProfile.resolve(chosen: Balance? = null): DngColor {
+  val peak = neutral.max()
+  if (neutral.any { !it.isFinite() || it <= 0 || peak / it > 64 }) damaged("Invalid white balance")
+  val point = whitePoint(if (chosen == null) DoubleArray(3) { neutral[it] / peak } else neutralUnder(chosen))
+  val neutral = point.neutral
 
   val toD50 = if (forwardMatrices.isNotEmpty()) {
-    val kelvin = temperature(x, y)
+    val kelvin = temperature(point.x, point.y)
     val reference = invert(calibration(kelvin))
     val balanced = multiply(reference, diagonal(neutral))
     val inverse = diagonal(apply(reference, neutral).let { v -> DoubleArray(3) { 1 / v[it] } })
     multiply(blend(forwardMatrices, kelvin), multiply(inverse, balanced))
   } else {
-    val from = apply(bradford, DoubleArray(3) { white[it] / white[1] })
+    val from = apply(bradford, DoubleArray(3) { point.xyz[it] / point.xyz[1] })
     val to = apply(bradford, d50)
     val adapt = multiply(invert(bradford), multiply(diagonal(DoubleArray(3) { to[it] / from[it] }), bradford))
-    multiply(adapt, multiply(cameraToXyz, diagonal(neutral)))
+    multiply(adapt, multiply(point.cameraToXyz, diagonal(neutral)))
   }
   val matrix = multiply(d50ToSrgb, toD50)
   val result = FloatArray(9)
@@ -120,5 +142,5 @@ internal fun DngProfile.resolve(): DngColor {
     if (!sum.isFinite() || sum < 1e-3) damaged("Invalid color matrix")
     for (column in 0..2) result[row * 3 + column] = (matrix[row * 3 + column] / sum).toFloat()
   }
-  return DngColor(FloatArray(3) { max(1.0, 1 / neutral[it]).toFloat() }, result)
+  return DngColor(FloatArray(3) { max(1.0, 1 / neutral[it]).toFloat() }, result, balanceOf(point.x, point.y))
 }

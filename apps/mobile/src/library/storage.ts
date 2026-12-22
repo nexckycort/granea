@@ -1,3 +1,4 @@
+import {removeUnusedNegatives} from '../raw/raw-files';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {assetFile} from '../lib/asset-file';
 import {Directory,File,Paths} from 'expo-file-system';
@@ -212,7 +213,8 @@ export async function recipeThumbnail(preview:string){
  */
 export function removeOrphanFiles(library:Library){
  const dir=new Directory(Paths.document,photoFolder);
- if(!dir.exists||hasPreservedData())return 0;
+ const preserved=hasPreservedData();
+ if(!dir.exists||preserved)return 0;
  const files=new Map<string,File>();
  const collect=(folder:Directory)=>{
   for(const entry of folder.list()){
@@ -221,7 +223,7 @@ export function removeOrphanFiles(library:Library){
   }
  };
  collect(dir);
- let removed=0;
+ let removed=removeUnusedNegatives({photos:library.photos,preserved});
  for(const orphan of orphanFiles(library,[...files.values()].map(file=>({path:file.uri,lastModified:file.lastModified})),Date.now())){
   try{files.get(orphan.path)?.delete();removed++;}catch{}
  }
