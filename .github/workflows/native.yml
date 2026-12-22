@@ -23,11 +23,18 @@ jobs:
           - platform: android
             runner: ubuntu-latest
           - platform: ios
-            runner: macos-latest
+            runner: xcode-27
     defaults:
       run:
         working-directory: apps/mobile
     steps:
+      - name: Select Xcode 27.2
+        if: runner.os == 'macOS'
+        working-directory: ${{ runner.temp }}
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_27.2.app/Contents/Developer
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
