@@ -1,7 +1,10 @@
 cmake_minimum_required(VERSION 3.22)
 project(granea_cr2 LANGUAGES CXX)
-set_property(GLOBAL PROPERTY JOB_POOLS raw_compile=2)
-set(CMAKE_JOB_POOL_COMPILE raw_compile)
+# Android release builds share compile and link pools. Limit standalone builds only.
+if(NOT DEFINED CMAKE_JOB_POOLS AND NOT DEFINED CMAKE_JOB_POOL_COMPILE)
+  set(CMAKE_JOB_POOLS raw_compile=2)
+  set(CMAKE_JOB_POOL_COMPILE raw_compile)
+endif()
 set(archive "${CMAKE_CURRENT_SOURCE_DIR}/LibRaw-0.22.3.tar.gz")
 file(SHA256 "${archive}" checksum)
 if(NOT checksum STREQUAL "789f3c33466210a1a0907f747a97c715d21bbf4af712f257fcbbd90111b227e4")
