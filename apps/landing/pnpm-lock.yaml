@@ -10,6 +10,9 @@ catalogs:
       specifier: ~6.0.3
       version: 6.0.3
 
+patchedDependencies:
+  react-native-vision-camera-skia@5.2.5: 43a3521a647284966c1b7b523df52e80659c2e8067a51900dd75e3f4ca5d8bf0
+
 importers:
 
   .:

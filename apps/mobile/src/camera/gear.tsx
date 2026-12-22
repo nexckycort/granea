@@ -9,9 +9,9 @@ import {finders} from './finder';
 import type {CameraId} from './analog-camera';
 
 function Horizon(){
- const gravity=useAnimatedSensor(SensorType.GRAVITY,{interval:80});
+ const {sensor}=useAnimatedSensor(SensorType.GRAVITY,{interval:80});
  const style=useAnimatedStyle(()=>{
-  const {x,y}=gravity.sensor.value;
+  const {x,y}=sensor.value;
   const tilt=Math.atan2(x,Math.abs(y));
   return {opacity:x*x+y*y<4?0:1,backgroundColor:Math.abs(tilt)<.035?'#98FFAE':'white',transform:[{rotate:tilt+'rad'}]};
  });

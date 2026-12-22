@@ -1,0 +1,33 @@
+diff --git a/src/views/SkiaCamera.tsx b/src/views/SkiaCamera.tsx
+index 10b6101875d1c5dfbbc5ae88ffbf6bece27ffb8b..5d5c91435124f26a8ae889d0e08fe72dc4aea662 100644
+--- a/src/views/SkiaCamera.tsx
++++ b/src/views/SkiaCamera.tsx
+@@ -38,7 +38,7 @@ import {
+   type VideoPixelFormat,
+   VisionCamera,
+ } from 'react-native-vision-camera'
+-import { createSynchronizable, scheduleOnRN } from 'react-native-worklets'
++import { createSynchronizable, scheduleOnRN, scheduleOnUI } from 'react-native-worklets'
+ import { renderToTexture, type SkiaOnFrameState } from '../render'
+ import { clearSurfacesCache } from '../SurfacesCache'
+ import { transformPoint } from '../transformPoint'
+@@ -277,11 +277,14 @@ function SkiaCameraImpl({
+ 
+   const updatePreviewTexture = useCallback(
+     (newTexture: SkImage) => {
+-      const oldTexture = texture.get()
+-      texture.set(newTexture)
+-      if (oldTexture != null) {
+-        oldTexture.dispose()
+-      }
++      // Replace and dispose on the runtime that owns the displayed wrapper.
++      // Disposing on RN leaves Hermes UI charged for every previous image.
++      scheduleOnUI((image: SkImage) => {
++        'worklet'
++        const previous = texture.get()
++        texture.set(image)
++        previous?.dispose()
++      }, newTexture)
+     },
+     [texture],
+   )
