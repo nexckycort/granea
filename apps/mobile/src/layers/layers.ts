@@ -51,7 +51,10 @@ export const layerLimit = 24;
 
 /** Each spatial layer re-evaluates every layer below it, so the per-pixel cost is the product of their sample counts. */
 export function spatialCost(layers:EffectLayer[]){
- return layers.reduce((cost,layer)=>layer.enabled&&spatialEffects.some(effect=>effect.id===layer.type)?cost*spatialSamples(layer.type):cost,1);
+ return layers.reduce((cost,layer)=>{
+  const effect=layer.enabled&&spatialEffects.find(item=>item.id===layer.type);
+  return effect?cost*spatialSamples(effect.id):cost;
+ },1);
 }
 /** Keeps preview and export within what low-end GPUs render without stalling. */
 export const fitsSpatialBudget=(layers:EffectLayer[],eyeSharpness=0)=>spatialCost(layers)*(eyeSharpness>0?spatialSamples('eye-sharpen'):1)<=spatialSampleBudget;

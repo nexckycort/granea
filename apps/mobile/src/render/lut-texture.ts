@@ -1,7 +1,12 @@
 import {AlphaType,ColorType,Skia} from '@shopify/react-native-skia';
 import type {CubeLut} from '../presets/cube-lut';
 
+/** Returns `null` when the table cannot become a texture, so one bad preset does not take down the screen. */
 export function makeLutTexture(lut:CubeLut){
+ try{return createTexture(lut);}catch{return null;}
+}
+
+function createTexture(lut:CubeLut){
  const binary=atob(lut.data);
  const bytes=Uint8Array.from(binary,character=>character.charCodeAt(0));
  const data=Skia.Data.fromBytes(bytes);

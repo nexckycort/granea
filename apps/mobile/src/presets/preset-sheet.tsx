@@ -1,5 +1,4 @@
 import { NameSheet } from '../components/name-sheet';
-import { useEditing } from '../editor/editing-provider';
 import { uid, type Recipe } from '../editor/model';
 import { useTranslation } from '../i18n/language-provider';
 import { useCatalog } from '../library/catalog-provider';
@@ -8,7 +7,6 @@ import { usePresetDraft } from '../presets/preset-draft-provider';
 export function PresetSheet() {
   const t = useTranslation();
   const { setDB, buzz } = useCatalog();
-  const { active } = useEditing();
   const { recipeDraft, dismissDraft } = usePresetDraft();
   if (!recipeDraft) return null;
   return (
@@ -21,21 +19,20 @@ export function PresetSheet() {
           id: uid(),
           name,
           description: 'Preset personalizado',
-          edit: recipeDraft,
+          edit: recipeDraft.edit,
         };
         setDB((d) => ({ ...d, recipes: [recipe, ...d.recipes] }));
         dismissDraft();
-        if (active)
-          recipeThumbnail(active.preview)
-            .then((image) =>
-              setDB((d) => ({
-                ...d,
-                recipes: d.recipes.map((r) =>
-                  r.id === recipe.id ? { ...r, image } : r,
-                ),
-              })),
-            )
-            .catch(() => {});
+        recipeThumbnail(recipeDraft.preview)
+          .then((image) =>
+            setDB((d) => ({
+              ...d,
+              recipes: d.recipes.map((r) =>
+                r.id === recipe.id ? { ...r, image } : r,
+              ),
+            })),
+          )
+          .catch(() => {});
         buzz();
       }}
     />

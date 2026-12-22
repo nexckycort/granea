@@ -2,11 +2,12 @@ import { useRequiredContext } from '../lib/use-required-context';
 import { createContext, useState, type ReactNode } from 'react';
 import { type Edit } from '../editor/model';
 function usePresetDraftState() {
-  const [draft, setDraft] = useState<{kind:'idle'}|{kind:'naming';edit:Edit}>({kind:'idle'});
-  const recipeDraft = draft.kind==='naming'?draft.edit:null;
+  const [draft, setDraft] = useState<{kind:'idle'}|{kind:'naming';edit:Edit;preview:string}>({kind:'idle'});
+  const recipeDraft = draft.kind==='naming'?draft:null;
   const dismissDraft = () => setDraft({kind:'idle'});
-  function saveRecipe(edit: Edit) {
-    setDraft({kind:'naming',edit:{ ...edit, composition: undefined }});
+  /** Masks, stamps and compositions belong to one photo, so presets leave them out. */
+  function saveRecipe(edit: Edit, preview: string) {
+    setDraft({kind:'naming',edit:{ ...edit, composition: undefined, stamp: undefined, mask: null },preview});
   }
   return { recipeDraft, dismissDraft, saveRecipe };
 }

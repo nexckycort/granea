@@ -41,7 +41,7 @@ export function EditorScreen() {
         onSave={savePhoto}
         onBack={() => router.back()}
         onExport={(p) => showExport([p.id], p)}
-        onRecipe={saveRecipe}
+        onRecipe={(edit) => saveRecipe(edit, active.preview)}
         onHistory={(p) => {
           savePhoto(p);
           router.push('/history');

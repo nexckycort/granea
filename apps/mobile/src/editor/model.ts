@@ -158,8 +158,9 @@ export function addStep(photo:Photo,edit:Edit,name:string):Photo{
 }
 
 export function photoRecipeEdit(current:Edit,recipe:Recipe):Edit{
- const {crop,rotation,flip,straighten,perspective,composition,stamp}=current;
- return {...scaleRecipe(recipe.edit,recipe.strength??100),points:current.points,people:current.people,crop,rotation,flip,straighten,perspective,composition,stamp};
+ if(recipe.strength===0)return current;
+ const {crop,rotation,flip,straighten,perspective,composition,stamp,mask}=current;
+ return {...scaleRecipe(recipe.edit,recipe.strength??100),points:current.points,people:current.people,crop,rotation,flip,straighten,perspective,composition,stamp,mask};
 }
 
 export function applyPhotoRecipe(photo:Photo,recipe:Recipe):Photo{
@@ -187,6 +188,7 @@ export function scaleRecipe(edit:Edit,strength:number):Edit{
  if(scale===1)return edit;
  const output={...edit,intensity:edit.intensity*scale,curves:{...edit.curves},hsl:{...edit.hsl}};
  for(const key of recipeNumericKeys)output[key]=edit[key]*scale;
+ if(edit.luminanceCurve)output.luminanceCurve=edit.luminanceCurve.map((value,index)=>line[index]+(value-line[index])*scale);
  for(const channel of ['RGB','R','G','B'] as const)output.curves[channel]=edit.curves[channel].map((point,index)=>index/4+(point-index/4)*scale);
  for(const band of bands){
   const [h,s,l]=edit.hsl[band];

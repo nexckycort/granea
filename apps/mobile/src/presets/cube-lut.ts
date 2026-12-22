@@ -39,11 +39,17 @@ export function parseCube(source:string):CubeLut{
  return {edge,data:btoa(binary),domainMin,domainMax};
 }
 
+/** Extra padding hides missing bytes, and a table that is short by one cannot become a texture. */
+function encodesBytes(data:string,count:number){
+ const padding=(3-count%3)%3;
+ return data.length===4*Math.ceil(count/3)&&/^[A-Za-z0-9+/]+={0,2}$/.test(data)&&data.indexOf('=')===(padding?data.length-padding:-1);
+}
+
 export function validateCube(value:unknown):CubeLut|undefined{
  if(typeof value!=='object'||value===null)return;
  const {edge,data,domainMin,domainMax}=value as Partial<CubeLut>;
  if(typeof edge!=='number'||!Number.isInteger(edge)||edge<2||edge>maxCubeEdge||
-  typeof data!=='string'||data.length!==4*Math.ceil(edge**3*4/3)||!/^[A-Za-z0-9+/]+={0,2}$/.test(data)||
+  typeof data!=='string'||!encodesBytes(data,edge**3*4)||
   !Array.isArray(domainMin)||!Array.isArray(domainMax)||domainMin.length!==3||domainMax.length!==3||
   !domainMin.every(Number.isFinite)||!domainMax.every(Number.isFinite)||
   domainMin.some((value,index)=>value>=domainMax[index]))return;
