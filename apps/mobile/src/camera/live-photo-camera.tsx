@@ -1,3 +1,4 @@
+import {SignatureGuide} from '../signature/signature-ui';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,AppState,Image,Platform,Pressable,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {SwitchCamera,Zap,ZapOff} from 'lucide-react-native';
@@ -99,6 +100,7 @@ export function LivePhotoCamera({look,timer,onCapture,alignment,deck,leading,tra
    {alignment&&showGuide&&<View pointerEvents="none" style={StyleSheet.absoluteFill}>
     <Image source={{uri:alignment.uri}} resizeMode="cover" style={[StyleSheet.absoluteFill,{opacity:.4}]}/>
    </View>}
+   {look.signature?<SignatureGuide width={previewWidth} height={previewWidth/aspect}/>:null}
    <View style={styles.overlay}>
     {device.hasFlash?<View style={styles.round}><IconButton icon={flash?Zap:ZapOff} label={t(flash?'Desactivar flash':'Activar flash')} disabled={busy} onPress={()=>setFlash(value=>!value)}/></View>:<View/>}
     {other?<View style={styles.round}><IconButton icon={SwitchCamera} label={t('Cambiar cámara')} disabled={busy} onPress={()=>{setStarted(false);setFlash(false);setFacing(facing==='back'?'front':'back');}}/></View>:null}

@@ -1,6 +1,13 @@
 import { photoTranslations } from './photo-copy'
 
 const baseTranslations: Readonly<Record<string, string>> = {
+  "Por foto": "Per photo",
+  "Todas": "All",
+  "Ninguna": "None",
+  "Por foto conserva la elección de la cámara.": "Per photo keeps the camera setting for each photo.",
+  "Firma de Granea": "Granea signature",
+  "Marfil o carbón según el fondo al exportar.": "Ivory or charcoal to match the background on export.",
+  "No se pudo dibujar la firma.": "Could not draw the signature.",
   "Crear collage": "Create collage",
   "Vuelve a intentarlo con otras fotos.": "Try again with different photos.",
   "Collages": "Photo collages",
