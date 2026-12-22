@@ -1,3 +1,4 @@
+import {Booth} from './booth';
 import {useFocusEffect} from 'expo-router';
 import {Eye,Images,Plus} from 'lucide-react-native';
 import {useCallback,useEffect,useRef,useState} from 'react';
@@ -24,6 +25,7 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
  const [tab,setTab]=useState<typeof tabs[number]>('Fotos');
  const [selected,select]=useState<number>();
  const [preview,setPreview]=useState(false);
+ const [booth,setBooth]=useState(false);
  const [busy,setBusy]=useState(false);
  const [page,setPage]=useState(0);
  const [area,setArea]=useState({width:0,height:0});
@@ -40,13 +42,14 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
  const empty=pageNumbers.find(isEmpty);
  const back=useCallback(()=>{
   if(busy)return;
-  if(preview)setPreview(false);
+  if(booth)setBooth(false);
+  else if(preview)setPreview(false);
   else if(selected!==undefined)select(undefined);
   else if(!count)close();
   else Alert.alert(t('¿Descartar el collage?'),t('Las fotos originales se conservarán.'),[
    {text:t('Cancelar'),style:'cancel'},{text:t('Descartar'),style:'destructive',onPress:close},
   ]);
- },[busy,preview,selected,count,close,t]);
+ },[booth,busy,preview,selected,count,close,t]);
  useFocusEffect(useCallback(()=>{
   const sub=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true;});
   return ()=>sub.remove();
@@ -57,7 +60,7 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
  },[]);
  useEffect(()=>{
   if(width>0)list.current?.scrollToOffset({offset:page*width,animated:false});
- },[width,page,total]);
+ },[width,page,total,booth]);
  async function add(index?:number){
   if(busy)return;
   setBusy(true);
@@ -92,6 +95,11 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
   if(empty!==undefined){setPage(empty);Alert.alert(t('Agrega una foto en cada página.'));return;}
   select(undefined);setPreview(true);
  };
+ if(booth)return <Booth project={project} close={()=>setBooth(false)} finish={photos=>{
+  for(const item of photos){files.current.add(item.uri);files.current.add(item.preview);}
+  setProject(insert(project,photos,page*4));
+  setBooth(false);
+ }}/>;
  return <View style={s.screen} pointerEvents={busy?'none':'auto'}>
   <Header title={preview?t('Vista previa'):t('Collages')} back={back}
    right={busy?<ActivityIndicator color={C.amber}/>:!preview?<IconButton icon={Eye} label={t('Vista previa')} onPress={enterPreview}/>:null}/>
@@ -120,6 +128,7 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
   </View>:null}
   <View style={styles.footer}>
    {preview?<Button disabled={busy} onPress={()=>void save()}>{t('Exportar')}</Button>:<>
+    {project.design==='Fotomatón'&&tab==='Fotos'&&isEmpty(page)?<Button secondary onPress={()=>setBooth(true)}>{t('Tomar cuatro fotos')}</Button>:null}
     {tab==='Diseño'?<View><Chips items={designs} value={project.design} onChange={design=>{
      const next=changeDesign(project,design);setProject(next);setPage(Math.min(page,pageCount(next)-1));
     }}/></View>:tab==='Marco'?<Segments items={frames} value={frames[Number(project.framed)]} onChange={value=>setProject({...project,framed:value===frames[1]})}/>

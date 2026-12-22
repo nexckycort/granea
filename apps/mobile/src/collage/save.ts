@@ -6,7 +6,7 @@ import * as MediaLibrary from 'expo-media-library';
 import {C} from '../theme/theme';
 import {aperture,crop,filename,pageCount,pageHeight,visibleSlots,type Picture,type Project,type Slot} from './layout';
 
-async function jpeg(uri:string,edge:number,width=0,height=0){
+export async function jpeg(uri:string,edge:number,width=0,height=0){
  const context=ImageManipulator.manipulate(uri);
  try{
   if(Math.max(width,height)>edge)context.resize(width>height?{width:edge}:{height:edge});

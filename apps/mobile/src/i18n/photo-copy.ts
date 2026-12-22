@@ -1,4 +1,7 @@
 export const photoTranslations: Readonly<Record<string, string>> = {
+  "Tomar cuatro fotos": "Take four photos",
+  "Iniciar serie": "Start series",
+  "Cuatro fotos con tres segundos para posar en cada una.": "Four photos with three seconds to pose for each one.",
   "Mostrar guía del visor": "Show viewfinder guide",
   "Ocultar guía del visor": "Hide viewfinder guide",
   "No se pudo ajustar el ISO": "Could not set ISO",
