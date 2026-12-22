@@ -20,7 +20,7 @@ mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 mock.module('react',()=>({...hooks,default:hooks}));
 mock.module('react-native',()=>({
  AppState:{currentState:'active'},Platform:{OS:'android'},StyleSheet:{create:x=>x},
- useWindowDimensions:()=>({width:400,height:800}),View:'view',Pressable:'press',Image:'image',Alert:{},
+ useWindowDimensions:()=>({width:400,height:800}),ScrollView:'scroll',View:'view',Pressable:'press',Image:'image',Alert:{},
 }));
 const device={minZoom:1,maxZoom:5,minExposureBias:-2,maxExposureBias:2,supportsExposureBias:true};
 mock.module('react-native-vision-camera',()=>({
@@ -37,16 +37,18 @@ mock.module('../../src/camera/live-camera-renderer',()=>({createLiveFrameRendere
 mock.module('../../src/components/ui/ui',()=>({Button:'button',Chips:'chips',Control:'control',IconButton:'icon',Txt:'txt'}));
 mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>s=>s}));
 const {LivePhotoCamera}=await import('../../src/camera/live-photo-camera.tsx');
-function render(){
+function render(extra={}){
  cursor=0;
  const views={};
  function visit(item){
   if(Array.isArray(item))return item.forEach(visit);
   if(!item?.props)return;
+  if(item.props.onLayout)views.slot=item.props;
+  if(item.props.style?.aspectRatio)views.frame=item.props.style;
   views[item.type]=item.props;
   visit(item.props.children);
  }
- visit(LivePhotoCamera({gear:{},look:{profile:'field',seed:1,temperature:0,exposure:0},timer:0}));
+ visit(LivePhotoCamera({gear:{},look:{profile:'field',seed:1,temperature:0,exposure:0},timer:0,...extra}));
  return views;
 }
 function idle(view){
@@ -72,3 +74,14 @@ assert.equal(render().native.exposure,1);
 render().native.onError(new Error('Camera is not active'));
 render().button.onPress();
 idle(render().native);
+
+
+const portrait={deck:'profiles',look:{profile:'field',crop:'9:16'},renderSettings:controls=>jsx('settings',{children:controls})};
+for(const [width,height] of [[360,310],[320,560],[430,400]]){
+ render(portrait).slot.onLayout({nativeEvent:{layout:{width,height}}});
+ const {frame,settings,scroll}=render(portrait);
+ assert.equal(frame.width,Math.min(width,height*9/16));
+ assert.equal(frame.aspectRatio,9/16);
+ assert.ok(settings.children);
+ assert.equal(scroll.children,'profiles');
+}
