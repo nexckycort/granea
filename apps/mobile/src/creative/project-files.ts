@@ -8,7 +8,7 @@ function directory(){
  return dir;
 }
 function files(id:string){
- if(!/^[a-z0-9]+$/.test(id))throw new Error('Invalid filename');
+ if(!/^[a-z0-9]+$/.test(id))throw new Error('Nombre de archivo no válido.');
  const root=directory();
  return {file:new File(root,id+'.json'),temp:new File(root,id+'.tmp'),backup:new File(root,id+'.bak')};
 }
@@ -36,7 +36,7 @@ export async function writeProject({id,data}:Entry){
  const raw=JSON.stringify(data);
  decodeDraft(raw);
  await temp.write(raw);
- if(await temp.text()!==raw)throw new Error('Incomplete write');
+ if(await temp.text()!==raw)throw new Error('No se pudo completar la escritura.');
  if(file.exists)await file.move(backup,{overwrite:true});
  await temp.move(files(id).file);
 }

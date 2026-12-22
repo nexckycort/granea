@@ -28,17 +28,17 @@ function readLayer(value:unknown):SavedLayer|undefined{
 }
 export function decodeDraft(raw:string):Draft{
  const value:unknown=JSON.parse(raw);
- if(!isObject(value)||value.version!==1)throw new Error('Unsupported project');
+ if(!isObject(value)||value.version!==1)throw new Error('Versión de proyecto incompatible.');
  const {name,updated,photo,pair,paper,horizontal,vertical}=value;
  const format=formats.find(item=>item===value.format);
  if(typeof name!=='string'||!name.trim()||name.length>64||!range(updated,0,8640000000000000)||
   !id(photo)||(pair!==undefined&&!id(pair))||!color(paper)||!format||
   !range(horizontal,0,35)||!range(vertical,0,35)||!Array.isArray(value.layers)||value.layers.length>6)
-  throw new Error('Invalid project');
+  throw new Error('Proyecto no válido.');
  const layers:SavedLayer[]=[];
  for(const item of value.layers){
   const layer=readLayer(item);
-  if(!layer)throw new Error('Invalid layer');
+  if(!layer)throw new Error('Capa no válida.');
   layers.push(layer);
  }
  return {version:1,name,updated,photo,pair,paper,format,horizontal,vertical,layers};

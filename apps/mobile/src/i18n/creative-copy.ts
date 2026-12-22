@@ -1,4 +1,9 @@
 export const creativeCopy:Readonly<Record<string,string>>={
+  "No se pudo completar la escritura.": "Incomplete write",
+  "Nombre de archivo no válido.": "Invalid filename",
+  "Capa no válida.": "Invalid layer",
+  "Proyecto no válido.": "Invalid project",
+  "Versión de proyecto incompatible.": "Unsupported project",
   "Proyectos": "Projects",
   "Nombre del proyecto": "Project name",
   "Actualizar proyecto": "Update project",
