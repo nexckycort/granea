@@ -1,3 +1,4 @@
+import {blankStamp} from '../stamp/photo-stamp';
 import type {EffectId} from '../layers/layers';
 import {addStep,clamp,freshEdit,type Edit,type Photo} from '../editor/model';
 import {bounded,isObject} from '../lib/validate';
@@ -5,6 +6,7 @@ import {bounded,isObject} from '../lib/validate';
 type CameraProfile = {
  id:string;
  name:string;
+ tip:string;
  format:string;
  crop:string;
  exposure:number;
@@ -13,14 +15,20 @@ type CameraProfile = {
 };
 
 export const cameras = [
- {id:'field',name:'Campo 35',format:'35 mm · 3:2',crop:'3:2',exposure:3,temperature:7,effects:[['contrast',12],['fade',8],['grain',22]]},
- {id:'square',name:'Patio 120',format:'120 · 1:1',crop:'1:1',exposure:4,temperature:4,effects:[['highlights',-14],['vibrance',12],['grain',9]]},
- {id:'wide',name:'Valle 120',format:'120 · 4:3',crop:'4:3',exposure:2,temperature:-6,effects:[['shadows',11],['contrast',8],['grain',12]]},
- {id:'disposable',name:'Noche de bolsillo',format:'Desechable · 3:2',crop:'3:2',exposure:-4,temperature:10,effects:[['contrast',24],['saturation',13],['vignette',38],['grain',32]]},
- {id:'instant',name:'Postal inmediata',format:'Instantánea · 1:1',crop:'1:1',exposure:6,temperature:13,effects:[['highlights',-18],['fade',19],['saturation',-12],['grain',13],['instant-frame',6]]},
- {id:'slide',name:'Luz proyectada',format:'Diapositiva · 3:2',crop:'3:2',exposure:-3,temperature:-3,effects:[['contrast',24],['vibrance',23],['blacks',-12],['grain',8]]},
- {id:'toy',name:'Caja de luz',format:'Cámara de juguete · 1:1',crop:'1:1',exposure:0,temperature:15,effects:[['tint',13],['vignette',58],['contrast',16],['grain',20]]},
- {id:'ccd',name:'Píxel de bolsillo',format:'CCD · 4:3',crop:'4:3',exposure:2,temperature:-9,effects:[['contrast',17],['highlights',15],['saturation',14],['posterize',30]]},
+ {id:'field',tip:'Busca luz lateral para resaltar la textura de la piel.',name:'Campo 35',format:'35 mm · 3:2',crop:'3:2',exposure:3,temperature:7,effects:[['contrast',12],['fade',8],['grain',22]]},
+ {id:'square',tip:'Centra el sujeto y deja aire a ambos lados.',name:'Patio 120',format:'120 · 1:1',crop:'1:1',exposure:4,temperature:4,effects:[['highlights',-14],['vibrance',12],['grain',9]]},
+ {id:'wide',tip:'Incluye un primer plano para dar profundidad al paisaje.',name:'Valle 120',format:'120 · 4:3',crop:'4:3',exposure:2,temperature:-6,effects:[['shadows',11],['contrast',8],['grain',12]]},
+ {id:'disposable',tip:'Usa el flash de cerca y deja el fondo oscuro.',name:'Noche de bolsillo',format:'Desechable · 3:2',crop:'3:2',exposure:-4,temperature:10,effects:[['contrast',24],['saturation',13],['vignette',38],['grain',32]]},
+ {id:'instant',tip:'Prueba un retrato junto a una ventana sin sol directo.',name:'Postal inmediata',format:'Instantánea · 1:1',crop:'1:1',exposure:6,temperature:13,effects:[['highlights',-18],['fade',19],['saturation',-12],['grain',13],['instant-frame',6]]},
+ {id:'slide',tip:'Encuadra un color intenso sobre un fondo neutro.',name:'Luz proyectada',format:'Diapositiva · 3:2',crop:'3:2',exposure:-3,temperature:-3,effects:[['contrast',24],['vibrance',23],['blacks',-12],['grain',8]]},
+ {id:'toy',tip:'Coloca el sujeto en el centro de la viñeta.',name:'Caja de luz',format:'Cámara de juguete · 1:1',crop:'1:1',exposure:0,temperature:15,effects:[['tint',13],['vignette',58],['contrast',16],['grain',20]]},
+ {id:'ccd',tip:'Prueba el flash al atardecer para separar el rostro del cielo.',name:'Píxel de bolsillo',format:'CCD · 4:3',crop:'4:3',exposure:2,temperature:-9,effects:[['contrast',17],['highlights',15],['saturation',14],['posterize',30]]},
+ {id:'coast',tip:'Combina cielo azul y arena clara bajo el sol.',name:'Costa azul',format:'CCD · 4:3',crop:'4:3',exposure:4,temperature:-16,effects:[['vibrance',32],['contrast',14],['highlights',-21],['grain',7]]},
+ {id:'silver',tip:'Busca sombras marcadas y líneas en la calle.',name:'Plata 400',format:'35 mm · 3:2',crop:'3:2',exposure:-2,temperature:0,effects:[['monochrome',100],['contrast',27],['blacks',-9],['grain',34]]},
+ {id:'burn',tip:'Deja espacio en los bordes para la fuga de luz.',name:'Sol velado',format:'35 mm · 3:2',crop:'3:2',exposure:1,temperature:9,effects:[['fade',14],['grain',18],['light-leak',42],['dust',16]]},
+ {id:'tape',tip:'Prueba letreros de neón para destacar las líneas de barrido.',name:'Cinta 94',format:'VHS · 4:3',crop:'4:3',exposure:0,temperature:-5,effects:[['saturation',-18],['tint',12],['fade',17],['scanlines',32]]},
+ {id:'archive',tip:'Aleja los detalles importantes del marco perforado.',name:'Archivo 72',format:'35 mm · 3:2',crop:'3:2',exposure:3,temperature:18,effects:[['saturation',-36],['fade',22],['dust',31],['scratches',18],['frame-35',7]]},
+ {id:'dawn',tip:'Usa luz suave de mañana para un retrato en tonos pastel.',name:'Alba rosa',format:'120 · 1:1',crop:'1:1',exposure:7,temperature:5,effects:[['highlights',-28],['shadows',18],['tint',14],['fade',10],['grain',10]]},
 ] as const satisfies readonly CameraProfile[];
 
 export type CameraId = typeof cameras[number]['id'];
@@ -51,13 +59,27 @@ export function cameraEdit(look:CameraLook):Edit{
  };
 }
 
-export function makeNegative(photo:Photo,look:Omit<CameraLook,'seed'>&{seed?:number}):Photo{
+export type CaptureOptions=Omit<CameraLook,'seed'>&{seed?:number;dateStamp?:boolean;surprise?:boolean};
+export function makeNegative(photo:Photo,{dateStamp,surprise,...look}:CaptureOptions):Photo{
  const cameraLook:CameraLook={...look,seed:look.seed??cameraSeed(photo.id)};
  const camera=cameras.find(item=>item.id===look.profile);
- return {...addStep(photo,cameraEdit(cameraLook),camera?.name??'Cámara analógica'),cameraLook};
+ const edit=cameraEdit(cameraLook);
+ if(dateStamp){
+  const day=new Date(photo.created);
+  if(Number.isFinite(day.getTime())){
+   day.setMinutes(day.getMinutes()-day.getTimezoneOffset());
+   edit.stamp={...blankStamp,date:day.toISOString().slice(0,10)};
+  }
+ }
+ if(surprise){
+  const seed=cameraSeed(photo.id);
+  const type=(['dust','scratches','light-leak'] as const)[seed%3];
+  edit.layers=[...edit.layers??[],{id:'surprise-'+seed,type,amount:12+Math.floor(seed/3)%24,intensity:100,enabled:true}];
+ }
+ return {...addStep(photo,edit,camera?.name??'Cámara analógica'),cameraLook};
 }
 
-export type CameraPreferences={profile:CameraId;signature?:boolean;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
+export type CameraPreferences={dateStamp?:boolean;surprise?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
 export const defaultCameraPreferences:CameraPreferences={profile:'field',favorites:[],exposure:0,temperature:0,timer:0};
 const timers=[0,3,10];
 
@@ -65,6 +87,7 @@ export function decodeCameraPreferences(value:unknown):CameraPreferences{
  if(!isObject(value))return defaultCameraPreferences;
  const id=(item:unknown)=>cameras.find(camera=>camera.id===item)?.id;
  return {
+  dateStamp:value.dateStamp===true,surprise:value.surprise===true,
   signature:value.signature===true,
   profile:id(value.profile)??defaultCameraPreferences.profile,
   favorites:Array.isArray(value.favorites)?value.favorites.flatMap((item:unknown)=>id(item)??[]):[],

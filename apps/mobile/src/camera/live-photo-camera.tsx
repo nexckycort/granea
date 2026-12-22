@@ -1,17 +1,17 @@
-import {useIsFocused} from 'expo-router';
 import {SignatureGuide} from '../signature/signature-ui';
+import {useIsFocused} from 'expo-router';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,AppState,Image,Platform,Pressable,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {SwitchCamera,Zap,ZapOff} from 'lucide-react-native';
 import {File} from 'expo-file-system';
 import type {ImagePickerAsset} from 'expo-image-picker';
 import {Camera as NativeCamera,useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-vision-camera';
-import {SkiaCamera} from 'react-native-vision-camera-skia';
+import {SkiaCamera,type SkiaCameraRef} from 'react-native-vision-camera-skia';
 import {cameraEdit,cameras,type CameraLook} from './analog-camera';
 import {freshEdit} from '../editor/model';
 import {createLiveFrameRenderer} from './live-camera-renderer';
 import {C} from '../theme/theme';
-import {Button,IconButton,Txt} from '../components/ui/ui';
+import {Button,Chips,Control,IconButton,Txt} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 
 const android=Platform.OS==="android";
@@ -23,6 +23,11 @@ export function LivePhotoCamera({look,timer,onCapture,alignment,deck,leading,tra
  const [compatibility,setCompatibility]=useState(false);
  const [showGuide,setShowGuide]=useState(true);
  const [facing,setFacing]=useState<'back'|'front'>('back');
+ const camera=useRef<SkiaCameraRef>(null);
+ const [session,setSession]=useState<SkiaCameraRef['controller']>();
+ const [iso,setIso]=useState<number>();
+ const [adjusting,setAdjusting]=useState(false);
+ const [ev,setEv]=useState(0);
  const [flash,setFlash]=useState(false);
  const [started,setStarted]=useState(false);
  const [busy,setBusy]=useState(false);
@@ -92,27 +97,32 @@ export function LivePhotoCamera({look,timer,onCapture,alignment,deck,leading,tra
  if(!device)return fallback(<Txt>{t('Cámara no disponible en este dispositivo.')}</Txt>);
  if(error)return fallback(<View style={{gap:6}}><Txt>{error}</Txt><Button onPress={()=>{setError(undefined);setStarted(false);}}>{t('Reintentar cámara')}</Button></View>);
 
+ const manual=Platform.OS==='ios'&&device.supportsExposureLocking&&!alignment&&started;
+ const controller=manual?session:undefined;
+ const exposure=Math.max(device.minExposureBias,Math.min(device.maxExposureBias,ev));
  return <View style={{gap:6,alignItems:'center',flexShrink:1}}>
   <View style={{width:previewWidth,aspectRatio:aspect,overflow:'hidden',backgroundColor:'#111'}}>
-   {compatibility?<NativeCamera device={device} isActive={foreground} outputs={outputs} constraints={constraints}
+   {compatibility?<NativeCamera exposure={device.supportsExposureBias&&iso===undefined?exposure:undefined} enableNativeZoomGesture enableNativeTapToFocusGesture={device.supportsFocusMetering} device={device} isActive={foreground} outputs={outputs} constraints={constraints}
     style={StyleSheet.absoluteFill} onStarted={()=>setStarted(true)} onStopped={()=>setStarted(false)}
     onError={reason=>{generation.current++;setStarted(false);setError(reason.message);}}/>
-   :<SkiaCamera device={device} isActive={foreground} outputs={outputs} constraints={constraints} targetResolution={nativePreview}
-    style={StyleSheet.absoluteFill} onFrame={onFrame} onStarted={()=>setStarted(true)} onStopped={()=>setStarted(false)}
+   :<SkiaCamera ref={camera} exposure={device.supportsExposureBias&&iso===undefined?exposure:undefined} device={device} isActive={foreground} outputs={outputs} constraints={constraints} targetResolution={nativePreview}
+    style={StyleSheet.absoluteFill} onFrame={onFrame} onStarted={()=>{setStarted(true);setSession(camera.current?.controller);}} onStopped={()=>{setStarted(false);setSession(undefined);setIso(undefined);}}
     onError={reason=>{generation.current++;setStarted(false);setError(reason.message);}}/>}
+   {!compatibility&&started&&!busy&&!adjusting&&iso===undefined&&device.supportsFocusMetering?<Pressable accessible={false} style={StyleSheet.absoluteFill}
+    onPress={({nativeEvent:{locationX:x,locationY:y}})=>{camera.current?.focusTo({x,y}).catch(()=>{});}}/>:null}
    {alignment&&showGuide&&<View pointerEvents="none" style={StyleSheet.absoluteFill}>
     <Image source={{uri:alignment.uri}} resizeMode="cover" style={[StyleSheet.absoluteFill,{opacity:.4}]}/>
    </View>}
    {look.signature?<SignatureGuide width={previewWidth} height={previewWidth/aspect}/>:null}
    <View style={styles.overlay}>
     {device.hasFlash?<View style={styles.round}><IconButton icon={flash?Zap:ZapOff} label={t(flash?'Desactivar flash':'Activar flash')} disabled={busy} onPress={()=>setFlash(value=>!value)}/></View>:<View/>}
-    {other?<View style={styles.round}><IconButton icon={SwitchCamera} label={t('Cambiar cámara')} disabled={busy} onPress={()=>{setStarted(false);setFlash(false);setFacing(facing==='back'?'front':'back');}}/></View>:null}
+    {other?<View style={styles.round}><IconButton icon={SwitchCamera} label={t('Cambiar cámara')} disabled={busy||adjusting} onPress={()=>{setStarted(false);setFlash(false);setIso(undefined);setFacing(facing==='back'?'front':'back');}}/></View>:null}
    </View>
   </View>
   {deck}
   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',width:'82%'}}>
    <View style={styles.side}>{leading}</View>
-   <Pressable accessibilityRole="button" accessibilityLabel={t('Capturar foto')} disabled={!started||busy||!foreground} onPress={()=>void capture()}
+   <Pressable accessibilityRole="button" accessibilityLabel={t('Capturar foto')} disabled={!started||busy||adjusting||!foreground} onPress={()=>void capture()}
     style={({pressed})=>({padding:4,borderWidth:2,borderRadius:40,borderColor:C.paper,opacity:(pressed||!started||!foreground) ? .5 : 1})}>
     <View style={{height:60,width:60,borderRadius:30,justifyContent:'center',alignItems:'center',backgroundColor:busy?C.amber:C.paper}}>
      {remaining>0?<Txt color={C.black}>{remaining} s</Txt>:null}
@@ -120,6 +130,20 @@ export function LivePhotoCamera({look,timer,onCapture,alignment,deck,leading,tra
    </Pressable>
    <View style={[styles.side,{alignItems:'flex-end'}]}>{trailing}</View>
   </View>
+  {controller&&controller.maxISO>0?<View pointerEvents={busy||adjusting?'none':'auto'}>
+   <Chips items={['ISO Auto',...[50,100,200,400,800,1600,3200].filter(n=>n>=controller.minISO&&n<=controller.maxISO).map(n=>'ISO '+n)]}
+    value={iso===undefined?'ISO Auto':'ISO '+iso} onChange={label=>{
+     const next=label==='ISO Auto'?undefined:Number(label.slice(4));
+     const duration=Math.min(controller.maxExposureDuration,Math.max(controller.minExposureDuration,controller.exposureDuration||1/125));
+     setAdjusting(true);
+     const update=next===undefined?controller.resetFocus():controller.setExposureLocked(duration,next);
+     void update.then(()=>{if(camera.current?.controller===controller)setIso(next);})
+      .catch(()=>Alert.alert(t('No se pudo ajustar el ISO'))).finally(()=>setAdjusting(false));
+    }}/>
+  </View>:null}
+  {iso===undefined&&device.supportsExposureBias&&device.maxExposureBias>device.minExposureBias&&!alignment?<View style={{width:'88%'}} pointerEvents={busy?'none':'auto'}>
+   <Control name={t('Exposición de cámara')} min={device.minExposureBias} max={device.maxExposureBias} step={0.1} value={exposure} format={v=>v.toFixed(1)+' EV'} onChange={setEv}/>
+  </View>:null}
   {compatibility&&<Txt size={12}>{t('El perfil elegido se aplica después de capturar.')}</Txt>}
   {android&&<Button secondary disabled={busy} onPress={()=>{setStarted(false);setCompatibility(value=>!value);}}>
    {t(compatibility?'Activar filtros en vivo':'Usar visor sin filtro')}
