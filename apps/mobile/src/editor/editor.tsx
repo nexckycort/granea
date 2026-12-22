@@ -10,7 +10,8 @@ import {LayerPanel} from '../layers/layer-panel';
 import {RetouchPanel} from '../makeup/makeup-panel';
 import React,{useCallback,useEffect,useState} from 'react';
 import {useLatest} from '../lib/use-latest';
-import {Text,View,Pressable,ScrollView,StyleSheet ,useWindowDimensions,Alert,BackHandler} from 'react-native';
+import {QuickExport} from "../export/quick-export";
+import {View,Pressable,ScrollView,StyleSheet ,useWindowDimensions,Alert,BackHandler} from 'react-native';
 import {ArrowLeft,Undo2,Redo2,Ellipsis,ChartSpline,ScanLine,Eye,SplitSquareHorizontal,RotateCcw,FlipHorizontal2,Brush,Target,History,Bookmark,Heart,Copy,ClipboardPaste} from 'lucide-react-native';
 import Svg,{Line,Polyline,Circle as Dot,Rect as SvgRect} from 'react-native-svg';
 import {C} from '../theme/theme';
@@ -96,7 +97,7 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
  const filmPanel=panel==='Grano'||panel==='Viñeta';
  const panelMax=Math.min(screenH*.48,panel==='Filtros'?280:395);
  return <View style={s.screen} {...draft.touches}>
- <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:9,height:52}}><IconButton icon={ArrowLeft} label={t('Volver')} onPress={back}/>{!panel&&<View style={{flexDirection:'row',gap:3}}><IconButton icon={Undo2} label={t('Deshacer')} onPress={undo} disabled={history.length<2}/><IconButton icon={Redo2} label={t('Rehacer')} onPress={redoIt} disabled={!redo.length}/></View>}<View style={{flexDirection:'row',alignItems:'center'}}><Pressable accessibilityRole="button" hitSlop={4} onPress={()=>onExport(savePhoto())} style={{paddingVertical:6}}><Text style={{fontFamily:'InstrumentSerif_400Regular_Italic',fontSize:23,color:C.paper}}>{t('Exportar')} ↗</Text></Pressable><IconButton icon={Ellipsis} label={t('Más opciones')} onPress={()=>setMenu(true)}/></View></View>
+ <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:9,height:52}}><IconButton icon={ArrowLeft} label={t('Volver')} onPress={back}/>{!panel&&<View style={{flexDirection:'row',gap:3}}><IconButton icon={Undo2} label={t('Deshacer')} onPress={undo} disabled={history.length<2}/><IconButton icon={Redo2} label={t('Rehacer')} onPress={redoIt} disabled={!redo.length}/></View>}<View style={{flexDirection:'row',alignItems:'center'}}><QuickExport savePhoto={savePhoto} options={onExport}/><IconButton icon={Ellipsis} label={t('Más opciones')} onPress={()=>setMenu(true)}/></View></View>
  <View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:C.bg,marginHorizontal:0,overflow:'hidden'}} onLayout={e=>setBox({w:e.nativeEvent.layout.width,h:e.nativeEvent.layout.height})}>
  <View style={{width:pw,height:ph,overflow:'hidden',borderRadius:0,backgroundColor:C.surface}}><PreviewGestures width={pw} height={ph} enabled={previewTouch} zoomable={!cropping} onCompare={setHolding}><MotionPhotoPreview playing={playing&&panel==='Composición'&&compare==='off'} uri={photo.preview} face={photo.face} edit={compare==='before'||holding?compareOriginal:edit} width={pw} height={ph} sourceW={photo.width} sourceH={photo.height}/></PreviewGestures>
  {(holding||compare==='before')&&<View pointerEvents="none" style={{position:'absolute',top:10,left:10,backgroundColor:'#0009',padding:6,borderRadius:6}}><Txt size={10}>{t('Antes')}</Txt></View>}

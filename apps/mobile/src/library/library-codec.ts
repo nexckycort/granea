@@ -6,7 +6,7 @@ import {bounded,finite,isObject,oneOf,text} from '../lib/validate';
 
 export type Library={photos:Photo[];albums:Album[];recipes:Recipe[];settings:Settings;onboarded:boolean};
 export const blank:Library={photos:[],albums:[],recipes:[],settings:defaults,onboarded:false};
-export const libraryVersion=6;
+export const libraryVersion=7;
 export const maxHistory=80;
 /** Every photo file lives below this folder of the app's document directory. */
 export const photoFolder='granea-photos';
@@ -156,6 +156,7 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
   photos:photos.map(photo=>photo.albumId&&!albumIds.has(photo.albumId)?{...photo,albumId:undefined}:photo),
   albums,recipes,onboarded:data.onboarded===true||photos.length>0,
   settings:{
+   ...(typeof settings.signature==='boolean'?{signature:settings.signature}:{}),
    format:oneOf(formats,settings.format,defaults.format),
    quality:Math.round(bounded(settings.quality,1,100,defaults.quality)),
    size:oneOf(sizes,settings.size,defaults.size),

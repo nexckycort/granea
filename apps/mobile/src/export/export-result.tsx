@@ -1,0 +1,103 @@
+import { cropSize, type Photo } from '../editor/model';
+import { useCatalog } from '../library/catalog-provider';
+import { PhotoRender } from '../render/engine';
+import { Check, TriangleAlert } from 'lucide-react-native';
+import type { ReactNode } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Button, Title, Txt } from '../components/ui/ui';
+import { useTranslation } from '../i18n/language-provider';
+import { C, R } from '../theme/theme';
+
+export type ExportResult = { count: number } | { error: string };
+
+export function ExportResultDialog({
+  result,
+  preview,
+  close,
+}: {
+  result: ExportResult | null;
+  preview: ReactNode;
+  close: () => void;
+}) {
+  const t = useTranslation();
+  const success = result && 'count' in result;
+  const title = !result ? t('Procesando imagen…') : success ? t('Exportación completada') : t('No se pudo exportar');
+  const message = !result ? null : success
+    ? t(
+        result.count === 1
+          ? '{count} foto guardada en tu dispositivo.'
+          : '{count} fotos guardadas en tu dispositivo.',
+        { count: result.count },
+      )
+    : result.error;
+
+  return (
+    <Modal transparent animationType="fade" onRequestClose={close}>
+      <View style={styles.overlay} accessibilityViewIsModal onAccessibilityEscape={close}>
+        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close} />
+        <View style={styles.card}>
+          <ScrollView contentContainerStyle={styles.body} bounces={false}>
+            {!result ? <ActivityIndicator size="large" color={C.sand} /> : success ? (
+              <View style={styles.art} accessible={false}>
+                <View style={styles.print}>{preview}</View>
+                <View style={styles.badge}>
+                  <Check size={22} strokeWidth={2.5} color={C.black} />
+                </View>
+              </View>
+            ) : (
+              <TriangleAlert color={C.danger} size={40} strokeWidth={1.5} />
+            )}
+            <View style={styles.copy} accessible accessibilityRole="alert" accessibilityLiveRegion="polite">
+              <Title size={33} style={styles.center}>{title}</Title>
+              {message && <Txt color={C.sand} style={styles.center}>{message}</Txt>}
+            </View>
+          </ScrollView>
+          <Button onPress={close}>{result ? t('Listo') : t('Cancelar')}</Button>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1, justifyContent: 'center', alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.68)', padding: 22,
+  },
+  card: {
+    width: '100%', maxWidth: 360, maxHeight: '90%', padding: 20,
+    borderRadius: R.large, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel,
+  },
+  body: { alignItems: 'center', gap: 22, paddingTop: 12, paddingBottom: 24 },
+  art: { minWidth: 52, minHeight: 52, justifyContent: 'center', alignItems: 'center' },
+  print: {
+    padding: 4, paddingBottom: 11, borderRadius: R.small, backgroundColor: C.paper,
+    transform: [{ rotate: '-4deg' }], boxShadow: '0px 5px 12px #0006',
+  },
+  badge: {
+    position: 'absolute', right: -13, bottom: -7, borderRadius: R.pill,
+    width: 40, height: 40, backgroundColor: C.amber, borderWidth: 3,
+    borderColor: C.panel, alignItems: 'center', justifyContent: 'center',
+  },
+  copy: { width: '100%', gap: 7 },
+  center: { textAlign: 'center' },
+});
+
+export function ExportPreview({ photo: p }: { photo: Photo }) {
+  const { db } = useCatalog();
+  const signed = db.settings.signature ?? p.cameraLook?.signature ?? false;
+  const r = cropSize(p.width, p.height, p.edit);
+  const scale = Math.min(120 / r.w, 140 / r.h);
+  return (
+    <PhotoRender
+      uri={p.preview}
+      face={p.face}
+      edit={p.edit}
+      signature={signed}
+      width={r.w * scale}
+      height={r.h * scale}
+      sourceW={p.width}
+      sourceH={p.height}
+    />
+  );
+}
