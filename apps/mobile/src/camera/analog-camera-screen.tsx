@@ -6,7 +6,7 @@ import {SignatureControl} from '../signature/signature-ui';
 import {CameraWheel} from './camera-wheel';
 import {LivePhotoCamera} from './live-photo-camera';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Alert,ScrollView,View} from 'react-native';
+import {ActivityIndicator,Alert,Modal,ScrollView,View} from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import {Heart,ImageIcon,SlidersHorizontal} from 'lucide-react-native';
 import {cameras,captureFormats,defaultCameraPreferences as defaults,type CameraLook,type CaptureOptions,type CaptureFormat} from './analog-camera';
@@ -22,6 +22,7 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
  const t=useTranslation();
  const [prefs,setPrefs]=useState(defaults);
  const [ready,setReady]=useState(false);
+ const [importCount,setImportCount]=useState(0);
  const [busy,setBusy]=useState(false);
  const [settings,setSettings]=useState(false);
  const [seed]=useState(()=>Math.floor(Math.random()*0x100000000));
@@ -51,12 +52,15 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
   if(busy)return;
   setBusy(true);
   try{
-   const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:1});
-   if(!result.canceled&&active.current)await onCapture([result.assets[0]],{...look,surprise:prefs.surprise},{});
+   const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:1,allowsMultipleSelection:true,selectionLimit:12,orderedSelection:true});
+   if(!result.canceled&&active.current&&result.assets.length){
+    if(result.assets.length>1)setImportCount(result.assets.length);
+    await onCapture(result.assets,{...look,surprise:prefs.surprise},{});
+   }
   }catch(error){
    if(active.current)Alert.alert(t('Cámara analógica'),t(error instanceof Error?error.message:String(error)));
   }finally{
-   if(active.current)setBusy(false);
+   if(active.current){setBusy(false);setImportCount(0);}
   }
  }
  return <View style={s.screen}>
@@ -72,10 +76,15 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
     finderId={prefs.hideGuide?undefined:profile.id}
     deck={<View style={{width:'100%',alignItems:'center'}}>
      <CameraBody gear={prefs} change={change} id={profile.id}/>
-     <View style={{width:'100%'}}><CameraWheel look={look} key={prefs.favorites.join(',')} items={ordered} select={item=>setPrefs(p=>({...p,profile:item.id}))}/></View>
+     <View style={{width:'100%'}}><CameraWheel favorites={prefs.favorites} look={look} key={prefs.favorites.join(',')} items={ordered} select={item=>setPrefs(p=>({...p,profile:item.id}))}/></View>
      <Txt color={finders[profile.id].accent} size={11} style={{letterSpacing:1}}>{prefs.format??t(profile.format)}</Txt>
     </View>}/>}
   </ScrollView>
+  <Modal transparent visible={importCount>0} onRequestClose={()=>{}}>
+   <View style={{flex:1,backgroundColor:'#000b',justifyContent:'center',alignItems:'center',gap:14}}>
+    <ActivityIndicator color={C.amber}/><Txt>{t('Importando {count} fotos…',{count:importCount})}</Txt>
+   </View>
+  </Modal>
   <Sheet visible={settings} title={t('Ajustes de cámara')} onClose={()=>setSettings(false)}>
    <ScrollView contentContainerStyle={{gap:12}}>
     <View style={{gap:4}}>

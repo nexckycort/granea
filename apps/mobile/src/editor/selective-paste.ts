@@ -1,0 +1,25 @@
+import {addStep,type Edit,type Photo} from './model';
+
+export const pasteGroups={
+ 'Filtro e intensidad':['filter','intensity'],
+ 'Luz':['exposure','contrast','highlights','shadows','whites','blacks'],
+ 'Color y HSL':['temperature','tint','vibrance','saturation','hsl'],
+ 'Curvas':['curves','luminanceCurve'],
+ 'Detalle y textura':['clarity','sharpness','fade','grain','vignette','blur'],
+ 'Capas de efectos':['layers'],
+ 'Revelado importado':['develop'],
+ 'Maquillaje':['makeup'],
+ 'Ojos':['eyes'],
+ 'Recorte y orientación':['crop','rotation','flip','straighten','perspective'],
+} as const satisfies Record<string,readonly (keyof Edit)[]>;
+export type PasteGroup=keyof typeof pasteGroups;
+export const groupNames=Object.keys(pasteGroups) as PasteGroup[];
+
+export function pasteSelected(photo:Photo,source:Edit,groups:readonly PasteGroup[]){
+ const edit={...photo.edit};
+ function copy<K extends keyof Edit>(key:K){
+  edit[key]=source[key];
+ }
+ for(const group of groups)for(const key of pasteGroups[group])copy(key);
+ return addStep(photo,edit,'Pegar ajustes');
+}
