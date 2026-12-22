@@ -1,5 +1,6 @@
 import {useRef,type ReactNode} from 'react';
-import {View,Text,Pressable,StyleSheet,ScrollView,Modal,Switch,ViewStyle,TextStyle} from 'react-native';
+import { View, Text, Pressable, StyleSheet, ScrollView, Switch, ViewStyle, TextStyle } from 'react-native';
+import { Modal } from './dialog';
 import Slider from '@react-native-community/slider';
 import {ChevronLeft,ChevronRight,X, type LucideIcon} from 'lucide-react-native';
 import { useTranslation } from '../../i18n/language-provider';

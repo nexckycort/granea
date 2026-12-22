@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useState} from 'react';
-import {Modal,Pressable,StyleSheet,View,useWindowDimensions} from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Modal } from '../components/ui/dialog';
 import Animated,{Easing,SlideInDown,interpolate,useAnimatedStyle,useReducedMotion,useSharedValue,withTiming} from 'react-native-reanimated';
 import {clamp,type Photo} from '../editor/model';
 import {PhotoRender} from '../render/engine';

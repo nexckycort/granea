@@ -4,7 +4,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import {File} from 'expo-file-system';
 import {maxCubeFileBytes,parseCube} from '../presets/cube-lut';
 import React,{useRef,useState} from 'react';
-import {Alert,ScrollView,View} from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import {Copy,Eye,EyeOff,Layers,Plus,RotateCcw,Trash2} from 'lucide-react-native';
 import {effects,fitsSpatialBudget,layerLimit,spatialCost,type EffectLayer} from './layers';
 import {clamp,uid} from '../editor/model';
@@ -18,7 +19,7 @@ export function LayerPanel({layers,onChange,eyeSharpness}:{eyeSharpness?:number;
  const t=useTranslation();
  const commit=(next:EffectLayer[])=>{
   if(!fitsSpatialBudget(next,eyeSharpness)&&spatialCost(next)>spatialCost(layers)){
-   Alert.alert(t('Demasiados efectos espaciales'),t('Los desenfoques, brillos y distorsiones se multiplican entre sí. Desactiva uno antes de añadir otro.'));
+   showDialog(t('Demasiados efectos espaciales'),t('Los desenfoques, brillos y distorsiones se multiplican entre sí. Desactiva uno antes de añadir otro.'));
    return;
   }
   onChange(next);
@@ -50,7 +51,7 @@ export function LayerPanel({layers,onChange,eyeSharpness}:{eyeSharpness?:number;
    commit([...layers,{id,type:'cube-lut',lut,amount:100,intensity:100,enabled:true}]);
    setSelected(id);
    setAdding(false);
-  }catch(error){Alert.alert(t('LUT 3D'),t(error instanceof Error?error.message:String(error)));}
+  }catch(error){showDialog(t('LUT 3D'),t(error instanceof Error?error.message:String(error)));}
  }
  return <ScrollView scrollEnabled={!dragging} contentContainerStyle={{paddingBottom:12,gap:6}}>
   <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>

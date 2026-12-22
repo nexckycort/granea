@@ -14,7 +14,8 @@ import {
   Trash2,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import { NameSheet } from '../components/name-sheet';
 import { Group, Row, Sheet } from '../components/ui/ui';
 import { useEditing } from '../editor/editing-provider';
@@ -92,7 +93,7 @@ export function LibraryHome() {
     buzz();
   }
   function removeSelected() {
-    Alert.alert(
+    showDialog(
       t('Eliminar fotos'),
       t(
         selected.length === 1

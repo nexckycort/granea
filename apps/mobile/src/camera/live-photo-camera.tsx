@@ -5,7 +5,8 @@ import {finders} from './finder';
 import {SignatureGuide} from '../signature/signature-ui';
 import {useIsFocused} from 'expo-router';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Alert,AppState,Image,Platform,Pressable,ScrollView,StyleSheet,View,useWindowDimensions} from 'react-native';
+import { AppState, Image, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import {SwitchCamera,Zap,ZapOff} from 'lucide-react-native';
 import {File} from 'expo-file-system';
 import type {ImagePickerAsset} from 'expo-image-picker';
@@ -71,7 +72,7 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
 
  async function capture(){
   if(!started||busy||capturing.current)return;
-  if(!count){Alert.alert(t('No quedan suficientes fotos. Cambia el rollo o el modo de disparo.'));return;}
+  if(!count){showDialog(t('No quedan suficientes fotos. Cambia el rollo o el modo de disparo.'));return;}
   capturing.current=true;
   const frames:ImagePickerAsset[]=[];
   const token=++generation.current;
@@ -94,7 +95,7 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
    }
    if(valid())await onCapture(frames[0],frames.slice(1));
   }catch(reason){
-   if(valid())Alert.alert(t('No se pudo capturar la foto'),reason instanceof Error?reason.message:String(reason));
+   if(valid())showDialog(t('No se pudo capturar la foto'),reason instanceof Error?reason.message:String(reason));
   }finally{
    capturing.current=false;
    for(const frame of frames){try{new File(frame.uri).delete();}catch{}}
@@ -104,7 +105,7 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
 
  const fallback=(message:React.ReactNode)=><View style={{gap:12}}>{message}{deck}<View style={{flexDirection:"row",justifyContent:"space-around"}}>{leading}{trailing}</View>{renderSettings?.(null)}</View>;
  if(!permission.hasPermission)return fallback(<Button onPress={()=>void permission.requestPermission().then(granted=>{
-  if(!granted)Alert.alert(t('Cámara'),t('Permite el acceso a la cámara en los ajustes del dispositivo.'));
+  if(!granted)showDialog(t('Cámara'),t('Permite el acceso a la cámara en los ajustes del dispositivo.'));
  })}>{t('Permitir acceso a la cámara')}</Button>);
  if(!device)return fallback(<Txt>{t('Cámara no disponible en este dispositivo.')}</Txt>);
  if(error)return fallback(<View style={{gap:6}}><Txt>{t('No se pudo iniciar la cámara.')}</Txt><Button onPress={()=>{setError(undefined);setStarted(false);}}>{t('Reintentar cámara')}</Button></View>);
@@ -127,7 +128,7 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
      setAdjusting(true);
      const update=next===undefined?controller.resetFocus():controller.setExposureLocked(duration,next);
      void update.then(()=>{if(camera.current?.controller===controller)setIso(next);})
-      .catch(()=>Alert.alert(t('No se pudo ajustar el ISO'))).finally(()=>setAdjusting(false));
+      .catch(()=>showDialog(t('No se pudo ajustar el ISO'))).finally(()=>setAdjusting(false));
     }}/>
   </View>:null}
   {iso===undefined&&device.supportsExposureBias&&device.maxExposureBias>device.minExposureBias&&!alignment?<View style={{width:'88%'}} pointerEvents={busy?'none':'auto'}>

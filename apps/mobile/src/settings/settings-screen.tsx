@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Linking, ScrollView, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import { Check, Code2, Download, History, Info, Palette, SettingsIcon, Trash2 } from 'lucide-react-native';
 import { C } from '../theme/theme';
 import { type Settings } from '../editor/model';
@@ -21,11 +22,11 @@ export function SettingsScreen(props: {
  const language = useLanguage();
  const { screen, settings, setPref, goBack, setScreen, openHistory } = props;
  const [preserved, setPreserved] = useState(hasPreservedData);
- const confirmClear = () => Alert.alert(t('Eliminar copias de recuperación'), t('Revisa tu biblioteca antes de continuar. Esta acción no se puede deshacer.'), [
+ const confirmClear = () => showDialog(t('Eliminar copias de recuperación'), t('Revisa tu biblioteca antes de continuar. Esta acción no se puede deshacer.'), [
   { text: t('Cancelar'), style: 'cancel' },
   { text: t('Eliminar'), style: 'destructive', onPress: () => {
    try { clearPreservedData(); setPreserved(false); }
-   catch (error) { Alert.alert(t('Eliminar copias de recuperación'), error instanceof Error ? error.message : String(error)); }
+   catch (error) { showDialog(t('Eliminar copias de recuperación'), error instanceof Error ? error.message : String(error)); }
   } },
  ]);
   const title={settings:'Configuración',preferences:'Preferencias',color:'Gestión del color',exportSettings:'Exportación',about:'Acerca de Granea',license:'Código abierto'}[screen];
@@ -34,7 +35,7 @@ export function SettingsScreen(props: {
   {screen==='preferences'&&<><Txt weight="600">{t('Ajustes generales')}</Txt><Group><Row title={t('Idioma')} right={<Txt color={C.muted}>{language==='es'?'Español':'English'}</Txt>} onPress={()=>{void Linking.openSettings();}}/><Row title={t('Mostrar información de la foto')} right={<Toggle value={settings.info} onChange={info=>setPref({info})}/>}/><Row title={t('Vibración al editar')} right={<Toggle value={settings.haptics} onChange={haptics=>setPref({haptics})}/>}/></Group><Txt size={12} color={C.muted}>{t('Las fotos y los presets se guardan en este dispositivo.')}</Txt>{preserved&&<Group><Row title={t('Eliminar copias de recuperación')} subtitle={t('Granea guardó una copia de datos que no pudo leer y pausó la limpieza de archivos.')} icon={Trash2} onPress={confirmClear}/></Group>}</>}
   {screen==='color'&&<><Txt weight="600">{t('Perfil de color')}</Txt><Group><Row title={t('sRGB (recomendado)')} right={<Check size={18} color={C.sand}/>}/></Group><Txt size={13} color={C.muted}>{t('El motor de esta versión trabaja en sRGB con exportación de 8 bits. Display P3, Adobe RGB y 16 bits aún no están disponibles.')}</Txt><Txt weight="600">{t('Profundidad de color')}</Txt><Group><Row title={t('8 bits por canal')} right={<Check size={18} color={C.sand}/>}/></Group></>}
   {screen==='exportSettings'&&<ExportConfig value={settings} change={setPref}/>}
-  {screen==='about'&&<><View style={{alignItems:'center',gap:12,padding:24}}><Brand size={54}/><Txt>v0.1.0</Txt><Txt color={C.muted} style={{textAlign:'center'}}>{t('Editor de fotos libre y de código abierto. Sin suscripción, sin anuncios y sin marca de agua.')}</Txt></View><Group><Row title={t('Licencia')} icon={Code2} right={<Txt color={C.muted}>MIT</Txt>} onPress={()=>setScreen('license')}/><Row title={t('Privacidad')} icon={Info} onPress={()=>Alert.alert(
+  {screen==='about'&&<><View style={{alignItems:'center',gap:12,padding:24}}><Brand size={54}/><Txt>v0.1.0</Txt><Txt color={C.muted} style={{textAlign:'center'}}>{t('Editor de fotos libre y de código abierto. Sin suscripción, sin anuncios y sin marca de agua.')}</Txt></View><Group><Row title={t('Licencia')} icon={Code2} right={<Txt color={C.muted}>MIT</Txt>} onPress={()=>setScreen('license')}/><Row title={t('Privacidad')} icon={Info} onPress={()=>showDialog(
     t('Privacidad'),
     t('Granea no tiene backend, cuenta, anuncios ni telemetría. Tus fotos se guardan localmente.'),
     [

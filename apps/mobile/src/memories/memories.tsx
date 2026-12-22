@@ -1,5 +1,6 @@
 import {useMemo,useRef,useState} from 'react';
-import {Alert,FlatList,Modal,Pressable,ScrollView,View,useWindowDimensions} from 'react-native';
+import { FlatList, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { showDialog, Modal } from '../components/ui/dialog';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {ChevronLeft,ChevronRight} from 'lucide-react-native';
 import {Button,Chips,Header,IconButton,Segments,Txt,s} from '../components/ui/ui';
@@ -39,9 +40,9 @@ export function Memories({photos,close,open}:Props){
   setDone(0);
   try{
    const ok=await saveMemory(items,template,setDone);
-   Alert.alert(ok?t('Página guardada'):t('Permite que Granea guarde fotos en los ajustes del dispositivo.'));
+   showDialog(ok?t('Página guardada'):t('Permite que Granea guarde fotos en los ajustes del dispositivo.'));
   }catch{
-   Alert.alert(t('No se pudo guardar la página.'));
+   showDialog(t('No se pudo guardar la página.'));
   }finally{saving.current=false;setDone(null);}
  }
  return <Modal visible onRequestClose={dismiss}>

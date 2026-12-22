@@ -1,5 +1,6 @@
 import {useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {Alert,AppState,ScrollView,StyleSheet,View} from 'react-native';
+import { AppState, ScrollView, StyleSheet, View } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import {useIsFocused} from 'expo-router';
 import {File} from 'expo-file-system';
 import {Camera,useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-vision-camera';
@@ -60,7 +61,7 @@ export function Booth({project,plan,close,finish}:{project:Project;plan:BoothPla
     finish,
    });
   }catch{
-   if(token===generation.current)Alert.alert(t('No se pudo capturar la foto'));
+   if(token===generation.current)showDialog(t('No se pudo capturar la foto'));
   }finally{
    running.current=false;
    if(token===generation.current)setProgress(undefined);
@@ -70,12 +71,12 @@ export function Booth({project,plan,close,finish}:{project:Project;plan:BoothPla
   <Header title={t('Fotomatón')} back={close}/>
   <ScrollView contentContainerStyle={styles.body}>
    {!permission.hasPermission?<Button onPress={()=>void permission.requestPermission().then(ok=>{
-    if(!ok)Alert.alert(t('Permite el acceso a la cámara en los ajustes del dispositivo.'));
+    if(!ok)showDialog(t('Permite el acceso a la cámara en los ajustes del dispositivo.'));
    })}>{t('Permitir acceso a la cámara')}</Button>:!device?<Txt>{t('Cámara no disponible en este dispositivo.')}</Txt>:<>
     <View style={{aspectRatio:box.width/box.height,width:'100%',backgroundColor:C.black}}>
      <Camera device={device} outputs={outputs} isActive={active&&focused} style={StyleSheet.absoluteFill}
       onStarted={()=>setReady(true)} onStopped={()=>{generation.current++;setReady(false);setProgress(undefined);}}
-      onError={()=>{generation.current++;setReady(false);setProgress(undefined);Alert.alert(t('No se pudo capturar la foto'));}}/>
+      onError={()=>{generation.current++;setReady(false);setProgress(undefined);showDialog(t('No se pudo capturar la foto'));}}/>
     </View>
     <Txt color={C.amber} size={22}>{progress?t('{current} de {total}',{current:progress.shot,total:plan.shots}):plan.shots===1?t('Repetir foto {count}',{count:position+1}):t('Tomar cuatro fotos')}</Txt>
     {progress?<Txt size={42}>{progress.seconds||'●'}</Txt>:<>

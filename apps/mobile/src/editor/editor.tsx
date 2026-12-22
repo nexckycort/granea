@@ -17,7 +17,8 @@ import {RetouchPanel} from '../makeup/makeup-panel';
 import React,{useCallback,useEffect,useState} from 'react';
 import {useLatest} from '../lib/use-latest';
 import {QuickExport} from "../export/quick-export";
-import {View,Pressable,ScrollView,StyleSheet ,useWindowDimensions,Alert,BackHandler} from 'react-native';
+import { View, Pressable, ScrollView, StyleSheet, useWindowDimensions, BackHandler } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import {ArrowLeft,Undo2,Redo2,Ellipsis,FlaskConical,ScanLine,Eye,SplitSquareHorizontal,RotateCcw,FlipHorizontal2,Brush,Target,History,Bookmark,Heart,Copy,ClipboardPaste} from 'lucide-react-native';
 import Svg,{Line,Circle as Dot,Rect as SvgRect} from 'react-native-svg';
 import {C} from '../theme/theme';
@@ -122,7 +123,7 @@ export function Editor({photo,onSave,onBack,onExport,onHistory,onRecipe,onFavori
   setEdit(result.edit);setHistory(result.history);setRedo([]);onSave(result);setStudio(false);
  }}/>}
  <EditorNav current={category?.name??''} open={next=>{if(next==='Filtros'&&panel==='Filtros')commit();else open(next);}}/>
- <Sheet visible={menu} title={t('Opciones de edición')} onClose={()=>setMenu(false)}><Group><Row title={photo.favorite?t('Quitar de favoritas'):t('Añadir a favoritas')} icon={Heart} onPress={()=>{onFavorite();setMenu(false);}}/><Row title={t('Copiar edición')} icon={Copy} onPress={()=>{setMenu(false);onCopy(shareableEdit(edit));}}/>{copied&&<Row title={t('Pegar edición')} icon={ClipboardPaste} onPress={()=>{setMenu(false);paste(copied);}}/>}<Row title={t('Guardar como preset')} icon={Bookmark} onPress={()=>{setMenu(false);onRecipe(shareableEdit(edit));}}/><Row title={t('Historial de edición')} icon={History} onPress={()=>{setMenu(false);onHistory(savePhoto());}}/><Row title={t('Restablecer edición')} icon={RotateCcw} onPress={()=>{setMenu(false);Alert.alert(t('Restablecer edición'),t('Se creará un nuevo estado sin ajustes.'),[{text:t('Cancelar')},{text:t('Restablecer'),onPress:()=>{person.cancel();const next=freshEdit();setEdit(next);const p=addStep({...photo,history,edit},next,'Restablecer');setHistory(p.history);setRedo([]);onSave(p);setPanel(null);}}]);}}/></Group></Sheet>
+ <Sheet visible={menu} title={t('Opciones de edición')} onClose={()=>setMenu(false)}><Group><Row title={photo.favorite?t('Quitar de favoritas'):t('Añadir a favoritas')} icon={Heart} onPress={()=>{onFavorite();setMenu(false);}}/><Row title={t('Copiar edición')} icon={Copy} onPress={()=>{setMenu(false);onCopy(shareableEdit(edit));}}/>{copied&&<Row title={t('Pegar edición')} icon={ClipboardPaste} onPress={()=>{setMenu(false);paste(copied);}}/>}<Row title={t('Guardar como preset')} icon={Bookmark} onPress={()=>{setMenu(false);onRecipe(shareableEdit(edit));}}/><Row title={t('Historial de edición')} icon={History} onPress={()=>{setMenu(false);onHistory(savePhoto());}}/><Row title={t('Restablecer edición')} icon={RotateCcw} onPress={()=>{setMenu(false);showDialog(t('Restablecer edición'),t('Se creará un nuevo estado sin ajustes.'),[{text:t('Cancelar')},{text:t('Restablecer'),onPress:()=>{person.cancel();const next=freshEdit();setEdit(next);const p=addStep({...photo,history,edit},next,'Restablecer');setHistory(p.history);setRedo([]);onSave(p);setPanel(null);}}]);}}/></Group></Sheet>
  </View>
 }
 

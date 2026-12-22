@@ -1,7 +1,8 @@
 import {Canvas,Image} from '@shopify/react-native-skia';
 import {RotateCcw,X} from 'lucide-react-native';
 import {useState,type ReactNode} from 'react';
-import {ActivityIndicator,Alert,Modal,StyleSheet,View} from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { showDialog, Modal } from '../components/ui/dialog';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Button,Control,IconButton,Txt,s} from '../components/ui/ui';
 import type {Photo} from '../editor/model';
@@ -56,13 +57,13 @@ function Workspace({negative,close,save}:Omit<Props,'photo'>&{negative:Negative}
  function leave(){
   if(saving)return;
   if(!changed){close();return;}
-  Alert.alert(t('¿Descartar el revelado?'),t('La foto original no ha cambiado.'),[
+  showDialog(t('¿Descartar el revelado?'),t('La foto original no ha cambiado.'),[
    {text:t('Seguir revelando'),style:'cancel'},{text:t('Descartar'),style:'destructive',onPress:close},
   ]);
  }
  async function saveCopy(){
   try{await studio.save(save);}
-  catch(failure){Alert.alert(t('No se pudo guardar la copia.'),failure instanceof Error&&failure.message?t(failure.message):undefined);return;}
+  catch(failure){showDialog(t('No se pudo guardar la copia.'),failure instanceof Error&&failure.message?t(failure.message):undefined);return;}
   close();
  }
  const status=saving?t('Guardando a tamaño completo…'):error?t(error):developing?t('Revelando…'):t('Los cambios se aplican al RAW. La foto original se conserva.');

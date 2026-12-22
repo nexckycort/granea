@@ -1,4 +1,4 @@
-import {Alert} from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import * as MediaLibrary from 'expo-media-library';
 import {exportBatch} from '../export/export-batch';
 import {photoExportPlan} from '../export/export-plan';
@@ -32,5 +32,5 @@ export async function saveToGallery(photos:Photo[],{keepOriginal,keepDeveloped}:
    }));
   }
  }catch(error){fail(error);}
- if(failure)Alert.alert(t('Guardar en la galería'),t('Las fotos siguen en Granea, pero falta alguna copia en la galería. {error}',{error:failure}));
+ if(failure)showDialog(t('Guardar en la galería'),t('Las fotos siguen en Granea, pero falta alguna copia en la galería. {error}',{error:failure}));
 }

@@ -6,7 +6,8 @@ import {router} from 'expo-router';
 import {LibraryNav} from './library-nav';
 import {Roll} from './roll';
 import {RecipeLibrary} from '../presets/recipe-library';
-import { Alert, FlatList, Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { FlatList, Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import { ArrowLeft, Check, CheckSquare, ChevronRight, ClipboardPaste, Copy, Circle, Crop, Droplets, Focus, Folder, FolderOpen, Frame, LayoutGrid, Heart, Images, ImageIcon, Layers, Plus, RotateCcw, ScanLine, SettingsIcon, Triangle, X, type LucideIcon } from 'lucide-react-native';
 import { C } from '../theme/theme';
 import { builtInRecipes, type Edit, type Photo, type Recipe } from '../editor/model';
@@ -69,7 +70,7 @@ export function LibraryScreen(props: LibraryScreenProps) {
   }
   const tile=(width-16-gridGap*2)/3;
   return <View style={s.screen}>
-   <View style={{paddingHorizontal:17,paddingTop:7,paddingBottom:12,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>{tab==='Fotos'?<Brand size={38}/>:<Txt weight="600" size={24}>{t(tab)}</Txt>}<View style={{flexDirection:'row'}}>{tab==='Fotos'&&<IconButton icon={selection?X:CheckSquare} label={selection?t('Cancelar selección'):t('Seleccionar fotos')} onPress={()=>{if(selection){finishSelection();setRecipeFor(null);}else setSelection(true);}}/>}{tab==='Presets'?<IconButton icon={Plus} label={t('Crear preset')} onPress={()=>{if(active)saveRecipe(active.edit);else{Alert.alert(t('Crea un preset'),t('Abre una foto, ajusta tus tonos y guarda la edición como preset desde el menú del editor.'));}}}/>:<IconButton icon={SettingsIcon} label={t('Configuración')} onPress={()=>openSettings()}/>}</View></View>
+   <View style={{paddingHorizontal:17,paddingTop:7,paddingBottom:12,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>{tab==='Fotos'?<Brand size={38}/>:<Txt weight="600" size={24}>{t(tab)}</Txt>}<View style={{flexDirection:'row'}}>{tab==='Fotos'&&<IconButton icon={selection?X:CheckSquare} label={selection?t('Cancelar selección'):t('Seleccionar fotos')} onPress={()=>{if(selection){finishSelection();setRecipeFor(null);}else setSelection(true);}}/>}{tab==='Presets'?<IconButton icon={Plus} label={t('Crear preset')} onPress={()=>{if(active)saveRecipe(active.edit);else{showDialog(t('Crea un preset'),t('Abre una foto, ajusta tus tonos y guarda la edición como preset desde el menú del editor.'));}}}/>:<IconButton icon={SettingsIcon} label={t('Configuración')} onPress={()=>openSettings()}/>}</View></View>
    {tab==='Fotos'?<>
    <View style={{paddingHorizontal:14,gap:6,paddingBottom:8}}>
     {!selection&&!chooseTool&&<View style={{flexDirection:'row',gap:8}}>

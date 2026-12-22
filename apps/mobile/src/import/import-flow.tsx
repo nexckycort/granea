@@ -1,6 +1,7 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, BackHandler } from 'react-native';
+import { BackHandler } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import { type Photo } from '../editor/model';
 import { useTranslation } from '../i18n/language-provider';
 import { ImportScreen } from '../import/import-screens';
@@ -70,7 +71,7 @@ export function ImportFlow() {
     setImported(results.length);
     setPending([]);
     if (failures.length)
-      Alert.alert(
+      showDialog(
         t('Importación parcial'),
         t(
           failures.length === 1
@@ -80,7 +81,7 @@ export function ImportFlow() {
         ),
       );
     if (withoutNegative)
-      Alert.alert(
+      showDialog(
         t('No se guardaron todos los RAW'),
         t('Las fotos se importaron, pero no podrás volver a revelar {count}. Libera espacio e impórtalas de nuevo.', {
           count: withoutNegative,

@@ -8,7 +8,8 @@ import {LivePhotoCamera} from './live-photo-camera';
 import {CameraBusy,PendingRolls,useRollLab} from './roll-lab';
 import {Stack} from 'expo-router';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,Modal,ScrollView,View} from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { showDialog, Modal } from '../components/ui/dialog';
 import * as ImagePicker from 'expo-image-picker';
 import {Heart,ImageIcon,SlidersHorizontal} from 'lucide-react-native';
 import {cameras,captureFormats,captureOptions,defaultCameraPreferences as defaults,type CameraLook,type CaptureOptions,type CaptureFormat} from './analog-camera';
@@ -63,7 +64,7 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
     await onCapture(result.assets,{...captureOptions(prefs,seed),dateStamp:false},{});
    }
   }catch(error){
-   if(active.current)Alert.alert(t('Cámara analógica'),t(error instanceof Error?error.message:String(error)));
+   if(active.current)showDialog(t('Cámara analógica'),t(error instanceof Error?error.message:String(error)));
   }finally{
    if(active.current){setBusy(false);setImportCount(0);}
   }

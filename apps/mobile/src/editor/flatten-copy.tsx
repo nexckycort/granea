@@ -1,5 +1,5 @@
 import {useRef} from 'react';
-import {Alert} from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import {Users} from 'lucide-react-native';
 import {File} from 'expo-file-system';
 import {useTranslation} from '../i18n/language-provider';
@@ -17,7 +17,7 @@ export function FlattenCopy({photo,save,busy,setBusy}:{busy:boolean;setBusy:(bus
   try{
    const uri=await renderFile(photo,photo.edit,{format:'PNG',size:'Original',quality:100,info:false,haptics:false,signature:false});
    try{await save(uri);}finally{new File(uri).delete();}
-  }catch{Alert.alert(t('No se pudo guardar la copia.'));}
+  }catch{showDialog(t('No se pudo guardar la copia.'));}
   finally{lock.current=false;setBusy(false);}
  }
  return <Row icon={Users} title={busy?t('Guardando…'):t('Crear copia PNG')}

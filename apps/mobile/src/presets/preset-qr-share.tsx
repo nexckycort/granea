@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,Image,ScrollView,TextInput,View} from 'react-native';
+import { ActivityIndicator, Image, ScrollView, TextInput, View } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import {File} from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import {ImageIcon,Upload} from 'lucide-react-native';
@@ -26,7 +27,7 @@ export function PresetQrShare({recipe,author,onAuthor}:{recipe:Recipe;author:str
  async function run(action:()=>Promise<void>){
   setBusy(true);
   try{await action();}
-  catch(reason){Alert.alert(t('Compartir con QR'),t(reason instanceof Error?reason.message:String(reason)));}
+  catch(reason){showDialog(t('Compartir con QR'),t(reason instanceof Error?reason.message:String(reason)));}
   finally{setBusy(false);}
  }
  const choosePhoto=()=>run(async()=>{

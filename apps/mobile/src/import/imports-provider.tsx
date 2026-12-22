@@ -2,7 +2,7 @@ import { useRequiredContext } from '../lib/use-required-context';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { createContext, useState, type ReactNode } from 'react';
-import { Alert } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import { useTranslation } from '../i18n/language-provider';
 import { useCatalog } from '../library/catalog-provider';
 import type { ImportItem } from '../library/storage';
@@ -56,7 +56,7 @@ function useImportsState() {
           );
       }
     } catch (e) {
-      Alert.alert(t('No se pudieron importar fotos'), err(e));
+      showDialog(t('No se pudieron importar fotos'), err(e));
     }
   }
   function confirm(items: ImportItem[]) {

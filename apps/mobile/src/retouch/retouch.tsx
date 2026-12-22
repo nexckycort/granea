@@ -1,7 +1,8 @@
 import {detectHair} from '../cutout/detect-masks';
 import {maximumPixels} from './raster';
 import {useRef,useState} from 'react';
-import {ActivityIndicator,Alert,Modal,StyleSheet,View} from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { showDialog, Modal } from '../components/ui/dialog';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Crosshair,Eye,EyeOff,Redo2,Undo2,X} from 'lucide-react-native';
 import {Button,Chips,Control,IconButton,Txt,s} from '../components/ui/ui';
@@ -31,7 +32,7 @@ const hints:Record<Tool,string>={
  */
 export function Retouch({photo,close,save,selectHair=withHairDetection(({width,height})=>detectHair(photo.preview,{width,height}))}:{photo:Photo;close:()=>void;save:(uri:string)=>Promise<void>;selectHair?:HairSelector}){
  const t=useTranslation();
- const retouch=useRetouch(photo,error=>Alert.alert(t('No se pudo completar el retoque.'),error instanceof Error&&error.message?t(error.message):undefined));
+ const retouch=useRetouch(photo,error=>showDialog(t('No se pudo completar el retoque.'),error instanceof Error&&error.message?t(error.message):undefined));
  const {image,base,work,settings,adjust}=retouch;
  const [tool,setTool]=useState<Tool>('Corrector');
  const [before,setBefore]=useState(false);
@@ -74,14 +75,14 @@ export function Retouch({photo,close,save,selectHair=withHairDetection(({width,h
  function saveCopy(){
   const confirm=()=>void retouch.save(save,close);
   if(photo.width*photo.height<=maximumPixels){confirm();return;}
-  Alert.alert(t('Guardar copia'),t('La copia se reducirá a 36 MP. La foto original conservará su resolución.'),[
+  showDialog(t('Guardar copia'),t('La copia se reducirá a 36 MP. La foto original conservará su resolución.'),[
    {text:t('Cancelar'),style:'cancel'},{text:t('Guardar copia'),onPress:confirm},
   ]);
  }
  function leave(){
   if(work==='saving')return;
   if(!retouch.changed&&!pending.length){close();return;}
-  Alert.alert(t('¿Descartar el retoque?'),t('La foto original no ha cambiado.'),[
+  showDialog(t('¿Descartar el retoque?'),t('La foto original no ha cambiado.'),[
    {text:t('Seguir retocando'),style:'cancel'},{text:t('Descartar'),style:'destructive',onPress:close},
   ]);
  }

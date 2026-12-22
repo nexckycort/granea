@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Alert} from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import * as DocumentPicker from 'expo-document-picker';
 import type {Recipe} from '../editor/model';
 import type {ImportReport} from './lightroom-preset';
@@ -10,7 +10,7 @@ export function usePresetImport(recipes:Recipe[],onChange:(recipes:Recipe[])=>vo
  const t=useTranslation();
  const latest=useLatest(recipes);
  const [busy,setBusy]=useState(false);
- const report=(error:unknown)=>Alert.alert(t('Archivo de preset'),t(error instanceof Error?error.message:String(error)));
+ const report=(error:unknown)=>showDialog(t('Archivo de preset'),t(error instanceof Error?error.message:String(error)));
  async function importRecipe(){
   if(busy)return;
   setBusy(true);
@@ -31,7 +31,7 @@ export function usePresetImport(recipes:Recipe[],onChange:(recipes:Recipe[])=>vo
    if(imported.length){onChange([...imported,...latest.current]);onImported();}
    const {approximated,unsupported}=mergeReports(reports);
    if(!failures.length&&!approximated.length&&!unsupported.length)return;
-   Alert.alert(t('Presets importados'),[
+   showDialog(t('Presets importados'),[
     imported.length===1?t('1 preset importado.'):t('{count} presets importados.',{count:imported.length}),
     approximated.length?t('Aproximados: {items}',{items:approximated.map(item=>t(item)).join(', ')}):'',
     unsupported.length?t('No compatibles: {items}',{items:unsupported.map(item=>t(item)).join(', ')}):'',

@@ -1,6 +1,7 @@
 import { useRequiredContext } from '../lib/use-required-context';
 import { createContext, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Platform, Vibration } from 'react-native';
+import { ActivityIndicator, Platform, Vibration } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Brand } from '../components/ui/ui';
 import { type Photo } from '../editor/model';
@@ -39,7 +40,7 @@ function useCatalogState() {
     }));
   function importBlocked() {
     if (readOnly)
-      Alert.alert(
+      showDialog(
         t('No se pudo leer la biblioteca'),
         t(
           'Tus datos se conservan. Los cambios no se guardarán hasta que se pueda leer la biblioteca.',

@@ -2,7 +2,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import {router} from 'expo-router';
 import {Aperture} from 'lucide-react-native';
 import {useEffect,useRef,useState} from 'react';
-import {Alert,Platform,View} from 'react-native';
+import { Platform, View } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import {Button,Txt} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 import {useCatalog} from '../library/catalog-provider';
@@ -25,7 +26,7 @@ export function RawImport(){
  async function run(){
   if(task.current||importBlocked())return;
   const module=rawModule();
-  if(!module){Alert.alert(t('Importar RAW'),t('Esta versión de Granea no incluye el revelado RAW.'));return;}
+  if(!module){showDialog(t('Importar RAW'),t('Esta versión de Granea no incluye el revelado RAW.'));return;}
   const controller=new AbortController();
   task.current=controller;
   setPicking(true);
@@ -36,7 +37,7 @@ export function RawImport(){
    const total=picked.assets.length;
    const {items,failures}=await developRawFiles(module,picked.assets,controller.signal,current=>setProgress({current,total}));
    if(controller.signal.aborted)return;
-   if(failures.length)Alert.alert(t('No se pudieron revelar algunos RAW'),[
+   if(failures.length)showDialog(t('No se pudieron revelar algunos RAW'),[
     ...failures.slice(0,5).map(({name,message})=>name+': '+t(message)),
     failures.length>5?t('Y {count} archivos más con errores.',{count:failures.length-5}):'',
    ].filter(Boolean).join('\n\n'));
@@ -45,7 +46,7 @@ export function RawImport(){
    setPending(items);
    router.push('/import');
   }catch{
-   if(!controller.signal.aborted)Alert.alert(t('Importar RAW'),t('No se pudo revelar el archivo RAW.'));
+   if(!controller.signal.aborted)showDialog(t('Importar RAW'),t('No se pudo revelar el archivo RAW.'));
   }finally{
    task.current=null;
    setPicking(false);

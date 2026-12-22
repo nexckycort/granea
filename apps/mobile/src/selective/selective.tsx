@@ -1,5 +1,6 @@
 import {useState} from 'react';
-import {Modal,Pressable,ScrollView,StyleSheet,View,useWindowDimensions} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Modal } from '../components/ui/dialog';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Plus,Trash2} from 'lucide-react-native';
 import {Button,Chips,Control,Header,IconButton,Txt,s} from '../components/ui/ui';

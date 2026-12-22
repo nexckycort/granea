@@ -3,7 +3,8 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {defaultMotion,type PhotoMotion} from './photo-motion';
 import {blankCompositionMask,maxMaskSegments} from './composition-mask';
 import React,{useRef,useState} from 'react';
-import {Alert,Modal,ScrollView,View} from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { showDialog, Modal } from '../components/ui/dialog';
 import type {CameraLook} from '../camera/analog-camera';
 import {C} from '../theme/theme';
 import * as ImagePicker from 'expo-image-picker';
@@ -43,7 +44,7 @@ export function CompositionPanel({photoId,alignment,value,onChange,painting,onPa
    if(result.canceled)return;
    await attach(result.assets[0]);
   }catch(error){
-   Alert.alert(t('Segunda foto'),t(error instanceof Error?error.message:String(error)));
+   showDialog(t('Segunda foto'),t(error instanceof Error?error.message:String(error)));
   }finally{
    inFlight.current=false;
    setBusy(false);

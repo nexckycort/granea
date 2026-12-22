@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Alert,AppState,StyleSheet,View} from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import {Camera,useCameraDevice,useCameraPermission,useFrameOutput,type Frame} from 'react-native-vision-camera';
 import {createSynchronizable,scheduleOnRN} from 'react-native-worklets';
 import {Button,Txt} from '../components/ui/ui';
@@ -17,7 +18,7 @@ export function QrScanner({onCode}:{onCode:(code:string)=>void}){
  const device=useCameraDevice('back');
  const permission=useCameraPermission();
  if(!permission.hasPermission)return <Button onPress={()=>void permission.requestPermission().then(granted=>{
-  if(!granted)Alert.alert(t('Cámara'),t('Permite el acceso a la cámara en los ajustes del dispositivo.'));
+  if(!granted)showDialog(t('Cámara'),t('Permite el acceso a la cámara en los ajustes del dispositivo.'));
  })}>{t('Permitir acceso a la cámara')}</Button>;
  if(!device)return <Txt>{t('Cámara no disponible en este dispositivo.')}</Txt>;
  return <Viewfinder device={device} onCode={onCode}/>;

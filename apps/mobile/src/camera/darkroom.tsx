@@ -1,5 +1,6 @@
 import {memo,useCallback,useMemo,useState} from 'react';
-import {Alert,FlatList,Pressable,ScrollView,StyleSheet,View,useWindowDimensions,type GestureResponderEvent} from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import {Button,Segments,Sheet,Title,Txt} from '../components/ui/ui';
 import {Dial} from '../editor/darkroom';
 import {clamp,cropSize,type Edit,type Photo} from '../editor/model';
@@ -82,7 +83,7 @@ export function Darkroom({photo,close,apply,album}:{photo:Photo;album?:Album;clo
  const filmItems=useMemo(()=>stocks.map(id=>({id,name:id,edit:sample(camera,id)})),[sample,camera]);
  function confirmAlbum(target:Album){
   const profile=cameras.find(item=>item.id===camera)??cameras[0];
-  Alert.alert(t('¿Revelar todo el álbum?'),
+  showDialog(t('¿Revelar todo el álbum?'),
    t('Se reemplazarán el color y los efectos de {count} fotos de «{album}» con {camera} · {film} al {strength} %. Se conservarán los originales y el encuadre de cada foto.',
     {count:target.photos.length,album:target.name,camera:t(profile.name),film:t(film),strength}),[
     {text:t('Cancelar'),style:'cancel'},

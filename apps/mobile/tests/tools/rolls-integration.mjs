@@ -53,7 +53,8 @@ mock.module('react',()=>({
 mock.module('react/jsx-dev-runtime',()=>({jsxDEV:()=>null}));
 mock.module('react/jsx-runtime',()=>({jsx:()=>null,jsxs:()=>null}));
 const alerts=[];
-mock.module('react-native',()=>({Alert:{alert:(...args)=>alerts.push(args)},BackHandler:{},StyleSheet:{create:x=>x},View:'view',ActivityIndicator:'spinner'}));
+mock.module('../../src/components/ui/dialog',()=>({showDialog:(...args)=>alerts.push(args)}));
+mock.module('react-native',()=>({BackHandler:{},StyleSheet:{create:x=>x},View:'view',ActivityIndicator:'spinner'}));
 mock.module('lucide-react-native',()=>({Film:'film'}));
 mock.module('../../src/components/ui/ui',()=>({Button:'button',Txt:'txt'}));
 mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>s=>s}));

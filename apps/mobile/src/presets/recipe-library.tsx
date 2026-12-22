@@ -1,6 +1,7 @@
 import {images} from '../lib/images';
 import React,{lazy,Suspense,useState} from 'react';
-import {ActivityIndicator,Alert,FlatList,Image,Pressable,TextInput,View} from 'react-native';
+import { ActivityIndicator, FlatList, Image, Pressable, TextInput, View } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import {Download,Ellipsis,Heart,QrCode,ScanQrCode,Upload} from 'lucide-react-native';
 import {usePresetImport} from './use-preset-import';
 import * as Sharing from 'expo-sharing';
@@ -32,7 +33,7 @@ export function RecipeLibrary({recipes,onChange,onApply}:{recipes:Recipe[];onCha
  const items=displayed.filter(recipe=>category==='Todos'||recipe.category===category);
  const changes=(value:string)=>{setTab(value);setCategory('Todos');};
  const {busy,importRecipe}=usePresetImport(recipes,onChange,()=>changes('Mis presets'));
- const report=(error:unknown)=>Alert.alert(t('Archivo de preset'),t(error instanceof Error?error.message:String(error)));
+ const report=(error:unknown)=>showDialog(t('Archivo de preset'),t(error instanceof Error?error.message:String(error)));
 
  async function shareRecipe(recipe:Recipe){
   try{
@@ -89,7 +90,7 @@ export function RecipeLibrary({recipes,onChange,onApply}:{recipes:Recipe[];onCha
     <Button secondary onPress={()=>{onChange([{...draft,id:uid(),name:t('{name} copia',{name:draft.name})},...recipes]);changes('Mis presets');setDraft(undefined);}}>{t('Duplicar preset')}</Button>
     <Button secondary icon={QrCode} disabled={!draft.name.trim()} onPress={()=>shareQr(draft)}>{t('Compartir con QR')}</Button>
     <Button secondary icon={Upload} onPress={()=>void shareRecipe(draft)}>{t('Exportar preset JSON')}</Button>
-    {own&&<Button secondary onPress={()=>Alert.alert(t('¿Eliminar preset?'),draft.name,[{text:t('Cancelar')},{text:t('Eliminar'),style:'destructive',onPress:()=>{onChange(recipes.filter(recipe=>recipe.id!==draft.id));setDraft(undefined);setCategory('Todos');}}])}>{t('Eliminar preset')}</Button>}
+    {own&&<Button secondary onPress={()=>showDialog(t('¿Eliminar preset?'),draft.name,[{text:t('Cancelar')},{text:t('Eliminar'),style:'destructive',onPress:()=>{onChange(recipes.filter(recipe=>recipe.id!==draft.id));setDraft(undefined);setCategory('Todos');}}])}>{t('Eliminar preset')}</Button>}
    </View>}
   </Sheet>
   <Sheet visible={scanning} title={t('Escanear QR')} onClose={()=>setScanning(false)}>

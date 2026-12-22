@@ -1,6 +1,7 @@
 import {FlattenCopy} from './flatten-copy';
 import {lazy,Suspense,useState,useRef} from 'react';
-import {ActivityIndicator,Alert,Platform,ScrollView} from 'react-native';
+import { ActivityIndicator, Platform, ScrollView } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import {Aperture,Target,Camera,ChartColumn,Copy,Contrast,PanelsTopLeft,Scissors,Brush} from 'lucide-react-native';
 import {Sheet,Group,Row} from '../components/ui/ui';
 import {NameSheet} from '../components/name-sheet';
@@ -81,7 +82,7 @@ export function Studio({photo,close,apply}:Props){
    <Row icon={Scissors} title={t('Recorte y fondos')} subtitle={t('Selecciona sujeto, cielo o fondo')} onPress={()=>choose('cutout')}/>
    <Row icon={Contrast} title={t('Invertir negativo')} onPress={()=>{
     const next=negative(photo.edit);
-    if(next)apply(next,'Invertir negativo');else Alert.alert(t('Quita una capa para invertir el negativo.'));
+    if(next)apply(next,'Invertir negativo');else showDialog(t('Quita una capa para invertir el negativo.'));
    }}/>
    <Row icon={Copy} title={t('Nueva versión')} subtitle={t('Edita otra copia sin duplicar el archivo original')} onPress={()=>choose('version')}/>
   </Group></ScrollView>

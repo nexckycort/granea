@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Alert} from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import {Sun} from 'lucide-react-native';
 import {Row} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
@@ -34,7 +34,7 @@ export function AutoBatch({selected,done}:{selected:string[];done:()=>void}){
    setDB(current=>({...current,photos:applyBatch(current.photos,results)}));
    done();
   }catch{
-   if(!task.signal.aborted){setProgress(null);Alert.alert(t('No se pudo ajustar el lote'));}
+   if(!task.signal.aborted){setProgress(null);showDialog(t('No se pudo ajustar el lote'));}
   }finally{if(job.current===task)job.current=null;}
  }
  return <Row icon={Sun} title={progress===null?t('Luz automática'):t('Cancelar')+' · '+progress+'/'+selected.length} onPress={()=>void start()}/>;

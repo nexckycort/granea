@@ -1,3 +1,4 @@
+import { DialogRoot } from '../components/ui/dialog';
 import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif/400Regular';
 import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif/400Regular_Italic';
 import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
@@ -76,6 +77,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <LanguageProvider>
+        <DialogRoot />
         <CatalogProvider>
           <EditingProvider>
             <ImportsProvider>

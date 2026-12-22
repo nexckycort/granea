@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
 import {watchCheckpoints} from './checkpoints';
 import {useLatest} from '../lib/use-latest';
-import {Alert,AppState} from 'react-native';
+import { AppState } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import {blank,clearStaleCache,createPersister,refreshDerivedFiles,load,starterLibrary,removeOrphanFiles,type Library} from './storage';
 import type {Translate} from '../i18n/copy';
 
@@ -34,7 +35,7 @@ export function useLibrary(t:Translate){
  useEffect(()=>{
   if(!writeError)return;
   console.warn('Granea: library write failed',writeError instanceof Error?writeError.message:writeError);
-  Alert.alert(tRef.current('No se pudieron guardar los cambios'),tRef.current('Libera espacio en el dispositivo e inténtalo de nuevo.'),[{text:'OK',onPress:()=>setWriteError(null)}]);
+  showDialog(tRef.current('No se pudieron guardar los cambios'),tRef.current('Libera espacio en el dispositivo e inténtalo de nuevo.'),[{text:'OK',onPress:()=>setWriteError(null)}]);
  },[writeError,tRef]);
 
  useEffect(()=>{
@@ -44,14 +45,14 @@ export function useLibrary(t:Translate){
    const library=firstRun?await starterLibrary(t,()=>active):saved;
    if(!active)return;
    setDB(library);setStatus('ready');
-   if(dropped||recovered)Alert.alert(t('Biblioteca recuperada'),t('Algunos datos dañados no se pudieron recuperar.'));
+   if(dropped||recovered)showDialog(t('Biblioteca recuperada'),t('Algunos datos dañados no se pudieron recuperar.'));
    else persister.save(library).then(()=>removeOrphanFiles(library)).catch(()=>{});
    try{clearStaleCache();}catch{}
    void backfillThumbnails(library,()=>active,(id,files)=>setDB(d=>({...d,photos:d.photos.map(p=>p.id===id?{...p,...files}:p)})));
   },()=>{
    if(!active)return;
    setStatus('readOnly');
-   Alert.alert(t('No se pudo leer la biblioteca'),t('Tus datos se conservan. Los cambios no se guardarán hasta que se pueda leer la biblioteca.'));
+   showDialog(t('No se pudo leer la biblioteca'),t('Tus datos se conservan. Los cambios no se guardarán hasta que se pueda leer la biblioteca.'));
   });
   return()=>{active=false;};
  },[persister,tRef]);

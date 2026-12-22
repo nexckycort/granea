@@ -1,5 +1,6 @@
 import {useCallback,useMemo,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,Modal,ScrollView,StyleSheet,View} from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { showDialog, Modal } from '../components/ui/dialog';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Eye,EyeOff} from 'lucide-react-native';
 import {Button,Header,IconButton,Segments,Txt,s} from '../components/ui/ui';
@@ -45,12 +46,12 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
  const base=baseOf(target);
  const marks=edits[base].current;
  const {workspace,found,ready,brush}=useCutout(photo,base,marks,error=>{
-  Alert.alert(t('No se pudo preparar el recorte.'),error instanceof Error?t(error.message):undefined);
+  showDialog(t('No se pudo preparar el recorte.'),error instanceof Error?t(error.message):undefined);
   close();
  });
  const others=useMemo(()=>photos.filter(item=>item.id!==photo.id),[photos,photo.id]);
  const behindImage=useBackdrop(backdrop,()=>{
-  Alert.alert(t('No se pudo abrir la foto de fondo.'));
+  showDialog(t('No se pudo abrir la foto de fondo.'));
   setBackdrop({kind:'none'});
  });
  const overlay=tab!=='Fondo nuevo'&&!result;
@@ -59,7 +60,7 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
  const dismiss=useCallback(()=>{
   if(saving.current){saving.current.abort();return;}
   if(!hasMarks(edits)){close();return;}
-  Alert.alert(t('¿Descartar el recorte?'),t('La foto original se conservará.'),[
+  showDialog(t('¿Descartar el recorte?'),t('La foto original se conservará.'),[
    {text:t('Cancelar'),style:'cancel'},{text:t('Descartar'),style:'destructive',onPress:close},
   ]);
  },[edits,close,t]);
@@ -79,14 +80,14 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
    const uri=await exportCutout({photo,look,mask:found.image,guide:workspace.guide,brush,backdrop,size,signal:controller.signal});
    if(destination==='gallery'){
     await moveToGallery(uri);
-    Alert.alert(t('PNG guardado en tu galería'));
+    showDialog(t('PNG guardado en tu galería'));
     return;
    }
    await save(uri);
    saving.current=null;
    close();
   }catch(error){
-   if(!controller.signal.aborted)Alert.alert(t('No se pudo guardar el recorte.'),error instanceof Error?t(error.message):undefined);
+   if(!controller.signal.aborted)showDialog(t('No se pudo guardar el recorte.'),error instanceof Error?t(error.message):undefined);
   }finally{
    saving.current=null;
    setBusy(false);
@@ -112,12 +113,12 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
      points={marks.points} target={target} tool={tab==='Refinar'?tool:null} width={width} height={height}
      onPoint={(point,reach)=>{
       const next=togglePoint(edits,base,point,reach);
-      if(next===edits)Alert.alert(t('Llegaste al máximo de puntos. Borra uno o usa el pincel.'));
+      if(next===edits)showDialog(t('Llegaste al máximo de puntos. Borra uno o usa el pincel.'));
       setEdits(next);
      }}
      onStroke={stroke=>{
       const next=addStroke(edits,base,stroke);
-      if(next===edits)Alert.alert(t('Llegaste al máximo de trazos. Deshaz alguno para continuar.'));
+      if(next===edits)showDialog(t('Llegaste al máximo de trazos. Deshaz alguno para continuar.'));
       setEdits(next);
      }}/>:<ActivityIndicator color={C.sand}/>}
    </View>

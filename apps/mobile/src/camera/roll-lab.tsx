@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,BackHandler,StyleSheet,View} from 'react-native';
+import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import {Film} from 'lucide-react-native';
 import {Button,Txt} from '../components/ui/ui';
 import type {Photo} from '../editor/model';
@@ -66,16 +67,16 @@ export function useRollLab(gear:Gear,onDeveloped:(rollId:string)=>void){
    busy.current=false;
    setProgress(undefined);
   }
-  Alert.alert(t(developed.length?'Rollo revelado':'No se pudo revelar el rollo'),[
+  showDialog(t(developed.length?'Rollo revelado':'No se pudo revelar el rollo'),[
    developed.length?t('Fotos nuevas en la biblioteca: {count}.',{count:developed.length}):'',
    failed?t('Fotos sin revelar: {count}. Siguen guardadas para intentarlo de nuevo.',{count:failed}):'',
   ].filter(Boolean).join('\n'));
  }
 
  function ask(pending:PendingRoll){
-  Alert.alert(t('Revelar rollo'),t('Hay {count} de {size} fotos. Al revelar, el rollo termina y sus fotos pasan a la biblioteca.',{count:pending.count,size:pending.roll.size}),[
+  showDialog(t('Revelar rollo'),t('Hay {count} de {size} fotos. Al revelar, el rollo termina y sus fotos pasan a la biblioteca.',{count:pending.count,size:pending.roll.size}),[
    {text:t('Todavía no'),style:'cancel'},
-   {text:t('Revelar'),onPress:()=>void develop(pending).catch(error=>Alert.alert(t('No se pudo revelar el rollo'),error instanceof Error?error.message:String(error)))},
+   {text:t('Revelar'),onPress:()=>void develop(pending).catch(error=>showDialog(t('No se pudo revelar el rollo'),error instanceof Error?error.message:String(error)))},
   ]);
  }
 

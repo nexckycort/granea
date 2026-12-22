@@ -1,5 +1,6 @@
 import {useState} from 'react';
-import {Alert,FlatList,Image,KeyboardAvoidingView,Modal,Platform,Pressable,ScrollView,TextInput,useWindowDimensions,View} from 'react-native';
+import { FlatList, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
+import { showDialog, Modal } from '../components/ui/dialog';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Button,Chips,Control,Header,IconButton,Txt,s} from '../components/ui/ui';
 import type {Photo} from '../editor/model';
@@ -36,7 +37,7 @@ export function Creative({photo,photos,close,save}:Props){
  const update=(patch:Partial<Project>)=>set(previous=>({...previous,...patch}));
  const replace=(next:Layer)=>update({layers:layers.map((item,i)=>i===current?next:item)});
  const add=(next:Layer)=>{
-  if(layers.length>=6){Alert.alert(t('Puedes añadir hasta seis capas.'));return;}
+  if(layers.length>=6){showDialog(t('Puedes añadir hasta seis capas.'));return;}
   select(layers.length);
   update({layers:[...layers,next]});
  };
@@ -45,7 +46,7 @@ export function Creative({photo,photos,close,save}:Props){
   if(busy)return;
   setBusy(true);
   try{await flatten(project,save);close();}
-  catch{setBusy(false);Alert.alert(t('No se pudo guardar la copia.'));}
+  catch{setBusy(false);showDialog(t('No se pudo guardar la copia.'));}
  }
  return <Modal visible onRequestClose={()=>{if(!busy)close();}}>
   <SafeAreaView style={s.screen}>

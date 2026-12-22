@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Alert } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import { useEditing } from '../editor/editing-provider';
 import { type Settings } from '../editor/model';
 import { useTranslation } from '../i18n/language-provider';
@@ -35,7 +35,7 @@ export function SettingsPage({ screen }: { screen: SettingsRoute }) {
       openHistory={() => {
         if (active) router.push('/history');
         else
-          Alert.alert(
+          showDialog(
             t('Historial de edición'),
             t('Abre una foto para acceder a su historial.'),
           );

@@ -3,7 +3,8 @@ import {Booth} from './booth';
 import {useFocusEffect} from 'expo-router';
 import {Eye,Images,Plus} from 'lucide-react-native';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,BackHandler,FlatList,Pressable,StyleSheet,View} from 'react-native';
+import { ActivityIndicator, BackHandler, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import {File} from 'expo-file-system';
 import {Button,Chips,Control,Header,IconButton,Segments,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
@@ -47,7 +48,7 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
   else if(preview)setPreview(false);
   else if(selected!==undefined)select(undefined);
   else if(!count)close();
-  else Alert.alert(t('¿Descartar el collage?'),t('Las fotos originales se conservarán.'),[
+  else showDialog(t('¿Descartar el collage?'),t('Las fotos originales se conservarán.'),[
    {text:t('Cancelar'),style:'cancel'},{text:t('Descartar'),style:'destructive',onPress:close},
   ]);
  },[booth,busy,preview,selected,count,close,t]);
@@ -75,7 +76,7 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
     const first=next.photos.indexOf(items[0]);
     setPage(multiple?Math.floor(first/capacity(next.design)):0);
    }
-  }catch{Alert.alert(t('No se pudieron importar fotos'));}
+  }catch{showDialog(t('No se pudieron importar fotos'));}
   finally{setBusy(false);}
  }
  function adjust(changes:Partial<Picture>){
@@ -87,13 +88,13 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
   let saved=0;
   try{
    await saveCollage(project,n=>{saved=n;});
-   Alert.alert(t('Collage guardado'),t('Páginas guardadas en tu galería: {count}',{count:saved}));
+   showDialog(t('Collage guardado'),t('Páginas guardadas en tu galería: {count}',{count:saved}));
   }catch(error){
-   Alert.alert(t('No se pudo crear el collage.'),saved?t('Páginas guardadas en tu galería: {count}',{count:saved}):error instanceof Error&&error.message==='Permite que Granea guarde fotos en los ajustes del dispositivo.'?t('Permite que Granea guarde fotos en los ajustes del dispositivo.'):t('Vuelve a intentarlo con otras fotos.'));
+   showDialog(t('No se pudo crear el collage.'),saved?t('Páginas guardadas en tu galería: {count}',{count:saved}):error instanceof Error&&error.message==='Permite que Granea guarde fotos en los ajustes del dispositivo.'?t('Permite que Granea guarde fotos en los ajustes del dispositivo.'):t('Vuelve a intentarlo con otras fotos.'));
   }finally{setBusy(false);}
  }
  const enterPreview=()=>{
-  if(empty!==undefined){setPage(empty);Alert.alert(t('Agrega una foto en cada página.'));return;}
+  if(empty!==undefined){setPage(empty);showDialog(t('Agrega una foto en cada página.'));return;}
   select(undefined);setPreview(true);
  };
  if(booth)return <Booth plan={booth} project={project} close={()=>setBooth(undefined)} finish={photos=>{

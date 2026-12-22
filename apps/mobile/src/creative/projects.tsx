@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {Alert,FlatList,Pressable,TextInput,View} from 'react-native';
+import { FlatList, Pressable, TextInput, View } from 'react-native';
+import { showDialog } from '../components/ui/dialog';
 import {Copy,Trash2} from 'lucide-react-native';
 import {Button,IconButton,Sheet,Txt,s} from '../components/ui/ui';
 import {uid,type Photo} from '../editor/model';
@@ -22,7 +23,7 @@ export function Projects({project,photos,active,close,opened,deleted}:Props){
  const index=useMemo(()=>new Map(photos.map(photo=>[photo.id,photo])),[photos]);
  useEffect(()=>{
   let alive=true;
-  void listProjects().then(items=>{if(alive)setList(items);},()=>{if(alive)Alert.alert(t('No se pudieron leer los proyectos.'));});
+  void listProjects().then(items=>{if(alive)setList(items);},()=>{if(alive)showDialog(t('No se pudieron leer los proyectos.'));});
   return ()=>{alive=false;};
  },[t]);
  async function change(action:()=>Promise<void>){
@@ -30,7 +31,7 @@ export function Projects({project,photos,active,close,opened,deleted}:Props){
   writing.current=true;
   setBusy(true);
   try{await action();}
-  catch{Alert.alert(t('No se pudo guardar el cambio.'));}
+  catch{showDialog(t('No se pudo guardar el cambio.'));}
   finally{writing.current=false;setBusy(false);}
  }
  function store(){
@@ -45,7 +46,7 @@ export function Projects({project,photos,active,close,opened,deleted}:Props){
   });
  }
  function remove(item:Entry){
-  Alert.alert(t('¿Eliminar proyecto?'),item.data.name+'\n'+t('Las fotos seguirán en el carrete.'),[
+  showDialog(t('¿Eliminar proyecto?'),item.data.name+'\n'+t('Las fotos seguirán en el carrete.'),[
    {text:t('Cancelar'),style:'cancel'},
    {text:t('Eliminar'),style:'destructive',onPress:()=>void change(async()=>{
     removeProject(item.id);
@@ -66,7 +67,7 @@ export function Projects({project,photos,active,close,opened,deleted}:Props){
     const restored=restoreDraft(item.data,index);
     return <View style={{flexDirection:'row',alignItems:'center',borderTopWidth:1,borderColor:C.line}}>
      <Pressable accessibilityRole="button" accessibilityLabel={item.data.name} style={{flex:1,paddingVertical:12,gap:4}}
-      disabled={busy||!restored} onPress={()=>{if(restored)Alert.alert(t('¿Abrir proyecto?'),t('Se perderán los cambios sin guardar.'),[
+      disabled={busy||!restored} onPress={()=>{if(restored)showDialog(t('¿Abrir proyecto?'),t('Se perderán los cambios sin guardar.'),[
        {text:t('Cancelar'),style:'cancel'},{text:t('Abrir proyecto'),onPress:()=>opened(item,restored)},
       ]);}}>
       <Txt color={active?.id===item.id?C.amber:C.ink}>{item.data.name}</Txt>
