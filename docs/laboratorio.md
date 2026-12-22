@@ -7,15 +7,17 @@ En el editor, toca el matraz junto a Exportar. Abrir el laboratorio aplica los a
 - **Cuarto oscuro** muestra la misma foto con cada cámara y película. Arrastra el divisor en la vista dividida. El nuevo revelado sustituye los ajustes de color y las capas de efectos. Conserva el encuadre, el segundo fotograma, las máscaras, los sellos y el maquillaje. Para revelar un álbum, abre una foto que pertenezca a él y confirma el alcance. El historial se guarda por foto.
 - **Análisis de color** muestra histogramas RGB y el porcentaje de recorte. Toca un gris neutro para ajustar el balance de blancos. Elige otra foto de la biblioteca para aproximar su color y ajusta la intensidad. La nivelación busca bordes dominantes cercanos a la horizontal. En una escena ambigua, usa Recorte para enderezar a mano.
 - En **Fotos → Lote**, selecciona las imágenes y toca **Luz automática**. Cada foto se analiza por separado. Cancelar antes de terminar descarta los resultados del cálculo.
+- **Puntos de control** permite ajustar exposición, contraste, saturación y temperatura en hasta seis zonas. Toca la foto para colocar o mover el punto seleccionado y ajusta el radio. Mantén pulsado **Ver original** para comparar. Los puntos pertenecen a la foto y quedan fuera de los presets compartidos.
+- **Escáner de negativos** convierte una foto de un negativo en una imagen positiva mediante curvas editables. Incluye un borde de película sin exponer para estimar la máscara de color. Ajusta los canales y el contraste antes de aplicar.
 - **Invertir negativo** añade una capa que se puede desactivar. En negativos de color, ajusta después el balance para compensar el tinte de la película.
 
 ## Copias
 
-- **Estudio creativo** combina fotos, texto y pegatinas. Ajusta el formato y los márgenes sin recortar la foto. Al guardar, el resultado se integra en un PNG de hasta 2048 píxeles de lado largo. Las capas de la composición solo son editables mientras el estudio sigue abierto.
+- **Estudio creativo** combina fotos, texto y pegatinas. Ajusta el formato y los márgenes sin recortar la foto. Al guardar, el resultado se integra en un PNG de hasta 2048 píxeles de lado largo. Guarda también el proyecto para reabrir sus capas, cambiar el texto o duplicar la composición. Conserva las fotos originales en el carrete de Granea porque el proyecto las referencia por su identificador.
 - **Retoque con pincel** trabaja sobre la foto sin recortar. Al guardar, la nueva copia conserva el encuadre y los ajustes de color como edición separada.
-- **Recorte y fondos** crea una selección inicial a partir de la imagen. Refina los bordes con puntos y pincel antes de guardar la copia transparente o con otro fondo.
-- En Maquillaje y Ojos, si se detectan varias caras, elige una miniatura. Cancelar descarta el cambio de persona. Para conservar el primer maquillaje y aplicar otro distinto, confirma el primero y usa **Laboratorio → Retocar otra persona**. Se abre una copia con los ajustes anteriores integrados.
-- Si Android o iOS permiten guardar al salir de la aplicación, el panel activo queda en un punto de recuperación. Si el proceso se cierra antes de ese evento, el último ajuste pendiente puede perderse.
+- **Recorte y fondos** crea una selección inicial a partir de la imagen. En Android puedes seleccionar personas, cabello y cielo con modelos incluidos en la aplicación. En iOS se detectan personas con Vision y el cielo se estima a partir del color. Si la detección no es concluyente, revisa la selección antes de guardar. Refina los bordes con puntos y pincel antes de guardar la copia transparente o con otro fondo.
+- En **Maquillaje** y **Ojos**, selecciona cada rostro por su miniatura. Puedes volver a una persona y cambiar sus ajustes sin perder el retoque de las demás. **Crear copia PNG** integra todos los ajustes en una imagen nueva si quieres seguir trabajando sobre el resultado.
+- El editor programa un punto de recuperación tras una pausa de 400 ms y cada dos segundos durante un ajuste continuo. Si el sistema interrumpe la escritura, el último gesto puede perderse.
 
 ## Cámara y biblioteca
 
@@ -27,4 +29,4 @@ En **Presets**, comparte una tarjeta con código QR desde las opciones del prese
 
 ## RAW
 
-El selector de archivos revela una copia local y entrega un JPEG al editor. El archivo RAW de origen queda intacto. Android admite DNG sin comprimir dentro de los formatos compatibles con el decodificador. En iOS la compatibilidad depende de los formatos que reconoce el sistema. El máximo es de 64 MP. Los ajustes posteriores se aplican sobre el JPEG revelado.
+El selector de archivos revela una copia local y entrega un JPEG al editor. El archivo RAW de origen queda intacto. Android admite DNG sin comprimir dentro de los formatos compatibles con el decodificador. En iOS la compatibilidad depende de los formatos que reconoce el sistema. El máximo es de 64 MP. Las nuevas importaciones conservan además una copia local del RAW. Abre **Laboratorio → Revelado RAW** para ajustar exposición, temperatura y tinte desde ese archivo. La vista previa muestra el revelado base. Al guardar, la copia recupera el encuadre y los ajustes del editor y conserva el vínculo al mismo RAW. Las fotos importadas antes de este cambio requieren volver a importar el original.

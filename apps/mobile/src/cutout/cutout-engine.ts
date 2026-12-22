@@ -6,12 +6,14 @@ import {defaults,uid,type Photo,type Settings} from '../editor/model';
 import {renderFile} from '../render/engine';
 import {coverCrop,fitEdge,type Base,type Point,type Stroke} from './cutout-model';
 import {cutoutShaderSource,cutoutUniforms,type Look,type Size} from './cutout-shader';
+import {maskFinder,type MaskFinder} from './detect-masks';
 import type {Raster} from './mask-math';
 import {maskEdge,segmentation,type Segmentation} from './segment';
 
 const previewEdge=1280;
 const brushEdge=1024;
-export type Workspace={photo:SkImage;guide:SkImage;raster:Raster};
+/** `file` holds the edited photo for the detectors, which read files. `closeWorkspace` deletes it. */
+export type Workspace={photo:SkImage;guide:SkImage;raster:Raster;file:File;find:MaskFinder};
 export type Backdrop={kind:'none'}|{kind:'color';color:string}|{kind:'photo';photo:Photo};
 
 let runtime:ReturnType<typeof Skia.RuntimeEffect.Make>|undefined;
@@ -34,25 +36,38 @@ function imageFrom(pixels:Uint8Array,size:Size){
  }finally{data.dispose();}
 }
 
-/** Renders the photo with its saved edits, decodes the result and deletes the intermediate file. */
-async function decodeEdited(photo:Photo,size:Settings['size'],signal?:AbortSignal,edge?:number){
- const file=new File(await renderFile(photo,photo.edit,{...defaults,format:'JPEG',quality:98,size,signature:false},signal,edge));
+/** Renders the photo with its saved edits to a cache file, which the caller deletes. */
+const editedFile=async(photo:Photo,size:Settings['size'],signal?:AbortSignal,edge?:number)=>
+ new File(await renderFile(photo,photo.edit,{...defaults,format:'JPEG',quality:98,size,signature:false},signal,edge));
+async function decode(file:File){
+ const data=Skia.Data.fromBytes(await file.bytes());
  try{
-  const data=Skia.Data.fromBytes(await file.bytes());
-  try{
-   const image=Skia.Image.MakeImageFromEncoded(data);
-   if(!image)throw new Error('No se pudo preparar el recorte.');
-   return image;
-  }finally{data.dispose();}
- }finally{file.delete();}
+  const image=Skia.Image.MakeImageFromEncoded(data);
+  if(!image)throw new Error('No se pudo preparar el recorte.');
+  return image;
+ }finally{data.dispose();}
+}
+async function decodeEdited(photo:Photo,size:Settings['size'],signal?:AbortSignal,edge?:number){
+ const file=await editedFile(photo,size,signal,edge);
+ try{return await decode(file);}finally{file.delete();}
 }
 export const loadPreview=(photo:Photo,signal?:AbortSignal)=>decodeEdited(photo,'Original',signal,previewEdge);
 
 export async function openWorkspace(photo:Photo,signal?:AbortSignal):Promise<Workspace>{
  // A shader the graphics driver rejects must fail here, where the error is shown, and not while drawing.
  cutoutEffect();
- const image=await loadPreview(photo,signal);
- checkExportSignal(signal);
+ const file=await editedFile(photo,'Original',signal,previewEdge);
+ try{
+  const image=await decode(file);
+  checkExportSignal(signal);
+  const {guide,raster}=reduce(image);
+  return {photo:image,guide,raster,file,find:maskFinder(file.uri,{width:raster.width,height:raster.height})};
+ }catch(error){file.delete();throw error;}
+}
+export function closeWorkspace({file}:Workspace){if(file.exists)file.delete();}
+
+/** The small copy that is analysed, as pixels and as the image the shader compares colours with. */
+function reduce(image:SkImage){
  const size=fitEdge(image.width(),image.height(),maskEdge);
  const surface=Skia.Surface.Make(size.width,size.height);
  if(!surface)throw new Error('No se pudo preparar el recorte.');
@@ -62,13 +77,13 @@ export async function openWorkspace(photo:Photo,signal?:AbortSignal):Promise<Wor
   surface.flush();
   const pixels=canvas.readPixels(0,0,rgba(size));
   if(!(pixels instanceof Uint8Array))throw new Error('No se pudo preparar el recorte.');
-  return {photo:image,guide:imageFrom(pixels,size),raster:{...size,pixels}};
+  return {guide:imageFrom(pixels,size),raster:{...size,pixels}};
  }finally{surface.dispose();}
 }
 
 /** Runs the segmentation in short slices. Resolves to undefined when a newer request replaced it. */
-export async function runSegmentation({raster}:Workspace,base:Base,points:readonly Point[],face:Photo['face'],signal:AbortSignal):Promise<Segmentation|undefined>{
- const steps=segmentation(raster,base,points,face);
+export async function runSegmentation({raster,find}:Workspace,base:Base,points:readonly Point[],face:Photo['face'],signal:AbortSignal):Promise<Segmentation|undefined>{
+ const steps=segmentation(raster,base,points,face,await find(base));
  for(;;){
   await pause();
   if(signal.aborted)return;

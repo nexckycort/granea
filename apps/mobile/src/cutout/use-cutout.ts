@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState} from 'react';
 import type {SkImage} from '@shopify/react-native-skia';
 import type {Photo} from '../editor/model';
-import {brushImage,loadPreview,maskImage,openWorkspace,runSegmentation,type Backdrop,type Workspace} from './cutout-engine';
+import {brushImage,closeWorkspace,loadPreview,maskImage,openWorkspace,runSegmentation,type Backdrop,type Workspace} from './cutout-engine';
 import type {Base,Marks} from './cutout-model';
 import type {Segmentation} from './segment';
 
@@ -15,10 +15,13 @@ export function useCutout(photo:Photo,base:Base,marks:Marks,onError:(error:unkno
  const [initial]=useState({photo,onError});
  useEffect(()=>{
   const controller=new AbortController();
+  let opened:Workspace|undefined;
   openWorkspace(initial.photo,controller.signal).then(result=>{
-   if(!controller.signal.aborted)setWorkspace(result);
+   if(controller.signal.aborted){closeWorkspace(result);return;}
+   opened=result;
+   setWorkspace(result);
   },(error:unknown)=>{if(!controller.signal.aborted)initial.onError(error);});
-  return()=>controller.abort();
+  return()=>{controller.abort();if(opened)closeWorkspace(opened);};
  },[initial]);
  const {points,strokes}=marks;
  const current=found[base];

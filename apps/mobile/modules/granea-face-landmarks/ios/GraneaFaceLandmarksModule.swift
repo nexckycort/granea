@@ -11,5 +11,10 @@ public class GraneaFaceLandmarksModule: Module {
     AsyncFunction("detectPeople") { (uri: String) -> [String: Any] in
       try detectGraneaFaces(uri)
     }
+    // Vision separates people, but it has no public request for hair or sky.
+    Constant("segments") { () -> [String] in ["person"] }
+    AsyncFunction("segmentPeople") { (uri: String, width: Int, height: Int) -> Data in
+      try segmentGraneaPeople(uri, width: width, height: height)
+    }
   }
 }

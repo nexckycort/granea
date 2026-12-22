@@ -1,9 +1,9 @@
 import {clamp} from '../editor/model';
 
-export const targets=['Sujeto','Cielo','Fondo'] as const;
+export const targets=['Sujeto','Cabello','Cielo','Fondo'] as const;
 export type Target=typeof targets[number];
-/** The background is the complement of the subject, so only two masks are ever computed. */
-export type Base='subject'|'sky';
+/** The background is the complement of the subject, so it has no mask of its own. */
+export type Base='subject'|'hair'|'sky';
 /** Positions are normalized to the edited photo. `include` always refers to the base mask. */
 export type Point={x:number;y:number;include:boolean};
 /** `size` is the brush diameter as a fraction of the long edge; `path` holds flat `x,y` pairs. */
@@ -16,9 +16,9 @@ export const maxPoints=24;
 export const maxStrokes=160;
 const undoSteps=40;
 const blank:Marks={points:[],strokes:[]};
-export const noEdits:Edits={subject:{current:blank,past:[]},sky:{current:blank,past:[]}};
+export const noEdits:Edits={subject:{current:blank,past:[]},hair:{current:blank,past:[]},sky:{current:blank,past:[]}};
 
-export const baseOf=(target:Target):Base=>target==='Cielo'?'sky':'subject';
+export const baseOf=(target:Target):Base=>target==='Cielo'?'sky':target==='Cabello'?'hair':'subject';
 /** 1 when the visible side is the base mask, -1 when it is everything else. */
 export const sideOf=(target:Target,keep:boolean)=>(target==='Fondo')===keep?-1:1;
 /** Marks drawn while the background is selected mean the opposite for the subject mask. */
@@ -54,7 +54,7 @@ export function undo(edits:Edits,base:Base):Edits{
  return previous?{...edits,[base]:{current:previous,past:past.slice(0,-1)}}:edits;
 }
 
-export const hasMarks=(edits:Edits)=>[edits.subject,edits.sky].some(({current})=>current.points.length+current.strokes.length>0);
+export const hasMarks=(edits:Edits)=>[edits.subject,edits.hair,edits.sky].some(({current})=>current.points.length+current.strokes.length>0);
 
 /** Part of an image that fills a frame of the given shape without stretching. */
 export function coverCrop(width:number,height:number,frameWidth:number,frameHeight:number){

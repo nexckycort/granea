@@ -8,17 +8,16 @@ import {PhotoRender} from '../render/engine';
 import {C} from '../theme/theme';
 import type {Tool} from './cutout-canvas';
 import type {Backdrop} from './cutout-engine';
-import {targets,type Target} from './cutout-model';
+import type {Target} from './cutout-model';
 import type {Edge} from './cutout-shader';
 
 const sides=['Conservar','Quitar'] as const;
-export function MaskPanel({target,keep,note,onTarget,onKeep}:{target:Target;keep:boolean;note:string;onTarget:(target:Target)=>void;onKeep:(keep:boolean)=>void}){
- const t=useTranslation();
+export function MaskPanel({options,target,keep,note,method,onTarget,onKeep}:{options:readonly Target[];target:Target;keep:boolean;note:string;method:string;onTarget:(target:Target)=>void;onKeep:(keep:boolean)=>void}){
  return <>
-  <Segments items={targets} value={target} onChange={onTarget}/>
+  <Segments items={options} value={target} onChange={onTarget}/>
   <Segments items={sides} value={keep?'Conservar':'Quitar'} onChange={side=>onKeep(side==='Conservar')}/>
   <Txt size={13} color={C.muted}>{note}</Txt>
-  <Txt size={12} color={C.faint}>{t('Selección por color y contraste, sin inteligencia artificial. Revisa el pelo, las transparencias y los bordes con poco contraste.')}</Txt>
+  <Txt size={12} color={C.faint}>{method}</Txt>
  </>;
 }
 

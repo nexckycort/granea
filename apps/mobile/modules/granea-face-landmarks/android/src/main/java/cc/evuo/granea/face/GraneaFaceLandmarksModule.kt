@@ -15,6 +15,8 @@ private const val CHECK_TAG = "GraneaFaceCheck"
 // React Native names the bundled `assets/portrait.jpg` this way in release builds.
 private const val CHECK_PHOTO = "assets_portrait"
 
+private const val CHECK_MASK = 128
+
 private const val MAX_FACES = 4
 // Matches `maxPeople` in src/makeup/people.ts.
 private const val MAX_PEOPLE = 10
@@ -35,6 +37,15 @@ class GraneaFaceLandmarksModule : Module() {
       val path = localPath(uri)
       mapOf("faces" to FaceMeshDetector(applicationContext(), MAX_PEOPLE).use { it.detect(path) })
     }
+    // What the two functions below can find on this platform. iOS lists fewer.
+    Constant("segments") { listOf("person", "hair", "sky") }
+    // The models are only needed while a tool opens, so they do not stay in memory.
+    AsyncFunction("segmentPeople") { uri: String, width: Int, height: Int ->
+      segment(Scene.PEOPLE, localPath(uri), width, height)
+    }
+    AsyncFunction("segmentSky") { uri: String, width: Int, height: Int ->
+      segment(Scene.SKY, localPath(uri), width, height)
+    }
     OnCreate { checkRelease() }
     OnActivityEntersForeground { checkRelease() }
     OnDestroy {
@@ -44,6 +55,9 @@ class GraneaFaceLandmarksModule : Module() {
       }
     }
   }
+
+  private fun segment(scene: Scene, path: String, width: Int, height: Int): ByteArray =
+    PhotoSegmenter(applicationContext(), scene).use { it.segment(path, width, height) }
 
   private fun localPath(uri: String): String {
     val parsed = Uri.parse(uri)
@@ -61,7 +75,7 @@ class GraneaFaceLandmarksModule : Module() {
   /**
    * Release builds can fail every scan while debug builds work, because R8 removes what MediaPipe
    * looks up by name. When the launch intent asks for it, this scans the bundled sample portrait once
-   * and logs the outcome, so a script can test the shipped APK without driving the UI. It reads no
+   * for a face, hair and sky, and logs the outcome, so a script can test the shipped APK without driving the UI. It reads no
    * input from the intent, needs no permission, and writes only the one log line.
    */
   @Synchronized
@@ -73,15 +87,24 @@ class GraneaFaceLandmarksModule : Module() {
     Thread {
       val result = JSONObject()
       try {
-        val faces = shared().detect(samplePhoto(context).path)
+        val photo = samplePhoto(context).path
+        val faces = shared().detect(photo)
         val outline = (faces.firstOrNull()?.get("outline") as? List<*>)?.firstOrNull() as? List<*>
         result.put("faces", faces.size).put("outlinePoints", (outline?.size ?: 0) / 2)
+        // A failure here ends in `error` below, which fails the release check.
+        val people = segment(Scene.PEOPLE, photo, CHECK_MASK, CHECK_MASK)
+        val half = people.size / 2
+        result.put("person", share(people.copyOfRange(0, half))).put("hair", share(people.copyOfRange(half, people.size)))
+        result.put("sky", share(segment(Scene.SKY, photo, CHECK_MASK, CHECK_MASK)))
       } catch (error: Throwable) {
         result.put("error", error.toString())
       }
       Log.i(CHECK_TAG, result.toString())
     }.start()
   }
+
+  /** Percentage of the mask that is more likely inside than outside. */
+  private fun share(mask: ByteArray) = mask.count { it.toInt() and 0xFF > 127 } * 100 / mask.size
 
   private fun samplePhoto(context: Context): File {
     val id = context.resources.getIdentifier(CHECK_PHOTO, "drawable", context.packageName)
