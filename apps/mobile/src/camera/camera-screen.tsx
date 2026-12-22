@@ -25,7 +25,7 @@ export function CameraScreen() {
         );
         const negative = makeNegative(imported, look);
         setDB((value) => ({ ...value, photos: [negative, ...value.photos] }));
-        openPhoto(negative.id, undefined, 'replace');
+        openPhoto(negative.id);
       }}
     />
   );

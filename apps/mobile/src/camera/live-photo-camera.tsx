@@ -1,3 +1,4 @@
+import {useIsFocused} from 'expo-router';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,AppState,Image,Platform,Pressable,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {SwitchCamera,Zap,ZapOff} from 'lucide-react-native';
@@ -26,7 +27,9 @@ export function LivePhotoCamera({look,timer,onCapture,alignment,deck,leading,tra
  const [busy,setBusy]=useState(false);
  const [remaining,setRemaining]=useState(0);
  const [error,setError]=useState<string>();
- const [foreground,setForeground]=useState(AppState.currentState!=='background'&&AppState.currentState!=='inactive');
+ const focused=useIsFocused();
+ const [appActive,setAppActive]=useState(AppState.currentState!=='background'&&AppState.currentState!=='inactive');
+ const foreground=focused&&appActive;
  const active=useRef(false);
  const generation=useRef(0);
  const device=useCameraDevice(facing);
@@ -45,7 +48,7 @@ export function LivePhotoCamera({look,timer,onCapture,alignment,deck,leading,tra
  useEffect(()=>{
   active.current=true;
   const subscription=AppState.addEventListener('change',state=>{
-   setForeground(state==='active');
+   setAppActive(state==='active');
    if(state!=='active'){generation.current++;setStarted(false);setRemaining(0);}
   });
   return ()=>{active.current=false;generation.current++;subscription.remove();};
