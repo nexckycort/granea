@@ -213,7 +213,7 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Acerca de Granea": "About Granea",
   "Código abierto": "Open source",
   "Abre una foto para acceder a su historial.": "Open a photo to view its history.",
-  "v0.1.0 · De evuo.": "v0.1.0 · By evuo.",
+  "v0.2.0 · De evuo.": "v0.2.0 · By evuo.",
   "Ajustes generales": "General settings",
   "Idioma": "Language",
   "Mostrar información de la foto": "Show photo information",
