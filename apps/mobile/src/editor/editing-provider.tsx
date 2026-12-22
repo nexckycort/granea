@@ -28,15 +28,11 @@ function useEditingState() {
     ),
   );
   const active = db.photos.find((p) => p.id === current);
-  const openPhoto = (
-    id: string,
-    panel?: Panel,
-    mode: 'push' | 'replace' = 'push',
-  ) => {
+  const openPhoto = (id: string, panel?: Panel) => {
     setCurrent(id);
     setInitialPanel(panel);
     setEditorVersion((v) => v + 1);
-    router[mode]('/editor');
+    router.push('/editor');
     buzz();
   };
   return {

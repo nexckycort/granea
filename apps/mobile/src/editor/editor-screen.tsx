@@ -39,7 +39,7 @@ export function EditorScreen() {
         onRecipes={(recipes) => update({ recipes })}
         initialPanel={initialPanel}
         onSave={savePhoto}
-        onBack={() => router.dismissTo('/')}
+        onBack={() => router.back()}
         onExport={(p) => showExport([p.id], p)}
         onRecipe={saveRecipe}
         onHistory={(p) => {
