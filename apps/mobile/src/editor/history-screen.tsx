@@ -13,7 +13,7 @@ type RowProps={photo:Photo;step:Step;index:number;selected:boolean;onSelect:(ind
 const HistoryRow=memo(function HistoryRow({photo,step,index,selected,onSelect}:RowProps){
  const t=useTranslation();
  return <Pressable accessibilityRole="button" accessibilityState={{selected}} onPress={()=>onSelect(index)} style={[styles.row,selected&&styles.selected]}>
-  <View style={styles.thumbnail}><PhotoRender uri={photo.thumb??photo.preview} face={photo.face} edit={step.edit} width={46} height={56} sourceW={photo.width} sourceH={photo.height}/></View>
+  <View style={styles.thumbnail}><PhotoRender uri={photo.thumb??photo.preview} fallback={photo.preview} face={photo.face} edit={step.edit} width={46} height={56} sourceW={photo.width} sourceH={photo.height}/></View>
   <View style={styles.text}><Txt>{index===0?t('Estado actual'):historyLabel(step.name,t)}</Txt><Txt color={C.muted} size={12}>{new Date(step.time).toLocaleString()}</Txt></View>
   {selected&&<Check size={18} color={C.sand}/>}
  </Pressable>;

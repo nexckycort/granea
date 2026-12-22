@@ -29,11 +29,13 @@ export type LoadResult={library:Library;dropped:number;recovered:boolean;firstRu
 const preservedName=/^(corrupt|dropped)-.*\.json$/;
 /**
  * Keeps an untouched copy of saved data that could not be fully decoded. Each content is written once,
- * and while any copy exists the orphan sweep is paused so the photos it references are kept.
+ * and while any copy exists the orphan sweep is paused so the photos it references are kept. Throws when
+ * the copy cannot be confirmed, which leaves the library read-only instead of losing the damaged records.
  */
 function preserve(raw:string,reason:'corrupt'|'dropped'){
  const file=new File(libraryDirectory(),reason+'-'+contentKey(raw)+'.json');
- try{if(!file.exists)file.writeSync(raw);}catch{}
+ if(!file.exists)file.writeSync(raw);
+ if(file.textSync()!==raw)throw new LibraryLoadError('No se pudo conservar la biblioteca');
 }
 const preservedFiles=()=>{
  const dir=libraryDirectory();
@@ -49,16 +51,16 @@ async function readFile(file:File):Promise<DecodedLibrary|null|undefined>{
  let raw:string;
  try{raw=await file.text();}
  catch{throw new LibraryLoadError('No se pudo leer la biblioteca');}
- try{
-  const decoded=decodeLibrary(raw,documentRoot());
-  if(decoded.dropped)preserve(raw,'dropped');
-  return decoded;
- }catch(error){
+ let decoded;
+ try{decoded=decodeLibrary(raw,documentRoot());}
+ catch(error){
   // A library from a newer build is valid data this build cannot read. Never replace it.
   if(error instanceof NewerLibraryError)throw new LibraryLoadError('No se pudo leer la biblioteca');
   preserve(raw,'corrupt');
   return null;
  }
+ if(decoded.dropped)preserve(raw,'dropped');
+ return decoded;
 }
 
 /**
@@ -80,10 +82,10 @@ export async function load():Promise<LoadResult>{
   preserve(legacy,'corrupt');
   throw new LibraryLoadError('No se pudo leer la biblioteca');
  }
+ if(decoded.dropped)preserve(legacy,'dropped');
  await store(decoded.library);
  // Records the decoder rejected only exist in the legacy row, so it is kept until nothing was dropped.
- if(decoded.dropped)preserve(legacy,'dropped');
- else await AsyncStorage.removeItem(legacyKey);
+ if(!decoded.dropped)await AsyncStorage.removeItem(legacyKey);
  return {...decoded,recovered:false};
 }
 
@@ -99,15 +101,26 @@ export async function store(value:Library,rotate=true){
 export type ImportItem={uri:string;name?:string;width?:number;height?:number};
 const getSize=(uri:string)=>new Promise<{width:number;height:number}>((resolve,reject)=>Image.getSize(uri,(width,height)=>resolve({width,height}),reject));
 
+type Size={width:number;height:number};
+/** The library and the renderer divide by these sizes, so a picker or decoder that reports none is rejected. */
+function validSize({width,height}:Size):Size{
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<=0||height<=0)throw new Error('No se pudo abrir la imagen.');
+ if(width*height>maxImportPixels)throw new Error('La foto supera el tamaño máximo admitido (150 MP).');
+ return {width,height};
+}
+
 async function renderJpeg(uri:string,destination:File,resize?:{width:number}|{height:number},compress=1){
  const context=ImageManipulator.manipulate(uri);
- if(resize)context.resize(resize);
- const rendered=await context.renderAsync();
  try{
-  const saved=await rendered.saveAsync({format:SaveFormat.JPEG,compress});
-  await new File(saved.uri).move(destination,{overwrite:true});
- }finally{rendered.release();}
- return destination;
+  if(resize)context.resize(resize);
+  const rendered=await context.renderAsync();
+  try{
+   const {width,height}=rendered;
+   const saved=await rendered.saveAsync({format:SaveFormat.JPEG,compress});
+   await new File(saved.uri).move(destination,{overwrite:true});
+   return {file:destination,width,height};
+  }finally{rendered.release();}
+ }finally{context.release();}
 }
 
 /** Library tiles are about a third of the screen wide, so their source only needs a short side of 480 px. */
@@ -126,13 +139,14 @@ function previewResize(width:number,height:number){
  * Rebuilds the preview and creates the grid thumbnail for photos imported before thumbnails existed.
  * Builds before 2026-12 rendered the preview while the original was still being copied, which left
  * previews of large photos truncated, so the preview is rendered again from the intact original.
+ * New names make every view that cached the damaged files load the rebuilt ones.
  */
 export async function refreshDerivedFiles(photo:Pick<Photo,'id'|'uri'|'preview'|'width'|'height'>){
  let preview=photo.preview;
- try{preview=(await renderJpeg(photo.uri,new File(root(),photo.id+'-preview-'+uid()+'.jpg'),previewResize(photo.width,photo.height),.86)).uri;}
+ try{preview=(await renderJpeg(photo.uri,new File(root(),photo.id+'-preview-'+uid()+'.jpg'),previewResize(photo.width,photo.height),.86)).file.uri;}
  catch{}
- const thumb=await renderJpeg(preview,new File(root(),photo.id+'-thumb.jpg'),thumbResize(photo.width,photo.height),.82);
- return {preview,thumb:thumb.uri};
+ const thumb=await renderJpeg(preview,new File(root(),photo.id+'-thumb-'+uid()+'.jpg'),thumbResize(photo.width,photo.height),.82);
+ return {preview,thumb:thumb.file.uri};
 }
 
 export async function importOne(item:ImportItem,t:Translate,parentId?:string):Promise<Photo>{
@@ -143,24 +157,30 @@ export async function importOne(item:ImportItem,t:Translate,parentId?:string):Pr
   const ext=(item.name??item.uri).split('?')[0]?.match(/\.(jpe?g|png|webp|heic|heif)$/i)?.[1]?.toLowerCase()??'jpg';
   // Skia cannot decode HEIC on every device, so only formats it supports keep their original bytes.
   let original:File;
+  // Checked before any decoding, which a photo above the limit could not survive on a small phone.
+  let dim=item.width&&item.height?validSize({width:item.width,height:item.height}):undefined;
+  const reencode=async(name:string)=>{
+   const rendered=await renderJpeg(item.uri,new File(d,id+name+'.jpg'));
+   // Re-encoding applies the EXIF rotation, so the size the picker reported may be swapped.
+   dim=validSize(rendered);
+   return track(rendered.file);
+  };
   if(/^(jpe?g|png|webp)$/.test(ext)){
    original=track(new File(d,id+'.'+ext));
    try{await new File(item.uri).copy(original);}
-   catch{original=track(await renderJpeg(item.uri,new File(d,id+'.jpg')));}
-  }else original=track(await renderJpeg(item.uri,new File(d,id+'.jpg')));
-  const dim=item.width&&item.height?{width:item.width,height:item.height}:await getSize(original.uri);
-  if(dim.width*dim.height>maxImportPixels)throw new Error('La foto supera el tamaño máximo admitido (150 MP).');
-  const resize=previewResize(dim.width,dim.height);
+   catch{original=await reencode('');}
+  }else original=await reencode('');
+  dim??=validSize(await getSize(original.uri));
   let preview:File;
-  try{preview=track(await renderJpeg(original.uri,new File(d,id+'-preview.jpg'),resize,.86));}
+  try{preview=track((await renderJpeg(original.uri,new File(d,id+'-preview.jpg'),previewResize(dim.width,dim.height),.86)).file);}
   catch{
    // Some copies, such as bundled assets, fail bitmap decoding. Re-encode from the source instead.
-   const normalized=track(await renderJpeg(item.uri,new File(d,id+'-normalized.jpg')));
+   const normalized=await reencode('-normalized');
    try{original.delete();}catch{}
    original=normalized;
-   preview=track(await renderJpeg(original.uri,new File(d,id+'-preview.jpg'),resize,.86));
+   preview=track((await renderJpeg(original.uri,new File(d,id+'-preview.jpg'),previewResize(dim.width,dim.height),.86)).file);
   }
-  const thumb=parentId?undefined:track(await renderJpeg(preview.uri,new File(d,id+'-thumb.jpg'),thumbResize(dim.width,dim.height),.82));
+  const thumb=parentId?undefined:track((await renderJpeg(preview.uri,new File(d,id+'-thumb.jpg'),thumbResize(dim.width,dim.height),.82)).file);
   const edit=freshEdit();
   finish(thumb?[original,preview,thumb]:[original,preview]);
   return {id,uri:original.uri,preview:preview.uri,...(thumb?{thumb:thumb.uri}:{}),name:item.name??t('Foto')+' '+id,width:dim.width,height:dim.height,created:Date.now(),favorite:false,edit,history:[{name:'Original',edit,time:Date.now()}]};

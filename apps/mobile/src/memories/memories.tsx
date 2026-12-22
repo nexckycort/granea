@@ -64,7 +64,7 @@ export function Memories({photos,close,open}:Props){
      <View style={{width:1080*scale,height:pageHeight(template)*scale,alignSelf:'center',backgroundColor:background(template)}}>
       {layout(items,template).map(({photo,x,y,width:w,height:h})=><Pressable key={photo.id} accessibilityRole="button" accessibilityLabel={photo.name}
        onPress={()=>{if(!saving.current){close();open(photo);}}} style={{position:'absolute',left:x*scale,top:y*scale}}>
-       <PhotoRender uri={photo.thumb??photo.preview} edit={photo.edit} face={photo.face} width={w*scale} height={h*scale} sourceW={photo.width} sourceH={photo.height}/>
+       <PhotoRender uri={photo.thumb??photo.preview} fallback={photo.preview} edit={photo.edit} face={photo.face} width={w*scale} height={h*scale} sourceW={photo.width} sourceH={photo.height}/>
       </Pressable>)}
      </View>
      <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>

@@ -2,6 +2,8 @@ import {librarySession} from './library-session';
 import {createPersister} from './persister';
 import {useEffect,useRef,useState} from 'react';
 import {watchCheckpoints} from './checkpoints';
+import {createPhotoRepair,withDerivedFiles} from './photo-repair';
+import {onImageFailure} from '../lib/image-cache';
 import {useLatest} from '../lib/use-latest';
 import { AppState } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
@@ -76,6 +78,14 @@ export function useLibrary(t:Translate){
    checkpoints.current=null;
   };
  },[status,persister,latest]);
+
+ useEffect(()=>{
+  if(status!=='ready')return undefined;
+  const repair=createPhotoRepair(()=>latest.current.photos,refreshDerivedFiles,(broken,files)=>
+   setDB(d=>({...d,photos:withDerivedFiles(d.photos,broken,files)})));
+  const unsubscribe=onImageFailure(uri=>{void repair.report(uri);});
+  return()=>{unsubscribe();repair.dispose();};
+ },[status,latest]);
 
  useEffect(()=>{
   if(status==='ready'&&db===latest.current)checkpoints.current?.schedule();
