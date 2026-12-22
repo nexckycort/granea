@@ -1,4 +1,5 @@
 export const retouchCopy:Readonly<Record<string,string>>={
+  'La copia se reducirá a 36 MP. La foto original conservará su resolución.':'The copy will be reduced to 36 MP. The original photo will keep its resolution.',
   "Corrector": "Heal",
   "Clonar": "Clone",
   "Borrar": "Erase",

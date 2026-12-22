@@ -1,3 +1,4 @@
+import {maximumPixels} from './raster';
 import {useRef,useState} from 'react';
 import {ActivityIndicator,Alert,Modal,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -65,6 +66,13 @@ export function Retouch({photo,close,save}:{photo:Photo;close:()=>void;save:(uri
   await retouch.apply(pending,'Borrar');
   setPending([]);
  }
+ function saveCopy(){
+  const confirm=()=>void retouch.save(save,close);
+  if(photo.width*photo.height<=maximumPixels){confirm();return;}
+  Alert.alert(t('Guardar copia'),t('La copia se reducirá a 36 MP. La foto original conservará su resolución.'),[
+   {text:t('Cancelar'),style:'cancel'},{text:t('Guardar copia'),onPress:confirm},
+  ]);
+ }
  function leave(){
   if(work==='saving')return;
   if(!retouch.changed&&!pending.length){close();return;}
@@ -82,7 +90,7 @@ export function Retouch({photo,close,save}:{photo:Photo;close:()=>void;save:(uri
      <IconButton icon={Redo2} label={t('Rehacer')} disabled={busy||!retouch.canRedo} onPress={()=>void retouch.redo()}/>
      <IconButton icon={before?EyeOff:Eye} label={before?t('Ver retoque'):t('Ver original')} color={before?C.amber:C.ink} disabled={busy||!retouch.changed} onPress={()=>setBefore(!before)}/>
     </View>
-    <Button style={styles.save} disabled={busy||!retouch.changed||pending.length>0} onPress={()=>void retouch.save(save,close)}>{t('Guardar copia')}</Button>
+    <Button style={styles.save} disabled={busy||!retouch.changed||pending.length>0} onPress={saveCopy}>{t('Guardar copia')}</Button>
    </View>
    <View style={styles.stage}>
     {image&&base?<Stage image={before?base:image} brush={current.size} label={t('Foto. Pinta con un dedo y amplía con dos.')}

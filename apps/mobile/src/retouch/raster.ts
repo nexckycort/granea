@@ -256,7 +256,7 @@ function drawPhoto(target:Workspace,image:SkImage,width:number,height:number){
  });
 }
 
-const maximumPixels=36_000_000;
+export const maximumPixels=36_000_000;
 export function outputSize(width:number,height:number){
  const ratio=Math.min(1,Math.sqrt(maximumPixels/(width*height)));
  return {width:Math.floor(width*ratio),height:Math.floor(height*ratio)};
