@@ -46,9 +46,6 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
  const shot=capturePhase.kind==='shooting'?capturePhase.index:0;
  const remaining=capturePhase.kind==='countdown'?capturePhase.seconds:0;
  const capturing=useRef(false);
-
-
-
  const focused=useIsFocused();
  const [appActive,setAppActive]=useState(AppState.currentState!=='background'&&AppState.currentState!=='inactive');
  const foreground=focused&&appActive;
@@ -85,7 +82,6 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
   const frames:ImagePickerAsset[]=[];
   const token=++generation.current;
   const valid=()=>active.current&&generation.current===token;
-
   try{
    for(let seconds=timer;seconds>0;seconds--){
     if(!valid())return;
@@ -93,7 +89,6 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
     await new Promise(resolve=>setTimeout(resolve,1000));
    }
    if(!valid())return;
-
    for(let i=0;i<count&&valid();i++){
     setCapture({kind:'shooting',index:i+1});
     const photo=await photoOutput.capturePhotoToFile({flashMode:flash&&device?.hasFlash?'on':'off'},{});
@@ -107,7 +102,7 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
   }finally{
    capturing.current=false;
    for(const frame of frames){try{new File(frame.uri).delete();}catch{}}
-   if(active.current){setCapture({kind:'idle'});}
+   if(active.current)setCapture({kind:'idle'});
   }
  }
 
@@ -133,10 +128,12 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
     value={iso===undefined?'ISO Auto':'ISO '+iso} onChange={label=>{
      const next=label==='ISO Auto'?undefined:Number(label.slice(4));
      const duration=Math.min(controller.maxExposureDuration,Math.max(controller.minExposureDuration,controller.exposureDuration||1/125));
-     setExposure({phase:'adjusting',iso});
+     const request={phase:'adjusting' as const,iso};
+     // A failed or restarted session replaces the request, so its late answer must not change the new one.
+     const settle=(iso?:number)=>setExposure(value=>value===request?{phase:'ready',iso}:value);
+     setExposure(request);
      const update=next===undefined?controller.resetFocus():controller.setExposureLocked(duration,next);
-     void update.then(()=>{if(camera.current?.controller===controller)setIso(next);})
-      .catch(()=>showDialog(t('No se pudo ajustar el ISO'))).finally(()=>{if(camera.current?.controller===controller)setExposure(value=>({...value,phase:'ready'}));});
+     void update.then(()=>settle(next),()=>{settle(iso);showDialog(t('No se pudo ajustar el ISO'));});
     }}/>
   </View>:null}
   {iso===undefined&&device.supportsExposureBias&&device.maxExposureBias>device.minExposureBias&&!alignment?<View style={{width:'88%'}} pointerEvents={busy?'none':'auto'}>
@@ -156,7 +153,7 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
     onError={()=>{generation.current++;setSessionState('failed');setZoom(undefined);setEv(undefined);}}/>
    :<SkiaCamera zoom={gear&&interactive&&zoom!==undefined?Math.max(minimum,Math.min(maximum,zoom)):undefined} ref={camera} exposure={bias} device={device} isActive={foreground} outputs={outputs} constraints={constraints} targetResolution={nativePreview}
     style={StyleSheet.absoluteFill} onFrame={onFrame} onStarted={()=>{setStarted(true);setSession(camera.current?.controller);}} onStopped={()=>{setStarted(false);setSession(undefined);setIso(undefined);}}
-    onError={()=>{generation.current++;setSessionState('failed');setZoom(undefined);setEv(undefined);}}/>}
+    onError={()=>{generation.current++;setSessionState('failed');setSession(undefined);setIso(undefined);setZoom(undefined);setEv(undefined);}}/>}
    {!compatibility&&started&&!busy&&!adjusting&&iso===undefined&&device.supportsFocusMetering?<Pressable accessible={false} style={StyleSheet.absoluteFill}
     onPress={({nativeEvent:{locationX:x,locationY:y}})=>{camera.current?.focusTo({x,y}).catch(()=>{});}}/>:null}
    {alignment&&showGuide&&<View pointerEvents="none" style={StyleSheet.absoluteFill}>

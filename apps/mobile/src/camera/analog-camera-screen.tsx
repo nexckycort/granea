@@ -42,7 +42,6 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
  const active=useRef(false);
  useEffect(()=>{
   active.current=true;
-
   return ()=>{active.current=false;};
  },[]);
  const unsaved=useRef<typeof prefs|null>(null);
@@ -71,7 +70,7 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
   }catch(error){
    if(active.current)showDialog(t('Cámara analógica'),t(error instanceof Error?error.message:String(error)));
   }finally{
-   if(active.current){setSource({kind:'idle'});}
+   if(active.current)setSource({kind:'idle'});
   }
  }
  async function capture(assets:ImagePicker.ImagePickerAsset[]){
