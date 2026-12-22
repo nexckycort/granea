@@ -1,6 +1,12 @@
 import type {Picture} from './layout';
 
+export const delays=[2,3,5,10] as const;
+export type Delay=typeof delays[number];
+export type BoothPlan={index:number;shots:1|4};
+
 type Session={
+ shots?:BoothPlan['shots'];
+ delay?:Delay;
  active:()=>boolean;
  tick:(shot:number,seconds:number)=>void;
  wait:()=>Promise<void>;
@@ -13,8 +19,8 @@ export async function takeStrip(session:Session){
  const pending=new Set<string>();
  const photos:Picture[]=[];
  try{
-  for(let shot=1;shot<=4;shot++){
-   for(let seconds=3;seconds>0;seconds--){
+  for(let shot=1;shot<=(session.shots??4);shot++){
+   for(let seconds:number=session.delay??3;seconds>0;seconds--){
     if(!session.active())return;
     session.tick(shot,seconds);
     await session.wait();

@@ -26,3 +26,20 @@ for(const mode of ['complete','cancel','error'] as const)test('photo strip: '+mo
  expect(discarded).toEqual(mode==='complete'?[]:mode==='cancel'?['1','1p','2','2p']:['1','1p','2']);
  expect(ticks).toEqual(Array.from({length:count},()=>[3,2,1,0]).flat());
 });
+
+test('retaking a shot waits for the selected countdown and commits only one picture',async()=>{
+ const ticks:number[]=[];
+ const pictures:Picture[]=[];
+ await takeStrip({
+  shots:1,delay:5,active:()=>true,wait:()=>Promise.resolve(),
+  tick:(_,seconds)=>ticks.push(seconds),
+  capture:async track=>{
+   track('new');
+   return {uri:'new',preview:'small',zoom:1,horizontal:0,vertical:0};
+  },
+  discard:()=>{throw new Error('discarded a successful retake');},
+  finish:items=>pictures.push(...items),
+ });
+ expect(ticks).toEqual([5,4,3,2,1,0]);
+ expect(pictures.map(p=>p.uri)).toEqual(['new']);
+});
