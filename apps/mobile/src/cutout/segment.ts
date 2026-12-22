@@ -175,8 +175,16 @@ export function* segmentation(raster:Raster,base:Base,points:readonly Point[],fa
   const value=typical[colors.color[i]];
   if(inside[i]){area++;insideFit+=value;}else outsideFit-=value;
  }
+ // Smooth walls can look like an overcast sky. Keep the candidate editable,
+ // but require a substantial patch of blue before treating it as confident.
+ let blue=0;
+ if(base==='sky')for(let i=0;i<count;i++){
+  const offset=i*4;
+  if(inside[i]&&raster.pixels[offset+2]>raster.pixels[offset]+12&&raster.pixels[offset+2]>=raster.pixels[offset+1])blue++;
+ }
+ const uncertainSky=base==='sky'&&blue<area*.15;
  const coverage=area/count;
  const separation=insideFit/Math.max(1,area)+outsideFit/Math.max(1,count-area);
  yield;
- return {mask:signedDistance(inside,width),coverage,doubtful:coverage<.01||coverage>.9||separation<3};
+ return {mask:signedDistance(inside,width),coverage,doubtful:uncertainSky||coverage<.01||coverage>.9||separation<3};
 }

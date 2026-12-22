@@ -1,6 +1,6 @@
 import {test,expect} from 'bun:test';
 import {addStep,freshEdit,type Photo} from '../src/editor/model';
-import {applyBatch,negative,version} from '../src/editor/versions';
+import {applyBatch,negative,retouchedVersion,version} from '../src/editor/versions';
 import {blank,decodeLibrary,encodeLibrary,referencedFiles} from '../src/library/library-codec';
 import {layerLimit} from '../src/layers/layers';
 
@@ -27,4 +27,12 @@ test('negative can be disabled as a layer and never displaces existing layers',(
  const next=negative(edit);
  expect(next?.layers?.at(-1)?.type).toBe('invert');
  expect(negative({...edit,layers:Array.from({length:layerLimit},(_,i)=>({id:String(i),type:'invert',amount:100,intensity:100,enabled:true}))})).toBeNull();
+});
+test('retouch keeps the new pixels and reapplies crop and adjustments once',()=>{
+ const source=addStep(original,{...edit,crop:'4:5',contrast:40},'Color');
+ const copy=retouchedVersion(source,{...original,id:'new',uri:'file:///docs/granea-photos/new.png'});
+ expect(copy.uri).not.toBe(source.uri);
+ expect(copy.edit).toEqual(source.edit);
+ expect(copy.history[0].edit).toEqual(edit);
+ expect(source.history.at(-1)?.name).toBe('Color');
 });

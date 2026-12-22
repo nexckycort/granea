@@ -1,7 +1,7 @@
 import {FlattenCopy} from './flatten-copy';
 import {lazy,Suspense,useState,useRef} from 'react';
 import {ActivityIndicator,Alert,Platform,ScrollView} from 'react-native';
-import {Camera,ChartColumn,Copy,Contrast,PanelsTopLeft,Scissors} from 'lucide-react-native';
+import {Camera,ChartColumn,Copy,Contrast,PanelsTopLeft,Scissors,Brush} from 'lucide-react-native';
 import {Sheet,Group,Row} from '../components/ui/ui';
 import {NameSheet} from '../components/name-sheet';
 import {useCatalog} from '../library/catalog-provider';
@@ -9,13 +9,14 @@ import {importOne} from '../library/storage';
 import {useTranslation} from '../i18n/language-provider';
 import {useEditing} from './editing-provider';
 import type {Photo,Edit} from './model';
-import {applyBatch,negative,version} from './versions';
+import {applyBatch,negative,retouchedVersion,version} from './versions';
 
 const Darkroom=lazy(async()=>({default:(await import('../camera/darkroom')).Darkroom}));
 const Analysis=lazy(async()=>({default:(await import('../analysis/analysis')).Analysis}));
 const Creative=lazy(async()=>({default:(await import('../creative/creative')).Creative}));
+const Retouch=lazy(async()=>({default:(await import('../retouch/retouch')).Retouch}));
 const Cutout=lazy(async()=>({default:(await import('../cutout/cutout')).Cutout}));
-type Tool='cutout'|'menu'|'version'|'darkroom'|'analysis'|'creative';
+type Tool='cutout'|'retouch'|'menu'|'version'|'darkroom'|'analysis'|'creative';
 type Props={photo:Photo;close:()=>void;apply:(edit:Edit,name:string)=>void};
 export function Studio({photo,close,apply}:Props){
  const {db,setDB,importBlocked}=useCatalog();
@@ -55,7 +56,8 @@ export function Studio({photo,close,apply}:Props){
  }
  async function save(uri:string,makeup=false){
   if(importBlocked())throw new Error('No se pudo guardar la copia.');
-  insert(await importOne({uri},t),makeup);
+  const copy=await importOne({uri},t);
+  insert(tool==='retouch'?retouchedVersion(photo,copy):copy,makeup);
  }
  if(tool==='version')return <NameSheet title={t('Nueva versión')} placeholder={photo.name} onClose={close}
   onSave={name=>{if(!importBlocked())insert(version(photo,name));}}/>;
@@ -65,6 +67,7 @@ export function Studio({photo,close,apply}:Props){
    <Row icon={Camera} title={t('Cuarto oscuro')} subtitle={t('Cambia la cámara y compara películas')} onPress={()=>choose('darkroom')}/>
    <Row icon={ChartColumn} title={t('Análisis de color')} subtitle={t('Histograma, luz, horizonte y color de referencia')} onPress={()=>choose('analysis')}/>
    <Row icon={PanelsTopLeft} title={t('Estudio creativo')} subtitle={t('Marcos, dípticos, texto y pegatinas')} onPress={()=>choose('creative')}/>
+   <Row icon={Brush} title={t('Retoque con pincel')} subtitle={t('Retoca la original. La copia recupera el encuadre y los ajustes.')} onPress={()=>choose('retouch')}/>
    <Row icon={Scissors} title={t('Recorte y fondos')} subtitle={t('Selecciona sujeto, cielo o fondo')} onPress={()=>choose('cutout')}/>
    <Row icon={Contrast} title={t('Invertir negativo')} onPress={()=>{
     const next=negative(photo.edit);
@@ -76,6 +79,7 @@ export function Studio({photo,close,apply}:Props){
  return <Suspense fallback={<ActivityIndicator/>}>
   {tool==='darkroom'&&<Darkroom album={album} photo={photo} close={close} apply={edit=>apply(edit,'Cuarto oscuro')}/>}
   {tool==='analysis'&&<Analysis photo={photo} photos={db.photos} close={close} apply={edit=>apply(edit,'Análisis de color')}/>}
+  {tool==='retouch'&&<Retouch photo={photo} close={close} save={save}/>}
   {tool==='cutout'&&<Cutout photo={photo} photos={db.photos} close={close} save={save}/>}
   {tool==='creative'&&<Creative photo={photo} photos={db.photos} close={close} save={save}/>}
  </Suspense>;

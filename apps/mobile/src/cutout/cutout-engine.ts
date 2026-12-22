@@ -1,5 +1,6 @@
 import {AlphaType,ColorType,FilterMode,ImageFormat,MipmapMode,PaintStyle,Skia,StrokeCap,TileMode,processUniforms,type SkCanvas,type SkImage,type SkSurface} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
+import * as MediaLibrary from 'expo-media-library';
 import {checkExportSignal,copyTile,exportTiles,photoExportPlan,tileEdge} from '../export/export-plan';
 import {defaults,uid,type Photo,type Settings} from '../editor/model';
 import {renderFile} from '../render/engine';
@@ -126,6 +127,15 @@ function tileWorkspace(){
  if(!surface)throw new Error('Memoria insuficiente para un bloque de exportación. Usa una resolución menor.');
  tileSurface={surface,canvas:surface.getCanvas()};
  return tileSurface;
+}
+
+export async function allowGallery(){
+ const permission=await MediaLibrary.requestPermissionsAsync(true,['photo']);
+ if(!permission.granted)throw new Error('Permite que Granea guarde fotos en los ajustes del dispositivo.');
+}
+/** Hands the PNG to the photo library untouched, which is the only way its transparency leaves Granea. */
+export async function moveToGallery(uri:string){
+ try{await MediaLibrary.Asset.create(uri);}finally{new File(uri).delete();}
 }
 
 export type CutoutExport={

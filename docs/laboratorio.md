@@ -12,6 +12,7 @@ En el editor, toca el matraz junto a Exportar. Abrir el laboratorio aplica los a
 ## Copias
 
 - **Estudio creativo** combina fotos, texto y pegatinas. Ajusta el formato y los márgenes sin recortar la foto. Al guardar, el resultado se integra en un PNG de hasta 2048 píxeles de lado largo. Las capas de la composición solo son editables mientras el estudio sigue abierto.
+- **Retoque con pincel** trabaja sobre la foto sin recortar. Al guardar, la nueva copia conserva el encuadre y los ajustes de color como edición separada.
 - **Recorte y fondos** crea una selección inicial a partir de la imagen. Refina los bordes con puntos y pincel antes de guardar la copia transparente o con otro fondo.
 - En Maquillaje y Ojos, si se detectan varias caras, elige una miniatura. Cancelar descarta el cambio de persona. Para conservar el primer maquillaje y aplicar otro distinto, confirma el primero y usa **Laboratorio → Retocar otra persona**. Se abre una copia con los ajustes anteriores integrados.
 - Si Android o iOS permiten guardar al salir de la aplicación, el panel activo queda en un punto de recuperación. Si el proceso se cierra antes de ese evento, el último ajuste pendiente puede perderse.

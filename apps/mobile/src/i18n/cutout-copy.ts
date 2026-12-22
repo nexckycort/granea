@@ -1,4 +1,5 @@
 export const cutoutCopy:Readonly<Record<string,string>>={
+ 'Revisa el cielo en Refinar. Las paredes y los fondos lisos pueden confundirse con el cielo.':'Check the sky in Refine. Walls and smooth backgrounds can look like sky.',
  'Recortar sujeto':'Cut out',
  'Máscara':'Mask',
  'Refinar':'Refine',
@@ -30,8 +31,10 @@ export const cutoutCopy:Readonly<Record<string,string>>={
  'Transparente':'Transparent',
  'Arena':'Sand',
  'Oliva':'Olive',
- 'Guardar PNG transparente':'Save transparent PNG',
- 'Guardar PNG con fondo':'Save PNG with background',
+ 'Crear copia':'Create copy',
+ 'Guardar PNG':'Save PNG',
+ 'PNG guardado en tu galería':'PNG saved to your photo library',
+ 'Guardar PNG conserva la transparencia en tu galería. Las copias dentro de Granea no la conservan.':'Save PNG keeps transparency in your photo library. Copies inside Granea do not keep it.',
  'Creando el PNG. Vuelve atrás para cancelar.':'Creating the PNG. Go back to cancel.',
  '¿Descartar el recorte?':'Discard the cutout?',
  'La foto original se conservará.':'Your original photo will be kept.',

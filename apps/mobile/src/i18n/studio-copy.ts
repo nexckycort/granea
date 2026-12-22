@@ -3,7 +3,7 @@ export const studioCopy={
  'Fija los ajustes en una copia PNG para maquillar otro rostro.':'Apply edits to a PNG copy to work on another face.',
  'Medio fotograma ×2':'Half frame ×2',
  'Retoque con pincel':'Retouch brush',
- 'Corregir, clonar, suavizar y borrar':'Heal, clone, smooth and erase',
+ 'Retoca la original. La copia recupera el encuadre y los ajustes.':'Brush the original. Your crop and adjustments are reapplied to the copy.',
  'Recorte y fondos':'Cutouts and backgrounds',
  'Selecciona sujeto, cielo o fondo':'Select subject, sky or background',
  'Edición recuperada':'Recovered edit',

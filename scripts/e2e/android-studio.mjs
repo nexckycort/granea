@@ -6,6 +6,7 @@ for(const [tool,control] of [
  ['Análisis de color','Luz automática'],
  ['Estudio creativo','Guardar copia · 2048 px máx.'],
  ['Recorte y fondos','Refinar'],
+ ['Retoque con pincel','Corrector'],
 ]){
  await tap('Laboratorio');
  await tap(tool);

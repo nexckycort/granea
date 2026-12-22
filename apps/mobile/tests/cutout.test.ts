@@ -189,3 +189,7 @@ test('every message of the tool has an English translation',()=>{
  }
  expect([...missing]).toEqual([]);
 });
+
+test('a smooth neutral wall above a contrasting floor is not a confident sky',()=>{
+ expect(segment(raster(120,90,(_,y)=>y<.45?gray:grass),'sky').doubtful).toBe(true);
+});

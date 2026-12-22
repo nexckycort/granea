@@ -7,8 +7,8 @@ import type {Photo} from '../editor/model';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
 import {CutoutCanvas,type Behind,type Tool} from './cutout-canvas';
-import {exportCutout,type Backdrop} from './cutout-engine';
-import {addStroke,baseOf,clearMarks,hasMarks,maxPoints,maxStrokes,noEdits,togglePoint,undo,type Target} from './cutout-model';
+import {allowGallery,exportCutout,moveToGallery,type Backdrop} from './cutout-engine';
+import {addStroke,baseOf,clearMarks,hasMarks,noEdits,togglePoint,undo,type Target} from './cutout-model';
 import {BackdropPanel,MaskPanel,RefinePanel,type OutputSize} from './cutout-panels';
 import {defaultEdge} from './cutout-shader';
 import {useBackdrop,useCutout} from './use-cutout';
@@ -17,8 +17,8 @@ const tabs=['Máscara','Refinar','Fondo nuevo'] as const;
 
 /**
  * Full-screen tool that opens as soon as it is mounted. It works on `photo` with its saved edits and
- * never changes it. `save` receives the URI of a cache PNG that must be copied before it resolves; the tool then
- * calls `close`. A rejected `save` keeps the tool open with every correction.
+ * never changes it. The PNG goes to the photo library or, as a new copy, to `save`, which receives the URI
+ * of a cache file it must copy before it resolves. The tool then calls `close`. A rejected `save` keeps the tool open with every correction.
  */
 export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];close:()=>void;save:(uri:string)=>Promise<void>}){
  const t=useTranslation();
@@ -61,13 +61,19 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
   // Selecting the sky is usually a step towards replacing it.
   setKeep(next!=='Cielo');
  }
- async function finish(){
+ async function finish(destination:'gallery'|'copy'){
   if(saving.current||!found||!ready||!workspace||!brush||empty)return;
   const controller=new AbortController();
   saving.current=controller;
   setBusy(true);
   try{
+   if(destination==='gallery')await allowGallery();
    const uri=await exportCutout({photo,look,mask:found.image,guide:workspace.guide,brush,backdrop,size,signal:controller.signal});
+   if(destination==='gallery'){
+    await moveToGallery(uri);
+    Alert.alert(t('PNG guardado en tu galería'));
+    return;
+   }
    await save(uri);
    saving.current=null;
    close();
@@ -83,6 +89,7 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
  const empty=!!found&&found.coverage===0&&!marks.strokes.length;
  const note=!found?t('Analizando la foto…')
   :empty?t(target==='Cielo'?'No se encontró cielo. Márcalo en Refinar con un punto o con el pincel.':'No se encontró un sujeto. Márcalo en Refinar con un punto o con el pincel.')
+  :target==='Cielo'&&found.doubtful?t('Revisa el cielo en Refinar. Las paredes y los fondos lisos pueden confundirse con el cielo.')
   :found.doubtful?t('Resultado dudoso: los colores de ambos lados se parecen. Corrígelo en Refinar.')
   :t('Lo que se quitará aparece en rojo.');
  return <Modal visible animationType="slide" onRequestClose={dismiss}>
@@ -93,12 +100,14 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
     {workspace&&found&&brush&&width>0?<CutoutCanvas workspace={workspace} mask={found.image} brush={brush} look={look} behind={behind}
      points={marks.points} target={target} tool={tab==='Refinar'?tool:null} width={width} height={height}
      onPoint={(point,reach)=>{
-      if(marks.points.length>=maxPoints)Alert.alert(t('Llegaste al máximo de puntos. Borra uno o usa el pincel.'));
-      setEdits(old=>togglePoint(old,base,point,reach));
+      const next=togglePoint(edits,base,point,reach);
+      if(next===edits)Alert.alert(t('Llegaste al máximo de puntos. Borra uno o usa el pincel.'));
+      setEdits(next);
      }}
      onStroke={stroke=>{
-      if(marks.strokes.length>=maxStrokes)Alert.alert(t('Llegaste al máximo de trazos. Deshaz alguno para continuar.'));
-      setEdits(old=>addStroke(old,base,stroke));
+      const next=addStroke(edits,base,stroke);
+      if(next===edits)Alert.alert(t('Llegaste al máximo de trazos. Deshaz alguno para continuar.'));
+      setEdits(next);
      }}/>:<ActivityIndicator color={C.sand}/>}
    </View>
    <View style={styles.panel} pointerEvents={busy?'none':'auto'}>
@@ -110,7 +119,10 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
     </ScrollView>
     <Segments underline items={tabs} value={tab} onChange={setTab}/>
     {busy?<Txt size={13} color={C.muted}>{t('Creando el PNG. Vuelve atrás para cancelar.')}</Txt>
-     :<Button disabled={!ready||empty} onPress={()=>void finish()}>{t(backdrop.kind==='none'?'Guardar PNG transparente':'Guardar PNG con fondo')}</Button>}
+     :<View style={styles.actions}>
+      <Button secondary style={styles.action} disabled={!ready||empty} onPress={()=>void finish('copy')}>{t('Crear copia')}</Button>
+      <Button style={styles.action} disabled={!ready||empty} onPress={()=>void finish('gallery')}>{t('Guardar PNG')}</Button>
+     </View>}
    </View>
   </SafeAreaView>
  </Modal>;
@@ -119,6 +131,8 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
 const styles=StyleSheet.create({
  stage:{flex:1,alignItems:'center',justifyContent:'center'},
  panel:{padding:16,gap:10},
+ actions:{flexDirection:'row',gap:10},
+ action:{flex:1},
  scroll:{height:200,flexGrow:0},
  content:{gap:10,paddingBottom:4},
 });

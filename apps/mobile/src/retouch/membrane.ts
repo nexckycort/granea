@@ -1,0 +1,112 @@
+import {holeBounds,type Field} from './field';
+import type {Box} from './model';
+
+/** Copy instructions for the cells around a hole, ready to upload as two small textures. */
+export type Patch={left:number;top:number;cols:number;rows:number;offsets:Uint8Array;tone:Uint8Array;range:number};
+
+const offsetBase=512;
+export function encodeOffset(output:Uint8Array,cell:number,dx:number,dy:number){
+ const x=dx+offsetBase,y=dy+offsetBase;
+ output[cell*4]=x>>2;output[cell*4+1]=y>>2;output[cell*4+2]=(x&3)|(y&3)<<2;output[cell*4+3]=255;
+}
+
+export function decodeOffset(data:Uint8Array,cell:number):[number,number]{
+ const low=data[cell*4+2]!;
+ return [data[cell*4]!*4+(low&3)-offsetBase,data[cell*4+1]!*4+(low>>2)-offsetBase];
+}
+
+/** Packs signed RGB differences around mid-grey, using the whole byte range for the largest one. */
+export function encodeTone(values:Float32Array){
+ let range=1;
+ for(const value of values)range=Math.max(range,Math.abs(value));
+ const output=new Uint8Array(values.length/3*4);
+ for(let i=0;i<values.length/3;i++){
+  for(let c=0;c<3;c++)output[i*4+c]=Math.round((values[i*3+c]!/range*.5+.5)*254);
+  output[i*4+3]=255;
+ }
+ return {tone:output,range:range/255};
+}
+
+/**
+ * Solves the smooth color correction that makes copied cells meet the photo at the edge of the hole and
+ * each other at seams (Poisson blending). The correction has no detail of its own, so it can be
+ * computed on the small grid and added to the full-resolution texture. `pull` draws it towards zero
+ * away from the edges, which stops the color of a touching object from tinting a whole fill.
+ */
+export function blendPatch(field:Field,dx:Int16Array,dy:Int16Array,limit=100,pull=0):Patch|undefined{
+ const {cols,rows,rgb,hole}=field;
+ const bounds=holeBounds(field);
+ if(!bounds)return;
+ const left=Math.max(0,bounds.left-2),top=Math.max(0,bounds.top-2);
+ const width=Math.min(cols-1,bounds.right+2)-left+1,height=Math.min(rows-1,bounds.bottom+2)-top+1;
+ const at=(x:number,y:number)=>Math.max(0,Math.min(rows-1,y))*cols+Math.max(0,Math.min(cols-1,x));
+ const tone=new Float32Array(cols*rows*3);
+ const cells:number[]=[];
+ for(let y=bounds.top;y<=bounds.bottom;y++)for(let x=bounds.left;x<=bounds.right;x++)if(hole[y*cols+x])cells.push(y*cols+x);
+
+ // Per cell: up to four neighbours, and the constant part of its equation.
+ const links=new Int32Array(cells.length*4).fill(-1),degree=new Uint8Array(cells.length),constant=new Float32Array(cells.length*3);
+ cells.forEach((p,index)=>{
+  const x=p%cols,y=p/cols|0;
+  const own=at(x+dx[p]!,y+dy[p]!);
+  for(let side=0;side<4;side++){
+   const nx=x+[1,-1,0,0][side]!,ny=y+[0,0,1,-1][side]!;
+   if(nx<0||ny<0||nx>=cols||ny>=rows)continue;
+   const q=ny*cols+nx,beside=at(nx+dx[p]!,ny+dy[p]!);
+   degree[index]!++;
+   if(!hole[q]){
+    for(let c=0;c<3;c++)constant[index*3+c]!+=rgb[q*3+c]!-rgb[beside*3+c]!;
+    continue;
+   }
+   links[index*4+side]=q;
+   if(dx[p]===dx[q]&&dy[p]===dy[q])continue;
+   const theirs=at(nx+dx[q]!,ny+dy[q]!),across=at(x+dx[q]!,y+dy[q]!);
+   for(let c=0;c<3;c++){
+    const step=.5*(rgb[own*3+c]!-rgb[beside*3+c]!+rgb[across*3+c]!-rgb[theirs*3+c]!);
+    constant[index*3+c]!+=step-rgb[own*3+c]!+rgb[theirs*3+c]!;
+   }
+  }
+ });
+ const side=Math.max(bounds.right-bounds.left,bounds.bottom-bounds.top)+1;
+ const spread=Math.cos(Math.PI/(side+1))*4/(4+pull);
+ const relaxation=2/(1+Math.sqrt(1-spread*spread));
+ for(let pass=0;pass<Math.min(260,40+side*2);pass++){
+  let change=0;
+  for(let index=0;index<cells.length;index++){
+   if(!degree[index])continue;
+   const p=cells[index]!*3;
+   for(let c=0;c<3;c++){
+    let sum=constant[index*3+c]!;
+    for(let k=index*4;k<index*4+4;k++)if(links[k]!>=0)sum+=tone[links[k]!*3+c]!;
+    const delta=(sum/(degree[index]!+pull)-tone[p+c]!)*relaxation;
+    tone[p+c]!+=delta;
+    change=Math.max(change,Math.abs(delta));
+   }
+  }
+  if(change<.25)break;
+ }
+
+ // The shader blends neighbouring cells, so cells just outside continue the nearest copy.
+ const offsets=new Uint8Array(width*height*4),values=new Float32Array(width*height*3);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const gx=left+x,gy=top+y,p=gy*cols+gx,cell=y*width+x;
+  let from=hole[p]?p:-1;
+  for(let reach=1;from<0&&reach<=2;reach++)for(let oy=-reach;oy<=reach&&from<0;oy++)for(let ox=-reach;ox<=reach&&from<0;ox++){
+   const nx=gx+ox,ny=gy+oy;
+   if(nx>=0&&ny>=0&&nx<cols&&ny<rows&&hole[ny*cols+nx])from=ny*cols+nx;
+  }
+  if(from<0){encodeOffset(offsets,cell,0,0);continue;}
+  encodeOffset(offsets,cell,dx[from]!,dy[from]!);
+  const source=at(gx+dx[from]!,gy+dy[from]!);
+  for(let c=0;c<3;c++){
+   const value=hole[p]?tone[p*3+c]!:rgb[p*3+c]!-rgb[source*3+c]!;
+   values[cell*3+c]=Math.max(-limit,Math.min(limit,value));
+  }
+ }
+ return {left,top,cols:width,rows:height,offsets,...encodeTone(values)};
+}
+
+export const patchBox=(patch:Patch,window:Box,cols:number,rows:number):Box=>({
+ x:window.x+patch.left/cols*window.width,y:window.y+patch.top/rows*window.height,
+ width:patch.cols/cols*window.width,height:patch.rows/rows*window.height,
+});

@@ -109,7 +109,8 @@ internal class DngImage(file: RandomAccessFile) {
     gainMaps(tiff.raw(image, 51022), false)
 
     color = profile().resolve()
-    exposure = (shared(50730)?.firstOrNull() ?: 0.0).let { if (it.isFinite()) it.coerceIn(-5.0, 5.0) else 0.0 }
+    // Darkening would turn clipped highlights gray, so only positive compensation applies.
+    exposure = (shared(50730)?.firstOrNull() ?: 0.0).let { if (it.isFinite()) it.coerceIn(0.0, 5.0) else 0.0 }
     orientation = (tiff.number(main, 274) ?: 1.0).toInt().let { if (it in 1..8) it else 1 }
 
     buffer = ByteArray((minOf(tileWidth, width).toLong() * samples * bits + 7).toInt() / 8)

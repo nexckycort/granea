@@ -17,3 +17,8 @@ export function applyBatch(photos:Photo[],results:ReadonlyMap<Photo,Edit>,name='
   return edit?addStep(photo,edit,name):photo;
  });
 }
+
+// The brush works in original coordinates. Color and cropping stay editable on the new source.
+export function retouchedVersion(source:Photo,copy:Photo){
+ return addStep({...copy,face:source.face,albumId:source.albumId,cameraLook:source.cameraLook},source.edit,'Retoque con pincel');
+}
