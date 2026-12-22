@@ -1,3 +1,5 @@
+import { PasteOptions } from './paste-options';
+import { pasteSelected, type PasteGroup } from '../editor/selective-paste';
 import { router } from 'expo-router';
 import {
   Bookmark,
@@ -48,6 +50,7 @@ export function LibraryHome() {
     finishSelection,
   } = browser;
   const [creating, setCreating] = useState(false);
+  const [choosingGroups, setChoosingGroups] = useState(false);
   const [batchMenu, setBatchMenu] = useState(false);
   const [albumMenu, setAlbumMenu] = useState(false);
   const [recipeMenu, setRecipeMenu] = useState(false);
@@ -72,11 +75,12 @@ export function LibraryHome() {
     setSelected([]);
     buzz();
   }
-  function pasteEdit(source: Edit, ids: string[]) {
+  function pasteEdit(source: Edit, ids: string[], groups?: PasteGroup[]) {
+    const targets = new Set(ids);
     setDB((d) => ({
       ...d,
       photos: d.photos.map((p) =>
-        ids.includes(p.id) ? pastePhotoEdit(p, source) : p,
+        targets.has(p.id) ? (groups ? pasteSelected(p, source, groups) : pastePhotoEdit(p, source)) : p,
       ),
     }));
     finishSelection();
@@ -137,12 +141,20 @@ export function LibraryHome() {
         saveRecipe={saveRecipe}
         applyRecipe={applyRecipe}
         copied={copiedEdit !== null}
+        chooseGroups={() => setChoosingGroups(true)}
         copyEdit={copyPhotoEdit}
         pasteEdit={(ids) => {
           if (copiedEdit) pasteEdit(copiedEdit, ids);
         }}
         setRecipes={(recipes) => update({ recipes })}
       />
+      {choosingGroups && copiedEdit && <PasteOptions count={selected.length}
+        close={() => setChoosingGroups(false)}
+        apply={groups => {
+          setChoosingGroups(false);
+          pasteEdit(copiedEdit, selected, groups);
+        }}
+      />}
       <Sheet
         visible={batchMenu}
         title={t(

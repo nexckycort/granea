@@ -1,6 +1,9 @@
+import {LayoutGrid,Heart} from 'lucide-react-native';
+import {Sheet,Segments,Txt,s} from '../components/ui/ui';
+import {matchesCamera} from './catalog-search';
 import {finders} from './finder';
 import {memo,useEffect,useMemo,useRef,useState} from 'react';
-import {FlatList,Pressable,StyleSheet,Text,View} from 'react-native';
+import {FlatList,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import {useTranslation} from '../i18n/language-provider';
 import {assetFile} from '../lib/asset-file';
 import {images} from '../lib/images';
@@ -18,9 +21,12 @@ const Thumbnail=memo(function Thumbnail({sample,edit}:{sample:Sample;edit:Return
  return <PhotoRender uri={sample.uri} edit={edit} sourceW={sample.width??1080} sourceH={sample.height??1350} width={size} height={size}/>;
 });
 
-export function CameraWheel({items,look,select}:{items:Profile[];look:CameraLook;select:(item:Profile)=>void}){
+export function CameraWheel({items,look,select,favorites}:{favorites:Profile['id'][];items:Profile[];look:CameraLook;select:(item:Profile)=>void}){
  const t=useTranslation();
  const ref=useRef<FlatList<Profile>>(null);
+ const [open,setOpen]=useState(false);
+ const [query,setQuery]=useState('');
+ const [mode,setMode]=useState('Todas');
  const [width,setWidth]=useState(0);
  const [sample,setSample]=useState<Sample>();
  const {seed,exposure,temperature,profile,film,flashTone,fish}=look;
@@ -31,7 +37,13 @@ export function CameraWheel({items,look,select}:{items:Profile[];look:CameraLook
   return ()=>{active=false;};
  },[]);
  const current=items.findIndex(item=>item.id===profile);
- return <View style={styles.wheel} onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
+ const results=open?items.flatMap((item,index)=>{
+  const favorite=favorites.includes(item.id);
+  if(mode==='Favoritas'&&!favorite)return [];
+  return matchesCamera(query,item.name,t(item.name),item.format,t(item.format),finders[item.id].code,t(item.tip))
+   ?[{item,index,favorite}]:[];
+ }):[];
+ return <><View style={styles.wheel} onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
   {width>0?<FlatList ref={ref} key={width} horizontal data={items} initialScrollIndex={Math.max(0,current)}
    initialNumToRender={5} windowSize={3} keyExtractor={item=>item.id}
    contentContainerStyle={{paddingHorizontal:(width-step)/2}}
@@ -51,10 +63,32 @@ export function CameraWheel({items,look,select}:{items:Profile[];look:CameraLook
      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name,selected&&{color:finders[item.id].accent}]}>{t(item.name)}</Text>
     </Pressable>;
    }}/> :null}
- </View>;
+ </View>
+ <Pressable accessibilityRole="button" onPress={()=>{setMode('Todas');setQuery('');setOpen(true);}} style={styles.browse}>
+  <LayoutGrid size={16} color={C.sand}/><Txt size={14} color={C.sand}>{t('Explorar cámaras')}</Txt>
+ </Pressable>
+ {open&&<Sheet visible title={t('Explorar cámaras')} onClose={()=>setOpen(false)}>
+  <TextInput style={s.textInput} accessibilityLabel={t('Buscar cámara')} placeholder={t('Nombre, formato o escena')} placeholderTextColor={C.muted}
+   autoCorrect={false} value={query} onChangeText={setQuery} returnKeyType="search"/>
+  <Segments items={['Todas','Favoritas']} value={mode} onChange={setMode} underline/>
+  <FlatList data={results} numColumns={2} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+   initialNumToRender={3} windowSize={3} keyExtractor={row=>row.item.id}
+   ListEmptyComponent={<Txt style={{padding:16}}>{mode==='Favoritas'&&!favorites.length?t('Marca una cámara con el corazón para verla aquí.'):t('No se encontraron cámaras.')}</Txt>}
+   renderItem={({item:{item,index,favorite}})=><Pressable accessibilityRole="button" accessibilityState={{selected:index===current}}
+    accessibilityLabel={t(item.name)} style={[styles.card,index===current&&{borderColor:finders[item.id].accent}]}
+    onPress={()=>{select(item);ref.current?.scrollToIndex({index,animated:false});setOpen(false);}}>
+    <View style={styles.photo}>{sample?<Thumbnail sample={sample} edit={edits[index]}/>:null}</View>
+    <Txt weight="600" style={{textAlign:'center'}}>{t(item.name)}</Txt>
+    <Txt size={12} color={C.muted}>{t(item.format)}</Txt>
+    {favorite&&<Heart size={14} fill={C.amber} color={C.amber} style={{position:'absolute',top:8,right:8}}/>}
+   </Pressable>}/>
+ </Sheet>}
+ </>;
 }
 
 const styles=StyleSheet.create({
+ browse:{flexDirection:'row',alignSelf:'center',alignItems:'center',gap:7,minHeight:44},
+ card:{width:'48%',margin:'1%',padding:9,gap:5,alignItems:'center',borderRadius:14,borderWidth:1,borderColor:C.line,backgroundColor:C.surface},
  wheel:{height:106},
  item:{width:step,alignItems:'center',gap:3},
  frame:{padding:2,borderRadius:11,borderWidth:2,borderColor:'transparent'},
