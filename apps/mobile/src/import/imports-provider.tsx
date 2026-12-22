@@ -1,7 +1,7 @@
 import { useRequiredContext } from '../lib/use-required-context';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { createContext, useState, type ReactNode } from 'react';
+import { createContext, useRef, useState, type ReactNode } from 'react';
 import { showDialog } from '../components/ui/dialog';
 import { useTranslation } from '../i18n/language-provider';
 import { useCatalog } from '../library/catalog-provider';
@@ -13,9 +13,11 @@ function useImportsState() {
   const { importBlocked } = useCatalog();
   const [importMenu, setImportMenu] = useState(false);
   const [pending, setPending] = useState<ImportItem[]>([]);
+  const picking = useRef(false);
   async function pick(source: 'device' | 'camera') {
     setImportMenu(false);
-    if (importBlocked()) return;
+    if (picking.current || importBlocked()) return;
+    picking.current = true;
     try {
       if (source === 'camera') {
         const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -57,6 +59,8 @@ function useImportsState() {
       }
     } catch (e) {
       showDialog(t('No se pudieron importar fotos'), err(e));
+    } finally {
+      picking.current = false;
     }
   }
   function confirm(items: ImportItem[]) {

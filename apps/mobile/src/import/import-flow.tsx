@@ -18,12 +18,15 @@ export function ImportFlow() {
   const t = useTranslation();
   const err = (error: unknown) =>
     t(error instanceof Error ? error.message : String(error));
-  const [progress, setProgress] = useState(0);
-  const [imported, setImported] = useState(0);
-  const cancelImport = useRef(false);
-  const [screen, setScreen] = useState<
-    'importConfirm' | 'importing' | 'importDone'
-  >('importConfirm');
+  const [phase, transition] = useState<
+    | { screen: 'importConfirm' }
+    | { screen: 'importing'; progress: number }
+    | { screen: 'importDone'; imported: number }
+  >({ screen: 'importConfirm' });
+  const { screen } = phase;
+  const progress = phase.screen === 'importing' ? phase.progress : 0;
+  const imported = phase.screen === 'importDone' ? phase.imported : 0;
+  const job = useRef<AbortController | null>(null);
   // RAW copies are large, so the ones that will not be imported go right away.
   const discardPending = useCallback(() => {
     for (const item of pending) discardDeveloped(item.uri);
@@ -33,7 +36,7 @@ export function ImportFlow() {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
         if (screen === 'importConfirm') discardPending();
         if (screen !== 'importing') return false;
-        cancelImport.current = true;
+        job.current?.abort();
         return true;
       });
       return () => sub.remove();
@@ -42,16 +45,16 @@ export function ImportFlow() {
   if (!pending.length && screen === 'importConfirm')
     return <Redirect href="/" />;
   async function performImport(items: ImportItem[] = pending) {
-    if (!items.length || importBlocked()) return;
+    if (job.current || !items.length || importBlocked()) return;
     update({ onboarded: true });
-    setProgress(0);
-    setScreen('importing');
-    cancelImport.current = false;
+    const controller = new AbortController();
+    job.current = controller;
+    transition({ screen: 'importing', progress: 0 });
     const results: Photo[] = [];
     const failures: string[] = [];
     let withoutNegative = 0;
     for (const item of items) {
-      if (cancelImport.current) break;
+      if (controller.signal.aborted) break;
       try {
         const p = await importOne(item, t);
         results.push(album ? { ...p, albumId: album } : p);
@@ -60,7 +63,7 @@ export function ImportFlow() {
       } catch (e) {
         failures.push(err(e));
       }
-      setProgress((v) => v + 1);
+      transition({ screen: 'importing', progress: results.length + failures.length });
     }
     setDB((d) => ({
       ...d,
@@ -68,7 +71,7 @@ export function ImportFlow() {
       photos: [...results, ...d.photos],
     }));
     for (const item of items) discardDeveloped(item.uri);
-    setImported(results.length);
+    job.current = null;
     setPending([]);
     if (failures.length)
       showDialog(
@@ -87,7 +90,7 @@ export function ImportFlow() {
           count: withoutNegative,
         }),
       );
-    if (results.length) setScreen('importDone');
+    if (results.length) transition({ screen: 'importDone', imported: results.length });
     else router.back();
   }
   return (
@@ -102,7 +105,7 @@ export function ImportFlow() {
       }}
       onImport={() => performImport()}
       onCancel={() => {
-        cancelImport.current = true;
+        job.current?.abort();
       }}
       onOpenLibrary={() => {
         router.back();

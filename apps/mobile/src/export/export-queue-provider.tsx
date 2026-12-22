@@ -9,9 +9,10 @@ function useExportQueueState() {
   const { setInitialPanel } = useEditing();
   const [exportIds, setExportIds] = useState<string[]>([]);
   function showExport(ids: string[], photo?: Photo) {
+    if (!ids.length) return;
     if (photo) savePhoto(photo);
     setInitialPanel(undefined);
-    setExportIds(ids);
+    setExportIds([...new Set(ids)]);
     router.push('/export');
   }
   return { exportIds, showExport };

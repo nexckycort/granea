@@ -9,7 +9,7 @@ import { Button, Title, Txt } from '../components/ui/ui';
 import { useTranslation } from '../i18n/language-provider';
 import { C, R } from '../theme/theme';
 
-export type ExportResult = { count: number } | { error: string };
+import type { ExportResult } from './export-state';
 
 export function ExportResultDialog({
   result,

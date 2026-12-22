@@ -5,13 +5,14 @@ import assert from 'node:assert/strict';
 const state=[];
 let cursor=0;
 let focused=true;
+const platform={OS:'android'};
 const hooks={
  useState(initial){
   const i=cursor++;
   if(!(i in state))state[i]=initial;
-  return [state[i],next=>{state[i]=next;}];
+  return [state[i],next=>{state[i]=typeof next==='function'?next(state[i]):next;}];
  },
- useEffect(){},useRef:current=>({current}),useMemo:fn=>fn(),
+ useEffect(){},useRef:current=>hooks.useState({current})[0],useMemo:fn=>fn(),
  createElement:(type,props,...children)=>({type,props:{...props,children}}),
 };
 const jsx=(type,props)=>({type,props});
@@ -19,7 +20,7 @@ mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
 mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 mock.module('react',()=>({...hooks,default:hooks}));
 mock.module('react-native',()=>({
- AppState:{currentState:'active'},Platform:{OS:'android'},StyleSheet:{create:x=>x},
+ AppState:{currentState:'active'},Platform:platform,StyleSheet:{create:x=>x},
  useWindowDimensions:()=>({width:400,height:800}),ScrollView:'scroll',View:'view',Pressable:'press',Image:'image',Alert:{},
 }));
 const device={minZoom:1,maxZoom:5,minExposureBias:-2,maxExposureBias:2,supportsExposureBias:true};
@@ -85,3 +86,27 @@ for(const [width,height] of [[360,310],[320,560],[430,400]]){
  assert.ok(settings.children);
  assert.equal(scroll.children,'profiles');
 }
+
+// A session that fails while an ISO request is pending must not lock the shutter after a retry.
+platform.OS='ios';
+state.length=0;
+device.supportsExposureLocking=true;
+const shutter=()=>[render().press].flat().find(props=>props.accessibilityLabel==='Capturar foto');
+let answer;
+const controller={maxISO:800,minISO:50,maxExposureDuration:1,minExposureDuration:.001,exposureDuration:.01,
+ setExposureLocked:()=>new Promise(resolve=>{answer=resolve;})};
+function startSession(){
+ const {skia}=render({gear:undefined});
+ skia.ref.current={controller};
+ skia.onStarted();
+}
+startSession();
+render({gear:undefined}).chips.onChange('ISO 400');
+assert.equal(shutter().disabled,true);
+render({gear:undefined}).skia.onError(new Error('interrupted'));
+render().button.onPress();
+startSession();
+assert.equal(shutter().disabled,false);
+answer();
+await new Promise(resolve=>setTimeout(resolve));
+assert.equal(render({gear:undefined}).chips.value,'ISO Auto');

@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { useReducer, useRef } from 'react';
 import type { Photo } from '../editor/model';
 import { useTranslation } from '../i18n/language-provider';
 import { useCatalog } from '../library/catalog-provider';
-import type { ExportResult } from './export-result';
+import { exportState, savedResult, type ExportResult } from './export-state';
 import { exportBatch } from './export-batch';
 import { exportMotionGif } from './export-motion-gif';
 
@@ -11,16 +11,20 @@ export function usePhotoExport() {
   const t = useTranslation();
   const err = (error: unknown) =>
     t(error instanceof Error ? error.message : String(error));
-  const [result, setResult] = useState<ExportResult | null>(null);
-  const [exportBusy, setExportBusy] = useState(false);
-  const [exportProgress, setExportProgress] = useState(0);
+  const [state, dispatch] = useReducer(exportState, { kind: 'idle' });
+  const result = state.kind === 'finished' ? state.result : null;
+  const exportBusy = state.kind === 'running';
+  const exportProgress = state.kind === 'running' ? state.progress : 0;
   const exportJob = useRef<AbortController | null>(null);
   async function exportPhotos(photos: Photo[], share = false, gif = false) {
     if (exportJob.current) return;
     const job = new AbortController();
     exportJob.current = job;
-    setExportBusy(true);
-    setExportProgress(0);
+    dispatch({ type: 'start' });
+    let outcome: ExportResult | null = null;
+    const onProgress = (value: number) => {
+      if (!job.signal.aborted) dispatch({ type: 'progress', value });
+    };
     try {
       const opts = db.settings;
       const signature = opts.signature;
@@ -30,7 +34,7 @@ export function usePhotoExport() {
           { ...opts, signature: signature ?? photos[0].cameraLook?.signature },
           t('Compartir foto animada'),
           job.signal,
-          setExportProgress,
+          onProgress,
         );
         return;
       }
@@ -40,18 +44,16 @@ export function usePhotoExport() {
         share,
         shareTitle: t('Compartir foto'),
         signal: job.signal,
-        onProgress: setExportProgress,
+        onProgress,
       });
-      if (!share) {
-        buzz();
-        setResult({ count: done });
-      }
+      outcome = savedResult(job.signal, share, done);
+      if (outcome) buzz();
     } catch (error) {
-      if (!job.signal.aborted) setResult({ error: err(error) });
+      if (!job.signal.aborted) outcome = { error: err(error) };
     } finally {
       exportJob.current = null;
-      setExportBusy(false);
+      dispatch({ type: 'finish', result: outcome });
     }
   }
-  return { exportPhotos, exportBusy, exportProgress, exportJob, result, close: () => setResult(null) };
+  return { exportPhotos, exportBusy, exportProgress, exportJob, result, close: () => dispatch({ type: 'close' }) };
 }

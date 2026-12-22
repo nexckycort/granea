@@ -1,3 +1,4 @@
+import {temporaryOutput} from './temporary-output';
 import {File} from 'expo-file-system';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
@@ -20,14 +21,16 @@ export async function exportBatch({photos,settings,share,shareTitle,signal,onPro
  for(const photo of photos){
   checkExportSignal(signal);
   const uri=await renderFile(photo,photo.edit,{...settings,signature:settings.signature??photo.cameraLook?.signature},signal);
+  const output=temporaryOutput(()=>new File(uri).delete());
   try{
    checkExportSignal(signal);
-   if(share)await Sharing.shareAsync(uri,{mimeType:settings.format==='PNG'?'image/png':'image/jpeg',dialogTitle:shareTitle});
+   if(share){output.handOff();await Sharing.shareAsync(uri,{mimeType:settings.format==='PNG'?'image/png':'image/jpeg',dialogTitle:shareTitle});}
    else await MediaLibrary.Asset.create(uri);
+   checkExportSignal(signal);
    onProgress(++complete);
   }finally{
    // The system share target may open its URI asynchronously after the chooser closes.
-   if(!share||signal.aborted){try{new File(uri).delete();}catch{}}
+   output.release();
   }
  }
  return complete;
