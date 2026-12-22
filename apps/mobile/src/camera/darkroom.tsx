@@ -20,7 +20,7 @@ type Item<T extends string>={id:T;name:string;edit:Edit};
 type TileProps={photo:Photo;edit:Edit;name:string;selected:boolean;onPress:()=>void};
 
 const Thumbnail=memo(function Thumbnail({photo,edit}:{photo:Photo;edit:Edit}){
- return <PhotoRender uri={photo.thumb??photo.preview} face={photo.face} edit={edit} sourceW={photo.width} sourceH={photo.height} width={size} height={size}/>;
+ return <PhotoRender uri={photo.thumb??photo.preview} fallback={photo.preview} face={photo.face} edit={edit} sourceW={photo.width} sourceH={photo.height} width={size} height={size}/>;
 });
 
 function Tile({photo,edit,name,selected,onPress}:TileProps){

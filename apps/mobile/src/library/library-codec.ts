@@ -1,6 +1,7 @@
 import {optics} from '../camera/film';
 import {isCaptureFormat,cameras,type CameraLook} from '../camera/analog-camera';
 import {decodeEdit} from '../editor/edit-codec';
+import {editLosses} from './edit-losses';
 import {decodeStoredFace} from '../makeup/face';
 import {shareableEdit} from '../makeup/person-edit';
 import {defaults,freshEdit,type Album,type Edit,type Photo,type Recipe,type Settings,type Step} from '../editor/model';
@@ -96,15 +97,21 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
  const data:unknown=JSON.parse(raw);
  if(!isObject(data))throw new Error('El archivo de la biblioteca está dañado.');
  if(finite(data.version)&&data.version>libraryVersion)throw new NewerLibraryError('The library was written by a newer version of Granea.');
+ const {version}=data;
+ if(!Array.isArray(data.photos)||(version!==undefined&&(!finite(version)||!Number.isInteger(version)||version<1)))throw new Error('El archivo de la biblioteca está dañado.');
  const luts=isObject(data.luts)?data.luts:{};
  let dropped=0;
  const path=(uri:string)=>resolvePath(uri,documentRoot);
  const edit=(value:unknown)=>{
   const decoded=decodeEdit(inlineLuts(value,luts));
+  if(decoded)dropped+=editLosses(value,decoded);
   return decoded&&mapEdit(decoded,path,data=>data);
  };
  const list=<T,>(value:unknown,decode:(item:unknown)=>T|undefined)=>{
-  if(!Array.isArray(value))return [];
+  if(!Array.isArray(value)){
+   if(value!==undefined&&version===libraryVersion)dropped++;
+   return [];
+  }
   const output:T[]=[];
   for(const item of value){
    const decoded=decode(item);
@@ -118,33 +125,47 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
    typeof value.uri!=='string'||!value.uri||typeof value.preview!=='string'||!value.preview||
    !finite(value.width)||value.width<=0||!finite(value.height)||value.height<=0)return;
   // A damaged edit must not cost the user the photo itself.
-  const current=edit(value.edit)??freshEdit();
+  const saved=edit(value.edit);
+  if(!saved&&value.edit!==undefined)dropped++;
   ids.add(value.id);
-  const history=Array.isArray(value.history)?value.history.flatMap((step:unknown):Step[]=>{
-   if(!isObject(step))return [];
-   const stepEdit=edit(step.edit);
-   return stepEdit?[{name:text(step.name,120,'Edición'),edit:stepEdit,time:bounded(step.time,0,Number.MAX_SAFE_INTEGER,0)}]:[];
-  }):[];
+  const steps:unknown[]=Array.isArray(value.history)?value.history:[];
+  const decoded=steps.map((step):Step|undefined=>{
+   const stepEdit=isObject(step)?edit(step.edit):undefined;
+   return isObject(step)&&stepEdit?{name:text(step.name,120,'Edición'),edit:stepEdit,time:bounded(step.time,0,Number.MAX_SAFE_INTEGER,0)}:undefined;
+  });
+  const history=decoded.filter(step=>step!==undefined);
+  dropped+=steps.length-history.length;
+  if(value.history!==undefined&&!Array.isArray(value.history))dropped++;
+  const current=saved??history.at(-1)?.edit??freshEdit();
+  // Undo needs both ends of the history, so a damaged one gets back whichever end it lost.
+  if(!decoded[0])history.unshift({name:'Original',edit:freshEdit(),time:0});
+  const last=history.at(-1)!;
+  if(!decoded.at(-1)&&JSON.stringify(last.edit)!==JSON.stringify(current))history.push({name:'Edición',edit:current,time:last.time});
   const look=cameraLook(value.cameraLook);
   const face=decodeStoredFace(value.face);
   return {
    id:value.id,uri:path(value.uri),preview:path(value.preview),name:text(value.name,200,'Foto'),
    width:value.width,height:value.height,created:bounded(value.created,0,Number.MAX_SAFE_INTEGER,0),
    favorite:value.favorite===true,edit:current,
-   history:history.length?[history[0]!,...history.slice(1).slice(-(maxHistory-1))]:[{name:'Original',edit:freshEdit(),time:0}],
+   history:[history[0]!,...history.slice(1).slice(-(maxHistory-1))],
    ...(typeof value.thumb==='string'&&value.thumb?{thumb:path(value.thumb)}:{}),
    ...(typeof value.albumId==='string'?{albumId:value.albumId}:{}),
    ...(look?{cameraLook:look}:{}),
    ...(face!==undefined?{face}:{}),
   };
  });
- const albums=list(data.albums,(value):Album|undefined=>
-  isObject(value)&&typeof value.id==='string'&&value.id&&typeof value.name==='string'?{id:value.id,name:value.name.slice(0,120)}:undefined);
- const albumIds=new Set(albums.map(album=>album.id));
+ const albumIds=new Set<string>();
+ const albums=list(data.albums,(value):Album|undefined=>{
+  if(!isObject(value)||typeof value.id!=='string'||!value.id||albumIds.has(value.id)||typeof value.name!=='string')return;
+  albumIds.add(value.id);
+  return {id:value.id,name:value.name.slice(0,120)};
+ });
+ const recipeIds=new Set<string>();
  const recipes=list(data.recipes,(value):Recipe|undefined=>{
-  if(!isObject(value)||typeof value.id!=='string'||!value.id||typeof value.name!=='string')return;
+  if(!isObject(value)||typeof value.id!=='string'||!value.id||recipeIds.has(value.id)||typeof value.name!=='string')return;
   const recipeEdit=edit(value.edit);
   if(!recipeEdit)return;
+  recipeIds.add(value.id);
   return {
    id:value.id,name:value.name.slice(0,80),description:text(value.description,160),edit:shareableEdit(recipeEdit),
    ...(typeof value.image==='string'&&value.image?{image:path(value.image)}:{}),
@@ -177,7 +198,7 @@ export function referencedFiles(library:Library){
   add(photo.uri);add(photo.preview);add(photo.thumb);edit(photo.edit);
   for(const step of photo.history)edit(step.edit);
  }
- for(const recipe of library.recipes)add(recipe.image);
+ for(const recipe of library.recipes){add(recipe.image);edit(recipe.edit);}
  return files;
 }
 

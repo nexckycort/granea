@@ -59,7 +59,7 @@ function Picker({request,track,close}:{request:Request;track:(uri:string)=>void;
       return <Pressable accessibilityRole="button" accessibilityLabel={p.name} accessibilityState={{selected:order>=0}}
        style={{marginBottom:4,width:size,height:size,backgroundColor:C.surface}}
        onPress={()=>request.multiple?select(old=>old.includes(p.id)?old.filter(id=>id!==p.id):[...old,p.id]):void accept([p])}>
-       <PhotoRender uri={p.thumb??p.preview} edit={p.edit} face={p.face} width={size} height={size} sourceW={p.width} sourceH={p.height}/>
+       <PhotoRender uri={p.thumb??p.preview} fallback={p.preview} edit={p.edit} face={p.face} width={size} height={size} sourceW={p.width} sourceH={p.height}/>
        {order>=0&&<View style={{position:'absolute',right:5,top:5,borderRadius:14,minWidth:26,height:26,alignItems:'center',justifyContent:'center',backgroundColor:C.amber}}><Txt color={C.black}>{order+1}</Txt></View>}
       </Pressable>;
      }}/>

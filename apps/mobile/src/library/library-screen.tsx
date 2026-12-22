@@ -1,3 +1,4 @@
+import {Thumbnail} from './thumbnail';
 import {PhotoTile} from './photo-tile';
 import {useState} from 'react';
 import {Memories} from '../memories/memories';
@@ -54,7 +55,7 @@ export function LibraryScreen(props: LibraryScreenProps) {
    tap={()=>{if(chooseTool){openPhoto(p.id,chooseTool);finishSelection();}else{selectionToggle(p.id);}}}
    menu={chooseTool||recipeFor?undefined:()=>props.menu(p)}
    edit={chooseTool||recipeFor?undefined:()=>{finishSelection();openPhoto(p.id,p.history.length<=1?'Filtros':undefined);}} style={{width:size,height:size*1.15,borderRadius:5,overflow:'hidden',backgroundColor:C.surface}}>
-   {p.history.length>1?<PhotoRender uri={p.thumb??p.preview} face={p.face} edit={p.edit} width={size} height={size*1.15} sourceW={p.width} sourceH={p.height}/>:<Image source={{uri:p.thumb??p.preview}} style={StyleSheet.absoluteFill} resizeMode="cover"/>}
+   {p.history.length>1?<PhotoRender uri={p.thumb??p.preview} fallback={p.preview} face={p.face} edit={p.edit} width={size} height={size*1.15} sourceW={p.width} sourceH={p.height}/>:<Thumbnail photo={p} style={StyleSheet.absoluteFill} resizeMode="cover"/>}
    {p.favorite&&!selection&&<View style={{position:'absolute',top:6,right:6,padding:4,backgroundColor:'#0008',borderRadius:12}}><Heart size={14} color={C.sand} fill={C.sand}/></View>}
    {selection&&<View style={{position:'absolute',top:7,right:7,width:23,height:23,borderRadius:13,backgroundColor:checked?C.sand:'#0004',borderWidth:1,borderColor:C.sand,alignItems:'center',justifyContent:'center'}}>{checked&&<Check size={15} color={C.black}/>}</View>}
   </PhotoTile>

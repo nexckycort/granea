@@ -1,3 +1,4 @@
+import {Thumbnail} from './thumbnail';
 import {PhotoTile} from './photo-tile';
 import {LibraryNav} from './library-nav';
 import {coverFrame} from './roll-order';
@@ -57,7 +58,7 @@ export function Roll({actions,menu,photos,browser,open,camera,settings,add}:Prop
   <FlatList data={photos} keyExtractor={p=>p.id} numColumns={3} ListHeaderComponent={header}
    columnWrapperStyle={{paddingHorizontal:8,gap:4}} initialNumToRender={9} maxToRenderPerBatch={6} windowSize={5}
    renderItem={({item:p,index})=><PhotoTile name={p.name} checked={browser.selected.includes(p.id)} tap={()=>{browser.selectionToggle(p.id);}} edit={()=>{browser.finishSelection();open(p);}} menu={()=>menu(p)}>
-    {p.history.length>1?<PhotoRender uri={p.thumb??p.preview} face={p.face} edit={p.edit} width={w} height={w*1.18} sourceW={p.width} sourceH={p.height}/>:<Image source={{uri:p.thumb??p.preview}} style={{width:w,height:w*1.18}}/>}
+    {p.history.length>1?<PhotoRender uri={p.thumb??p.preview} fallback={p.preview} face={p.face} edit={p.edit} width={w} height={w*1.18} sourceW={p.width} sourceH={p.height}/>:<Thumbnail photo={p} style={{width:w,height:w*1.18}}/>}
     {browser.selection&&<View pointerEvents="none" style={[styles.marker,browser.selected.includes(p.id)&&{backgroundColor:C.amber}]}>
      {browser.selected.includes(p.id)&&<Check size={16} color={C.black}/>}
     </View>}

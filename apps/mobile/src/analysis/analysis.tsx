@@ -102,7 +102,7 @@ export function Analysis({photo,photos,close,apply}:Props){
     <FlatList horizontal data={others} keyExtractor={item=>item.id} initialNumToRender={5} windowSize={3}
      renderItem={({item})=><Pressable accessibilityRole="button" accessibilityLabel={item.name} disabled={disabled}
       style={{marginRight:8,borderRadius:8,overflow:'hidden'}} onPress={()=>setReference(item)}>
-      <PhotoRender uri={item.thumb??item.preview} face={item.face} width={74} height={74} edit={item.edit} sourceW={item.width} sourceH={item.height}/>
+      <PhotoRender uri={item.thumb??item.preview} fallback={item.preview} face={item.face} width={74} height={74} edit={item.edit} sourceW={item.width} sourceH={item.height}/>
      </Pressable>}/>
     {match&&!reference&&<Control name={t('Intensidad')} min={0} max={100} value={strength} onChange={value=>{
      setStrength(value);setEdit(matchColor(match.base,match.source,match.target,value));

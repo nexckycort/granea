@@ -19,7 +19,9 @@ import {Image, View, ActivityIndicator} from 'react-native';
 import {Canvas, Rect, Shader, ImageShader, Skia, TileMode, FilterMode, MipmapMode, ImageFormat, ColorType, AlphaType, processUniforms, type SkCanvas, type SkImage, type SkSurface} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
 import {freshEdit,clamp,uid,type Edit,type Photo} from '../editor/model';
-import {useSharedImage} from '../lib/image-cache';
+import {useImageResult} from '../lib/image-cache';
+import {useTranslation} from '../i18n/language-provider';
+import {Txt} from '../components/ui/ui';
 import {C} from '../theme/theme';
 
 import {needsNeighbors,singleSampleSource,shaderSource,uniforms} from './shader';
@@ -76,17 +78,22 @@ function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children
   <ImageShader image={texture} tx="clamp" ty="clamp" fit="fill" x={0} y={0} width={lut.edge} height={lut.edge**2} sampling={{filter:FilterMode.Linear,mipmap:MipmapMode.None}}/>
  </Shader>;
 }
-export function PhotoRender({uri,edit,face,width,height,sourceW,sourceH,signature}:{signature?:boolean;uri:string;edit:Edit;face?:PhotoFace|null;width:number;height:number;sourceW:number;sourceH:number}){
- const img=useSharedImage(uri);
+export function PhotoRender({uri,fallback,edit,face,width,height,sourceW,sourceH,signature}:{signature?:boolean;uri:string;fallback?:string;edit:Edit;face?:PhotoFace|null;width:number;height:number;sourceW:number;sourceH:number}){
+ const t=useTranslation();
+ const primary=useImageResult(uri);
+ const alternate=useImageResult(primary===null?fallback:undefined);
+ const failedOver=primary===null&&fallback!==undefined;
+ const img=failedOver?alternate:primary;
  const composition=edit.composition;
- const second=useSharedImage(composition?.source.preview);
+ const second=useImageResult(composition?.source.preview);
  const u=useMemo(()=>uniforms(edit,width,height,sourceW,sourceH),[edit,width,height,sourceW,sourceH]);
  const fx=effect(u);
  const passes=useMemo(()=>layerPasses(edit.layers??[],width,height).map(pass=>pass.kind==='grading'
   ?{...pass,values:uniforms(gradingEdit(pass.layer),width,height,width,height)}:pass),[edit.layers,width,height]);
  const stages=useMemo(()=>developStages(edit.develop,!!composition),[edit.develop,composition]);
  const retouch=useMemo(()=>retouchPlan(edit,face,width,height,sourceW/sourceH),[edit,face,width,height,sourceW,sourceH]);
- const detail=useDetailTextures(uri,img,stages.pre.detail,Math.max(width,height));
+ const detail=useDetailTextures(failedOver?fallback:uri,img??null,stages.pre.detail,Math.max(width,height));
+ if(img===null||(composition&&second===null))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',overflow:'hidden'}}><Txt size={12} color={C.sand}>{t('No se pudo abrir la imagen.')}</Txt></View>;
  if(!img||(composition&&!second))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',alignItems:'center'}}><ActivityIndicator color={C.sand}/></View>;
  if(!fx)return <Image source={{uri}} style={{width,height}} resizeMode="contain"/>;
  const plain=<ImageShader image={img} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/>;
