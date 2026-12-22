@@ -1,3 +1,4 @@
+import {PhotoTile} from './photo-tile';
 import {LibraryNav} from './library-nav';
 import {coverFrame} from './roll-order';
 import {FlatList,Image,Pressable,StyleSheet,Text,useWindowDimensions,View} from 'react-native';
@@ -12,11 +13,11 @@ import type {Photo} from '../editor/model';
 import type {LibraryBrowser} from './use-library-browser';
 
 type Props={
- photos:Photo[];browser:LibraryBrowser;open:(photo:Photo)=>void;
+ menu:(photo:Photo)=>void;photos:Photo[];browser:LibraryBrowser;open:(photo:Photo)=>void;
  camera:()=>void;settings:()=>void;add:()=>void;
 };
 
-export function Roll({photos,browser,open,camera,settings,add}:Props){
+export function Roll({menu,photos,browser,open,camera,settings,add}:Props){
  const t=useTranslation();
  const {width,height}=useWindowDimensions();
  const h=Math.min(530,Math.round(height*.49));
@@ -54,10 +55,10 @@ export function Roll({photos,browser,open,camera,settings,add}:Props){
  return <View style={{flex:1,backgroundColor:C.paper}}>
   <FlatList data={photos} keyExtractor={p=>p.id} numColumns={3} ListHeaderComponent={header}
    columnWrapperStyle={{paddingHorizontal:8,gap:4}} initialNumToRender={9} maxToRenderPerBatch={6} windowSize={5}
-   renderItem={({item:p,index})=><Pressable accessibilityRole="button" accessibilityLabel={p.name} onPress={()=>open(p)} onLongPress={()=>{batch();browser.selectionToggle(p.id);}}>
+   renderItem={({item:p,index})=><PhotoTile name={p.name} tap={()=>{batch();browser.setSelected([p.id]);}} edit={()=>open(p)} menu={()=>menu(p)}>
     {p.history.length>1?<PhotoRender uri={p.thumb??p.preview} edit={p.edit} width={w} height={w*1.18} sourceW={p.width} sourceH={p.height}/>:<Image source={{uri:p.thumb??p.preview}} style={{width:w,height:w*1.18}}/>}
     <Txt size={10} color={C.black} style={{paddingVertical:5,fontVariant:['tabular-nums']}}>{String(index+1).padStart(2,'0')}{p.favorite?'  ♥':''}</Txt>
-   </Pressable>}/>
+   </PhotoTile>}/>
   <LibraryNav active="Fotos" onChange={browser.setTab} camera={camera} add={add}/>
  </View>;
 }

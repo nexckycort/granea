@@ -22,3 +22,9 @@ async function find(label,selected=false){
 async function tap(label){run('press','@'+(await find(label)).ref);}
 run('open','cc.evuo.granea');
 export {run,find,tap,snapshot,wait};
+
+export async function openPhoto(label){
+ const tile=await find(label);
+ run('press','@'+tile.ref,'--double-tap');
+ await find('Exportar');
+}

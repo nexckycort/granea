@@ -1,0 +1,26 @@
+// Start on the Spanish sample roll in an isolated QA install.
+import {find,openPhoto,run,tap,wait} from './device.mjs';
+await tap('Retrato.jpg');
+await find('Retrato.jpg',true);
+await tap('Costa.jpg');
+await find('Costa.jpg',true);
+await find('Retrato.jpg',true);
+run('back');
+await find('Continuar');
+run('longpress','@'+(await find('Retrato.jpg')).ref,'650');
+for(const label of ['Editar','Copiar edición','Exportar','Mover a álbum'])await find(label);
+run('back');
+await wait(500);
+await openPhoto('Retrato.jpg');
+await wait(600);
+await tap('TODOS');
+const original=await find('Original');
+if(!original.selected)throw Error('Start with an unedited portrait');
+run('longpress','@'+(await find('F100')).ref,'650');
+await tap('FAVORITOS');
+const favorite=await find('F100, Favoritos');
+run('longpress','@'+favorite.ref,'650');
+await tap('TODOS');
+await find('F100');
+await tap('Volver');
+await find('Continuar');

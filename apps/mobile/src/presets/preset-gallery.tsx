@@ -1,4 +1,6 @@
-import React,{memo,useCallback,useMemo,useState} from 'react';
+import {loadPresetFavorites,savePresetFavorites} from '../library/storage';
+import {useCatalog} from '../library/catalog-provider';
+import React,{memo,useEffect,useCallback,useMemo,useState} from 'react';
 import {FlatList,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import {PhotoRender} from '../render/engine';
 import {Dial} from '../editor/darkroom';
@@ -6,7 +8,7 @@ import {builtInRecipes,categories,freshEdit,presets,scaleRecipe,type Edit,type P
 import type {Face} from '../makeup/face';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
-import {Plus} from 'lucide-react-native';
+import {Heart,Plus} from 'lucide-react-native';
 import {usePresetImport} from './use-preset-import';
 import {IconButton,Title,Txt} from '../components/ui/ui';
 
@@ -21,19 +23,23 @@ const styles=StyleSheet.create({
  tile:{width:tileWidth,alignItems:'center',gap:2,paddingBottom:5},
  frame:{padding:2,borderWidth:1.5,borderRadius:8,borderColor:'transparent'},
  selected:{borderColor:C.amber},
+ heart:{position:'absolute',right:3,top:3,width:19,height:19,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:'#14110dcc'},
  image:{overflow:'hidden',borderRadius:5},
  name:{lineHeight:23,letterSpacing:0,paddingHorizontal:3},
 });
 
-const PresetThumbnail=memo(function PresetThumbnail({item,uri,face,width,height,selected,onSelect}:{
- item:Item;uri:string;face?:Face|null;width:number;height:number;selected:boolean;onSelect:(item:Item)=>void;
+const PresetThumbnail=memo(function PresetThumbnail({item,uri,face,width,height,selected,onSelect,favorite,toggle}:{
+ item:Item;uri:string;face?:Face|null;width:number;height:number;selected:boolean;favorite:boolean;toggle:(item:Item)=>void;onSelect:(item:Item)=>void;
 }){
  const t=useTranslation();
  const name=item.recipe?item.name:t(item.name);
- return <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{selected}} onPress={()=>onSelect(item)} style={styles.tile}>
+ return <Pressable accessibilityRole="button" accessibilityLabel={favorite?name+', '+t('Favoritos'):name}
+  accessibilityHint={item.id==='Original'?undefined:t(favorite?'Quitar de favoritos':'Añadir a favoritos')}
+  onLongPress={item.id==='Original'?undefined:()=>toggle(item)} accessibilityState={{selected}} onPress={()=>onSelect(item)} style={styles.tile}>
   <View style={[styles.frame,selected&&styles.selected]}>
    <View style={styles.image}>
     <PhotoRender uri={uri} face={face} edit={item.edit} sourceW={width} sourceH={height} width={size} height={size}/>
+    {favorite&&<View pointerEvents="none" style={styles.heart}><Heart size={12} color={C.amber} fill={C.amber}/></View>}
    </View>
   </View>
   <Title size={19} color={selected?C.paper:C.muted} style={styles.name}>{name}</Title>
@@ -46,12 +52,30 @@ export function PresetGallery({photo,edit,recipes,onRecipes,onFilter,onRecipe,on
  const t=useTranslation();
  const [category,setCategory]=useState('Todos');
  const {busy,importRecipe}=usePresetImport(recipes,onRecipes,()=>setCategory('Mis presets'));
- const favorites=recipes.some(recipe=>recipe.favorite);
+ const {buzz}=useCatalog();
+ const [ids,setIds]=useState<string[]>();
+ useEffect(()=>{
+  let live=true;
+  loadPresetFavorites().then(value=>{if(live)setIds(value);}).catch(error=>console.warn(error));
+  return ()=>{live=false;};
+ },[]);
+ const favorite=useCallback((item:Item)=>!!item.recipe?.favorite||!!ids?.includes(item.id),[ids]);
+ const toggle=useCallback((item:Item)=>{
+  if(item.recipe&&recipes.includes(item.recipe)){
+   onRecipes(recipes.map(r=>r===item.recipe?{...r,favorite:!r.favorite}:r));
+  }else{
+   if(!ids)return;
+   const next=ids.includes(item.id)?ids.filter(id=>id!==item.id):[...ids,item.id];
+   setIds(next);
+   savePresetFavorites(next).catch(error=>console.warn(error));
+  }
+  buzz();
+ },[ids,recipes,onRecipes,buzz]);
  const [selection,setSelection]=useState<{id:string;recipe:Recipe;strength:number}>();
  const available=useMemo(()=>[...stock,...[...recipes.map(recipe=>({recipe,category:'Mis presets'})),...builtInRecipes.map(recipe=>({recipe,category:'Granea'}))].map(({recipe,category})=>({
   id:'recipe:'+recipe.id,name:recipe.name,category,recipe,edit:scaleRecipe(recipe.edit,recipe.strength??100),
  }))],[recipes]);
- const visible=useMemo(()=>available.filter(item=>category==='Todos'||(category==='Favoritos'&&item.recipe?.favorite)||item.category===category||item.id==='Original'),[available,category]);
+ const visible=useMemo(()=>available.filter(item=>category==='Favoritos'?favorite(item):category==='Todos'||item.category===category||item.id==='Original'),[available,category,favorite]);
  const select=useCallback((item:Item)=>{
   if(item.recipe){setSelection({id:item.id,recipe:item.recipe,strength:item.recipe.strength??100});onRecipe(item.recipe);}
   else{setSelection(undefined);onFilter(item.id);}
@@ -59,11 +83,11 @@ export function PresetGallery({photo,edit,recipes,onRecipes,onFilter,onRecipe,on
  const current=selection?.id??edit.filter;
  const uri=photo.thumb??photo.preview;
  const renderItem=useCallback(({item}:{item:Item})=><PresetThumbnail item={item} uri={uri} face={photo.face} width={photo.width} height={photo.height}
-  selected={item.id===current} onSelect={select}/>,[uri,photo.face,photo.width,photo.height,current,select]);
+  selected={item.id===current} onSelect={select} favorite={favorite(item)} toggle={toggle}/>,[uri,photo.face,photo.width,photo.height,current,select,favorite,toggle]);
  return <>
   <View style={{flexDirection:'row',alignItems:'center'}}>
    <ScrollView horizontal key={recipes.length} showsHorizontalScrollIndicator={false} style={{flex:1}}>
-    {['Todos',...(recipes.length?['Mis presets']:[]),...(favorites?['Favoritos']:[]),...categories.slice(1),'Granea'].map(label=>
+    {['Todos','Favoritos',...(recipes.length?['Mis presets']:[]),...categories.slice(1),'Granea'].map(label=>
      <Pressable accessibilityRole="tab" accessibilityState={{selected:category===label}} key={label} style={{minHeight:44,justifyContent:'center',paddingHorizontal:7}} onPress={()=>setCategory(label)}>
       <Txt weight="600" size={11} color={label===category?C.amber:C.muted} style={{letterSpacing:1}}>{t(label).toUpperCase()}</Txt>
      </Pressable>)}
@@ -71,7 +95,8 @@ export function PresetGallery({photo,edit,recipes,onRecipes,onFilter,onRecipe,on
    <IconButton icon={Plus} label={t('Importar preset')} disabled={busy} onPress={()=>void importRecipe()} color={C.amber}/>
   </View>
   <FlatList key={category+':'+recipes.length} horizontal data={visible} keyExtractor={keyFor} style={styles.list}
-   initialScrollIndex={Math.max(0,visible.findIndex(item=>item.id===current))}
+   ListEmptyComponent={<View style={{height:100,width:280,justifyContent:'center',padding:12}}><Txt color={C.muted}>{t('Mantén pulsado un preset para añadirlo a favoritos.')}</Txt></View>}
+   initialScrollIndex={visible.length?Math.max(0,visible.findIndex(item=>item.id===current)):undefined}
    initialNumToRender={6} maxToRenderPerBatch={4} windowSize={3} showsHorizontalScrollIndicator={false}
    getItemLayout={layout} renderItem={renderItem}/>
   <Dial value={selection?.strength??edit.intensity} onChange={strength=>{
