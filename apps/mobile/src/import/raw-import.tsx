@@ -55,6 +55,6 @@ export function RawImport(){
 
  return <View style={{gap:8}}>
   <Button secondary icon={Aperture} disabled={picking} onPress={()=>{void run();}}>{progress?t('Revelando {current} de {total}',progress):t('Importar RAW')}</Button>
-  <Txt size={12} color={C.muted}>{Platform.OS==='ios'?t('DNG y los RAW de cámara que reconoce tu dispositivo. El archivo RAW no se modifica.'):t('Solo DNG sin comprimir. El archivo RAW no se modifica.')} {t('Granea guarda una copia privada para volver a revelarlo.')}</Txt>
+  <Txt size={12} color={C.muted}>{Platform.OS==='ios'?t('DNG y los RAW de cámara que reconoce tu dispositivo. El archivo RAW no se modifica.'):t('DNG sin comprimir y Canon CR2 de sensor Bayer. El archivo RAW no se modifica.')} {t('Granea guarda una copia privada para volver a revelarlo.')}</Txt>
  </View>;
 }

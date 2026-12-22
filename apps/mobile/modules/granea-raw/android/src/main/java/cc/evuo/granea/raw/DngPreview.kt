@@ -4,7 +4,7 @@ package cc.evuo.granea.raw
  * A reduced negative kept in memory, so changing a setting does not read the sensor data again. It
  * averages blocks of sensor pixels by color in linear light, before the white balance.
  */
-internal class DngPreview(private val image: DngImage, maxSide: Int) {
+internal class DngPreview(private val image: SensorImage, maxSide: Int) {
   private val factor = image.reduction(maxSide)
   val width = image.crop.width / factor
   val height = image.crop.height / factor
@@ -54,7 +54,7 @@ internal class DngPreview(private val image: DngImage, maxSide: Int) {
  * How many sensor pixels per side make one preview pixel so the longest side fits [maxSide]. Mosaics
  * need whole 2x2 cells, so they are always reduced.
  */
-internal fun DngImage.reduction(maxSide: Int): Int {
+internal fun SensorImage.reduction(maxSide: Int): Int {
   val factor = minOf((maxOf(crop.width, crop.height) - 1) / maxSide + 1, crop.width, crop.height)
   return if (mosaic == null) factor else (factor + factor % 2).coerceAtMost(minOf(crop.width, crop.height) / 2 * 2)
 }

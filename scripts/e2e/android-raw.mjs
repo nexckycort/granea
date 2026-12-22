@@ -1,5 +1,4 @@
-// Spanish QA library where granea-raw.dng, from make-dng.mjs, was the last photo imported with
-// Importar RAW. Adds one developed copy to the library.
+// Spanish QA library. Import a Bayer CR2 or the DNG from make-dng.mjs first. Adds one developed copy.
 import assert from 'node:assert/strict';
 import {find,run,snapshot,tap} from './device.mjs';
 
@@ -17,6 +16,16 @@ async function slide(name,fraction){
 }
 const shows=pattern=>snapshot().some(node=>pattern.test(node.label??''));
 
+// On an empty QA roll, put a single CR2 fixture in the picker's current folder.
+if(process.env.CR2_FIXTURE){
+ assert.match(process.env.CR2_FIXTURE,/^[^/]+[.]cr2$/i);
+ await tap('Importar');
+ await tap('Importar RAW');
+ await tap(process.env.CR2_FIXTURE);
+ await find('Vas a importar 1 foto');
+ await tap('Importar');
+ await tap('Ver en la biblioteca');
+}
 await openRaw();
 await find('De la cámara');
 assert.ok(snapshot().every(node=>node.label!=='Guardar copia'||!node.enabled),'Nothing to save before a change');

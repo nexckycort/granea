@@ -13,7 +13,6 @@ import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 import java.io.EOFException
 import java.io.File
-import java.io.RandomAccessFile
 import java.lang.ref.SoftReference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -83,8 +82,7 @@ class GraneaRawModule : Module() {
         preview.develop(preview.recipe(stops, balance), it)
       }
     }
-    return RandomAccessFile(input, "r").use { file ->
-      val image = DngImage(file)
+    return withSensor(input, availableMemory(context)) { image ->
       print(context, output, image.crop.width, image.crop.height, image.orientation, image.recorded.light) {
         image.develop(image.recipe(stops, balance), it)
       }
@@ -97,7 +95,7 @@ class GraneaRawModule : Module() {
     cached = null
     requireMemory(context, maxSide.toLong() * maxSide * 12)
     // Every sensor row is read here, so nothing uses the file once it closes.
-    return RandomAccessFile(input, "r").use { DngPreview(DngImage(it), maxSide) }.also { cached = key to SoftReference(it) }
+    return withSensor(input, availableMemory(context)) { DngPreview(it, maxSide) }.also { cached = key to SoftReference(it) }
   }
 
   /** Writes the rows [develop] produces upright into a new JPEG. */
@@ -138,10 +136,14 @@ class GraneaRawModule : Module() {
   }
 
   /** Bitmaps live outside the Java heap, so running out of memory would close the app without an error. */
-  private fun requireMemory(context: Context, bytes: Long) {
+  private fun availableMemory(context: Context): Long {
     val memory = ActivityManager.MemoryInfo()
     (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
-    if (memory.lowMemory || memory.availMem - memory.threshold < bytes + SPARE_MEMORY) {
+    return if (memory.lowMemory) 0L else memory.availMem - memory.threshold - SPARE_MEMORY
+  }
+
+  private fun requireMemory(context: Context, bytes: Long) {
+    if (availableMemory(context) < bytes) {
       throw RawException("ERR_RAW_MEMORY", "Not enough free memory")
     }
   }

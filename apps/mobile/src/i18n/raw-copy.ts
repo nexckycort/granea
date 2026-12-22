@@ -1,7 +1,7 @@
 export const rawCopy:Readonly<Record<string,string>>={
  'Importar RAW':'Import RAW',
  'Revelando {current} de {total}':'Developing {current} of {total}',
- 'Solo DNG sin comprimir. El archivo RAW no se modifica.':'Uncompressed DNG only. The RAW file is not changed.',
+ 'DNG sin comprimir y Canon CR2 de sensor Bayer. El archivo RAW no se modifica.':'Uncompressed DNG and Bayer Canon CR2. The RAW file is not changed.',
  'DNG y los RAW de cámara que reconoce tu dispositivo. El archivo RAW no se modifica.':'DNG and the camera RAW files your device recognizes. The RAW file is not changed.',
  'No se pudieron revelar algunos RAW':'Some RAW files could not be developed',
  'Esta versión de Granea no incluye el revelado RAW.':'This version of Granea does not include RAW development.',
