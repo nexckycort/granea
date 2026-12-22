@@ -170,7 +170,7 @@ test('older Lightroom edits keep legacy HSL when saved alongside warm imports',(
   const warm={...develop,warmHsl:true as const};
   library.photos.push(photo('new',{...freshEdit(),develop:warm}));
   const raw=encodeLibrary(library);
-  assert.equal(libraryVersion,6);
+  assert.equal(libraryVersion,7);
   const saved=decodeLibrary(raw,newRoot).library.photos;
   assert.deepEqual(saved.map(item=>item.edit.develop),[develop,warm]);
   assert.deepEqual(saved[1].history[1].edit.develop,warm);
@@ -215,4 +215,14 @@ test('version 5 captures stay unsigned and version 6 keeps signature choice sepa
  assert.deepEqual(saved.history,previous.history);
  const malformed=JSON.stringify({...blank,version:6,photos:[{...p,cameraLook:{...cameraLook,signature:'yes'}}]});
  assert.equal(decodeLibrary(malformed,newRoot).library.photos[0].cameraLook?.signature,undefined);
+});
+
+test('version 6 preserves per-photo signatures until a default is chosen',()=>{
+ const old=decodeLibrary(JSON.stringify({...blank,version:6}),newRoot).library;
+ assert.equal(old.settings.signature,undefined);
+ for(const signature of [true,false,undefined,'invalid']){
+  const settings={...old.settings,signature};
+  const raw=typeof signature==='string'?JSON.stringify({...old,settings}):encodeLibrary({...old,settings:{...old.settings,signature}});
+  assert.equal(decodeLibrary(raw,newRoot).library.settings.signature,typeof signature==='boolean'?signature:undefined);
+ }
 });

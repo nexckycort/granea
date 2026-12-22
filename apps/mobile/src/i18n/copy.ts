@@ -194,6 +194,8 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Restaurar a este punto": "Restore to this point",
   "Preferencias": "Preferences",
   "Gestión del color": "Color management",
+  "Ajustes de exportación": "Export settings",
+  "Se guardan para las próximas exportaciones.": "Saved for future exports.",
   "Exportación": "Export settings",
   "Acerca de Granea": "About Granea",
   "Código abierto": "Open source",
