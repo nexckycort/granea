@@ -5,6 +5,7 @@ import {checkExportSignal,type ExportSettings,copyTile,exportTiles,photoExportPl
 import {preparePhotoStamp,PhotoStampRender} from '../stamp/photo-stamp-render';
 import {lutShaderSource,type CubeLut} from '../presets/cube-lut';
 import {lutUniforms,makeLutTexture} from './lut-texture';
+import {createQueue} from '../lib/serial';
 import {spatialShaderSource,spatialUniforms} from './spatial-effects';
 import {compositionShaderSource,compositionUniforms} from '../composition/composition';
 import {layerPasses,type layerUniforms} from '../layers/layers';
@@ -164,12 +165,17 @@ async function decodeFile(uri:string,error:string){
  }finally{data.dispose();}
 }
 
+const enqueue=createQueue();
+/** Renders share the tile surface and the pixel buffer, so they run one at a time. */
+export function renderFile(...args:Parameters<typeof renderExclusive>){
+ return enqueue(()=>renderExclusive(...args));
+}
+
 /**
  * Renders an edit into a cache file. Sources are decoded per call unless a shared `images` cache is given,
  * which lets frame sequences decode each photo once.
  */
-export async function renderFile(photo:Photo,edit:Edit,settings:ExportSettings,signal?:AbortSignal,maxEdge?:number,images?:DecodedImages){
-
+async function renderExclusive(photo:Photo,edit:Edit,settings:ExportSettings,signal?:AbortSignal,maxEdge?:number,images?:DecodedImages){
  const resources:{dispose():void}[]=[];
  function own<T extends {dispose():void}>(resource:T):T{
   resources.push(resource);
@@ -236,10 +242,11 @@ export async function renderFile(photo:Photo,edit:Edit,settings:ExportSettings,s
    checkExportSignal(signal);
    const canvas=workspace.canvas;
    canvas.save();
-   canvas.translate(-tile.x,-tile.y);
-   canvas.drawRect(Skia.XYWHRect(tile.x,tile.y,tile.width,tile.height),paint);
-   stamp?.draw(canvas);
-   canvas.restore();
+   try{
+    canvas.translate(-tile.x,-tile.y);
+    canvas.drawRect(Skia.XYWHRect(tile.x,tile.y,tile.width,tile.height),paint);
+    stamp?.draw(canvas);
+   }finally{canvas.restore();}
    workspace.surface.flush();
    const snapshot=workspace.surface.makeImageSnapshot();
    try{

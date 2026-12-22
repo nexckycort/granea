@@ -8,7 +8,8 @@ import {
   View,
 } from 'react-native';
 import { Button, Group, Header, Row, Txt, s } from '../components/ui/ui';
-import { cropSize, type Settings } from '../editor/model';
+import type { Photo, Settings } from '../editor/model';
+import { photoExportPlan } from './export-plan';
 import { ExportResultDialog, ExportPreview } from './export-result';
 import { usePhotoExport } from './use-photo-export';
 import { useExportQueue } from '../export/export-queue-provider';
@@ -45,7 +46,14 @@ export function ExportScreen() {
   const run = (share = false, gif = false) =>
     exportPhotos(db.photos.filter(photo => exportIds.includes(photo.id)), share, gif);
   const p = db.photos.find((x) => x.id === exportIds[0]);
-  const r = p ? cropSize(p.width, p.height, p.edit) : null;
+  function outputSize(photo: Photo) {
+    try {
+      const { width, height } = photoExportPlan(photo.width, photo.height, photo.edit, opts.size);
+      return `${width} × ${height} px`;
+    } catch (error) {
+      return t(error instanceof Error ? error.message : String(error));
+    }
+  }
   const preview = p && <ExportPreview photo={p} />;
   return (
     <View style={s.screen}>
@@ -65,9 +73,9 @@ export function ExportScreen() {
                   count: exportIds.length,
                 })}
               </Txt>
-              {r && exportIds.length === 1 && (
+              {exportIds.length === 1 && (
                 <Txt size={13} color={C.muted}>
-                  {Math.round(r.w)} × {Math.round(r.h)} px
+                  {outputSize(p)}
                 </Txt>
               )}
               <Txt size={12} color={C.muted}>

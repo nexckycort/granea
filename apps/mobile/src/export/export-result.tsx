@@ -53,7 +53,14 @@ export function ExportResultDialog({
               {message && <Txt color={C.sand} style={styles.center}>{message}</Txt>}
             </View>
           </ScrollView>
-          <Button onPress={close}>{result ? t('Listo') : t('Cancelar')}</Button>
+          <View style={styles.actions}>
+            {result && 'error' in result && result.retry && (
+              <Button onPress={result.retry}>{t('Reintentar pendientes')}</Button>
+            )}
+            <Button secondary={!!result && 'error' in result && !!result.retry} onPress={close}>
+              {result ? t('Listo') : t('Cancelar')}
+            </Button>
+          </View>
         </View>
       </View>
     </Modal>
@@ -80,6 +87,7 @@ const styles = StyleSheet.create({
     width: 40, height: 40, backgroundColor: C.amber, borderWidth: 3,
     borderColor: C.panel, alignItems: 'center', justifyContent: 'center',
   },
+  actions: { gap: 10 },
   copy: { width: '100%', gap: 7 },
   center: { textAlign: 'center' },
 });

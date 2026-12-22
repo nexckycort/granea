@@ -43,6 +43,7 @@ function Workspace({structured}:{structured:boolean}){
  const files=useRef(new Set<string>());
  const track=(uri:string)=>{files.current.add(uri);};
  const picker=usePhotoPicker(track);
+ const resume=useRef<{board:Board;saved:number}>(undefined);
  const [editing,edit]=useState(false);
  const {db}=useCatalog();
  const {ids}=useLocalSearchParams<{ids?:string}>();
@@ -145,8 +146,12 @@ function Workspace({structured}:{structured:boolean}){
    }
   }
   wait(true);
-  try{await saveCollage(board,()=>{});showDialog(t('Exportación completada'));show(false);}
-  catch(error){fail(error);}finally{wait(false);}
+  const start=resume.current?.board===board?resume.current.saved:0;
+  try{
+   await saveCollage(board,saved=>{resume.current={board,saved};},start);
+   resume.current=undefined;
+   showDialog(t('Exportación completada'));show(false);
+  }catch(error){fail(error);}finally{wait(false);}
  }
  if(!board)return structured?<View style={s.screen}><Header title="Layout" back={back}/>
   <View style={ui.intro}><Images size={54} color={C.amber}/><Title>{t('Seleccionar fotos')}</Title>
