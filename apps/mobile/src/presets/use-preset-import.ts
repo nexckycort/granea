@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import { showDialog } from '../components/ui/dialog';
 import * as DocumentPicker from 'expo-document-picker';
 import type {Recipe} from '../editor/model';
@@ -9,15 +9,19 @@ import {useLatest} from '../lib/use-latest';
 export function usePresetImport(recipes:Recipe[],onChange:(recipes:Recipe[])=>void,onImported:()=>void){
  const t=useTranslation();
  const latest=useLatest(recipes);
- const [busy,setBusy]=useState(false);
+ const [phase,transition]=useState<'idle'|'picking'|'reading'>('idle');
+ const busy=phase!=='idle';
+ const lock=useRef(false);
  const report=(error:unknown)=>showDialog(t('Archivo de preset'),t(error instanceof Error?error.message:String(error)));
  async function importRecipe(){
-  if(busy)return;
-  setBusy(true);
+  if(lock.current)return;
+  lock.current=true;
+  transition('picking');
   try{
    // Android hides .xmp, .lrtemplate and .dng files behind narrower MIME filters.
    const result=await DocumentPicker.getDocumentAsync({type:'*/*',multiple:true,copyToCacheDirectory:true});
    if(result.canceled)return;
+   transition('reading');
    const {importPresetFile,mergeReports}=await import('./preset-import');
    const imported:Recipe[]=[],reports:ImportReport[]=[],failures:string[]=[];
    for(const asset of result.assets){
@@ -39,7 +43,7 @@ export function usePresetImport(recipes:Recipe[],onChange:(recipes:Recipe[])=>vo
     failures.length>5?t('Y {count} archivos más con errores.',{count:failures.length-5}):'',
    ].filter(Boolean).join('\n\n'));
   }catch(error){report(error);}
-  finally{setBusy(false);}
+  finally{lock.current=false;transition('idle');}
  }
  return {busy,importRecipe};
 }

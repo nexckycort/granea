@@ -71,7 +71,10 @@ export function PresetGallery({photo,edit,recipes,onRecipes,onFilter,onRecipe,on
   }
   buzz();
  },[ids,recipes,onRecipes,buzz]);
- const [selection,setSelection]=useState<{id:string;recipe:Recipe;strength:number}>();
+ type Choice={id:string;recipe:Recipe;strength:number};
+ const [choice,choose]=useState<{kind:'filter'}|{kind:'recipe';value:Choice}>({kind:'filter'});
+ const selection=choice.kind==='recipe'?choice.value:undefined;
+ const setSelection=useCallback((value?:Choice)=>choose(value?{kind:'recipe',value}:{kind:'filter'}),[]);
  const available=useMemo(()=>[...stock,...[...recipes.map(recipe=>({recipe,category:'Mis presets'})),...builtInRecipes.map(recipe=>({recipe,category:'Granea'}))].map(({recipe,category})=>({
   id:'recipe:'+recipe.id,name:recipe.name,category,recipe,edit:scaleRecipe(recipe.edit,recipe.strength??100),
  }))],[recipes]);
@@ -79,7 +82,7 @@ export function PresetGallery({photo,edit,recipes,onRecipes,onFilter,onRecipe,on
  const select=useCallback((item:Item)=>{
   if(item.recipe){setSelection({id:item.id,recipe:item.recipe,strength:item.recipe.strength??100});onRecipe(item.recipe);}
   else{setSelection(undefined);onFilter(item.id);}
- },[onFilter,onRecipe]);
+ },[onFilter,onRecipe,setSelection]);
  const current=selection?.id??edit.filter;
  const uri=photo.thumb??photo.preview;
  const renderItem=useCallback(({item}:{item:Item})=><PresetThumbnail item={item} uri={uri} face={photo.face} width={photo.width} height={photo.height}

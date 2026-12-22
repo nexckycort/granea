@@ -2,11 +2,13 @@ import { useRequiredContext } from '../lib/use-required-context';
 import { createContext, useState, type ReactNode } from 'react';
 import { type Edit } from '../editor/model';
 function usePresetDraftState() {
-  const [recipeDraft, setRecipeDraft] = useState<Edit | null>(null);
+  const [draft, setDraft] = useState<{kind:'idle'}|{kind:'naming';edit:Edit}>({kind:'idle'});
+  const recipeDraft = draft.kind==='naming'?draft.edit:null;
+  const dismissDraft = () => setDraft({kind:'idle'});
   function saveRecipe(edit: Edit) {
-    setRecipeDraft({ ...edit, composition: undefined });
+    setDraft({kind:'naming',edit:{ ...edit, composition: undefined }});
   }
-  return { recipeDraft, setRecipeDraft, saveRecipe };
+  return { recipeDraft, dismissDraft, saveRecipe };
 }
 const Context = createContext<ReturnType<typeof usePresetDraftState> | null>(
   null,

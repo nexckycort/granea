@@ -25,10 +25,15 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
  const [project,setProject]=useState(initial);
  const [tab,setTab]=useState<typeof tabs[number]>('Fotos');
  const [selected,select]=useState<number>();
- const [preview,setPreview]=useState(false);
- const [booth,setBooth]=useState<BoothPlan>();
- const [busy,setBusy]=useState(false);
- const [page,setPage]=useState(0);
+ const [mode,transition]=useState<{kind:'edit'|'preview'}|{kind:'booth';plan:BoothPlan}>({kind:'edit'});
+ const preview=mode.kind==='preview';
+ const booth=mode.kind==='booth'?mode.plan:undefined;
+ const setBooth=(plan?:BoothPlan)=>transition(plan?{kind:'booth',plan}:{kind:'edit'});
+ const setPreview=(show:boolean)=>transition({kind:show?'preview':'edit'});
+ const [job,setJob]=useState<'idle'|'adding'|'saving'>('idle');
+ const busy=job!=='idle';
+ const [page,go]=useState(0);
+ const setPage=(next:number)=>{go(next);select(undefined);};
  const [area,setArea]=useState({width:0,height:0});
  const list=useRef<FlatList<number>>(null);
  const files=useRef(new Set<string>());
@@ -64,7 +69,7 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
  },[width,page,total,booth]);
  async function add(index?:number){
   if(busy)return;
-  setBusy(true);
+  setJob('adding');
   try{
    const items=await pickPictures(index!==undefined?1:multiple?0:9-count,uri=>files.current.add(uri));
    if(!items.length)return;
@@ -76,21 +81,21 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
     setPage(multiple?Math.floor(first/capacity(next.design)):0);
    }
   }catch{showDialog(t('No se pudieron importar fotos'));}
-  finally{setBusy(false);}
+  finally{setJob('idle');}
  }
  function adjust(changes:Partial<Picture>){
   setProject(p=>({...p,photos:p.photos.map((item,i)=>item&&i===selected?{...item,...changes}:item)}));
  }
  async function save(){
   if(busy)return;
-  setBusy(true);
+  setJob('saving');
   let saved=0;
   try{
    await saveCollage(project,n=>{saved=n;});
    showDialog(t('Collage guardado'),t('Páginas guardadas en tu galería: {count}',{count:saved}));
   }catch(error){
    showDialog(t('No se pudo crear el collage.'),saved?t('Páginas guardadas en tu galería: {count}',{count:saved}):error instanceof Error&&error.message==='Permite que Granea guarde fotos en los ajustes del dispositivo.'?t('Permite que Granea guarde fotos en los ajustes del dispositivo.'):t('Vuelve a intentarlo con otras fotos.'));
-  }finally{setBusy(false);}
+  }finally{setJob('idle');}
  }
  const enterPreview=()=>{
   if(empty!==undefined){setPage(empty);showDialog(t('Agrega una foto en cada página.'));return;}

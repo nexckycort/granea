@@ -1,5 +1,6 @@
 import {router} from 'expo-router';
-import {useEffect,useState} from 'react';
+import {useResource} from '../lib/use-resource';
+import {useState} from 'react';
 import {Pressable,ScrollView,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {ChevronRight} from 'lucide-react-native';
 import {Button,Header,Title,Txt,s} from '../components/ui/ui';
@@ -10,18 +11,17 @@ import {C} from '../theme/theme';
 import {designs,formats,start,type Design,type Format,type Picture} from './layout';
 import {Paper} from './paper';
 
+async function loadExamples():Promise<Picture[]>{
+ const files=await Promise.all([images.coast,images.flowers,images.mountain,images.portrait].map(assetFile));
+ return files.map(({uri})=>({uri,preview:uri,zoom:1,horizontal:0,vertical:0}));
+}
+
 export function Welcome({begin}:{begin:(format:Format,design:Design)=>void}){
  const t=useTranslation();
  const [design,setDesign]=useState<Design>();
- const [examples,setExamples]=useState<Picture[]>([]);
+ const resource=useResource(loadExamples);
+ const examples=resource.kind==='ready'?resource.value:[];
  const width=Math.min(170,useWindowDimensions().width*.33);
- useEffect(()=>{
-  let active=true;
-  Promise.all([images.coast,images.flowers,images.mountain,images.portrait].map(assetFile)).then(files=>{
-   if(active)setExamples(files.map(({uri})=>({uri,preview:uri,zoom:1,horizontal:0,vertical:0})));
-  }).catch(()=>{});
-  return ()=>{active=false;};
- },[]);
  return <View style={s.screen}>
   <Header title={design?t('Formato'):t('Collages')} back={()=>design?setDesign(undefined):router.back()}/>
   <ScrollView contentContainerStyle={styles.list}>
