@@ -33,7 +33,7 @@ type LibraryScreenProps = {
   createAlbum: () => void;
   openAnalogCamera: () => void;
   openPhoto: (id: string, panel?: Panel) => void;
-  saveRecipe: (edit: Edit) => void;
+  saveRecipe: (edit: Edit, preview: string) => void;
   applyRecipe: (recipe: Recipe, ids: string[]) => void;
   copied: boolean;
   copyEdit: (id: string) => void;
@@ -71,7 +71,7 @@ export function LibraryScreen(props: LibraryScreenProps) {
   }
   const tile=(width-16-gridGap*2)/3;
   return <View style={s.screen}>
-   <View style={{paddingHorizontal:17,paddingTop:7,paddingBottom:12,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>{tab==='Fotos'?<Brand size={38}/>:<Txt weight="600" size={24}>{t(tab)}</Txt>}<View style={{flexDirection:'row'}}>{tab==='Fotos'&&<IconButton icon={selection?X:CheckSquare} label={selection?t('Cancelar selección'):t('Seleccionar fotos')} onPress={()=>{if(selection){finishSelection();}else startSelection();}}/>}{tab==='Presets'?<IconButton icon={Plus} label={t('Crear preset')} onPress={()=>{if(active)saveRecipe(active.edit);else{showDialog(t('Crea un preset'),t('Abre una foto, ajusta tus tonos y guarda la edición como preset desde el menú del editor.'));}}}/>:<IconButton icon={SettingsIcon} label={t('Configuración')} onPress={()=>openSettings()}/>}</View></View>
+   <View style={{paddingHorizontal:17,paddingTop:7,paddingBottom:12,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>{tab==='Fotos'?<Brand size={38}/>:<Txt weight="600" size={24}>{t(tab)}</Txt>}<View style={{flexDirection:'row'}}>{tab==='Fotos'&&<IconButton icon={selection?X:CheckSquare} label={selection?t('Cancelar selección'):t('Seleccionar fotos')} onPress={()=>{if(selection){finishSelection();}else startSelection();}}/>}{tab==='Presets'?<IconButton icon={Plus} label={t('Crear preset')} onPress={()=>{if(active)saveRecipe(active.edit,active.preview);else{showDialog(t('Crea un preset'),t('Abre una foto, ajusta tus tonos y guarda la edición como preset desde el menú del editor.'));}}}/>:<IconButton icon={SettingsIcon} label={t('Configuración')} onPress={()=>openSettings()}/>}</View></View>
    {tab==='Fotos'?<>
    <View style={{paddingHorizontal:14,gap:6,paddingBottom:8}}>
     {!selection&&!chooseTool&&<View style={{flexDirection:'row',gap:8}}>

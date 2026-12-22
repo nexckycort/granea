@@ -97,7 +97,7 @@ export function ExportScreen() {
             <Row
               title={t('Guardar como preset')}
               icon={Bookmark}
-              onPress={() => saveRecipe(p.edit)}
+              onPress={() => saveRecipe(p.edit, p.preview)}
             />
           </Group>
         )}

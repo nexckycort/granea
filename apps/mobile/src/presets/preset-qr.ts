@@ -1,8 +1,7 @@
 import {shareableEdit} from '../makeup/person-edit';
 import {bands,freshEdit,type Channel,type Edit,type Recipe} from '../editor/model';
-import {fitsSpatialBudget} from '../layers/layers';
 import {isObject} from '../lib/validate';
-import {decodeRecipe} from './recipe-file';
+import {validateRecipe} from './recipe-file';
 
 const prefix='GRANEA1:';
 /** Denser codes stop scanning once a messaging app has recompressed the card. */
@@ -63,11 +62,9 @@ export function decodePresetQr(code:string):Recipe{
  const name=isObject(value)&&typeof value.n==='string'?plainText(value.n,80):'';
  if(!isObject(value)||!isObject(value.e)||!name)throw new Error('Este código QR no contiene un preset de Granea.');
  const author=typeof value.a==='string'?plainText(value.a,authorLimit):'';
- const recipe=decodeRecipe(JSON.stringify({
+ return validateRecipe({
   format:'granea-preset',version:1,name,strength:value.s,edit:value.e,
   category:typeof value.c==='string'?plainText(value.c,40):undefined,
   description:author?authorMark+author:undefined,
- }));
- if(!fitsSpatialBudget(recipe.edit.layers??[],recipe.edit.eyes?.sharpness))throw new Error('Este preset combina demasiados efectos para este dispositivo.');
- return recipe;
+ });
 }

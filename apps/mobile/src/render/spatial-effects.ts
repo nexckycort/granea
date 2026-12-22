@@ -16,12 +16,13 @@ export const spatialEffects=[
 ] as const;
 
 /** Upstream evaluations per output pixel. Spatial passes nest, so their costs multiply. */
-const sampleCounts:Record<string,number>={
+type SampledEffect=typeof spatialEffects[number]['id']|'eye-sharpen';
+const sampleCounts:Record<SampledEffect,number>={
  'eye-sharpen':5,'gaussian-blur':9,'directional-blur':5,bloom:5,halation:6,'detail-sharpen':5,mirror:2,pixelate:2,
  aberration:3,fisheye:2,'radial-distortion':2,prism:3,'star-filter':7,
 };
 export const spatialSampleBudget=100;
-export const spatialSamples=(type:string)=>sampleCounts[type]??1;
+export const spatialSamples=(type:SampledEffect)=>sampleCounts[type];
 
 export function spatialUniforms(layer:EffectLayer,width:number,height:number){
  return {size:[width,height],parameters:[
