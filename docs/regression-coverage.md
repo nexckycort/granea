@@ -17,10 +17,10 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | Incident | Integration coverage | E2E coverage | Remaining gap |
 | --- | --- | --- | --- |
 | Inactive camera on open, build 17 | LivePhotoCamera with mocked native outputs, zoom and exposure | android-camera.mjs passed after local fix, failed before | EV on a physical camera |
-| Hermes OOM when switching on the level | GearSettings and Guides with mocked gravity, plus 3,000 frames through the installed SkiaCamera with simulated texture disposal | android-guides.mjs, pending device confirmation | Native allocation growth and long sessions |
+| Hermes OOM when switching on the level | GearSettings and Guides with mocked gravity, plus 3,000 frames through the installed SkiaCamera with simulated texture disposal | android-guides.mjs failed before the texture patch and passed after it on Xiaomi 2107113SG | Native allocation growth and long sessions |
 | First makeup look or lipstick #58 | CanvasKit pixel rendering in image-quality.test.ts | android-makeup.mjs passed on Xiaomi 2107113SG | Repeat on 14T Pro GPU |
 | Release landmark detection with R8 | releaseFaceCheck.test.ts checks wiring | test:release-face on release emulator | Separate from routine CI |
-| Camera return #71 | Partial. CameraScreen passes the captured photo to editing with routing mocked | android-capture.mjs, pending device confirmation | Verify navigation on a real capture |
+| Camera return #71 | Partial. CameraScreen passes the captured photo to editing with routing mocked | android-capture.mjs passed on Xiaomi 2107113SG | Repeat on iOS |
 | Android native buffers and portable shaders #17 | Partial. CanvasKit shader tests | Partial. Camera preview opens on device | Buffer stability and pixel fidelity |
 | Library upgrade #26 | Partial. library-codec.test.ts validates migrations | Missing | Upgrade a populated installation |
 | Saved HSL #50 | develop-shader.test.ts | Missing | Reopen an older edit on device |
