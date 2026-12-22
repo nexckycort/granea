@@ -1,5 +1,7 @@
+import {drawSignature} from '../signature/draw';
+import {SignedPreview} from '../signature/signature-ui';
 import {gradingEdit} from '../layers/layer-grading';
-import {checkExportSignal,copyTile,exportTiles,photoExportPlan,tileEdge} from '../export/export-plan';
+import {checkExportSignal,type ExportSettings,copyTile,exportTiles,photoExportPlan,tileEdge} from '../export/export-plan';
 import {preparePhotoStamp,PhotoStampRender} from '../stamp/photo-stamp-render';
 import {lutShaderSource,type CubeLut} from '../presets/cube-lut';
 import {lutUniforms,makeLutTexture} from './lut-texture';
@@ -16,7 +18,7 @@ import React, {useEffect,useMemo} from 'react';
 import {Image, View, ActivityIndicator} from 'react-native';
 import {Canvas, Rect, Shader, ImageShader, Skia, TileMode, FilterMode, MipmapMode, ImageFormat, ColorType, AlphaType, processUniforms, type SkCanvas, type SkImage, type SkSurface} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
-import {freshEdit,clamp,uid,type Edit,type Photo,type Settings} from '../editor/model';
+import {freshEdit,clamp,uid,type Edit,type Photo} from '../editor/model';
 import {useSharedImage} from '../lib/image-cache';
 import {C} from '../theme/theme';
 
@@ -81,7 +83,7 @@ function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children
   <ImageShader image={texture} tx="clamp" ty="clamp" fit="fill" x={0} y={0} width={lut.edge} height={lut.edge**2} sampling={{filter:FilterMode.Linear,mipmap:MipmapMode.None}}/>
  </Shader>;
 }
-export function PhotoRender({uri,edit,face,width,height,sourceW,sourceH}:{uri:string;edit:Edit;face?:Face|null;width:number;height:number;sourceW:number;sourceH:number}){
+export function PhotoRender({uri,edit,face,width,height,sourceW,sourceH,signature}:{signature?:boolean;uri:string;edit:Edit;face?:Face|null;width:number;height:number;sourceW:number;sourceH:number}){
  const img=useSharedImage(uri);
  const composition=edit.composition;
  const second=useSharedImage(composition?.source.preview);
@@ -117,7 +119,8 @@ export function PhotoRender({uri,edit,face,width,height,sourceW,sourceH}:{uri:st
   // A layer shader that a graphics driver rejects must not take the whole library or editor down.
   console.warn('Granea: effect layers unavailable',error instanceof Error?error.message:error);
  }
- return <Canvas style={{width,height}}><Rect x={0} y={0} width={width} height={height}>{output}</Rect>{edit.stamp&&<PhotoStampRender stamp={edit.stamp} width={width} height={height}/>}</Canvas>;
+ const content=<><Rect x={0} y={0} width={width} height={height}>{output}</Rect>{edit.stamp&&<PhotoStampRender stamp={edit.stamp} width={width} height={height}/>}</>;
+ return signature?<SignedPreview width={width} height={height}>{content}</SignedPreview>:<Canvas style={{width,height}}>{content}</Canvas>;
 }
 /**
  * One GPU tile surface serves every export. A canvas from `getCanvas()` keeps its surface alive until
@@ -166,7 +169,7 @@ async function decodeFile(uri:string,error:string){
  * Renders an edit into a cache file. Sources are decoded per call unless a shared `images` cache is given,
  * which lets frame sequences decode each photo once.
  */
-export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?:AbortSignal,maxEdge?:number,images?:DecodedImages){
+export async function renderFile(photo:Photo,edit:Edit,settings:ExportSettings,signal?:AbortSignal,maxEdge?:number,images?:DecodedImages){
 
  const resources:{dispose():void}[]=[];
  function own<T extends {dispose():void}>(resource:T):T{
@@ -254,6 +257,7 @@ export async function renderFile(photo:Photo,edit:Edit,settings:Settings,signal?
   checkExportSignal(signal);
   // Release the decoded sources and shaders before the full image is copied into native memory.
   for(const resource of resources.splice(0).reverse())resource.dispose();
+  if(settings.signature)drawSignature(rgba,w,h);
   const data=own(Skia.Data.fromBytes(rgba));
   const assembled=Skia.Image.MakeImage(info,data,w*4);
   if(!assembled)throw new Error('Memoria insuficiente. Usa una resolución menor.');

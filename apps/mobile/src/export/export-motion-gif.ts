@@ -2,15 +2,15 @@ import {requireOptionalNativeModule} from 'expo';
 import {File,Paths} from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import {disposeImages,renderFile,type DecodedImages} from '../render/engine';
-import {checkExportSignal} from './export-plan';
-import {uid,type Photo,type Settings} from '../editor/model';
+import {checkExportSignal,type ExportSettings} from './export-plan';
+import {uid,type Photo} from '../editor/model';
 import {defaultMotion} from '../composition/photo-motion';
 
 type PhotoGifModule={encode(frames:string[],outputUri:string,delayCentiseconds:number):Promise<string>};
 
 const frameCount=12;
 
-export async function exportMotionGif(photo:Photo,settings:Settings,shareTitle:string,signal:AbortSignal,onProgress:(value:number)=>void){
+export async function exportMotionGif(photo:Photo,settings:ExportSettings,shareTitle:string,signal:AbortSignal,onProgress:(value:number)=>void){
  const composition=photo.edit.composition;
  if(composition?.kind!=='wiggle'&&composition?.kind!=='parallax')throw new Error('Selecciona un proyecto de foto en movimiento.');
  const encoder=requireOptionalNativeModule<PhotoGifModule>('GraneaPhotoGif');

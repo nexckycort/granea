@@ -170,7 +170,7 @@ test('older Lightroom edits keep legacy HSL when saved alongside warm imports',(
   const warm={...develop,warmHsl:true as const};
   library.photos.push(photo('new',{...freshEdit(),develop:warm}));
   const raw=encodeLibrary(library);
-  assert.equal(libraryVersion,5);
+  assert.equal(libraryVersion,6);
   const saved=decodeLibrary(raw,newRoot).library.photos;
   assert.deepEqual(saved.map(item=>item.edit.develop),[develop,warm]);
   assert.deepEqual(saved[1].history[1].edit.develop,warm);
@@ -200,4 +200,19 @@ test('version 4 faces need no rescan and eye settings survive history, presets a
  const blur={id:'a',type:'gaussian-blur' as const,amount:50,intensity:100,enabled:true};
  assert.ok(fitsSpatialBudget([blur],40));
  assert.ok(!fitsSpatialBudget([blur,{...blur,id:'b'}],40));
+});
+
+test('version 5 captures stay unsigned and version 6 keeps signature choice separate from edits',()=>{
+ const cameraLook={profile:'field',seed:123,exposure:0,temperature:0} as const;
+ const p={...photo('signed'),cameraLook};
+ const legacy=JSON.stringify({...blank,version:5,photos:[p]});
+ const previous=decodeLibrary(legacy,newRoot).library.photos[0];
+ assert.equal(previous.cameraLook?.signature,undefined);
+ const signed={...p,cameraLook:{...cameraLook,signature:true}};
+ const saved=decodeLibrary(encodeLibrary({...blank,photos:[signed]}),newRoot).library.photos[0];
+ assert.equal(saved.cameraLook?.signature,true);
+ assert.deepEqual(saved.edit,previous.edit);
+ assert.deepEqual(saved.history,previous.history);
+ const malformed=JSON.stringify({...blank,version:6,photos:[{...p,cameraLook:{...cameraLook,signature:'yes'}}]});
+ assert.equal(decodeLibrary(malformed,newRoot).library.photos[0].cameraLook?.signature,undefined);
 });

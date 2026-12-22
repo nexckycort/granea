@@ -1,5 +1,7 @@
 import {cropSize,type Edit,type Settings} from '../editor/model';
 
+export type ExportSettings=Settings & {signature?:boolean};
+
 const maximumPixels=36_000_000;
 export const tileEdge=2048;
 

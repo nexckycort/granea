@@ -26,7 +26,7 @@ export const cameras = [
 export type CameraId = typeof cameras[number]['id'];
 export const captureFormats = ['1:1','4:5','9:16','3:4','16:9','3:2','4:3'] as const;
 export type CaptureFormat = typeof captureFormats[number];
-export type CameraLook = {profile:CameraId;seed:number;exposure:number;temperature:number;crop?:CaptureFormat};
+export type CameraLook = {profile:CameraId;signature?:boolean;seed:number;exposure:number;temperature:number;crop?:CaptureFormat};
 
 export const isCaptureFormat = (value:unknown):value is CaptureFormat => captureFormats.some(format=>format===value);
 
@@ -57,7 +57,7 @@ export function makeNegative(photo:Photo,look:Omit<CameraLook,'seed'>&{seed?:num
  return {...addStep(photo,cameraEdit(cameraLook),camera?.name??'Cámara analógica'),cameraLook};
 }
 
-export type CameraPreferences={profile:CameraId;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
+export type CameraPreferences={profile:CameraId;signature?:boolean;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
 export const defaultCameraPreferences:CameraPreferences={profile:'field',favorites:[],exposure:0,temperature:0,timer:0};
 const timers=[0,3,10];
 
@@ -65,6 +65,7 @@ export function decodeCameraPreferences(value:unknown):CameraPreferences{
  if(!isObject(value))return defaultCameraPreferences;
  const id=(item:unknown)=>cameras.find(camera=>camera.id===item)?.id;
  return {
+  signature:value.signature===true,
   profile:id(value.profile)??defaultCameraPreferences.profile,
   favorites:Array.isArray(value.favorites)?value.favorites.flatMap((item:unknown)=>id(item)??[]):[],
   exposure:bounded(value.exposure,-50,50,0),

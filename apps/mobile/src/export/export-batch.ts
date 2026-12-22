@@ -2,11 +2,11 @@ import {File} from 'expo-file-system';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import {renderFile} from '../render/engine';
-import {checkExportSignal} from './export-plan';
-import type {Photo,Settings} from '../editor/model';
+import {checkExportSignal,type ExportSettings} from './export-plan';
+import type {Photo} from '../editor/model';
 
 export async function exportBatch({photos,settings,share,shareTitle,signal,onProgress}:{
- photos:Photo[];settings:Settings;share:boolean;shareTitle:string;signal:AbortSignal;onProgress:(complete:number)=>void;
+ photos:Photo[];settings:ExportSettings;share:boolean;shareTitle:string;signal:AbortSignal;onProgress:(complete:number)=>void;
 }){
  if(!photos.length)throw new Error('Selecciona al menos una foto para exportar.');
  if(share&&photos.length!==1)throw new Error('Guarda el lote en tu galería para exportar más de una foto.');
@@ -19,7 +19,7 @@ export async function exportBatch({photos,settings,share,shareTitle,signal,onPro
  let complete=0;
  for(const photo of photos){
   checkExportSignal(signal);
-  const uri=await renderFile(photo,photo.edit,settings,signal);
+  const uri=await renderFile(photo,photo.edit,{...settings,signature:settings.signature??photo.cameraLook?.signature},signal);
   try{
    checkExportSignal(signal);
    if(share)await Sharing.shareAsync(uri,{mimeType:settings.format==='PNG'?'image/png':'image/jpeg',dialogTitle:shareTitle});
