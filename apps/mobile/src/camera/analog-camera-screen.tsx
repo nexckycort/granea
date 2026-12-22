@@ -1,3 +1,4 @@
+import {SignatureControl} from '../signature/signature-ui';
 import {CameraWheel} from './camera-wheel';
 import {LivePhotoCamera} from './live-photo-camera';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
@@ -20,7 +21,7 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
  const [busy,setBusy]=useState(false);
  const [settings,setSettings]=useState(false);
  const [seed]=useState(()=>Math.floor(Math.random()*0x100000000));
- const look=useMemo<CameraLook>(()=>({profile:prefs.profile,seed,exposure:prefs.exposure,temperature:prefs.temperature,crop:prefs.format}),[prefs.profile,prefs.exposure,prefs.temperature,prefs.format,seed]);
+ const look=useMemo<CameraLook>(()=>({profile:prefs.profile,signature:prefs.signature,seed,exposure:prefs.exposure,temperature:prefs.temperature,crop:prefs.format}),[prefs.signature,prefs.profile,prefs.exposure,prefs.temperature,prefs.format,seed]);
  const active=useRef(false);
  useEffect(()=>{
   active.current=true;
@@ -46,7 +47,7 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
   setBusy(true);
   try{
    const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:1});
-   if(!result.canceled&&active.current)await onCapture(result.assets[0],{profile:prefs.profile,exposure:prefs.exposure,temperature:prefs.temperature,crop:prefs.format});
+   if(!result.canceled&&active.current)await onCapture(result.assets[0],{profile:prefs.profile,signature:prefs.signature,exposure:prefs.exposure,temperature:prefs.temperature,crop:prefs.format});
   }catch(error){
    if(active.current)Alert.alert(t('Cámara analógica'),t(error instanceof Error?error.message:String(error)));
   }finally{
@@ -72,6 +73,7 @@ export function AnalogCameraScreen({back,onCapture}:{back:()=>void;onCapture:(as
      onChange={label=>setPrefs(value=>({...value,format:captureFormats.find(format=>formatLabels[format]===label)}))}/>
     <Txt size={13} color={C.muted}>{t('Temporizador')}</Txt>
     <Segments items={['0 s','3 s','10 s']} value={prefs.timer+' s'} underline onChange={value=>setPrefs(p=>({...p,timer:parseInt(value,10)}))}/>
+    <SignatureControl value={!!prefs.signature} onChange={signature=>setPrefs(p=>({...p,signature}))}/>
     <Control name={t('Exposición digital')} value={prefs.exposure} min={-50} max={50} onChange={exposure=>setPrefs(value=>({...value,exposure}))}/>
     <Control name={t('Temperatura digital')} value={prefs.temperature} min={-50} max={50} onChange={temperature=>setPrefs(value=>({...value,temperature}))}/>
    </ScrollView>

@@ -17,6 +17,7 @@ import { useTranslation } from '../i18n/language-provider';
 import { useCatalog } from '../library/catalog-provider';
 import { usePresetDraft } from '../presets/preset-draft-provider';
 import { PhotoRender } from '../render/engine';
+import { BatchSignatureControl, SignatureControl } from '../signature/signature-ui';
 import { ExportConfig } from '../settings/settings-screen';
 import { C } from '../theme/theme';
 export function ExportScreen() {
@@ -26,6 +27,7 @@ export function ExportScreen() {
   const t = useTranslation();
   const err = (error: unknown) =>
     t(error instanceof Error ? error.message : String(error));
+  const [signature, setSignature] = useState<boolean>();
   const [opts, setOpts] = useState(db.settings);
   const [exportBusy, setExportBusy] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
@@ -56,7 +58,7 @@ export function ExportScreen() {
       if (gif && photos.length === 1) {
         await exportMotionGif(
           photos[0],
-          opts,
+          { ...opts, signature: signature ?? photos[0].cameraLook?.signature },
           t('Compartir foto animada'),
           job.signal,
           setExportProgress,
@@ -65,7 +67,7 @@ export function ExportScreen() {
       }
       const done = await exportBatch({
         photos,
-        settings: opts,
+        settings: { ...opts, signature },
         share,
         shareTitle: t('Compartir foto'),
         signal: job.signal,
@@ -93,6 +95,8 @@ export function ExportScreen() {
   }
   const p = db.photos.find((x) => x.id === exportIds[0]);
   const r = p ? cropSize(p.width, p.height, p.edit) : null;
+  const signed = signature ?? p?.cameraLook?.signature ?? false;
+  const scale = r ? Math.min(120 / r.w, 140 / r.h) : 1;
   return (
     <View style={s.screen}>
       <Header title={t('Exportar')} back={goBack} />
@@ -104,13 +108,14 @@ export function ExportScreen() {
                 uri={p.preview}
                 face={p.face}
                 edit={p.edit}
-                width={80}
-                height={100}
+                signature={signed}
+                width={r ? r.w * scale : 80}
+                height={r ? r.h * scale : 100}
                 sourceW={p.width}
                 sourceH={p.height}
               />
             </View>
-            <View style={{ gap: 6 }}>
+            <View style={{ gap: 6, flex: 1 }}>
               <Txt weight="600">
                 {t(exportIds.length === 1 ? '{count} foto' : '{count} fotos', {
                   count: exportIds.length,
@@ -126,6 +131,11 @@ export function ExportScreen() {
               </Txt>
             </View>
           </View>
+        )}
+        {exportIds.length > 1 ? (
+          <BatchSignatureControl value={signature} onChange={setSignature} />
+        ) : (
+          <SignatureControl value={signed} onChange={setSignature} />
         )}
         <ExportConfig
           value={opts}
