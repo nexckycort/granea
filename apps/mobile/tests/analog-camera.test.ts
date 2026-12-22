@@ -79,6 +79,8 @@ test('roll limits reject partial bursts and invalid preferences fall back safely
  assert.equal(shots(prefs),6);
  assert.equal(shots({...prefs,roll:{id:'roll-2',size:36,used:31}}),0);
  assert.equal(shots({drive:'Movimiento ×2'}),2);
+ assert.equal(shots({drive:'Medio fotograma ×2'}),2);
+ assert.equal(shots({drive:'Medio fotograma ×2',roll:{id:'roll',size:24,used:23}}),0);
  assert.equal(shots({drive:'Ráfaga ×3'}),3);
  assert.equal(shots(decodeCameraPreferences({drive:77,roll:{size:2}})),1);
 });

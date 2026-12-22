@@ -1,3 +1,4 @@
+import {AutoBatch} from './auto-batch';
 import { PasteOptions } from './paste-options';
 import { pasteSelected, type PasteGroup } from '../editor/selective-paste';
 import { router } from 'expo-router';
@@ -165,7 +166,9 @@ export function LibraryHome() {
         )}
         onClose={() => setBatchMenu(false)}
       >
+        <ScrollView>
         <Group>
+          {batchMenu&&<AutoBatch selected={selected} done={()=>{setBatchMenu(false);finishSelection();}}/>}
           <Row
             title={t('Exportar lote')}
             icon={Download}
@@ -211,6 +214,7 @@ export function LibraryHome() {
             onPress={removeSelected}
           />
         </Group>
+        </ScrollView>
       </Sheet>
       <Sheet
         visible={recipeMenu}

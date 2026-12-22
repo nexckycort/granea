@@ -1,0 +1,17 @@
+import {mock} from 'bun:test';
+import assert from 'node:assert/strict';
+const first={id:'first'},second={id:'second'};
+let selected,db={photos:[{id:'a',face:first},{id:'b',face:first}]};
+mock.module('react',()=>({useState:()=>[selected,value=>{selected=value;}]}));
+mock.module('../../src/library/catalog-provider',()=>({useCatalog:()=>({setDB:fn=>{db=fn(db);}})}));
+const {useSelectedPerson}=await import('../../src/makeup/use-selected-person');
+const render=()=>useSelectedPerson(db.photos[0]);
+render().select(second);
+assert.equal(render().face,second);
+assert.equal(db.photos[0].face,first);
+render().cancel();
+assert.equal(render().face,first);
+render().select(second);
+render().commit();
+assert.equal(db.photos[0].face,second);
+assert.equal(db.photos[1].face,first);

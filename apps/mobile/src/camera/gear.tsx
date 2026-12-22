@@ -59,6 +59,7 @@ export function CameraBody({gear,change,id}:Controls&{id:CameraId}){
 }
 export function GearSettings({gear,change}:Controls){
  const t=useTranslation();
+ const {roll}=gear;
  return <>
   <Txt color={C.muted}>{t('Película')}</Txt>
   <Chips items={stocks} value={gear.film??stocks[0]} onChange={film=>change({film})}/>
@@ -69,9 +70,16 @@ export function GearSettings({gear,change}:Controls){
   <Txt color={C.muted}>{t('Capacidad del rollo')}</Txt>
   <Chips items={['∞','24','36']} value={String(gear.roll?.size??'∞')} onChange={n=>{
    if(String(gear.roll?.size)===n)return;
-   change({roll:n==='∞'?undefined:{size:n==='24'?24:36,id:'roll-'+Date.now(),used:0}});
+   change({roll:n==='∞'?undefined:{size:n==='24'?24:36,id:'roll-'+Date.now(),used:0,deferred:gear.roll?.deferred}});
   }}/>
-  {gear.roll&&<Button secondary onPress={()=>change({roll:{id:'roll-'+Date.now(),size:gear.roll?.size??24,used:0}})}>{t('Cargar otro rollo')}</Button>}
+  {roll&&<>
+   <Button secondary onPress={()=>change({roll:{...roll,id:'roll-'+Date.now(),used:0}})}>{t('Cargar otro rollo')}</Button>
+   <Button secondary onPress={()=>change({roll:{...roll,deferred:!roll.deferred}})}>{roll.deferred?t('Revelar cada foto al disparar'):t('Revelar al terminar el rollo')}</Button>
+   {roll.deferred&&<Txt size={13} color={C.muted}>{t('Las fotos se guardan sin mostrarse y llegan a la biblioteca cuando revelas el rollo.')}</Txt>}
+  </>}
+  <Txt color={C.muted}>{t('Guardar en la galería')}</Txt>
+  <Button secondary onPress={()=>change({keepOriginal:!gear.keepOriginal})}>{gear.keepOriginal?t('No guardar la original en la galería'):t('Guardar la original en la galería')}</Button>
+  <Button secondary onPress={()=>change({keepDeveloped:!gear.keepDeveloped})}>{gear.keepDeveloped?t('No guardar la revelada en la galería'):t('Guardar la revelada en la galería')}</Button>
   <Button secondary onPress={()=>change({fish:!gear.fish})}>{gear.fish?t('Quitar ojo de pez'):t('Ojo de pez')}</Button>
   <Button secondary onPress={()=>change({grid:!gear.grid})}>{gear.grid?t('Ocultar cuadrícula'):t('Mostrar cuadrícula')}</Button>
   <Button secondary onPress={()=>change({level:!gear.level})}>{gear.level?t('Ocultar nivel'):t('Mostrar nivel')}</Button>

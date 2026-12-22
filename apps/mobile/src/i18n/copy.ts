@@ -1,3 +1,14 @@
+import { retouchCopy } from './retouch-copy'
+import { rawCopy } from './raw-copy'
+import { cutoutCopy } from './cutout-copy'
+import { rollsCopy } from './rolls-copy'
+import { qrCopy } from './qr-copy'
+import { studioCopy } from './studio-copy'
+import { peopleCopy } from './people-copy'
+import { memoriesCopy } from './memories-copy'
+import { darkroomCopy } from './darkroom-copy'
+import { creativeCopy } from './creative-copy'
+import { analysisCopy } from './analysis-copy'
 import { photoTranslations } from './photo-copy'
 
 const baseTranslations: Readonly<Record<string, string>> = {
@@ -322,7 +333,7 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Foto": "Photo"
 }
 
-const translations: Readonly<Record<string, string>> = { ...baseTranslations, ...photoTranslations }
+const translations: Readonly<Record<string, string>> = { ...baseTranslations, ...photoTranslations, ...retouchCopy, ...rawCopy, ...cutoutCopy, ...rollsCopy, ...qrCopy, ...studioCopy, ...peopleCopy, ...memoriesCopy, ...darkroomCopy, ...creativeCopy, ...analysisCopy }
 
 /** Keys that were written in English in the source and need a Spanish label. */
 const spanish: Readonly<Record<string, string>> = {

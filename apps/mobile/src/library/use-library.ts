@@ -1,4 +1,5 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
+import {recovery} from '../editor/recovery';
 import {useLatest} from '../lib/use-latest';
 import {Alert,AppState} from 'react-native';
 import {blank,clearStaleCache,createPersister,refreshDerivedFiles,load,starterLibrary,removeOrphanFiles,type Library} from './storage';
@@ -26,6 +27,7 @@ export function useLibrary(t:Translate){
  const tRef=useLatest(t);
 
  const latest=useLatest(db);
+ const background=useRef(false);
  const [writeError,setWriteError]=useState<unknown>(null);
  const [persister]=useState(()=>createPersister(setWriteError));
 
@@ -56,13 +58,25 @@ export function useLibrary(t:Translate){
 
  useEffect(()=>{
   if(status!=='ready')return;
-  const timer=setTimeout(()=>{void persister.save(db);},persistDelay);
+  // A pending debounce must not erase a checkpoint written on backgrounding.
+  const timer=setTimeout(()=>{
+   const current=latest.current;
+   void persister.save(background.current?recovery.snapshot(current):current);
+  },persistDelay);
   return()=>clearTimeout(timer);
- },[db,status,persister]);
+ },[db,status,persister,latest]);
 
  useEffect(()=>{
   if(status!=='ready')return;
-  const sub=AppState.addEventListener('change',state=>{if(state!=='active')void persister.save(latest.current);});
+  const sub=AppState.addEventListener('change',state=>{
+   const inactive=state!=='active';
+   if(background.current===inactive)return;
+   background.current=inactive;
+   // Keep the live library unchanged. On resume the panel still owns its
+   // draft, so cancellation must leave the previous saved version intact.
+   const current=latest.current;
+   void persister.save(inactive?recovery.snapshot(current):current);
+  });
   return()=>sub.remove();
  },[status,persister,latest]);
 

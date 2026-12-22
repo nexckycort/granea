@@ -61,11 +61,26 @@ export function cameraEdit(look:CameraLook):Edit{
 }
 
 type StampStyle=Pick<PhotoStamp,'ink'|'font'|'format'>;
-export type CaptureOptions=Omit<CameraLook,'seed'>&{seed?:number;stampStyle?:StampStyle;dateStamp?:boolean;surprise?:boolean};
-export function makeNegative(photo:Photo,{dateStamp,stampStyle,surprise,...look}:CaptureOptions):Photo{
+export type CaptureOptions=Omit<CameraLook,'seed'>&{seed?:number;stampStyle?:StampStyle;dateStamp?:boolean;surprise?:boolean;vary?:boolean};
+
+const uneven=new Set<EffectId>(['fade','saturation','vignette','light-leak','dust','scratches','scanlines']);
+/** Shifts exposure, color and defects the way two frames of one roll differ. The same seed gives the same result. */
+export function varyShot(edit:Edit,seed:number):Edit{
+ const shift=(key:string)=>cameraSeed(key+seed)%2001/1000-1;
+ return {
+  ...edit,
+  exposure:clamp(edit.exposure+shift('exposure')*7,-100,100),
+  temperature:clamp(edit.temperature+shift('temperature')*8,-100,100),
+  tint:clamp(edit.tint+shift('tint')*5,-100,100),
+  layers:edit.layers?.map(layer=>uneven.has(layer.type)?{...layer,amount:Math.round(layer.amount*(1+shift(layer.type)*.3))}:layer),
+ };
+}
+
+export function makeNegative(photo:Photo,{dateStamp,stampStyle,surprise,vary,...look}:CaptureOptions):Photo{
  const cameraLook:CameraLook={...look,seed:look.seed??cameraSeed(photo.id)};
  const camera=cameras.find(item=>item.id===look.profile);
- const edit=cameraEdit(cameraLook);
+ const profileEdit=cameraEdit(cameraLook);
+ const edit=vary?varyShot(profileEdit,cameraLook.seed):profileEdit;
  if(dateStamp){
   const day=new Date(photo.created);
   if(Number.isFinite(day.getTime())){
@@ -84,9 +99,15 @@ export function makeNegative(photo:Photo,{dateStamp,stampStyle,surprise,...look}
  return {...addStep(photo,edit,camera?.name??'Cámara analógica'),cameraLook};
 }
 
-export type CameraPreferences=Gear&{stampStyle?:StampStyle;hideGuide?:boolean;dateStamp?:boolean;surprise?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
+export type CameraPreferences=Gear&{stampStyle?:StampStyle;hideGuide?:boolean;dateStamp?:boolean;surprise?:boolean;vary?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
 export const defaultCameraPreferences:CameraPreferences={profile:'field',favorites:[],exposure:0,temperature:0,timer:0};
 const timers=[0,3,10];
+
+/** With per-shot variation the seed comes from each photo, otherwise every shot matches the viewfinder. */
+export function captureOptions(prefs:CameraPreferences,seed:number):CaptureOptions{
+ const {film,fish,flashTone,profile,signature,exposure,temperature,format,stampStyle,dateStamp,surprise,vary}=prefs;
+ return {film,fish,flashTone,profile,signature,exposure,temperature,crop:format,seed:vary?undefined:seed,stampStyle,dateStamp,surprise,vary};
+}
 
 export function decodeCameraPreferences(value:unknown):CameraPreferences{
  if(!isObject(value))return defaultCameraPreferences;
@@ -94,12 +115,13 @@ export function decodeCameraPreferences(value:unknown):CameraPreferences{
  return {
   ...optics(value),grid:value.grid===true,level:value.level===true,drive:oneOf(drives,value.drive,'Una foto'),
   roll:isObject(value.roll)&&typeof value.roll.id==='string'&&value.roll.id.startsWith('roll-')&&(value.roll.size===24||value.roll.size===36)
-   ?{id:value.roll.id,size:value.roll.size,used:Math.floor(bounded(value.roll.used,0,value.roll.size,0))}:undefined,
+   ?{id:value.roll.id,size:value.roll.size,used:Math.floor(bounded(value.roll.used,0,value.roll.size,0)),deferred:value.roll.deferred===true}:undefined,
   stampStyle:isObject(value.stampStyle)?{
    font:oneOf(fonts,value.stampStyle.font,'Inter'),ink:oneOf(inks,value.stampStyle.ink,'Classic'),format:oneOf(dates,value.stampStyle.format,dates[0]),
   }:undefined,
   hideGuide:value.hideGuide===true,
-  dateStamp:value.dateStamp===true,surprise:value.surprise===true,
+  dateStamp:value.dateStamp===true,surprise:value.surprise===true,vary:value.vary===true,
+  keepOriginal:value.keepOriginal===true,keepDeveloped:value.keepDeveloped===true,
   signature:value.signature===true,
   profile:id(value.profile)??defaultCameraPreferences.profile,
   favorites:Array.isArray(value.favorites)?value.favorites.flatMap((item:unknown)=>id(item)??[]):[],

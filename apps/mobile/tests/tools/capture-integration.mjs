@@ -40,3 +40,7 @@ assert.equal(opened,undefined);
 CameraScreen().props.children[1].props.done();
 assert.deepEqual(opened,['f']);
 assert.equal(db.photos.length,6);
+assert.equal(await capture(['g','h'].map(asset),look,{roll,drive:'Medio fotograma ×2'}),2);
+assert.equal(db.photos[0].edit.composition.kind,'half-frame');
+assert.equal(db.photos[0].edit.composition.source.uri,'h');
+assert.deepEqual(opened,['g','Composición']);

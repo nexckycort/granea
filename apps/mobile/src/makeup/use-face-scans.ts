@@ -1,17 +1,27 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {requireOptionalNativeModule} from 'expo';
 import {pickFace,type Face} from './face';
+import {pickPeople} from './people';
 import {eyesActive} from './eye-tools';
 import {makeupActive} from './makeup';
 import type {Photo} from '../editor/model';
 
-type FaceLandmarksModule={detect(uri:string):Promise<unknown>};
+type FaceLandmarksModule={detect(uri:string):Promise<unknown>;detectPeople(uri:string):Promise<unknown>};
+
+function faceDetector(){
+ const detector=requireOptionalNativeModule<FaceLandmarksModule>('GraneaFaceLandmarks');
+ if(!detector)throw new Error('Esta versión de Granea no incluye la detección de rostros.');
+ return detector;
+}
 
 /** Finds the largest face of a photo on the device. Resolves to `null` when the photo shows no face. */
 export async function detectFace(uri:string):Promise<Face|null>{
- const detector=requireOptionalNativeModule<FaceLandmarksModule>('GraneaFaceLandmarks');
- if(!detector)throw new Error('Esta versión de Granea no incluye la detección de rostros.');
- return pickFace(await detector.detect(uri));
+ return pickFace(await faceDetector().detect(uri));
+}
+
+/** Finds everyone in a photo on the device, from left to right. */
+export async function detectPeople(uri:string):Promise<Face[]>{
+ return pickPeople(await faceDetector().detectPeople(uri));
 }
 
 /**

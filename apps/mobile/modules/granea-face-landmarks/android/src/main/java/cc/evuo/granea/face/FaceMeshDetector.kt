@@ -12,10 +12,9 @@ import java.nio.ByteBuffer
 
 private const val MODEL = "face_landmarker.task"
 private const val MAX_EDGE = 2048
-private const val MAX_FACES = 4
 
 /** Runs MediaPipe Face Landmarker on the CPU with the model bundled in the app's assets. */
-internal class FaceMeshDetector(context: Context) : Closeable {
+internal class FaceMeshDetector(context: Context, maxFaces: Int) : Closeable {
   private val landmarker: FaceLandmarker
 
   init {
@@ -28,7 +27,7 @@ internal class FaceMeshDetector(context: Context) : Closeable {
       FaceLandmarker.FaceLandmarkerOptions.builder()
         .setBaseOptions(BaseOptions.builder().setModelAssetBuffer(model).build())
         .setRunningMode(RunningMode.IMAGE)
-        .setNumFaces(MAX_FACES)
+        .setNumFaces(maxFaces)
         .build()
     )
   }

@@ -1,0 +1,16 @@
+export const memoriesCopy:Readonly<Record<string,string>>={
+ 'Recuerdos':'Memories',
+ 'Por mes':'By month',
+ 'Hace un año':'A year ago',
+ 'Rollos':'Rolls',
+ 'Hoja de contactos':'Contact sheet',
+ 'Sin fotos en esta selección':'No photos in this selection',
+ 'Según la fecha de importación':'By date added to Granea',
+ 'Este mes del año pasado':'This month last year',
+ 'Guardar página':'Save page',
+ 'Página guardada':'Page saved',
+ 'No se pudo guardar la página.':'Could not save page.',
+ 'Rollo {number}':'Roll {number}',
+ 'Página anterior':'Previous page',
+ 'Página siguiente':'Next page',
+};

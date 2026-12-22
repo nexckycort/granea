@@ -3,10 +3,11 @@ import type {EffectId} from '../layers/layers';
 
 export const stocks=['Original','Sol 100','Cine 800','Plata 320','Digi 2003','Digi 2007'] as const;
 export const flashes=['Natural','Flash cálido','Flash vintage'] as const;
-export const drives=['Una foto','Ráfaga ×3','Ráfaga ×6','Movimiento ×2'] as const;
+export const drives=['Una foto','Ráfaga ×3','Ráfaga ×6','Movimiento ×2','Medio fotograma ×2'] as const;
 export type Optics={film?:typeof stocks[number];flashTone?:typeof flashes[number];fish?:boolean};
-export type Roll={id:string;size:24|36;used:number};
-export type Gear=Optics&{grid?:boolean;level?:boolean;drive?:typeof drives[number];roll?:Roll};
+/** Photos on a deferred roll stay out of the library until the roll is developed. */
+export type Roll={id:string;size:24|36;used:number;deferred?:boolean};
+export type Gear=Optics&{grid?:boolean;level?:boolean;drive?:typeof drives[number];roll?:Roll;keepOriginal?:boolean;keepDeveloped?:boolean};
 export function optics(v:Record<string,unknown>):Optics{
  const film=oneOf(stocks,v.film,'Original');
  const flashTone=oneOf(flashes,v.flashTone,'Natural');
@@ -30,6 +31,6 @@ export function filmLayers(look:Optics):Recipe{
  return [...emulsions[look.film??'Original'],...tones[look.flashTone??'Natural'],...(look.fish?[['fisheye',65] as const]:[])];
 }
 export function shots(gear:Gear){
- const count=gear.drive==='Ráfaga ×6'?6:gear.drive==='Ráfaga ×3'?3:gear.drive==='Movimiento ×2'?2:1;
+ const count=gear.drive==='Ráfaga ×6'?6:gear.drive==='Ráfaga ×3'?3:(gear.drive==='Movimiento ×2'||gear.drive==='Medio fotograma ×2')?2:1;
  return gear.roll&&gear.roll.size-gear.roll.used<count?0:count;
 }
