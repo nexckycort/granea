@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {Alert,FlatList,Image,KeyboardAvoidingView,Modal,Platform,Pressable,ScrollView,TextInput,useWindowDimensions,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {Button,Chips,Control,Header,Txt,s} from '../components/ui/ui';
+import {Button,Chips,Control,Header,IconButton,Txt,s} from '../components/ui/ui';
 import type {Photo} from '../editor/model';
 import {fonts} from '../stamp/photo-stamp';
 import {C} from '../theme/theme';
@@ -9,6 +9,10 @@ import {useTranslation} from '../i18n/language-provider';
 import {effects,formats,type Layer,type Project} from './layout';
 import {Preview} from './preview';
 import {flatten} from './flatten';
+
+import {FolderOpen} from 'lucide-react-native';
+import {Projects} from './projects';
+import type {Entry} from './project-files';
 
 type Props={photo:Photo;photos:Photo[];close:()=>void;save:(uri:string)=>Promise<void>};
 const colors={'Marfil':C.paper,'Carbón':C.black,'Blanco':'#ffffff','Ámbar':C.amber,'Rosa':'#F59AB9','Azul':'#5884B5'};
@@ -25,6 +29,8 @@ export function Creative({photo,photos,close,save}:Props){
  const [tool,setTool]=useState<typeof tools[number]>('Lienzo');
  const [current,select]=useState(-1);
  const [busy,setBusy]=useState(false);
+ const [showProjects,show]=useState(false);
+ const [active,setActive]=useState<Entry>();
  const {layers}=project;
  const layer=layers[current];
  const update=(patch:Partial<Project>)=>set(previous=>({...previous,...patch}));
@@ -43,7 +49,10 @@ export function Creative({photo,photos,close,save}:Props){
  }
  return <Modal visible onRequestClose={()=>{if(!busy)close();}}>
   <SafeAreaView style={s.screen}>
-   <Header title={t('Estudio creativo')} back={busy?undefined:close}/>
+   <Header title={t('Estudio creativo')} back={busy?undefined:close}
+    right={<IconButton icon={FolderOpen} label={t('Proyectos')} disabled={busy} onPress={()=>show(true)}/>}/>
+   {showProjects&&<Projects project={project} active={active} photos={photos} close={()=>show(false)} deleted={()=>setActive(undefined)}
+    opened={(entry,next)=>{setActive(entry);set(next);select(-1);setTool('Lienzo');show(false);}}/>}
    <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
     <ScrollView contentContainerStyle={{paddingHorizontal:15,gap:8,paddingBottom:26}} keyboardShouldPersistTaps="handled" pointerEvents={busy?'none':'auto'}>
      <Preview project={project} w={width-30} h={height*.39}/>
