@@ -143,6 +143,37 @@ test('faces and makeup round-trip, and libraries written before makeup load unch
  assert.deepEqual(repaired.library.photos[0]?.edit.makeup,makeup);
 });
 
+test('retouching of several people round-trips, and version 9 libraries load unchanged',()=>{
+ const makeup=applyMakeupLook(undefined,makeupLooks[1]!),eyes={...neutralEyes,color:lenses[3]!.color,lens:70};
+ const face=decodeFace(frontalFace)!,others=[{id:'second',...face},{id:'third',...face}];
+ const people=[{id:'second',makeup},{id:'third',eyes}];
+ const library:Library={...blank,onboarded:true,photos:[{...photo('a',{...freshEdit(),makeup:applyMakeupLook(undefined,makeupLooks[0]!),people}),face:{...face,others}}],
+  recipes:[{id:'r',name:'Mine',description:'',edit:{...freshEdit(),people}}]};
+ const raw=encodeLibrary(library);
+ const saved=decodeLibrary(raw,newRoot).library;
+ assert.deepEqual(saved.photos[0]?.face,{...face,others});
+ assert.deepEqual(saved.photos[0]?.edit.people,people);
+ assert.deepEqual(saved.photos[0]?.history[1]?.edit.people,people);
+ // A preset never names the people of a photo.
+ assert.equal(saved.recipes[0]?.edit.people,undefined);
+ assert.deepEqual(saved.recipes[0]?.edit.makeup,makeup);
+
+ const nine={...blank,version:9,onboarded:true,photos:[{...photo('old',{...freshEdit(),makeup,eyes}),face}]};
+ const old=decodeLibrary(JSON.stringify(nine),newRoot).library;
+ assert.deepEqual(old.photos[0]?.face,face);
+ assert.deepEqual(old.photos[0]?.edit.makeup,makeup);
+ assert.deepEqual(old.photos[0]?.edit.eyes,eyes);
+ assert.ok(!('people' in old.photos[0]!.edit));
+
+ // One damaged person costs neither the others nor the main face.
+ const damaged=JSON.parse(raw) as {photos:{face:{others:unknown[]};edit:{people:unknown[]}}[]};
+ damaged.photos[0]!.face.others=[{id:'second',outline:[1]},others[1],{...face},others[1],7];
+ damaged.photos[0]!.edit.people=[{id:'second',makeup:'x'},people[1],people[1],{eyes},null];
+ const repaired=decodeLibrary(JSON.stringify(damaged),newRoot).library.photos[0]!;
+ assert.deepEqual(repaired.face,{...face,others:[others[1]]});
+ assert.deepEqual(repaired.edit.people,[people[1]]);
+});
+
 test('iris points are optional in a stored face',()=>{
  const iris=(x:number)=>[x,.42,x+.012,.42,x,.408,x-.012,.42,x,.432].map(value=>Math.round(value*1e4)/1e4);
  const face=decodeFace({...frontalFace,irises:[iris(.4),iris(.6)]})!;
@@ -170,7 +201,7 @@ test('older Lightroom edits keep legacy HSL when saved alongside warm imports',(
   const warm={...develop,warmHsl:true as const};
   library.photos.push(photo('new',{...freshEdit(),develop:warm}));
   const raw=encodeLibrary(library);
-  assert.equal(libraryVersion,9);
+  assert.equal(libraryVersion,10);
   const saved=decodeLibrary(raw,newRoot).library.photos;
   assert.deepEqual(saved.map(item=>item.edit.develop),[develop,warm]);
   assert.deepEqual(saved[1].history[1].edit.develop,warm);

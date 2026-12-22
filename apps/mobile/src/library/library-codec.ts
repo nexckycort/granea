@@ -2,12 +2,13 @@ import {optics} from '../camera/film';
 import {isCaptureFormat,cameras,type CameraLook} from '../camera/analog-camera';
 import {decodeEdit} from '../editor/edit-codec';
 import {decodeStoredFace} from '../makeup/face';
+import {shareableEdit} from '../makeup/person-edit';
 import {defaults,freshEdit,type Album,type Edit,type Photo,type Recipe,type Settings,type Step} from '../editor/model';
 import {bounded,finite,isObject,oneOf,text} from '../lib/validate';
 
 export type Library={photos:Photo[];albums:Album[];recipes:Recipe[];settings:Settings;onboarded:boolean};
 export const blank:Library={photos:[],albums:[],recipes:[],settings:defaults,onboarded:false};
-export const libraryVersion=9;
+export const libraryVersion=10;
 export const maxHistory=80;
 /** Every photo file lives below this folder of the app's document directory. */
 export const photoFolder='granea-photos';
@@ -145,7 +146,7 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
   const recipeEdit=edit(value.edit);
   if(!recipeEdit)return;
   return {
-   id:value.id,name:value.name.slice(0,80),description:text(value.description,160),edit:recipeEdit,
+   id:value.id,name:value.name.slice(0,80),description:text(value.description,160),edit:shareableEdit(recipeEdit),
    ...(typeof value.image==='string'&&value.image?{image:path(value.image)}:{}),
    ...(typeof value.category==='string'?{category:value.category.slice(0,40)}:{}),
    ...(value.favorite===true?{favorite:true}:{}),

@@ -1,6 +1,6 @@
 export const studioCopy={
- 'Retocar otra persona':'Retouch another person',
- 'Fija los ajustes en una copia PNG para maquillar otro rostro.':'Apply edits to a PNG copy to work on another face.',
+ 'Crear copia PNG':'Create PNG copy',
+ 'Integra los ajustes y abre la copia en Maquillaje.':'Flatten edits and open the copy in Makeup.',
  'Medio fotograma ×2':'Half frame ×2',
  'Retoque con pincel':'Retouch brush',
  'Retoca la original. La copia recupera el encuadre y los ajustes.':'Brush the original. Your crop and adjustments are reapplied to the copy.',

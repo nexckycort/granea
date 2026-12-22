@@ -65,7 +65,7 @@ export function Studio({photo,close,apply}:Props){
   onSave={name=>{if(!importBlocked())insert(version(photo,name));}}/>;
  if(tool==='menu')return <Sheet visible={visible} onDismiss={()=>setTool(pending.current)} title={t('Laboratorio')} onClose={()=>{if(!flattening)close();}}>
   <ScrollView pointerEvents={flattening?'none':'auto'}><Group>
-   {photo.face&&(photo.edit.makeup||photo.edit.eyes)?<FlattenCopy photo={photo} save={uri=>save(uri,true)} busy={flattening} setBusy={setFlattening}/>:null}
+   {photo.face&&(photo.edit.makeup||photo.edit.eyes||!!photo.edit.people?.length)?<FlattenCopy photo={photo} save={uri=>save(uri,true)} busy={flattening} setBusy={setFlattening}/>:null}
    <Row icon={Camera} title={t('Cuarto oscuro')} subtitle={t('Cambia la cámara y compara películas')} onPress={()=>choose('darkroom')}/>
    <Row icon={ChartColumn} title={t('Análisis de color')} subtitle={t('Histograma, luz, horizonte y color de referencia')} onPress={()=>choose('analysis')}/>
    <Row icon={Target} title={t('Puntos de control')} onPress={()=>choose('selective')}/>

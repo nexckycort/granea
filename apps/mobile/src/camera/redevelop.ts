@@ -18,7 +18,7 @@ export function undevelopedEdit({crop,rotation,flip,straighten,perspective,compo
 export function redevelop(current:Edit,look:CameraLook,camera:CameraId,film:Film,strength:number):Edit{
  const {stamp,mask,makeup,eyes}=current;
  const {exposure,temperature,layers}=scaleRecipe(cameraEdit({...look,profile:camera,film}),strength);
- return {...undevelopedEdit(current),points:current.points,stamp,mask,makeup,eyes,exposure,temperature,layers};
+ return {...undevelopedEdit(current),points:current.points,people:current.people,stamp,mask,makeup,eyes,exposure,temperature,layers};
 }
 
 /** Only share the camera choice. Each negative retains its own seed, optics and local edits. */

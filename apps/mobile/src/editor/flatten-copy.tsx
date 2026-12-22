@@ -20,6 +20,6 @@ export function FlattenCopy({photo,save,busy,setBusy}:{busy:boolean;setBusy:(bus
   }catch{Alert.alert(t('No se pudo guardar la copia.'));}
   finally{lock.current=false;setBusy(false);}
  }
- return <Row icon={Users} title={busy?t('Guardando…'):t('Retocar otra persona')}
-  subtitle={t('Fija los ajustes en una copia PNG para maquillar otro rostro.')} onPress={()=>void flatten()}/>;
+ return <Row icon={Users} title={busy?t('Guardando…'):t('Crear copia PNG')}
+  subtitle={t('Integra los ajustes y abre la copia en Maquillaje.')} onPress={()=>void flatten()}/>;
 }

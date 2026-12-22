@@ -1,5 +1,6 @@
 import type {Face} from './face';
 import type {EyeEdit} from './eye-tools';
+import type {FaceReader} from './face-table';
 import {colorChannels} from './makeup';
 import type {MakeupGeometry} from './makeup-geometry';
 
@@ -38,12 +39,14 @@ export function eyeUniforms(face:Face,aspect:number,geometry:MakeupGeometry,edit
   eyeAdjust:edit?[edit.brightness/100,edit.sharpness/100,edit.whites/100,edit.catchlight/100]:[0,0,0,0]};
 }
 
-export const eyeShaderSource=`
+const eyeUniformSource=`
 uniform float4 irises[2];
 uniform float4 lens;
-uniform float4 eyeAdjust;
-float3 retouchEye(float3 c,float2 p,float2 q,float sd,float4 iris){
- float mask=iris.w*(1.-smoothstep(-iris.z*.14,0.,sd));
+uniform float4 eyeAdjust;`;
+
+export const eyeShader=(read:FaceReader)=>`${read.parameter?'':eyeUniformSource}
+float3 retouchEye(float3 c,float2 p,float2 q,float sd,float4 iris${read.parameter}){
+${read.load('axis','down','lens','eyeAdjust')} float mask=iris.w*(1.-smoothstep(-iris.z*.14,0.,sd));
  if(mask<=0.)return c;
  float2 delta=(q-iris.xy)/iris.z;
  float r=length(delta);
