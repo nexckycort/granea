@@ -1,3 +1,4 @@
+import {temporaryOutput} from '../src/export/temporary-output';
 import {expect,test} from 'bun:test';
 import {exportState,savedResult} from '../src/export/export-state';
 
@@ -12,4 +13,15 @@ test('late native completion after abort cannot show success or leave progress a
  const {signal}=new AbortController();
  expect(savedResult(signal,true,1)).toBeNull();
  expect(savedResult(signal,false,1)).toEqual({count:1});
+});
+
+test('only renderer-owned files are removed and cleanup runs once',()=>{
+ let removed=0;
+ const local=temporaryOutput(()=>removed++);
+ local.release();
+ local.release();
+ const shared=temporaryOutput(()=>removed++);
+ shared.handOff();
+ shared.release();
+ expect(removed).toBe(1);
 });

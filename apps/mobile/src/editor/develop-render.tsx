@@ -54,27 +54,31 @@ export function makeDetailTextures(image:SkImage):DetailTextures{
 
 /** Below this rendered size the detail settings are invisible, so thumbnails skip building the blurs. */
 const detailMinEdge=240;
-const cache=new Map<string,DetailTextures>();
-const pending=new Map<string,Promise<DetailTextures|undefined>>();
+type DetailEntry={kind:'loading';job:Promise<DetailTextures|undefined>}|{kind:'ready';textures:DetailTextures};
+const entries=new Map<string,DetailEntry>();
+function cachedTextures(uri:string){
+ const entry=entries.get(uri);
+ return entry?.kind==='ready'?entry.textures:undefined;
+}
 
 function loadDetailTextures(uri:string,image:SkImage){
- const cached=cache.get(uri);
- if(cached)return Promise.resolve(cached);
- const running=pending.get(uri);
- if(running)return running;
+ const existing=entries.get(uri);
+ if(existing)return existing.kind==='loading'?existing.job:Promise.resolve(existing.textures);
  const job=new Promise<DetailTextures|undefined>(resolve=>setTimeout(()=>{
   try{
    const textures=makeDetailTextures(image);
    // Mounted canvases may still draw evicted textures, so they are released by garbage collection.
-   if(cache.size>=4){const oldest=cache.keys().next().value;if(oldest!==undefined)cache.delete(oldest);}
-   cache.set(uri,textures);
+   const ready=[...entries].filter(([,entry])=>entry.kind==='ready');
+   if(ready.length>=4)entries.delete(ready[0][0]);
+   entries.set(uri,{kind:'ready',textures});
    resolve(textures);
   }catch{
    // Without the blurred copies the preview skips the detail settings; export builds its own.
    resolve(undefined);
-  }finally{pending.delete(uri);}
+   entries.delete(uri);
+  }
  },0));
- pending.set(uri,job);
+ entries.set(uri,{kind:'loading',job});
  return job;
 }
 
@@ -89,7 +93,7 @@ export function useDetailTextures(uri:string,image:SkImage|null,enabled:boolean,
   return ()=>{active=false;};
  },[uri,image,wanted]);
  if(!wanted)return undefined;
- return state?.uri===uri?state.textures:cache.get(uri);
+ return state?.uri===uri?state.textures:cachedTextures(uri);
 }
 
 const linear={filter:FilterMode.Linear,mipmap:MipmapMode.None};

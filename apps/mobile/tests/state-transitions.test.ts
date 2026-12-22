@@ -1,3 +1,4 @@
+import {photoFiles,librarySession,completeWelcome} from '../src/library/library-session';
 import {expect,test} from 'bun:test';
 import {blank} from '../src/library/library-codec';
 import {createPersister} from '../src/library/persister';
@@ -46,4 +47,23 @@ test('a superseded snapshot never drives orphan cleanup',async()=>{
  expect(await writer.save(newer)).toBe(newer);
  await initial;
  expect(swept).toBe(false);
+});
+
+test('photo files retain only the final outputs and rollback is idempotent',()=>{
+ const removed:string[]=[];
+ const files=photoFiles();
+ const file=(uri:string)=>({uri,exists:true,delete:()=>{removed.push(uri);}});
+ files.track(file('failed-copy'));
+ files.track(file('original'));
+ files.finish([file('original')]);
+ files.finish();
+ expect(removed).toEqual(['failed-copy']);
+});
+
+test('recovery protects backup independently of onboarding',()=>{
+ expect(librarySession(blank,true,0)).toEqual({entry:'welcome',persistence:'protect-backup'});
+ const library=completeWelcome(blank);
+ expect(completeWelcome(library)).toBe(library);
+ expect(librarySession(library,false,1).persistence).toBe('protect-backup');
+ expect(librarySession(library,false,0).persistence).toBe('checkpoint');
 });

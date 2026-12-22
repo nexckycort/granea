@@ -1,7 +1,8 @@
 import {Skia,type SkImage} from '@shopify/react-native-skia';
 import {useEffect,useState} from 'react';
 
-type Entry={image:SkImage|null;refs:number;listeners:Set<(image:SkImage|null)=>void>};
+type DecodeState={kind:'loading'|'failed'}|{kind:'ready';image:SkImage};
+type Entry={state:DecodeState;listeners:Set<(image:SkImage|null)=>void>};
 const entries=new Map<string,Entry>();
 
 async function decode(uri:string){
@@ -13,26 +14,26 @@ async function decode(uri:string){
 function acquire(uri:string){
  let entry=entries.get(uri);
  if(!entry){
-  const created:Entry={image:null,refs:0,listeners:new Set()};
+  const created:Entry={state:{kind:'loading'},listeners:new Set()};
   entries.set(uri,created);
   decode(uri).then(image=>{
-   created.image=image;
+   created.state=image?{kind:'ready',image}:{kind:'failed'};
+   if(!image&&entries.get(uri)===created)entries.delete(uri);
    for(const listener of created.listeners)listener(image);
   },()=>{
+   created.state={kind:'failed'};
    if(entries.get(uri)===created)entries.delete(uri);
    for(const listener of created.listeners)listener(null);
   });
   entry=created;
  }
- entry.refs++;
  return entry;
 }
 
 function release(uri:string,entry:Entry){
- entry.refs--;
  // Images are released to the garbage collector rather than disposed, because a canvas that is
  // unmounting in the same commit may still draw them once.
- if(entry.refs===0&&entries.get(uri)===entry)entries.delete(uri);
+ if(entry.listeners.size===0&&entries.get(uri)===entry)entries.delete(uri);
 }
 
 /**
@@ -46,7 +47,7 @@ export function useSharedImage(uri:string|null|undefined){
   const entry=acquire(uri);
   const listener=(image:SkImage|null)=>setState({uri,image});
   entry.listeners.add(listener);
-  if(entry.image)listener(entry.image);
+  if(entry.state.kind==='ready')listener(entry.state.image);
   return()=>{entry.listeners.delete(listener);release(uri,entry);};
  },[uri]);
  return state&&state.uri===uri?state.image:null;
