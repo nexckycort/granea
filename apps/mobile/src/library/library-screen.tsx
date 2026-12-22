@@ -1,3 +1,4 @@
+import {useLibraryBack} from './use-library-back';
 import {router} from 'expo-router';
 import {LibraryNav} from './library-nav';
 import {Roll} from './roll';
@@ -35,6 +36,7 @@ type LibraryScreenProps = {
 };
 
 export function LibraryScreen(props: LibraryScreenProps) {
+ useLibraryBack(props.browser);
  const t = useTranslation();
  const { width } = useWindowDimensions();
  const { db, browser, active, setImportMenu, setBatchMenu, openSettings, createAlbum, openAnalogCamera, openPhoto, saveRecipe, applyRecipe, copied, copyEdit, pasteEdit, setRecipes } = props;
