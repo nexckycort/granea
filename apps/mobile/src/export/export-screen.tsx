@@ -43,8 +43,10 @@ export function ExportScreen() {
     else router.back();
   };
   if (!exportIds.length) return <Redirect href="/" />;
-  const run = (share = false, gif = false) =>
-    exportPhotos(db.photos.filter(photo => exportIds.includes(photo.id)), share, gif);
+  const run = (share = false, gif = false) => {
+    const ids = new Set(exportIds);
+    return exportPhotos(db.photos.filter(photo => ids.has(photo.id)), share, gif);
+  };
   const p = db.photos.find((x) => x.id === exportIds[0]);
   function outputSize(photo: Photo) {
     try {
