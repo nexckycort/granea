@@ -5,6 +5,7 @@ import { useTranslation } from '../i18n/language-provider';
 import { PermissionError } from '../lib/permission-error';
 import { useEditing } from '../editor/editing-provider';
 import { useCatalog } from '../library/catalog-provider';
+import { askForReview, noteExport } from '../review/review';
 import { exportState, pendingPhotos, savedResult, type ExportResult } from './export-state';
 import { exportBatch } from './export-batch';
 import { keepsHdr } from './photo-encoder';
@@ -71,9 +72,16 @@ export function usePhotoExport() {
       } else if (!job.signal.aborted) outcome = { error: err(error), denied: error instanceof PermissionError };
     } finally {
       exportJob.current = null;
-      if (outcome) haptic('error' in outcome ? 'warn' : 'success');
+      if (outcome) {
+        haptic('error' in outcome ? 'warn' : 'success');
+        noteExport('count' in outcome);
+      }
       dispatch({ type: 'finish', result: outcome });
     }
   }
-  return { exportPhotos, exportBusy, exportProgress, exportJob, result, close: () => dispatch({ type: 'close' }) };
+  const close = () => {
+    dispatch({ type: 'close' });
+    if (result && 'count' in result) askForReview();
+  };
+  return { exportPhotos, exportBusy, exportProgress, exportJob, result, close };
 }

@@ -21,6 +21,15 @@ The production profile builds a signed Android App Bundle and an App Store distr
 
 [Google Play app setup](https://support.google.com/googleplay/android-developer/answer/9859152) · [Expo Submit for Android](https://docs.expo.dev/submit/android/)
 
+## Store names and listings
+
+**Submit mobile build** uploads binaries only. It never changes the name, description or keywords. After editing the [listing copy](../apps/mobile/store/listing.md), change them by hand in both languages:
+
+- Google Play: **Main store listing**. The store name goes in **App name**, separately for each language, along with the short and full descriptions. Send the changes for review.
+- App Store: **App Information** holds the name and subtitle for each language. The keywords and description belong to the version page. Apple accepts a new name only with a new app version, so prepare it before submitting that version.
+
+The home screen shows the name from `apps/mobile/app.json`, which stays Granea.
+
 ## App Store
 
 1. Create an iOS app record in the approved Apple team with bundle ID `cc.evuo.granea`, primary language English (U.S.), and SKU `granea-ios`.

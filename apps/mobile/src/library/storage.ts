@@ -10,6 +10,7 @@ import {NewerLibraryError,blank,contentKey,decodeLibrary,encodeLibrary,orphanFil
 import {images} from '../lib/images';
 import {freshEdit,uid,type Photo} from '../editor/model';
 import {decodeCameraPreferences,defaultCameraPreferences,type CameraPreferences} from '../camera/analog-camera';
+import {decodeReview,type ReviewState} from '../review/review-policy';
 import {type Translate} from '../i18n/copy';
 import {isObject} from '../lib/validate';
 
@@ -263,6 +264,14 @@ export async function loadCameraPreferences(){
  try{return decodeCameraPreferences(JSON.parse(raw));}catch{return defaultCameraPreferences;}
 }
 export async function saveCameraPreferences(value:CameraPreferences){await AsyncStorage.setItem(cameraKey,JSON.stringify(value));}
+
+/** Left out of backups, because each store counts its rating requests per device. */
+const reviewKey='granea.review.1';
+export async function loadReviewState(now:number){
+ const raw=await AsyncStorage.getItem(reviewKey);
+ try{return decodeReview(raw?JSON.parse(raw):undefined,now);}catch{return decodeReview(undefined,now);}
+}
+export const saveReviewState=(value:ReviewState)=>AsyncStorage.setItem(reviewKey,JSON.stringify(value));
 
 export async function starterLibrary(t:Translate,active:()=>boolean):Promise<Library>{
  const photos:Photo[]=[];
