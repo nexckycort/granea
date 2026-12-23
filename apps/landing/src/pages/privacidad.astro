@@ -6,6 +6,7 @@ import { CONTACT_EMAIL } from '../site'
 
 const sections = [
   { id: 'fotos', title: 'Fotos y ediciones' },
+  { id: 'rostro', title: 'Datos del rostro' },
   { id: 'eliminar', title: 'Eliminar datos' },
   { id: 'contacto', title: 'Contacto' },
 ]
@@ -19,7 +20,7 @@ const sections = [
     <section class='intro'>
       <SiteHeader home='/' />
       <div class='heading'>
-        <p class='updated'>Última actualización: 20 de diciembre de 2026</p>
+        <p class='updated'>Última actualización: 22 de diciembre de 2026</p>
         <h1>Política de<br /><em>privacidad.</em></h1>
         <p class='lead'>
           Granea es un editor de fotos de evuo. Puedes usar Granea sin cuenta. La app no tiene
@@ -48,11 +49,37 @@ const sections = [
           de privacidad.
         </p>
 
+        <h2 id='rostro'>Datos del rostro</h2>
+        <p>
+          Las herramientas de maquillaje y de ojos necesitan saber dónde está el rostro en la foto.
+          Granea lo analiza cuando abres una de esas herramientas o cuando aplicas a una foto una
+          edición que las usa. El análisis se hace en tu dispositivo: con Vision, de Apple, en iOS y
+          con MediaPipe en Android.
+        </p>
+        <p>
+          El resultado son coordenadas que marcan el contorno de la cara, los labios, los ojos, las
+          pupilas o los iris, las cejas y la nariz. Granea las usa para colocar el maquillaje y los
+          ajustes de ojos, y para que elijas a quién retocar cuando hay varias personas. No las usa
+          para identificar a nadie, para verificar identidades ni para publicidad.
+        </p>
+        <p>
+          Las coordenadas se guardan junto a la foto en el almacenamiento privado de Granea mientras
+          la foto siga en tu biblioteca. Granea no las envía a evuo, no las comparte con terceros ni
+          las incluye en los presets. Si usas la copia de seguridad del sistema, esta puede incluir
+          los datos de la app.
+        </p>
+        <p>
+          Las herramientas de recorte y retoque también pueden separar a las personas o el pelo del
+          fondo. Ese análisis se hace en tu dispositivo y tampoco sirve para identificar a nadie.
+        </p>
+
         <h2 id='eliminar'>Eliminar datos</h2>
         <p>
           Puedes quitar fotos de Granea desde su biblioteca. Quitar una foto de Granea no borra el
           original de la galería de tu dispositivo ni ninguna copia que hayas exportado o compartido
-          antes. Desinstalar la app borra su almacenamiento privado del dispositivo. Las copias que
+          antes. Las coordenadas del rostro se eliminan con la foto. Los archivos y la copia de
+          recuperación que Granea conserva por si algo falla se limpian normalmente la próxima vez
+          que abres la app. Desinstalar la app borra su almacenamiento privado del dispositivo. Las copias que
           conserven las copias de seguridad del sistema dependen de la configuración de respaldo de
           tu dispositivo.
         </p>
