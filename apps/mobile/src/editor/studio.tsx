@@ -1,7 +1,8 @@
 import {FlattenCopy} from './flatten-copy';
 import {lazy,Suspense,useState,useRef} from 'react';
-import { ActivityIndicator, Platform, ScrollView } from 'react-native';
-import { showDialog } from '../components/ui/dialog';
+import { ScrollView } from 'react-native';
+import {showToast} from '../components/ui/toast';
+import {haptic} from '../components/ui/haptics';
 import {Aperture,Target,Camera,ChartColumn,Copy,Contrast,PanelsTopLeft,Scissors,Brush} from 'lucide-react-native';
 import {Sheet,Group,Row} from '../components/ui/ui';
 import {NameSheet} from '../components/name-sheet';
@@ -34,8 +35,7 @@ export function Studio({photo,close,apply}:Props){
  const [visible,setVisible]=useState(true);
  const pending=useRef<Tool>('menu');
  function choose(next:Tool){
-  // iOS cannot present another sheet until the first modal has finished dismissing.
-  if(Platform.OS!=='ios'){setTool(next);return;}
+  // The menu leaves first. iOS cannot present another modal before it has finished dismissing.
   pending.current=next;
   setVisible(false);
  }
@@ -83,12 +83,12 @@ export function Studio({photo,close,apply}:Props){
    <Row icon={Scissors} title={t('Recorte y fondos')} subtitle={t('Selecciona sujeto, cielo o fondo')} onPress={()=>choose('cutout')}/>
    <Row icon={Contrast} title={t('Invertir negativo')} onPress={()=>{
     const next=negative(photo.edit);
-    if(next)apply(next,'Invertir negativo');else showDialog(t('Quita una capa para invertir el negativo.'));
+    if(next)apply(next,'Invertir negativo');else {haptic('warn');showToast(t('Quita una capa para invertir el negativo.'));}
    }}/>
    <Row icon={Copy} title={t('Nueva versión')} subtitle={t('Edita otra copia sin duplicar el archivo original')} onPress={()=>choose('version')}/>
   </Group></ScrollView>
  </Sheet>;
- return <Suspense fallback={<ActivityIndicator/>}>
+ return <Suspense fallback={null}>
   {tool==='raw'&&<RawStudio photo={photo} close={close} save={save}/>}
   {tool==='negative'&&<Negative photo={photo} close={close} apply={edit=>apply(edit,'Escáner de negativos')}/>}
   {tool==='selective'&&<Selective photo={photo} close={close} apply={edit=>apply(edit,'Puntos de control')}/>}

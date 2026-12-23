@@ -1,4 +1,4 @@
-import {useEffect,type ReactNode} from 'react';
+import {useEffect,useRef,type ComponentRef,type ReactNode} from 'react';
 import {StyleSheet,View,type ViewStyle} from 'react-native';
 import {Check} from 'lucide-react-native';
 import Animated,{useAnimatedStyle,useReducedMotion,useSharedValue,withSpring,withTiming} from 'react-native-reanimated';
@@ -7,11 +7,12 @@ import {dur,spring} from '../components/ui/motion';
 import {Press} from '../components/ui/press';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
+import type {Origin} from '../editor/flight';
 
 type Props={
  name:string;children:ReactNode;footer?:ReactNode;style?:ViewStyle;checked?:boolean;selecting?:boolean;
  /** Opens the photo, or marks it while photos are being selected. */
- press:()=>void;
+ press:(from?:Origin)=>void;
  /** Starts a selection with this photo. */
  select?:()=>void;
 };
@@ -20,18 +21,23 @@ type Props={
 export function PhotoTile({name,children,footer,style,press,select,checked=false,selecting=false}:Props){
  const t=useTranslation();
  const start=selecting?undefined:select;
+ const picture=useRef<ComponentRef<typeof View>>(null);
+ function open(){
+  if(selecting||!picture.current){press();return;}
+  picture.current.measureInWindow((x,y,width,height)=>press({x,y,width,height}));
+ }
  function hold(){
   if(start){haptic('hold');start();}
-  else{haptic('tap');press();}
+  else{haptic('tap');open();}
  }
  return <Press accessibilityRole="button" accessibilityLabel={name} accessibilityState={{selected:checked}}
   accessibilityHint={start?t('Toca para editar o mantén pulsado para seleccionar.'):undefined}
   accessibilityActions={start?[{name:'select',label:t('Seleccionar fotos')}]:undefined}
   onAccessibilityAction={event=>{if(event.nativeEvent.actionName==='select')start?.();}}
-  haptic={selecting?'tap':undefined} onPress={press}
+  haptic={selecting?'tap':undefined} onPress={open}
   // Always set: if it went away while the finger is down, letting go would count as a tap and undo the selection.
   onLongPress={select&&hold}>
-  <Picture style={style} marked={checked} selecting={selecting}>{children}</Picture>
+  <View ref={picture} collapsable={false}><Picture style={style} marked={checked} selecting={selecting}>{children}</Picture></View>
   {footer}
  </Press>;
 }

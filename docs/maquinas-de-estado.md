@@ -24,17 +24,17 @@ Los números siguen el inventario original. Algunos flujos comparten una transic
 | 18 | [Exposición](../apps/mobile/src/camera/live-photo-camera.tsx) | Conservar el ISO mientras se ajusta y descartar respuestas de controladores anteriores. |
 | 19 | [Captura alternativa y negativo](../apps/mobile/src/camera/analog-camera-screen.tsx) | Distinguir selector abierto e importación de tomas antes de revelar. |
 | 20 | [Muestras de cámara](../apps/mobile/src/camera/camera-wheel.tsx) | La muestra puede estar cargando, disponible o fallida. Desmontar invalida la entrega. |
-| 21 | [Sesión](../apps/mobile/src/editor/editing-provider.tsx) | Abrir actualiza foto, panel y versión conjuntamente. |
-| 22 | [Transacción de panel](../apps/mobile/src/editor/editor-state.ts) | Cada panel guarda su base y vuelve a reposo al cambiar, confirmar o cancelar. |
+| 21 | [Sesión](../apps/mobile/src/editor/editing-provider.tsx) | Abrir actualiza foto, panel, versión y miniatura de origen conjuntamente. Cambiar de foto descarta el origen. |
+| 22 | [Transacción de panel](../apps/mobile/src/editor/editor-state.ts) | Cada panel guarda su base y vuelve a reposo al cambiar, confirmar o cancelar. Cancelar ofrece deshacer hasta la siguiente acción. |
 | 23 | [Gesto de edición](../apps/mobile/src/editor/use-panel-history.ts) | Restablecer, deshacer o rehacer termina la agrupación del gesto. |
 | 24 | [Historial de foto](../apps/mobile/src/editor/editor-state.ts) | Mover el cursor entre historial y futuro en una sola operación. Reemplazar borra el futuro. |
 | 25 | [Portapapeles de edición](../apps/mobile/src/editor/editing-provider.tsx) | El portapapeles vacío pasa a contener una edición al copiar. |
-| 26 | [Comparación y zoom](../apps/mobile/src/editor/preview-gestures.tsx) | La espera del toque y la comparación activa se cancelan de forma excluyente. |
+| 26 | [Comparación y zoom](../apps/mobile/src/editor/preview-gestures.tsx) | La espera del toque, la comparación, el arrastre y el pellizco se excluyen. Un toque nuevo detiene el impulso anterior. |
 | 27 | [Control del lienzo](../apps/mobile/src/editor/editor.tsx) | Pintar y reproducir comparten un único modo. Comparar se restablece al salir. |
 | 28 | [Composición](../apps/mobile/src/composition/composition-panel.tsx) | La guía y los selectores de cámara o galería comparten un modo de origen. |
 | 29 | [Máscara de mezcla](../apps/mobile/src/composition/composition-brush.tsx) | Soltar o interrumpir termina el trazo. Ignorar movimientos sin inicio. |
 | 30 | [Movimiento](../apps/mobile/src/composition/motion-photo-preview.tsx) | Pausar el reloj al salir del primer plano y reanudar desde el tiempo acumulado. |
-| 31 | [Capas](../apps/mobile/src/layers/layer-panel.tsx) | Un arrastre requiere origen. Cancelar consume el origen e impide reordenar al soltar. |
+| 31 | [Capas](../apps/mobile/src/layers/layer-panel.tsx) | Un arrastre requiere origen. Al soltar, la fila llega a su sitio antes de que la lista cambie de orden. Interrumpirlo la devuelve. |
 | 32 | [Controles locales](../apps/mobile/src/components/ui/ui.tsx) | El doble toque distingue ausencia de toque y marca temporal válida. |
 | 33 | [Crear preset](../apps/mobile/src/presets/preset-draft-provider.tsx) | Un borrador para nombrar omite la composición y se descarta al guardar o cancelar. |
 | 34 | [Catálogo de recetas](../apps/mobile/src/presets/recipe-library.tsx) | Escanear, editar y compartir se excluyen. Compartir conserva la receta. |
@@ -54,4 +54,6 @@ Los números siguen el inventario original. Algunos flujos comparten una transic
 | 48 | [Texturas de detalle](../apps/mobile/src/editor/develop-render.tsx) | Una entrada por URI contiene la promesa o las texturas listas. Expulsar solo resultados listos. |
 | 49 | [Recursos de render](../apps/mobile/src/render/engine.tsx) | Búfer vacío, en uso o retenido con temporizador. Una liberación antigua no invalida una reutilización. |
 | 50 | [Temporales compartidos](../apps/mobile/src/export/temporary-output.ts) | Tras entregar el archivo al sistema, la limpieza inmediata deja de pertenecer al renderizador. |
-| 51 | [Fotos de otras aplicaciones](../apps/mobile/src/import/incoming.ts) | Nuevas, consultadas, aplazadas o aceptadas. Solo se importan sin trabajo abierto, y vaciar la cola entrega cada foto una vez. |
+| 51 | [Vuelo de la foto](../apps/mobile/src/editor/flight.tsx) | En espera, en vuelo, en el editor o de regreso. Despega al conocer su origen y su imagen, o al agotar la espera. Salir invalida el aterrizaje pendiente. |
+| 52 | [Hojas](../apps/mobile/src/components/ui/sheet.tsx) | Visible, saliendo o retirada. Una hoja que sale retiene el siguiente modal y puede volver si su dueño no la cierra. |
+| 53 | [Fotos de otras aplicaciones](../apps/mobile/src/import/incoming.ts) | Nuevas, consultadas, aplazadas o aceptadas. Solo se importan sin trabajo abierto, y vaciar la cola entrega cada foto una vez. |

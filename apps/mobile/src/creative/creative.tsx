@@ -2,6 +2,8 @@ import {useState} from 'react';
 import { FlatList, Image, KeyboardAvoidingView, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 import {Press} from '../components/ui/press';
 import { showDialog, Modal } from '../components/ui/dialog';
+import {showToast} from '../components/ui/toast';
+import {haptic} from '../components/ui/haptics';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Button,Chips,Control,Header,IconButton,Txt,s} from '../components/ui/ui';
 import type {Photo} from '../editor/model';
@@ -38,7 +40,7 @@ export function Creative({photo,photos,close,save}:Props){
  const update=(patch:Partial<Project>)=>set(previous=>({...previous,...patch}));
  const replace=(next:Layer)=>update({layers:layers.map((item,i)=>i===current?next:item)});
  const add=(next:Layer)=>{
-  if(layers.length>=6){showDialog(t('Puedes añadir hasta seis capas.'));return;}
+  if(layers.length>=6){haptic('warn');showToast(t('Puedes añadir hasta seis capas.'));return;}
   select(layers.length);
   update({layers:[...layers,next]});
  };

@@ -36,3 +36,27 @@ test('a dialog over an open sheet appears at once, and a canceled request never 
   gate.closed(dialog);
   assert.equal(gate.presented(canceled), false);
 });
+
+test('a sheet that plays its exit holds the next modal back until it is gone', () => {
+  const gate = createModalGate();
+  const sheet = Symbol(), next = Symbol();
+  const close = gate.open(sheet);
+  gate.leave(sheet);
+  gate.open(next);
+  assert.equal(gate.presented(next), false);
+  close();
+  assert.equal(gate.presented(next), false);
+  gate.closed(sheet);
+  assert.equal(gate.presented(next), true);
+});
+
+test('a sheet that comes back before closing lets the next modal through', () => {
+  const gate = createModalGate();
+  const sheet = Symbol(), next = Symbol();
+  gate.open(sheet);
+  gate.leave(sheet);
+  gate.open(next);
+  gate.stay(sheet);
+  assert.equal(gate.presented(sheet), true);
+  assert.equal(gate.presented(next), true);
+});

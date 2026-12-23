@@ -27,5 +27,5 @@ try{
  await tap(previous.label);
  run('back');
  await wait(500);
- await tap('Volver');
+ await tap('Fotos');
 }

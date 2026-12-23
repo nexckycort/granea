@@ -3,11 +3,12 @@ import {PhotoTile} from './photo-tile';
 import {PhotoRender} from '../render/engine';
 import {Txt} from '../components/ui/ui';
 import {C} from '../theme/theme';
+import type {Origin} from '../editor/flight';
 import type {Photo} from '../editor/model';
 
 /** One numbered frame of the roll, albums and favorites. */
 export function LibraryPhoto({photo:p,index,width,selecting,checked,press,select}:{
- photo:Photo;index:number;width:number;selecting:boolean;checked:boolean;press:()=>void;select?:()=>void;
+ photo:Photo;index:number;width:number;selecting:boolean;checked:boolean;press:(from?:Origin)=>void;select?:()=>void;
 }){
  const height=width*1.18;
  return <PhotoTile name={p.name} selecting={selecting} checked={checked} style={{width,height}} press={press} select={select}

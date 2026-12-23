@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
-import {ActivityIndicator,Pressable,ScrollView,View,useWindowDimensions} from 'react-native';
+import {ActivityIndicator,ScrollView,View,useWindowDimensions} from 'react-native';
+import {Press} from '../components/ui/press';
 import {sample} from '../analysis/sample';
 import type {Sample} from '../analysis/statistics';
 import {Button,Control,Sheet,Txt} from '../components/ui/ui';
@@ -36,7 +37,7 @@ export function Negative({photo,close,apply}:Props){
  const names=[t('Base roja'),t('Base verde'),t('Base azul')];
  return <Sheet visible onClose={close} title={t('Escáner de negativos')}>
   {full?<Txt>{t('Quita una capa para invertir el negativo.')}</Txt>:failed?<Txt>{t('No se pudo analizar la foto.')}</Txt>:data&&edit?<View style={{flexShrink:1,gap:10}}>
-   <Pressable style={{alignSelf:'center'}} accessibilityRole="button" accessibilityLabel={t('Muestra de la película')}
+   <Press scale={1} dim={1} style={{alignSelf:'center'}} accessibilityRole="button" accessibilityLabel={t('Muestra de la película')}
     onPress={({nativeEvent:e})=>{
      if(!picking){setPicking(true);return;}
      const base=sampleBase(data.frame,e.locationX/(w*scale),e.locationY/(h*scale));
@@ -45,7 +46,7 @@ export function Negative({photo,close,apply}:Props){
     }}>
     <View pointerEvents="none"><PhotoRender uri={photo.preview} edit={picking?photo.edit:edit} face={photo.face}
      sourceW={photo.width} sourceH={photo.height} width={w*scale} height={h*scale}/></View>
-   </Pressable>
+   </Press>
    {picking&&<Txt size={13} color={invalid?C.amber:C.muted}>{invalid?t('Prueba con una zona más clara.'):t('Toca el borde sin exponer del negativo.')}</Txt>}
    <ScrollView contentContainerStyle={{gap:8}}>
     <Button secondary onPress={()=>{setInvalid(false);setPicking(!picking);}}>{picking?t('Ver positivo'):t('Muestrear borde')}</Button>

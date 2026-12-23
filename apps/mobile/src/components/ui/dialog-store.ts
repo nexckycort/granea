@@ -29,6 +29,8 @@ export function createDialogs() {
         notify();
       };
     },
+    /** The modal in front, or undefined for the root view. */
+    top: () => hosts.at(-1),
     /** Whether a sheet or another modal is on screen. */
     covered: () => hosts.length > 0,
     current: (host?: symbol) => hosts.at(-1) === host ? queue[0] : undefined,

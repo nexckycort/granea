@@ -2,6 +2,7 @@ import {useMemo,useRef,useState} from 'react';
 import {StyleSheet,View,type GestureResponderEvent} from 'react-native';
 import Svg,{Circle,Line,Polyline} from 'react-native-svg';
 import {showDialog} from '../components/ui/dialog';
+import {haptic} from '../components/ui/haptics';
 import {clamp,type Edit,type Photo} from '../editor/model';
 import {useTranslation} from '../i18n/language-provider';
 import {uniforms} from '../render/shader';
@@ -20,6 +21,7 @@ export function MaskCanvas({masks,photo,edit,...frame}:Frame&{masks:Masks;photo:
   :<BrushCanvas area={area} masks={masks} photo={photo} edit={edit} {...frame}/>;
 }
 
+const nudges={up:'Mover arriba',down:'Mover abajo',left:'Mover a la izquierda',right:'Mover a la derecha'};
 function ShapeHandle({area,width,height,onChange}:Frame&{area:ShapeArea;onChange:(area:ShapeArea)=>void}){
  const t=useTranslation();
  const move=({nativeEvent:e}:GestureResponderEvent)=>onChange({...area,x:clamp(e.locationX/width,0,1),y:clamp(e.locationY/height,0,1)});
@@ -33,7 +35,10 @@ function ShapeHandle({area,width,height,onChange}:Frame&{area:ShapeArea;onChange
    <Circle cx={x*width} cy={y*height} r={5} fill={C.ink}/>
   </Svg>
   <View style={StyleSheet.absoluteFill} accessible accessibilityLabel={t('Toca la foto para mover la máscara.')}
-   onStartShouldSetResponder={()=>true} onMoveShouldSetResponder={()=>true} onResponderGrant={move} onResponderMove={move}/>
+   accessibilityActions={Object.entries(nudges).map(([name,label])=>({name,label:t(label)}))}
+   onAccessibilityAction={({nativeEvent:{actionName:to}})=>onChange({...area,
+    x:clamp(x+(to==='right'?.1:to==='left'?-.1:0),0,1),y:clamp(y+(to==='down'?.1:to==='up'?-.1:0),0,1)})}
+   onStartShouldSetResponder={()=>true} onMoveShouldSetResponder={()=>true} onResponderGrant={event=>{haptic('tick');move(event);}} onResponderMove={move}/>
  </>;
 }
 

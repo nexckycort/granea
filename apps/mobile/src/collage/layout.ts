@@ -89,6 +89,26 @@ export function crop(box:Box,width:number,height:number,p:Picture):Box{
  const w=width*scale,h=height*scale;
  return {x:box.x+(box.width-w)*(1+p.horizontal)/2,y:box.y+(box.height-h)*(1+p.vertical)/2,width:w,height:h};
 }
+export type Framing=Pick<Picture,'zoom'|'horizontal'|'vertical'>;
+/** The framing after the fingers move a photo by `x` and `y` and stretch it around the middle of its window. */
+export function reframed(box:Box,width:number,height:number,p:Picture,move:{x:number;y:number;stretch:number},most:number):Framing{
+ const zoom=Math.min(most,Math.max(1,p.zoom*move.stretch));
+ const old=crop(box,width,height,p),next=crop(box,width,height,{...p,zoom});
+ const ratio=zoom/p.zoom;
+ const along=(start:number,room:number,from:number,size:number,by:number,kept:number)=>{
+  const spare=size-room;
+  // A photo that just fits its window has nowhere to go.
+  if(spare<.5)return kept;
+  const middle=start+room/2;
+  const place=middle+(from-middle)*ratio+by;
+  return Math.min(1,Math.max(-1,2*(start-place)/spare-1));
+ };
+ return {
+  zoom,
+  horizontal:along(box.x,box.width,old.x,next.width,move.x,p.horizontal),
+  vertical:along(box.y,box.height,old.y,next.height,move.y,p.vertical),
+ };
+}
 export function filename(id:string,page:number,total:number){
  return 'Granea-'+id+(total>1?'-'+String(page+1).padStart(2,'0'):'')+'.jpg';
 }

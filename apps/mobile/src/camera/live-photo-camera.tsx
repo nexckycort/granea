@@ -1,14 +1,15 @@
 import {Guides} from './gear';
 import type {Gear} from './film';
 import {FinderGuide} from './finder-guide';
+import {ShutterBlink,ViewfinderTouch,type Shutter} from './viewfinder-touch';
 import {finders} from './finder';
 import {SignatureGuide} from '../signature/signature-ui';
 import {useIsFocused} from 'expo-router';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import { AppState, Image, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, Image, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
 import { Press } from '../components/ui/press';
-import {SwitchCamera,Zap,ZapOff} from 'lucide-react-native';
+import {Camera,CameraOff,SwitchCamera,Zap,ZapOff} from 'lucide-react-native';
 import {File} from 'expo-file-system';
 import type {ImagePickerAsset} from 'expo-image-picker';
 import {Camera as NativeCamera,useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-vision-camera';
@@ -17,6 +18,8 @@ import {cameraEdit,cameras,type CameraId,type CameraLook} from './analog-camera'
 import {freshEdit} from '../editor/model';
 import {createLiveFrameRenderer} from './live-camera-renderer';
 import {C} from '../theme/theme';
+import {openSettings} from '../lib/permissions';
+import {EmptyState} from '../components/ui/empty-state';
 import {CameraPermission} from './camera-permission';
 import {Button,Chips,Control,IconButton,Txt} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
@@ -48,6 +51,7 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
  const shot=capturePhase.kind==='shooting'?capturePhase.index:0;
  const remaining=capturePhase.kind==='countdown'?capturePhase.seconds:0;
  const capturing=useRef(false);
+ const shutterRef=useRef<Shutter>(null);
  const focused=useIsFocused();
  const [appActive,setAppActive]=useState(AppState.currentState!=='background'&&AppState.currentState!=='inactive');
  const foreground=focused&&appActive;
@@ -93,7 +97,9 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
    if(!valid())return;
    for(let i=0;i<count&&valid();i++){
     setCapture({kind:'shooting',index:i+1});
-    const photo=await photoOutput.capturePhotoToFile({flashMode:flash&&device?.hasFlash?'on':'off'},{});
+    const pending=photoOutput.capturePhotoToFile({flashMode:flash&&device?.hasFlash?'on':'off'},{});
+    shutterRef.current?.blink();
+    const photo=await pending;
     const uri='file://'+photo.filePath;
     const rotated=photo.orientation==="left"||photo.orientation==="right";
     frames.push({uri,width:rotated?photo.height:photo.width,height:rotated?photo.width:photo.height});
@@ -108,10 +114,30 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
   }
  }
 
- const fallback=(message:React.ReactNode)=><View style={{gap:12}}>{message}{deck}<View style={{flexDirection:"row",justifyContent:"space-around"}}>{leading}{trailing}</View>{renderSettings?.(null)}</View>;
- if(!permission.hasPermission)return fallback(<CameraPermission reason={t('Granea usa la cámara para tomar fotos, que se guardan en este dispositivo.')} request={permission.requestPermission}/>);
- if(!device)return fallback(<Txt>{t('Cámara no disponible en este dispositivo.')}</Txt>);
- if(error)return fallback(<View style={{gap:6}}><Txt>{t('No se pudo iniciar la cámara.')}</Txt><Button onPress={()=>{setSessionState('stopped');}}>{t('Reintentar cámara')}</Button></View>);
+ const shutterRow=<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',width:'82%'}}>
+  <View style={styles.side} pointerEvents={busy?'none':'auto'}>{leading}</View>
+  <Press accessibilityRole="button" accessibilityLabel={t('Capturar foto')} disabled={!started||busy||adjusting||!foreground} onPress={()=>void capture()}
+   haptic="tap" scale={.9} faded={started&&foreground?1:.5} style={{padding:4,borderWidth:2,borderRadius:shutter.radius+6,borderColor:shutter.accent}}>
+   <View style={{height:60,width:60,borderRadius:shutter.radius,justifyContent:'center',alignItems:'center',backgroundColor:busy?C.paper:shutter.accent}}>
+    {remaining>0?<Txt color={C.black}>{remaining} s</Txt>:shot>0&&count>1?<Txt color={C.black}>{shot}/{count}</Txt>:null}
+   </View>
+  </Press>
+  <View style={[styles.side,{alignItems:'flex-end'}]} pointerEvents={busy?'none':'auto'}>{trailing}</View>
+ </View>;
+ const deckArea=deck&&<ScrollView style={styles.deck} contentContainerStyle={{width:'100%'}} bounces={false} pointerEvents={busy?'none':'auto'}>{deck}</ScrollView>;
+ // Without an image the notice takes the place of the viewfinder and everything else stays where it will be.
+ const unavailable=(notice:React.ReactNode)=><View style={styles.unavailable}>{notice}{deckArea}{deck?shutterRow:null}{renderSettings?.(null)}</View>;
+ if(!permission.hasPermission)return unavailable(permission.canRequestPermission
+  ?<EmptyState icon={Camera} title={t('Tu cámara de película')}>
+   <CameraPermission reason={t('Granea usa la cámara para tomar fotos, que se guardan en este dispositivo.')} request={permission.requestPermission}/>
+  </EmptyState>
+  :<EmptyState icon={CameraOff} title={t('La cámara está desactivada')} text={t('Activa el permiso de cámara de Granea en los ajustes del dispositivo y vuelve aquí.')}>
+   <Button onPress={openSettings}>{t('Abrir ajustes')}</Button>
+  </EmptyState>);
+ if(!device)return unavailable(<EmptyState icon={CameraOff} title={t('Sin cámara')} text={t('Cámara no disponible en este dispositivo.')}/>);
+ if(error)return unavailable(<EmptyState icon={CameraOff} title={t('No se pudo iniciar la cámara.')} text={t('Cierra otras apps que la estén usando e inténtalo de nuevo.')}>
+  <Button onPress={()=>{setSessionState('stopped');}}>{t('Reintentar cámara')}</Button>
+ </EmptyState>);
 
  const manual=Platform.OS==='ios'&&device.supportsExposureLocking&&!alignment&&started;
  const controller=manual?session:undefined;
@@ -154,15 +180,17 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
    :<SkiaCamera zoom={gear&&interactive&&zoom!==undefined?Math.max(minimum,Math.min(maximum,zoom)):undefined} ref={camera} exposure={bias} device={device} isActive={foreground} outputs={outputs} constraints={constraints} targetResolution={nativePreview}
     style={StyleSheet.absoluteFill} onFrame={onFrame} onStarted={()=>{setStarted(true);setSession(camera.current?.controller);}} onStopped={()=>{setStarted(false);setSession(undefined);setIso(undefined);}}
     onError={()=>{generation.current++;setSessionState('failed');setSession(undefined);setIso(undefined);setZoom(undefined);setEv(undefined);}}/>}
-   {!compatibility&&started&&!busy&&!adjusting&&iso===undefined&&device.supportsFocusMetering?<Pressable accessible={false} style={StyleSheet.absoluteFill}
-    onPress={({nativeEvent:{locationX:x,locationY:y}})=>{camera.current?.focusTo({x,y}).catch(()=>{});}}/>:null}
+   {!compatibility&&started&&!busy&&!adjusting?<ViewfinderTouch
+    focus={iso===undefined&&device.supportsFocusMetering?point=>{camera.current?.focusTo(point).catch(()=>{});}:undefined}
+    zoom={gear?{value:Math.max(minimum,Math.min(maximum,zoom??1)),range:{min:minimum,max:Math.min(maximum,8)},change:setZoom}:undefined}/>:null}
    {alignment&&showGuide&&<View pointerEvents="none" style={StyleSheet.absoluteFill}>
     <Image source={{uri:alignment.uri}} resizeMode="cover" style={[StyleSheet.absoluteFill,{opacity:.4}]}/>
    </View>}
    {gear&&foreground&&<Guides grid={gear.grid} level={gear.level}/>}
    {gear&&!compatibility&&zoomSteps.length>1&&<View style={{position:'absolute',bottom:6,alignSelf:'center',backgroundColor:'#111c',paddingHorizontal:12,borderRadius:20}} pointerEvents={busy?'none':'auto'}>
-    <Chips items={zoomSteps.map(n=>Number(n.toFixed(2))+'×')} value={(zoom??1)+'×'} onChange={label=>setZoom(parseFloat(label))}/>
+    <Chips items={zoomSteps.map(n=>Number(n.toFixed(2))+'×')} value={Number((zoom??1).toFixed(2))+'×'} onChange={label=>setZoom(parseFloat(label))}/>
    </View>}
+   <ShutterBlink ref={shutterRef}/>
    {finderId&&!alignment?<FinderGuide id={finderId}/>:null}
    {look.signature?<SignatureGuide width={previewWidth} height={previewWidth/aspect}/>:null}
    <View style={styles.overlay}>
@@ -171,17 +199,8 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
    </View>
   </View>)}
   </View>
-  {deck&&<ScrollView style={styles.deck} contentContainerStyle={{width:'100%'}} bounces={false} pointerEvents={busy?'none':'auto'}>{deck}</ScrollView>}
-  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',width:'82%'}}>
-   <View style={styles.side} pointerEvents={busy?'none':'auto'}>{leading}</View>
-   <Press accessibilityRole="button" accessibilityLabel={t('Capturar foto')} disabled={!started||busy||adjusting||!foreground} onPress={()=>void capture()}
-    haptic="tap" scale={.9} faded={started&&foreground?1:.5} style={{padding:4,borderWidth:2,borderRadius:shutter.radius+6,borderColor:shutter.accent}}>
-    <View style={{height:60,width:60,borderRadius:shutter.radius,justifyContent:'center',alignItems:'center',backgroundColor:busy?C.paper:shutter.accent}}>
-     {remaining>0?<Txt color={C.black}>{remaining} s</Txt>:shot>0&&count>1?<Txt color={C.black}>{shot}/{count}</Txt>:null}
-    </View>
-   </Press>
-   <View style={[styles.side,{alignItems:'flex-end'}]} pointerEvents={busy?'none':'auto'}>{trailing}</View>
-  </View>
+  {deckArea}
+  {shutterRow}
   {renderSettings?renderSettings(controls):controls}
   {alignment&&<Button secondary onPress={()=>setShowGuide(value=>!value)}>{t(showGuide?'Ocultar guía de alineación':'Mostrar guía de alineación')}</Button>}
  </View>;
@@ -189,6 +208,7 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
 
 const styles=StyleSheet.create({
  camera:{flex:1},
+ unavailable:{flex:1,gap:6,alignItems:'center'},
  slot:{flex:1,width:'100%',alignItems:'center',justifyContent:'center'},
  deck:{flexGrow:0,maxHeight:'46%',width:'100%'},
  overlay:{position:'absolute',top:8,left:8,right:8,flexDirection:'row',justifyContent:'space-between'},

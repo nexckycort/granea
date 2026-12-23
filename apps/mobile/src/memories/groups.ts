@@ -7,10 +7,11 @@ export const templates=['Hoja de contactos','Historia'] as const;
 export type Template=typeof templates[number];
 export type Memory={id:string;photos:Photo[]};
 
+/** The bundled samples are nobody's memories, so they only count once the user marks them as favorites. */
 export function collections(photos:Photo[],category:Category,now:Date):Memory[]{
  const groups=new Map<string,Photo[]>();
  for(const photo of photos){
-  if(category==='Favoritas'&&!photo.favorite)continue;
+  if(category==='Favoritas'?!photo.favorite:photo.sample)continue;
   const date=new Date(captureDate(photo));
   if(!Number.isFinite(date.getTime()))continue;
   if(category==='Hace un año'&&(date.getFullYear()!==now.getFullYear()-1||date.getMonth()!==now.getMonth()))continue;
@@ -25,10 +26,11 @@ export function collections(photos:Photo[],category:Category,now:Date):Memory[]{
 }
 
 export const pageCapacity=(template:Template)=>template==='Historia'?6:12;
+export const pageColumns=(template:Template)=>template==='Historia'?2:3;
 export const pageHeight=(template:Template)=>template==='Historia'?1920:1350;
 export function layout(photos:Photo[],template:Template){
  if(!photos.length)return [];
- const columns=Math.min(photos.length,template==='Historia'?2:3);
+ const columns=Math.min(photos.length,pageColumns(template));
  const rows=Math.ceil(photos.length/columns);
  const gap=18;
  const w=(1080-gap*(columns+1))/columns;

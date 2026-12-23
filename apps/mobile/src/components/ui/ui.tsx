@@ -11,6 +11,8 @@ import {Press,PressRow} from './press';
 import {Fill} from './progress';
 import {SliderHeader,SliderTrack} from './slider';
 export {Sheet} from './sheet';
+/** Shared by the bar of a tab and the bar of a page, so nothing below moves between them. */
+export const barHeight=56;
 export function Txt({children,size=15,color=C.ink,weight='400',style,lines}:{children:ReactNode;size?:number;color?:string;weight?:TextStyle['fontWeight'];style?:TextStyle;lines?:number}){
  return <Text numberOfLines={lines} style={[{color,fontSize:size,fontFamily:weight==='600'||weight==='700'?'Inter_600SemiBold':'Inter_400Regular'},style]}>{children}</Text>;
 }
@@ -49,7 +51,7 @@ function PillThumb({index,width}:{index:number;width:number}){
 export function Chips<T extends string>({items,value,onChange}:{items:readonly T[];value:T;onChange:(v:T)=>void}){
  const t = useTranslation();
  const line=useIndicator(value);
- return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:18,paddingVertical:2}}>{items.map(i=><Press key={i} accessibilityRole="button" accessibilityState={{selected:value===i}} hitSlop={{left:8,right:8}} onLayout={line.measure(i)} onPress={()=>{if(i!==value)haptic('tick');onChange(i);}} style={{minHeight:42,justifyContent:'center'}}><Txt size={14} color={value===i?C.amber:C.muted} weight={value===i?'600':'400'}>{t(i)}</Txt></Press>)}<Indicator style={line.style} bottom={2}/></ScrollView>;
+ return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:18,paddingVertical:2}}>{items.map(i=><Press key={i} accessibilityRole="button" accessibilityState={{selected:value===i}} hitSlop={{left:8,right:8}} onLayout={line.measure(i)} onPress={()=>{if(i!==value)haptic('tick');onChange(i);}} style={{minHeight:44,justifyContent:'center'}}><Txt size={14} color={value===i?C.amber:C.muted} weight={value===i?'600':'400'}>{t(i)}</Txt></Press>)}<Indicator style={line.style} bottom={2}/></ScrollView>;
 }
 export function Control({name,value,onChange,min=-100,max=100,step=1,format,resetValue}:{name:string;value:number;onChange:(v:number)=>void;min?:number;max?:number;step?:number;resetValue?:number;format?:(v:number)=>string}){
  const t=useTranslation();
@@ -62,9 +64,13 @@ export function Row({title,subtitle,icon:Icon,right,onPress,divider=true,chevron
 }
 export function Group({children,style}:{children:ReactNode;style?:ViewStyle}){return <View style={[{backgroundColor:C.surface,borderRadius:14,overflow:'hidden'},style]}>{children}</View>;}
 export function Toggle({value,onChange,label}:{value:boolean;onChange:(v:boolean)=>void;label?:string}){return <Switch accessibilityLabel={label} value={value} onValueChange={next=>{haptic('tick');onChange(next);}} trackColor={{true:C.amber,false:C.line}} thumbColor={value?C.paper:C.muted}/>;}
-export function TabBar({items,active,onChange}:{items:{name:string;icon:LucideIcon;action?:"primary"|"secondary"}[];active:string;onChange:(v:string)=>void}){
+/** A row that turns a setting on or off wherever it is touched. */
+export function ToggleRow({title,subtitle,value,onChange,divider=true}:{title:string;subtitle?:string;value:boolean;onChange:(v:boolean)=>void;divider?:boolean}){
+ return <PressRow accessibilityRole="switch" accessibilityLabel={title} accessibilityHint={subtitle} accessibilityState={{checked:value}} onPress={()=>{haptic('tick');onChange(!value);}} style={{flexDirection:'row',gap:13,alignItems:'center',minHeight:56,paddingHorizontal:13,paddingVertical:10,borderBottomWidth:divider?StyleSheet.hairlineWidth:0,borderBottomColor:C.line}}><View style={{flex:1,gap:4}}><Txt>{title}</Txt>{subtitle&&<Txt size={12} color={C.muted}>{subtitle}</Txt>}</View><View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden><Toggle value={value} onChange={onChange}/></View></PressRow>;
+}
+export function TabBar({items,active,onChange}:{items:{name:string;icon:LucideIcon;action?:"primary"}[];active:string;onChange:(v:string)=>void}){
  const t = useTranslation();
- return <View style={{flexDirection:'row',justifyContent:'space-around',alignItems:'center',borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:C.line,paddingVertical:8,minHeight:64,backgroundColor:C.bg}}>{items.map(({name,icon:Icon,action})=><Press key={name} scale={.92} accessibilityRole={action?"button":"tab"} accessibilityLabel={t(name)} accessibilityState={action?undefined:{selected:active===name}} onPress={()=>{if(!action&&active!==name)haptic('tick');onChange(name);}} style={{flex:1,alignItems:'center',justifyContent:'center',gap:4,minHeight:46}}>{action==="primary"?<View style={{width:43,height:43,borderRadius:24,backgroundColor:C.amber,alignItems:'center',justifyContent:'center'}}><Icon size={23} color={C.black} strokeWidth={1.7}/></View>:<><Icon size={22} color={active===name?C.amber:C.ink} strokeWidth={1.6}/><Text adjustsFontSizeToFit numberOfLines={1} style={{fontFamily:'InstrumentSerif_400Regular',fontSize:16,color:active===name?C.amber:C.ink,borderBottomWidth:active===name?1.5:0,borderBottomColor:C.amber}}>{t(name)}</Text></>}</Press>)}</View>;
+ return <View style={{flexDirection:'row',justifyContent:'space-around',alignItems:'center',borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:C.line,paddingVertical:8,minHeight:64,backgroundColor:C.bg}}>{items.map(({name,icon:Icon,action})=><Press key={name} scale={.92} accessibilityRole={action?"button":"tab"} accessibilityLabel={t(name)} accessibilityState={action?undefined:{selected:active===name}} onPress={()=>{if(!action&&active!==name)haptic('tick');onChange(name);}} style={{flex:1,alignItems:'center',justifyContent:'center',gap:4,minHeight:46}}>{action==="primary"?<View style={{width:43,height:43,borderRadius:24,backgroundColor:C.amber,alignItems:'center',justifyContent:'center'}}><Icon size={23} color={C.black} strokeWidth={1.7}/></View>:<><Icon size={22} color={active===name?C.amber:C.ink} strokeWidth={1.6}/><Text adjustsFontSizeToFit numberOfLines={1} style={{fontFamily:'InstrumentSerif_400Regular',fontSize:16,color:active===name?C.amber:C.ink,borderBottomWidth:1.5,borderBottomColor:active===name?C.amber:'transparent'}}>{t(name)}</Text></>}</Press>)}</View>;
 }
 export const s=StyleSheet.create({
  icon:{width:44,height:44,alignItems:'center',justifyContent:'center',borderRadius:22},
@@ -72,4 +78,4 @@ export const s=StyleSheet.create({
  pillArea:{position:'absolute',top:3,bottom:3,left:3,right:3},
  pill:{height:'100%',borderRadius:8,backgroundColor:C.paper},
  tabular:{fontVariant:['tabular-nums']},
- header:{height:54,paddingHorizontal:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},screen:{flex:1,backgroundColor:C.bg},page:{paddingHorizontal:18,paddingBottom:24,gap:16},textInput:{backgroundColor:C.raised,borderRadius:9,padding:13,color:C.ink,borderWidth:1,borderColor:C.line,fontSize:15}});
+ header:{height:barHeight,paddingHorizontal:6,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},screen:{flex:1,backgroundColor:C.bg},page:{paddingHorizontal:18,paddingBottom:24,gap:16},textInput:{backgroundColor:C.raised,borderRadius:9,padding:13,color:C.ink,borderWidth:1,borderColor:C.line,fontSize:15}});

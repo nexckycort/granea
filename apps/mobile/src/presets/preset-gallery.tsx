@@ -9,6 +9,7 @@ import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
 import {Heart,Plus} from 'lucide-react-native';
 import {usePresetImport} from './use-preset-import';
+import {Appear} from '../components/ui/appear';
 import {haptic} from '../components/ui/haptics';
 import {Indicator,useIndicator} from '../components/ui/indicator';
 import {Press} from '../components/ui/press';
@@ -45,8 +46,9 @@ const PresetThumbnail=memo(function PresetThumbnail({item,size,uri,fallback,face
  </Press>;
 });
 
-export function PresetGallery({size,photo,edit,recipes,onRecipes,onFilter,onRecipe,onIntensity}:{
- size:number;photo:Photo;edit:Edit;recipes:Recipe[];onRecipes:(recipes:Recipe[])=>void;onFilter:(id:string)=>void;onRecipe:(recipe:Recipe)=>void;onIntensity:(value:number)=>void;
+export function PresetGallery({ready,size,photo,edit,recipes,onRecipes,onFilter,onRecipe,onIntensity}:{
+ /** False while the editor is still arriving. Rendering the samples then would drop frames of its transition. */
+ ready:boolean;size:number;photo:Photo;edit:Edit;recipes:Recipe[];onRecipes:(recipes:Recipe[])=>void;onFilter:(id:string)=>void;onRecipe:(recipe:Recipe)=>void;onIntensity:(value:number)=>void;
 }){
  const t=useTranslation();
  const [category,setCategory]=useState('Todos');
@@ -99,11 +101,11 @@ export function PresetGallery({size,photo,edit,recipes,onRecipes,onFilter,onReci
    </ScrollView>
    <IconButton icon={Plus} label={t('Importar preset')} disabled={busy} onPress={()=>void importRecipe()} color={C.amber}/>
   </View>
-  <FlatList key={category+':'+recipes.length} horizontal data={visible} keyExtractor={keyFor} style={styles.list}
+  <View style={{minHeight:size+37}}>{ready&&<Appear key={category}><FlatList key={category+':'+recipes.length} horizontal data={visible} keyExtractor={keyFor} style={styles.list}
    ListEmptyComponent={<View style={{height:100,width:280,justifyContent:'center',padding:12}}><Txt color={C.muted}>{t('Mantén pulsado un preset para añadirlo a favoritos.')}</Txt></View>}
    initialScrollIndex={visible.length?Math.max(0,visible.findIndex(item=>item.id===current)):undefined}
    initialNumToRender={6} maxToRenderPerBatch={4} windowSize={3} showsHorizontalScrollIndicator={false}
-   getItemLayout={layout} renderItem={renderItem}/>
+   getItemLayout={layout} renderItem={renderItem}/></Appear>}</View>
   <Dial disabled={current==='Original'} value={selection?.strength??edit.intensity} onChange={strength=>{
    if(selection){setSelection({...selection,strength});onRecipe({...selection.recipe,strength});}
    else onIntensity(strength);

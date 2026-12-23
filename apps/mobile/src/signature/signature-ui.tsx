@@ -2,7 +2,7 @@ import {useEffect,useState,type ReactNode} from 'react';
 import {StyleSheet,View} from 'react-native';
 import {Canvas,useCanvasRef,AlphaType,ColorType} from '@shopify/react-native-skia';
 import Svg,{Circle,G,Path} from 'react-native-svg';
-import {Segments,Txt,Toggle} from '../components/ui/ui';
+import {Group,Segments,ToggleRow,Txt} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
 import {amber,art,ivory,opacity,signatureBox,signatureInk} from './signature';
@@ -10,13 +10,7 @@ import {wordmark} from './wordmark';
 
 export function SignatureControl({value,onChange}:{value:boolean;onChange:(enabled:boolean)=>void}){
  const t=useTranslation();
- return <View style={styles.control}>
-  <View style={styles.label}>
-   <Txt>{t('Firma de Granea')}</Txt>
-   <Txt size={12} color={C.muted}>{t('Marfil o carbón según el fondo al exportar.')}</Txt>
-  </View>
-  <Toggle value={value} onChange={onChange}/>
- </View>;
+ return <Group><ToggleRow title={t('Firma de Granea')} subtitle={t('Marfil o carbón según el fondo al exportar.')} value={value} onChange={onChange} divider={false}/></Group>;
 }
 
 const choices=['Por foto','Todas','Ninguna'] as const;
@@ -68,6 +62,4 @@ export function SignedPreview({width,height,children}:{width:number;height:numbe
 }
 const styles=StyleSheet.create({
  batch:{gap:8},
- control:{flexDirection:'row',alignItems:'center',gap:12,minHeight:56},
- label:{flex:1,gap:4},
 });

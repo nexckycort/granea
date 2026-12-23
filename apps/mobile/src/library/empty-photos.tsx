@@ -1,9 +1,7 @@
 import {FolderOpen,Heart,ImageIcon,Images} from 'lucide-react-native';
-import {View} from 'react-native';
-import {Appear} from '../components/ui/appear';
-import {Button,Title,Txt} from '../components/ui/ui';
+import {EmptyState} from '../components/ui/empty-state';
+import {Button} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
-import {C} from '../theme/theme';
 
 const content={
  library:{icon:Images,title:'Tu biblioteca está vacía',text:'Importa fotos para empezar a editar y organizarlas.'},
@@ -14,11 +12,8 @@ const content={
 /** Says how to fill this particular place. Only an empty library asks for an import. */
 export function EmptyPhotos({kind,add}:{kind:keyof typeof content;add:()=>void}){
  const t=useTranslation();
- const {icon:Icon,title,text}=content[kind];
- return <Appear rise={10} style={{flex:1,alignItems:'center',justifyContent:'center',paddingHorizontal:36,gap:12}}>
-  <Icon color={C.faint} size={52} strokeWidth={1.2}/>
-  <Title size={32} color={C.black}>{t(title)}</Title>
-  <Txt color={C.olive} style={{textAlign:'center',lineHeight:22}}>{t(text)}</Txt>
-  {kind==='library'&&<View style={{alignSelf:'stretch',paddingTop:6}}><Button secondary onPress={add} icon={ImageIcon}>{t('Importar fotos')}</Button></View>}
- </Appear>;
+ const {icon,title,text}=content[kind];
+ return <EmptyState paper icon={icon} title={t(title)} text={t(text)}>
+  {kind==='library'?<Button secondary onPress={add} icon={ImageIcon}>{t('Importar fotos')}</Button>:null}
+ </EmptyState>;
 }

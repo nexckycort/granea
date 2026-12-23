@@ -5,10 +5,17 @@ The Android flows require an unlocked, onboarded Spanish QA phone, camera permis
 ```sh
 node scripts/e2e/android-library-back.mjs
 node scripts/e2e/android-camera.mjs
+node scripts/e2e/android-camera-link.mjs
 node scripts/e2e/android-guides.mjs
 # Single-shot mode, non-private scene. Leaves a new photo in the test library.
 node scripts/e2e/android-capture.mjs
 node scripts/e2e/android-makeup.mjs
+# Needs a fresh install with only the samples, and camera permission not granted yet.
+node scripts/e2e/android-tabs.mjs
+# Closes and reopens the app through granea://camera.
+node scripts/e2e/android-camera-link.mjs
+# Needs Ciudad.jpg unedited, or another sample named in GRANEA_PHOTO.
+node scripts/e2e/android-ux.mjs
 # No earlier collage made from the Protagonista template. Saves one JPG to the gallery.
 node scripts/e2e/android-collage-projects.mjs
 # Import the two dated photos described in the script first. Saves several pages to the gallery.
@@ -60,6 +67,15 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | Year in review pages | year-review.test.ts checks the selection and layout with 0 to 5,000 photos. tools/year-save-integration.mjs paints and saves pages with the web build of Skia, and checks cancelling, a full phone and denied permission. Photo rendering is mocked | android-year-review.mjs passed on an Android 37 emulator with a release build. It found that the confirmation was hidden behind the screen | Memory and time of a full export of 36 originals on a low-end phone, gallery order, preview against export on a device, TalkBack, large text, small screens and iOS |
 | Name sheet hidden behind the Android keyboard | Missing. Bun cannot measure the keyboard | Checked by hand on an Android 37 emulator with Gboard: the keyboard opens on its own and the sheet stays above it | iOS, and a scripted flow |
 | Tool tiles with the label against the bottom edge | Missing for layout | Checked by hand on an Android 37 emulator | iOS and large text |
+| Photo flashed at its final size, with black frames, when a panel opened or closed | zoom.test.ts covers the zoom that shares the fixed canvas. Partial: Bun cannot draw an Android surface | android-panel-resize.mjs passed on an Android 37 emulator, debug and release builds, and on a Xiaomi 2107113SG with Android 14, release build. The frames were also inspected in screen recordings | iOS |
+| Drag of a curve point, a control point or a layer taken over by the scroll view after a few pixels, Android | Missing. Bun has no native scroll view | android-ux.mjs for the curve and android-selective.mjs for control points passed on an Android 37 emulator, debug and release builds, and on a Xiaomi 2107113SG with Android 14, release build. A curve drag failed before the fix. Layers checked by hand | iOS |
+| Adjustments lost by tapping ✕ in a panel | feedback.test.ts covers the toast and its action | android-ux.mjs passed on an Android 37 emulator, debug and release builds, and on a Xiaomi 2107113SG with Android 14, release build | iOS |
+| Photo opening from its thumbnail and returning to it (Android) | framing.test.ts checks that it takes off covering its thumbnail and lands in place under an open panel. photo-tile.test.ts checks the reported origin | android-ux.mjs checks that the roll keeps its place. The flight was inspected in recordings on an Android 37 emulator, debug and release builds. On a Xiaomi 2107113SG, release build, 9 to 10% of the frames were janky while opening and at most 9% while leaving | A low-end phone. iOS uses the native transition |
+| Sheets that play their exit, and the next modal after them | modal-gate.test.ts | android-dialog.mjs passed on a Xiaomi 2107113SG with Android 14, release build | iOS, where a modal presented too early is dropped |
+| Framing a collage photo with the fingers | framing.test.ts | Checked by hand on an Android 37 emulator in Layout | Collages with rotated prints, and iOS |
+| Camera opened as a page instead of a tab, and its permission button floated over an empty screen | library-back.test.ts for the tab and Back. camera-integration.test.ts for the notice, the request and the way to the settings | android-tabs.mjs passed on an Android 37 emulator, release build. Granting the permission, android-capture.mjs, android-camera-catalog.mjs and android-camera-link.mjs passed there too. android-camera.mjs needs a 2× lens and was not completed | iOS, and denying the permission twice on a device |
+| Bundled sample photos shown as memories | memories.test.ts, and library-samples.test.ts for libraries saved before samples were marked | android-tabs.mjs passed on an Android 37 emulator, release build | Upgrade of a populated installation, and iOS |
+| Outline of the camera plate changed with every camera | Missing. Bun does not lay out views | Checked by hand on an Android 37 emulator | iOS |
 | Photos shared from other apps or opened with Granea | incoming.test.ts checks formats, names, the iOS Inbox, the queue and the whole path from delivery to editor or selection with native modules mocked. receivePhotos.test.ts checks the manifest settings and that native and JavaScript limits match | android-receive.mjs passed on an Android 37 emulator with a release build. The first run found a crash at startup in every build with the module | See below |
 | Dehaze and noise reduction (new) | cleanup.test.ts renders the app's own stages with CanvasKit: identity, noise and edge, sharpening order, halo, neutral greys, crops, and preview against a 3× export. cleanup-data.test.ts covers the library, presets, QR, paste and Lightroom. detail-panel.test.ts drives the panel | android-cleanup.mjs passed on an Android 37 emulator with a release build | Shader compilation and slider speed on Adreno and Mali, the preview while its haze map is built, a 12 MP export and its memory, iOS, and the panel with large text |
 | Several local masks per photo, with subject, sky and background | local-masks.test.ts covers migration from versions 10 and 11, files, sharing and strokes. local-masks-shader.test.ts compares pixels with the released single mask. local-masks-render.test.ts runs the engine over CanvasKit and compares the staged preview with a tiled export in six framings. mask-session.test.ts covers cancelled and replaced detections | android-masks.mjs passed on an Android 37 emulator with a release build: subject, background, a stroke, undo and a photo without a subject | Saving and reopening a detected mask, the sky mask, GPU compile and frame time of the mask variants, memory with six areas, upgrading a populated library, small screens with large text, screen readers, and all of iOS |

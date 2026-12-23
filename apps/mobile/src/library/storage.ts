@@ -279,7 +279,7 @@ export async function starterLibrary(t:Translate,active:()=>boolean):Promise<Lib
   if(!active())break;
   try{
    const file=await assetFile(asset);
-   photos.push(await importOne({uri:file.uri,name:t(name)+'.jpg',width:file.width??undefined,height:file.height??undefined},t));
+   photos.push({...await importOne({uri:file.uri,name:t(name)+'.jpg',width:file.width??undefined,height:file.height??undefined},t),sample:true});
   }catch(error){
    console.warn('Granea: could not prepare sample photo',name,error);
   }

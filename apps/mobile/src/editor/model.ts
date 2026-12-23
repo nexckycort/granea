@@ -116,7 +116,7 @@ export const presets:Preset[]=[
  {id:'leica-etn',name:'ETN',category:'Leica',description:'Color intenso con un matiz magenta',values:{contrast:24,saturation:18,tint:-18}}
 ];
 export type Step={name:string;edit:Edit;time:number};
-export type Photo={id:string;uri:string;preview:string;thumb?:string;name:string;width:number;height:number;created:number;takenAt?:number|null;favorite:boolean;albumId?:string;cameraLook?:CameraLook;face?:PhotoFace|null;edit:Edit;history:Step[]};
+export type Photo={id:string;uri:string;preview:string;thumb?:string;name:string;width:number;height:number;created:number;takenAt?:number|null;favorite:boolean;/** Came with the app instead of being added by the user. */sample?:true;albumId?:string;cameraLook?:CameraLook;face?:PhotoFace|null;edit:Edit;history:Step[]};
 export type Album={id:string;name:string};
 export type Recipe={id:string;name:string;description:string;edit:Edit;image?:string;category?:string;favorite?:boolean;strength?:number};
 export type Settings={signature?:boolean;keepHdr?:boolean;format:'JPEG'|'PNG'|'HEIF';quality:number;size:'Original'|'4K'|'Alta'|'Media'|'1080 px';info:boolean;haptics:boolean};

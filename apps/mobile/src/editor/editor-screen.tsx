@@ -2,33 +2,31 @@ import { Redirect, router, useNavigation } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform, View } from 'react-native';
 import { haptic } from '../components/ui/haptics';
-import { showToast } from '../components/ui/toast';
 import { Txt } from '../components/ui/ui';
-import { useTranslation } from '../i18n/language-provider';
 import { useEditing } from '../editor/editing-provider';
 import { Editor } from '../editor/editor';
+import { Backdrop, useFlight } from '../editor/flight';
 import { libraryCovered } from '../editor/library-cover';
 import { useExportQueue } from '../export/export-queue-provider';
+import { useArrived } from '../lib/use-arrived';
 import { useCatalog } from '../library/catalog-provider';
 import { usePresetDraft } from '../presets/preset-draft-provider';
 import { C } from '../theme/theme';
 /** Hides the library while the editor covers it, and shows it before the editor starts to leave. */
-function useCoverLibrary() {
+function useCoverLibrary(active: boolean) {
   const navigation = useNavigation();
   useEffect(() => {
-    if (Platform.OS !== 'android') return undefined;
+    if (Platform.OS !== 'android' || !active) return undefined;
     const reveal = () => libraryCovered.set(false);
     const ended = navigation.addListener('transitionEnd' as never, ((event: { data: { closing: boolean } }) => {
       if (!event.data.closing) libraryCovered.set(true);
     }) as never);
     const removed = navigation.addListener('beforeRemove' as never, reveal as never);
     return () => { ended(); removed(); reveal(); };
-  }, [navigation]);
+  }, [navigation, active]);
 }
 export function EditorScreen() {
-  useCoverLibrary();
   const { db, update, savePhoto, toggleFavorite } = useCatalog();
-  const t = useTranslation();
   const settings = db.settings;
   const {
     active,
@@ -37,12 +35,18 @@ export function EditorScreen() {
     copiedEdit,
     setCopiedEdit,
     faces,
+    origin,
   } = useEditing();
+  const arrived = useArrived();
+  const { flight, landed, leave, progress } = useFlight(origin, active?.thumb ?? active?.preview);
+  // The flight covers the library by itself when the photo lands.
+  useCoverLibrary(!flight);
   const { showExport } = useExportQueue();
   const { saveRecipe } = usePresetDraft();
   if (!active) return <Redirect href="/" />;
   return (
     <View style={{ flex: 1 }}>
+      <Backdrop progress={progress} />
       {settings.info && (
         <Txt
           size={11}
@@ -54,12 +58,14 @@ export function EditorScreen() {
       )}
       <Editor
         key={active.id + editorVersion}
+        arrived={arrived && landed}
+        flight={flight}
         photo={active}
         recipes={db.recipes}
         onRecipes={(recipes) => update({ recipes })}
         initialPanel={initialPanel}
         onSave={savePhoto}
-        onBack={() => router.back()}
+        onBack={() => leave(() => router.back())}
         onExport={(p) => showExport([p.id], p)}
         onRecipe={(edit) => saveRecipe(edit, active.preview)}
         onHistory={(p) => {
@@ -71,7 +77,6 @@ export function EditorScreen() {
         onCopy={(edit) => {
           setCopiedEdit(edit);
           haptic('success');
-          showToast(t('Edición copiada'));
         }}
         onFace={faces.request}
         faceFailed={faces.failed.has(active.id)}

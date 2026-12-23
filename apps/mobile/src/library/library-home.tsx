@@ -113,6 +113,26 @@ export function LibraryHome() {
       },
     );
   }
+  function removeRecipe(recipe: Recipe) {
+    const index = db.recipes.findIndex((r) => r.id === recipe.id);
+    if (index < 0) return;
+    const removed = db.recipes[index];
+    haptic('warn');
+    setDB((d) => ({ ...d, recipes: d.recipes.filter((r) => r.id !== recipe.id) }));
+    showToast(t('Preset eliminado'), {
+      text: t('Deshacer'),
+      onPress: () =>
+        setDB((d) =>
+          d.recipes.some((r) => r.id === removed.id)
+            ? d
+            : { ...d, recipes: [...d.recipes.slice(0, index), removed, ...d.recipes.slice(index)] },
+        ),
+    });
+  }
+  function fileUnder(name: string) {
+    haptic('success');
+    showToast(t('Añadida a {name}', { name }));
+  }
   function removeSelected(ids: string[]) {
     const run = () => {
       remove(ids);
@@ -145,7 +165,6 @@ export function LibraryHome() {
     );
   return (
     <>
-      {' '}
       <LibraryScreen
         db={db}
         browser={browser}
@@ -156,7 +175,6 @@ export function LibraryHome() {
         createAlbum={() => {
           showSheet('creating');
         }}
-        openAnalogCamera={() => router.push('/camera')}
         openPhoto={openPhoto}
         saveRecipe={saveRecipe}
         applyRecipe={applyRecipe}
@@ -167,6 +185,7 @@ export function LibraryHome() {
           if (copiedEdit) pasteEdit(copiedEdit, ids);
         }}
         setRecipes={(recipes) => update({ recipes })}
+        removeRecipe={removeRecipe}
       />
       {choosingGroups && copiedEdit && <PasteOptions count={selected.length}
         close={() => closeSheet('choosingGroups')}
@@ -289,6 +308,7 @@ export function LibraryHome() {
                 }));
                 closeSheet('albumMenu');
                 finishSelection();
+                fileUnder(a.name);
               }}
             />
           ))}

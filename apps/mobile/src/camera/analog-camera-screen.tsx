@@ -7,22 +7,23 @@ import {SignatureControl} from '../signature/signature-ui';
 import {CameraWheel} from './camera-wheel';
 import {LivePhotoCamera} from './live-photo-camera';
 import {CameraBusy,PendingRolls,useRollLab} from './roll-lab';
-import {Stack} from 'expo-router';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ActivityIndicator, BackHandler, ScrollView, View } from 'react-native';
 import { showDialog, Modal } from '../components/ui/dialog';
 import * as ImagePicker from 'expo-image-picker';
-import {Heart,ImageIcon,SlidersHorizontal} from 'lucide-react-native';
+import {haptic} from '../components/ui/haptics';
+import {TabHeader} from '../components/ui/tab-header';
+import {ImageIcon,SlidersHorizontal} from 'lucide-react-native';
 import {cameras,captureFormats,captureOptions,defaultCameraPreferences as defaults,type CameraLook,type CaptureOptions,type CaptureFormat} from './analog-camera';
 import {loadCameraPreferences,saveCameraPreferences} from '../library/storage';
 import {C} from '../theme/theme';
-import {Button,Chips,Control,Header,IconButton,Segments,Sheet,Txt,s} from '../components/ui/ui';
+import {Chips,Control,Group,Header,IconButton,Segments,Sheet,ToggleRow,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 
 const profileFormat='Del perfil';
 const formatLabels:Record<CaptureFormat,string>={'1:1':'1:1','4:5':'4:5 · Feed','9:16':'9:16 · Historia','3:4':'3:4','16:9':'16:9','3:2':'3:2','4:3':'4:3'};
 
-export function AnalogCameraScreen({back,onCapture,developing}:{developing:boolean;back:()=>void;onCapture:(assets:ImagePicker.ImagePickerAsset[],look:CaptureOptions,gear:Gear,shotAt?:number)=>Promise<number>}){
+export function AnalogCameraScreen({back,onLock,onCapture,developing}:{developing:boolean;back?:()=>void;onLock?:(locked:boolean)=>void;onCapture:(assets:ImagePicker.ImagePickerAsset[],look:CaptureOptions,gear:Gear,shotAt?:number)=>Promise<number>}){
  const t=useTranslation();
  const [override,overridePrefs]=useState<typeof defaults>();
  const loaded=useResource(loadCameraPreferences);
@@ -33,12 +34,18 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
  const busy=source.kind!=='idle';
  const importCount=source.kind==='importing'?source.count:0;
  const [settings,setSettings]=useState(false);
- const [saving,setSaving]=useState(false);
+ const [saving,setSaving]=useState<'developing'|'gallery'|null>(null);
  const [seed]=useState(()=>Math.floor(Math.random()*0x100000000));
  const change=(patch:Gear)=>setPrefs(p=>({...p,...patch}));
  const look=useMemo<CameraLook>(()=>({film:prefs.film,fish:prefs.fish,flashTone:prefs.flashTone,profile:prefs.profile,signature:prefs.signature,seed,exposure:prefs.exposure,temperature:prefs.temperature,crop:prefs.format}),[prefs.film,prefs.fish,prefs.flashTone,prefs.signature,prefs.profile,prefs.exposure,prefs.temperature,prefs.format,seed]);
  const lab=useRollLab(prefs,rollId=>setPrefs(p=>p.roll?.id===rollId?{...p,roll:{...p.roll,id:'roll-'+Date.now(),used:0}}:p));
- const locked=saving||!!lab.progress;
+ const locked=saving!==null||busy||!!lab.progress;
+ useEffect(()=>{
+  if(!locked)return undefined;
+  onLock?.(true);
+  const subscription=BackHandler.addEventListener('hardwareBackPress',()=>true);
+  return()=>{subscription.remove();onLock?.(false);};
+ },[locked,onLock]);
  const active=useRef(false);
  useEffect(()=>{
   active.current=true;
@@ -58,6 +65,11 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
  const ordered=useMemo(()=>[...cameras].sort((a,b)=>Number(prefs.favorites.includes(b.id))-Number(prefs.favorites.includes(a.id))),[prefs.favorites]);
  const favorite=prefs.favorites.includes(profile.id);
 
+ function toggleFavorite(){
+  setPrefs(value=>({...value,favorites:favorite?value.favorites.filter(id=>id!==profile.id):[...value.favorites,profile.id]}));
+  haptic('tap');
+ }
+
  async function acquire(){
   if(busy)return;
   setSource({kind:'picking'});
@@ -75,16 +87,16 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
  }
  async function capture(assets:ImagePicker.ImagePickerAsset[]){
   const {roll}=prefs;
-  if(roll?.deferred){
-   await lab.keep(assets,prefs,roll,seed);
-   change({roll:{...roll,used:roll.used+assets.length}});
-   return;
-  }
-  setSaving(!!(prefs.keepOriginal||prefs.keepDeveloped));
+  setSaving(!roll?.deferred&&(prefs.keepOriginal||prefs.keepDeveloped)?'gallery':'developing');
   try{
+   if(roll?.deferred){
+    await lab.keep(assets,prefs,roll,seed);
+    change({roll:{...roll,used:roll.used+assets.length}});
+    return;
+   }
    const used=await onCapture(assets,captureOptions(prefs,seed),prefs,Date.now());
    if(roll&&used)change({roll:{...roll,used:roll.used+used}});
-  }finally{setSaving(false);}
+  }finally{setSaving(null);}
  }
  const cameraSettings=(controls:React.ReactNode)=>(
   <Sheet visible={settings} title={t('Ajustes de cámara')} onClose={()=>setSettings(false)}>
@@ -98,15 +110,17 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
      onChange={label=>setPrefs(value=>({...value,format:captureFormats.find(format=>formatLabels[format]===label)}))}/>
     <Txt size={13} color={C.muted}>{t('Temporizador')}</Txt>
     <Segments items={['0 s','3 s','10 s']} value={prefs.timer+' s'} underline onChange={value=>setPrefs(p=>({...p,timer:parseInt(value,10)}))}/>
-    <Button secondary onPress={()=>setPrefs(p=>({...p,dateStamp:!p.dateStamp}))}>{prefs.dateStamp?t('Desactivar fecha de captura'):t('Sellar fecha al disparar')}</Button>
+    <Group>
+     <ToggleRow title={t('Sellar fecha al disparar')} value={!!prefs.dateStamp} onChange={dateStamp=>setPrefs(p=>({...p,dateStamp}))}/>
+     <ToggleRow title={t('Revelar con textura sorpresa')} value={!!prefs.surprise} onChange={surprise=>setPrefs(p=>({...p,surprise}))}/>
+     <ToggleRow title={t('Variar el revelado en cada foto')} value={!!prefs.vary} onChange={vary=>setPrefs(p=>({...p,vary}))}/>
+     <ToggleRow title={t('Guía del visor')} value={!prefs.hideGuide} onChange={guide=>setPrefs(p=>({...p,hideGuide:!guide}))} divider={false}/>
+    </Group>
     {prefs.dateStamp&&<>
      <Chips items={dates} value={prefs.stampStyle?.format??dates[0]} onChange={format=>setPrefs(p=>({...p,stampStyle:{...p.stampStyle,format}}))}/>
      <Chips items={fonts} value={prefs.stampStyle?.font??fonts[0]} onChange={font=>setPrefs(p=>({...p,stampStyle:{...p.stampStyle,font}}))}/>
      <Chips items={inks} value={prefs.stampStyle?.ink??inks[0]} onChange={ink=>setPrefs(p=>({...p,stampStyle:{...p.stampStyle,ink}}))}/>
     </>}
-    <Button secondary onPress={()=>setPrefs(p=>({...p,surprise:!p.surprise}))}>{prefs.surprise?t('Desactivar textura sorpresa'):t('Revelar con textura sorpresa')}</Button>
-    <Button secondary onPress={()=>setPrefs(p=>({...p,vary:!p.vary}))}>{prefs.vary?t('Revelar todas las fotos igual'):t('Variar el revelado en cada foto')}</Button>
-    <Button secondary onPress={()=>setPrefs(p=>({...p,hideGuide:!p.hideGuide}))}>{prefs.hideGuide?t('Mostrar guía del visor'):t('Ocultar guía del visor')}</Button>
     {controls}
     <GearSettings gear={prefs} change={change}/>
     <SignatureControl value={!!prefs.signature} onChange={signature=>setPrefs(p=>({...p,signature}))}/>
@@ -116,9 +130,7 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
   </Sheet>
  );
  return <View style={s.screen}>
-  <Stack.Screen options={{gestureEnabled:!locked}}/>
-  <Header title={t('Cámara analógica')} back={back} right={<IconButton icon={Heart} label={t('Cambiar cámara favorita')} fill={favorite}
-   onPress={()=>setPrefs(value=>({...value,favorites:favorite?value.favorites.filter(id=>id!==profile.id):[...value.favorites,profile.id]}))}/>}/>
+  {back?<Header title={t('Cámara')} back={locked?undefined:back}/>:<TabHeader title={t('Cámara')}/>}
   <View style={{flex:1,paddingBottom:8}}>
    {lab.rolls.length>0&&<ScrollView horizontal style={{flexGrow:0}}><PendingRolls rolls={lab.rolls} onPress={lab.ask}/></ScrollView>}
    {ready&&!developing&&!lab.progress&&<LivePhotoCamera renderSettings={cameraSettings} look={look} timer={prefs.timer} gear={prefs} count={shots(prefs)} onCapture={(asset,rest=[])=>capture([asset,...rest])}
@@ -127,7 +139,7 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
     finderId={prefs.hideGuide?undefined:profile.id}
     deck={<View style={{width:'100%',alignItems:'center'}}>
      <CameraBody gear={prefs} change={change} id={profile.id}/>
-     <View style={{width:'100%'}}><CameraWheel favorites={prefs.favorites} look={look} key={prefs.favorites.join(',')} items={ordered} select={item=>setPrefs(p=>({...p,profile:item.id}))}/></View>
+     <View style={{width:'100%'}}><CameraWheel favorites={prefs.favorites} toggleFavorite={toggleFavorite} look={look} key={prefs.favorites.join(',')} items={ordered} select={item=>setPrefs(p=>({...p,profile:item.id}))}/></View>
      <Txt color={finders[profile.id].accent} size={11} style={{letterSpacing:1}}>{prefs.format??t(profile.format)}</Txt>
     </View>}/>}
   </View>
@@ -136,6 +148,6 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
     <ActivityIndicator color={C.amber}/><Txt>{t('Importando {count} fotos…',{count:importCount})}</Txt>
    </View>
   </Modal>
-  {lab.progress?<CameraBusy>{t('Revelando {done} de {total}…',lab.progress)}</CameraBusy>:saving?<CameraBusy>{t('Guardando en la galería…')}</CameraBusy>:null}
+  {lab.progress?<CameraBusy>{t('Revelando {done} de {total}…',lab.progress)}</CameraBusy>:saving==='gallery'?<CameraBusy>{t('Guardando en la galería…')}</CameraBusy>:null}
  </View>;
 }

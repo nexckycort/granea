@@ -6,8 +6,10 @@ import {EmptyPhotos} from './empty-photos';
 import {LibraryPhoto} from './library-photo';
 import {SectionBar,SectionLinks,SelectAll} from './section-bar';
 import {SelectionBar} from './selection-bar';
-import {Brand,Button,IconButton,Txt} from '../components/ui/ui';
+import {TabHeader} from '../components/ui/tab-header';
+import {Button,IconButton,Txt} from '../components/ui/ui';
 import {builtInRecipes,type Photo,type Recipe} from '../editor/model';
+import type {Origin} from '../editor/flight';
 import type {Panel} from '../editor/editor';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
@@ -16,7 +18,7 @@ import type {LibraryBrowser} from './use-library-browser';
 
 type Props={
  db:Library;browser:LibraryBrowser;copied:boolean;
- openPhoto:(id:string,panel?:Panel)=>void;
+ openPhoto:(id:string,panel?:Panel,from?:Origin)=>void;
  openSettings:()=>void;createAlbum:()=>void;importPhotos:()=>void;showActions:()=>void;
  applyRecipe:(recipe:Recipe,ids:string[])=>void;
  copyEdit:(id:string)=>void;pasteEdit:(ids:string[])=>void;chooseGroups:()=>void;
@@ -36,11 +38,11 @@ export function PhotoLibrary({db,browser,copied,openPhoto,openSettings,createAlb
  const copySource=selected.length===1?db.photos.find(p=>p.id===selected[0]):undefined;
  const canCopy=!recipeFor&&!!copySource&&copySource.history.length>1;
  const canPaste=!recipeFor&&copied&&selected.length>0;
- const edit=(p:Photo)=>{finishSelection();openPhoto(p.id,p.history.length<=1?'Filtros':undefined);};
- function press(p:Photo){
+ const edit=(p:Photo,from?:Origin)=>{finishSelection();openPhoto(p.id,p.history.length<=1?'Filtros':undefined,from);};
+ function press(p:Photo,from?:Origin){
   if(chooseTool){openPhoto(p.id,chooseTool);finishSelection();}
   else if(selection)selectionToggle(p.id);
-  else edit(p);
+  else edit(p,from);
  }
  function title(){
   if(recipeFor)return t('Aplicar {recipe}',{recipe:builtInRecipes.includes(recipeFor)?t(recipeFor.name):recipeFor.name});
@@ -50,14 +52,11 @@ export function PhotoLibrary({db,browser,copied,openPhoto,openSettings,createAlb
  }
  const back=album&&!selection&&!chooseTool;
  return <>
-  <View style={styles.header}>
-   <Brand size={38}/>
-   <View style={styles.row}>
-    {chooseTool?<IconButton icon={X} label={t('Cancelar herramienta')} onPress={finishSelection}/>
-     :selection||showAlbums?null:<IconButton icon={CheckSquare} label={t('Seleccionar fotos')} onPress={startSelection}/>}
-    <IconButton icon={SettingsIcon} label={t('Configuración')} onPress={openSettings}/>
-   </View>
-  </View>
+  <TabHeader>
+   {chooseTool?<IconButton icon={X} label={t('Cancelar herramienta')} onPress={finishSelection}/>
+    :selection||showAlbums?null:<IconButton icon={CheckSquare} label={t('Seleccionar fotos')} onPress={startSelection}/>}
+   <IconButton icon={SettingsIcon} label={t('Configuración')} onPress={openSettings}/>
+  </TabHeader>
   <View style={styles.paper}>
    <SectionBar title={title()} leading={back?<IconButton icon={ArrowLeft} color={C.black} label={t('Volver a álbumes')} onPress={()=>setAlbum(null)}/>:undefined}>
     {selection?<SelectAll onPress={()=>setSelected(showing.map(p=>p.id))}/>:chooseTool||album?null:<>
@@ -69,7 +68,7 @@ export function PhotoLibrary({db,browser,copied,openPhoto,openSettings,createAlb
     :showing.length?<FlatList data={showing} keyExtractor={p=>p.id} numColumns={3} columnWrapperStyle={styles.columns}
      initialNumToRender={12} maxToRenderPerBatch={9} windowSize={5} showsVerticalScrollIndicator={false}
      renderItem={({item,index})=><LibraryPhoto photo={item} index={index} width={(width-24)/3} selecting={selection} checked={selectedIds.has(item.id)}
-      press={()=>press(item)} select={chooseTool?undefined:()=>selectionToggle(item.id)}/>}/>
+      press={from=>press(item,from)} select={chooseTool?undefined:()=>selectionToggle(item.id)}/>}/>
     :<EmptyPhotos kind={album?'album':section==='Favoritas'?'favorites':'library'} add={importPhotos}/>}
   </View>
   {selection&&<SelectionBar count={selected.length} cancel={finishSelection} actions={showActions}
@@ -83,7 +82,6 @@ export function PhotoLibrary({db,browser,copied,openPhoto,openSettings,createAlb
 }
 
 const styles=StyleSheet.create({
- header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingLeft:17,paddingRight:6,paddingTop:6,paddingBottom:8},
  row:{flexDirection:'row',alignItems:'center'},
  paper:{flex:1,backgroundColor:C.paper},
  columns:{paddingHorizontal:8,gap:4},

@@ -2,7 +2,7 @@ import {View,StyleSheet} from 'react-native';
 import {Press} from '../components/ui/press';
 import Animated,{SensorType,useAnimatedSensor,useAnimatedStyle} from 'react-native-reanimated';
 import {Minus,Plus} from 'lucide-react-native';
-import {Chips,Txt,Button} from '../components/ui/ui';
+import {Chips,Txt,Button,Group,ToggleRow} from '../components/ui/ui';
 import {C} from '../theme/theme';
 import {useTranslation} from '../i18n/language-provider';
 import {stocks,flashes,drives,type Gear} from './film';
@@ -31,7 +31,7 @@ export function Guides({grid,level}:Gear){
 type Controls={gear:Gear;change:(patch:Gear)=>void};
 export function CameraBody({gear,change,id}:Controls&{id:CameraId}){
  const t=useTranslation();
- const {accent,code,radius}=finders[id];
+ const {accent,code}=finders[id];
  const index=stocks.indexOf(gear.film??'Original');
  const roll=gear.roll;
  const digital=id==='ccd'||id==='coast'||id==='tape';
@@ -40,7 +40,7 @@ export function CameraBody({gear,change,id}:Controls&{id:CameraId}){
  const dial=(step:number)=>{
   const Icon=step===1?Plus:Minus;
   return <Press accessibilityRole="button" accessibilityLabel={step===1?t('Película siguiente'):t('Película anterior')}
-   haptic="tick" scale={.93} dim={.72} style={[styles.dial,digital&&styles.keys]}
+   haptic="tick" scale={.93} dim={.72} style={styles.dial}
    onPress={()=>change({film:stocks[(index+step+stocks.length)%stocks.length]})}>
    <View style={[styles.pointer,{transform:[{rotate:(index*40-100)+'deg'}]}]}>
     <View style={[styles.tick,{backgroundColor:accent}]}/>
@@ -48,7 +48,7 @@ export function CameraBody({gear,change,id}:Controls&{id:CameraId}){
    <Icon size={17} color={accent}/>
   </Press>;
  };
- return <View style={[styles.body,shell,{borderRadius:radius/2}]}>
+ return <View style={[styles.body,shell]}>
   {dial(-1)}
   <View style={[styles.plate,digital&&styles.lcd]}>
    <Txt color={accent} size={11} weight="700" style={{letterSpacing:1.4}}>{code} · {roll?roll.used+' / '+roll.size:'∞'}</Txt>
@@ -75,15 +75,20 @@ export function GearSettings({gear,change}:Controls){
   }}/>
   {roll&&<>
    <Button secondary onPress={()=>change({roll:{...roll,id:'roll-'+Date.now(),used:0}})}>{t('Cargar otro rollo')}</Button>
-   <Button secondary onPress={()=>change({roll:{...roll,deferred:!roll.deferred}})}>{roll.deferred?t('Revelar cada foto al disparar'):t('Revelar al terminar el rollo')}</Button>
+   <Group><ToggleRow title={t('Revelar al terminar el rollo')} value={!!roll.deferred} onChange={deferred=>change({roll:{...roll,deferred}})} divider={false}/></Group>
    {roll.deferred&&<Txt size={13} color={C.muted}>{t('Las fotos se guardan sin mostrarse y llegan a la biblioteca cuando revelas el rollo.')}</Txt>}
   </>}
   <Txt color={C.muted}>{t('Guardar en la galería')}</Txt>
-  <Button secondary onPress={()=>change({keepOriginal:!gear.keepOriginal})}>{gear.keepOriginal?t('No guardar la original en la galería'):t('Guardar la original en la galería')}</Button>
-  <Button secondary onPress={()=>change({keepDeveloped:!gear.keepDeveloped})}>{gear.keepDeveloped?t('No guardar la revelada en la galería'):t('Guardar la revelada en la galería')}</Button>
-  <Button secondary onPress={()=>change({fish:!gear.fish})}>{gear.fish?t('Quitar ojo de pez'):t('Ojo de pez')}</Button>
-  <Button secondary onPress={()=>change({grid:!gear.grid})}>{gear.grid?t('Ocultar cuadrícula'):t('Mostrar cuadrícula')}</Button>
-  <Button secondary onPress={()=>change({level:!gear.level})}>{gear.level?t('Ocultar nivel'):t('Mostrar nivel')}</Button>
+  <Group>
+   <ToggleRow title={t('Foto original')} value={!!gear.keepOriginal} onChange={keepOriginal=>change({keepOriginal})}/>
+   <ToggleRow title={t('Foto revelada')} value={!!gear.keepDeveloped} onChange={keepDeveloped=>change({keepDeveloped})} divider={false}/>
+  </Group>
+  <Txt color={C.muted}>{t('Visor')}</Txt>
+  <Group>
+   <ToggleRow title={t('Cuadrícula')} value={!!gear.grid} onChange={grid=>change({grid})}/>
+   <ToggleRow title={t('Nivel')} value={!!gear.level} onChange={level=>change({level})}/>
+   <ToggleRow title={t('Ojo de pez')} value={!!gear.fish} onChange={fish=>change({fish})} divider={false}/>
+  </Group>
  </>;
 }
 
@@ -92,15 +97,15 @@ const styles=StyleSheet.create({
  column:{position:'absolute',width:1,height:'100%',backgroundColor:'#ffffff75'},
  row:{position:'absolute',height:1,width:'100%',backgroundColor:'#ffffff75'},
  horizon:{width:'35%',height:2},
- body:{width:'92%',padding:6,borderWidth:1,flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginVertical:5},
- leather:{backgroundColor:'#332922',borderColor:C.sandDark,borderTopWidth:4,borderBottomWidth:3},
+ // The camera changes its colors and never its outline, so nothing jumps while the wheel turns.
+ body:{width:'92%',height:64,paddingHorizontal:8,borderWidth:2,borderRadius:18,flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginVertical:5},
+ leather:{backgroundColor:'#332922',borderColor:C.sandDark},
  digital:{backgroundColor:'#41454B',borderColor:'#81878C'},
  instant:{backgroundColor:C.paper,borderColor:C.sandDark},
- stripe:{flexDirection:'row'},
- plate:{flex:1,marginHorizontal:12,backgroundColor:C.panel,alignItems:'center',gap:2,paddingVertical:4,borderRadius:5},
- lcd:{backgroundColor:'#0C1919',borderWidth:2,borderColor:'#282B2C'},
+ stripe:{position:'absolute',bottom:0,flexDirection:'row'},
+ plate:{flex:1,marginHorizontal:12,backgroundColor:C.panel,alignItems:'center',justifyContent:'center',gap:1,height:46,borderWidth:2,borderColor:C.panel,borderRadius:10,overflow:'hidden'},
+ lcd:{backgroundColor:'#0C1919',borderColor:'#282B2C'},
  pointer:{position:'absolute',height:36,width:3},
  tick:{width:3,height:6,borderRadius:2},
- keys:{borderStyle:'solid',borderRadius:8,borderWidth:1},
  dial:{width:44,height:44,borderRadius:22,borderWidth:3,borderStyle:'dotted',borderColor:C.faint,backgroundColor:C.black,alignItems:'center',justifyContent:'center'},
 });

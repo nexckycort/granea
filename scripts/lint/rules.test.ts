@@ -75,6 +75,15 @@ test('bundled assets are opened through assetFile only',()=>{
  expect(output.sort()).toEqual(['apps/mobile/src/Screen.tsx:1','apps/mobile/src/library/storage.ts:1']);
 });
 
+test('views use the shared touch feedback, the UI kit builds it',()=>{
+ const raw="import {Pressable} from 'react-native';\nexport const button=Pressable;\n";
+ const output=lint({
+  'apps/mobile/src/Screen.tsx':raw,'apps/mobile/src/components/ui/press.tsx':raw,
+  'apps/mobile/src/Good.tsx':"import {View} from 'react-native';\nexport const view=View;\n",
+ },'no-restricted-imports');
+ expect(output).toEqual(['apps/mobile/src/Screen.tsx:1']);
+});
+
 test('state transitions must handle every variant',()=>{
  const output=lint({'apps/mobile/src/state.ts':`type EventKind='start'|'cancel';
 export function bad(event:EventKind){switch(event){case 'start':return true;}}

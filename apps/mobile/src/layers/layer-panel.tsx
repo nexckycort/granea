@@ -3,17 +3,17 @@ import {gradingEffects} from './layer-grading';
 import * as DocumentPicker from 'expo-document-picker';
 import {File} from 'expo-file-system';
 import {maxCubeFileBytes,parseCube} from '../presets/cube-lut';
-import React,{useRef,useState} from 'react';
+import React,{useState} from 'react';
 import { ScrollView, View } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
-import {Copy,Eye,EyeOff,Layers,Plus,RotateCcw,Trash2} from 'lucide-react-native';
+import {Copy,Eye,EyeOff,Plus,RotateCcw,Trash2} from 'lucide-react-native';
+import {ReorderRow,Reorderable} from './reorder';
 import {effects,fitsSpatialBudget,layerLimit,spatialCost,type EffectLayer} from './layers';
-import {clamp,uid} from '../editor/model';
+import {uid} from '../editor/model';
 import {Button,Control,IconButton,Row,Txt} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 
 let clipboard:EffectLayer[]=[];
-const rowHeight=48;
 
 export function LayerPanel({layers,onChange,eyeSharpness,noise}:{eyeSharpness?:number;noise?:number;layers:EffectLayer[];onChange:(layers:EffectLayer[])=>void}){
  const t=useTranslation();
@@ -27,9 +27,7 @@ export function LayerPanel({layers,onChange,eyeSharpness,noise}:{eyeSharpness?:n
  const [selected,setSelected]=useState<string>();
  const [adding,setAdding]=useState(false);
  const [copied,setCopied]=useState(false);
- const origin=useRef<number|null>(null);
  const [dragging,setDragging]=useState(false);
- const endDrag=()=>{origin.current=null;setDragging(false);};
  const layer=layers.find(item=>item.id===selected);
  const definition=effects.find(item=>item.id===layer?.type);
  const update=(id:string,values:Partial<EffectLayer>)=>commit(layers.map(item=>item.id===id?{...item,...values}:item));
@@ -68,18 +66,10 @@ export function LayerPanel({layers,onChange,eyeSharpness,noise}:{eyeSharpness?:n
    setAdding(false);
   }}/>)}
   {layers.length===layerLimit&&<Txt size={12}>{t('Límite de {count} capas',{count:layerLimit})}</Txt>}
-  {layers.map((item,index)=><View key={item.id} style={{height:rowHeight,flexDirection:'row',alignItems:'center'}}>
-   <View style={{padding:10}} accessible accessibilityLabel={t('Reordenar capa')} accessibilityActions={[{name:'increment'},{name:'decrement'}]}
-    onAccessibilityAction={event=>move(index,clamp(index+(event.nativeEvent.actionName==='increment'?1:-1),0,layers.length-1))}
-    onStartShouldSetResponder={()=>true}
-    onResponderGrant={event=>{origin.current=event.nativeEvent.pageY;setDragging(true);}}
-    onResponderRelease={event=>{const start=origin.current;endDrag();if(start===null)return;move(index,clamp(index+Math.round((event.nativeEvent.pageY-start)/rowHeight),0,layers.length-1));}}
-    onResponderTerminate={endDrag}>
-    <Layers size={18} color="white"/>
-   </View>
+  <Reorderable key={layers.map(item=>item.id).join()}>{drag=>layers.map((item,index)=><ReorderRow key={item.id} drag={drag} index={index} count={layers.length} move={move} onDragging={setDragging}>
    <View style={{flex:1}}><Row title={t(effects.find(effect=>effect.id===item.type)?.name??item.type)} onPress={()=>setSelected(item.id)}/></View>
    <IconButton icon={item.enabled?Eye:EyeOff} label={t(item.enabled?'Ocultar capa':'Mostrar capa')} onPress={()=>update(item.id,{enabled:!item.enabled})}/>
-  </View>)}
+  </ReorderRow>)}</Reorderable>
   {layer&&definition&&<>
    <Txt weight="600">{t(definition.name)}</Txt>
    {gradingEffects.some(effect=>effect.id===layer.type)&&<LayerGradingControls key={layer.id} layer={layer} onChange={grading=>update(layer.id,{grading})}/>}

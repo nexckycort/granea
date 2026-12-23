@@ -10,7 +10,7 @@ import {showCameraDenied} from '../lib/permissions';
 export function CameraPermission({reason,request}:{reason:string;request:()=>Promise<boolean>}){
  const t=useTranslation();
  return <View style={{gap:12}}>
-  <Txt>{reason}</Txt>
+  <Txt style={{textAlign:'center',lineHeight:21}}>{reason}</Txt>
   <Button onPress={()=>void request().then(granted=>{
    if(!granted)showCameraDenied(t);
   })}>{t('Continuar')}</Button>

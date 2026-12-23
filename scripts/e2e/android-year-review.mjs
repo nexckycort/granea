@@ -15,7 +15,7 @@ async function until(what,check){
  }
  throw new Error('Expected '+what);
 }
-const isYear=label=>label.startsWith(year+' · ');
+const isYear=label=>label.startsWith(year+', ');
 
 await tap('Herramientas');
 await tap('Recuerdos');

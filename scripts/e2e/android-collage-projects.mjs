@@ -61,8 +61,9 @@ await tapStarting('Exportar');
 await tap('3x');
 await find('3x',true);
 await tap('Guardar en el dispositivo');
-await find('Exportación completada');
-await tap('Listo');
+// The result is a short message, which an interactive snapshot leaves out.
+for(const end=Date.now()+60_000;!JSON.parse(run('snapshot','--json')).data.nodes.some(node=>node.label==='Exportación completada');await wait(200))
+ assert.ok(Date.now()<end,'The export did not finish');
 run('back');
 await find('Abrir proyecto · '+template+' · Copia');
 await remove(template+' · Copia');

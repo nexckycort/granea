@@ -6,6 +6,7 @@ import {finders} from './finder';
 import {allDecades,decadeOf,decades} from './collections';
 import {memo,useMemo,useRef,useState} from 'react';
 import {FlatList,StyleSheet,Text,TextInput,View} from 'react-native';
+import {haptic} from '../components/ui/haptics';
 import {Press} from '../components/ui/press';
 import {useTranslation} from '../i18n/language-provider';
 import {assetFile} from '../lib/asset-file';
@@ -26,7 +27,7 @@ const Thumbnail=memo(function Thumbnail({sample,edit}:{sample:Sample;edit:Return
 
 const loadSample=()=>assetFile(images.portrait);
 
-export function CameraWheel({items,look,select,favorites}:{favorites:Profile['id'][];items:Profile[];look:CameraLook;select:(item:Profile)=>void}){
+export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favorites:Profile['id'][];toggleFavorite:()=>void;items:Profile[];look:CameraLook;select:(item:Profile)=>void}){
  const t=useTranslation();
  const ref=useRef<FlatList<Profile>>(null);
  const [open,setOpen]=useState(false);
@@ -39,6 +40,12 @@ export function CameraWheel({items,look,select,favorites}:{favorites:Profile['id
  const {seed,exposure,temperature,profile,film,flashTone,fish}=look;
  const edits=useMemo(()=>items.map(({id})=>cameraEdit({profile:id,seed,exposure,temperature,film,flashTone,fish,crop:'1:1'})),[items,seed,exposure,temperature,film,flashTone,fish]);
  const current=items.findIndex(item=>item.id===profile);
+ // The wheel clicks once for each camera it passes, but only while a finger moves it.
+ const turning=useRef(false),passed=useRef(profile);
+ function settle(offset:number){
+  const next=wheelItem(items,offset,step);
+  if(next&&next.id!==profile)select(next);
+ }
  const results=open?items.flatMap((item,index)=>{
   const favorite=favorites.includes(item.id);
   if(mode==='Favoritas'&&!favorite||decade!==allDecades&&decadeOf[item.id]!==decade)return [];
@@ -51,10 +58,15 @@ export function CameraWheel({items,look,select,favorites}:{favorites:Profile['id
    contentContainerStyle={{paddingHorizontal:(width-step)/2}}
    showsHorizontalScrollIndicator={false} snapToInterval={step} decelerationRate="fast" disableIntervalMomentum
    getItemLayout={(_,index)=>({length:step,offset:step*index,index})}
-   onMomentumScrollEnd={e=>{
+   scrollEventThrottle={16}
+   onScrollBeginDrag={()=>{turning.current=true;passed.current=profile;}}
+   onScroll={e=>{
     const next=wheelItem(items,e.nativeEvent.contentOffset.x,step);
-    if(next&&next.id!==profile)select(next);
+    if(!turning.current||!next||next.id===passed.current)return;
+    passed.current=next.id;haptic('tick');
    }}
+   onScrollEndDrag={e=>{if(Math.abs(e.nativeEvent.velocity?.x??0)<.05)settle(e.nativeEvent.contentOffset.x);}}
+   onMomentumScrollEnd={e=>{turning.current=false;settle(e.nativeEvent.contentOffset.x);}}
    renderItem={({item,index})=>{
     const selected=index===current;
     return <Press style={styles.item} accessibilityRole="button" accessibilityState={{selected}}
@@ -66,10 +78,15 @@ export function CameraWheel({items,look,select,favorites}:{favorites:Profile['id
     </Press>;
    }}/> :null}
  </View>
+ <View style={styles.actions}>
+ <Press accessibilityRole="button" accessibilityState={{selected:favorites.includes(profile)}} accessibilityLabel={t('Cambiar cámara favorita')} onPress={toggleFavorite} style={styles.browse}>
+  <Heart size={16} color={favorites.includes(profile)?C.amber:C.sand} fill={favorites.includes(profile)?C.amber:'none'}/><Txt size={14} color={favorites.includes(profile)?C.amber:C.sand}>{t('Favorita')}</Txt>
+ </Press>
  <Press accessibilityRole="button" onPress={()=>{setMode('Todas');setDecade(allDecades);setQuery('');setOpen(true);}} style={styles.browse}>
   <LayoutGrid size={16} color={C.sand}/><Txt size={14} color={C.sand}>{t('Explorar cámaras')}</Txt>
  </Press>
- {open&&<Sheet visible title={t('Explorar cámaras')} onClose={()=>setOpen(false)}>
+ </View>
+ <Sheet visible={open} title={t('Explorar cámaras')} onClose={()=>setOpen(false)}>
   <TextInput cursorColor={C.amber} selectionColor={C.amber} style={s.textInput} accessibilityLabel={t('Buscar cámara')} placeholder={t('Nombre, formato o escena')} placeholderTextColor={C.muted}
    autoCorrect={false} value={query} onChangeText={setQuery} returnKeyType="search"/>
   <Segments items={['Todas','Favoritas']} value={mode} onChange={setMode} underline/>
@@ -86,12 +103,13 @@ export function CameraWheel({items,look,select,favorites}:{favorites:Profile['id
     <Txt size={12} color={C.muted}>{t(decadeOf[item.id])}</Txt>
     {favorite&&<Heart size={14} fill={C.amber} color={C.amber} style={{position:'absolute',top:8,right:8}}/>}
    </Press>}/>
- </Sheet>}
+ </Sheet>
  </>;
 }
 
 const styles=StyleSheet.create({
- browse:{flexDirection:'row',alignSelf:'center',alignItems:'center',gap:7,minHeight:44},
+ actions:{flexDirection:'row',justifyContent:'center',gap:26},
+ browse:{flexDirection:'row',alignItems:'center',gap:7,minHeight:44},
  card:{width:'48%',margin:'1%',padding:9,gap:5,alignItems:'center',borderRadius:14,borderWidth:1,borderColor:C.line,backgroundColor:C.surface},
  wheel:{height:106},
  item:{width:step,alignItems:'center',gap:3},

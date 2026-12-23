@@ -143,6 +143,56 @@
               {
                 "name": "expo-asset",
                 "message": "Open bundled files through src/lib/asset-file.ts. Android release builds embed images as resources that Asset reports under a name file APIs cannot read."
+              },
+              {
+                "name": "react-native",
+                "importNames": [
+                  "Pressable",
+                  "TouchableOpacity",
+                  "TouchableHighlight",
+                  "TouchableWithoutFeedback",
+                  "TouchableNativeFeedback",
+                  "Vibration"
+                ],
+                "message": "Use Press from src/components/ui/press.tsx and haptic from haptics.ts, so every control answers alike."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "**/packages/**",
+                  "**/apps/**"
+                ],
+                "message": "Import workspace packages by name (@granea/...), not by relative path."
+              },
+              {
+                "group": [
+                  "@expo-google-fonts/*",
+                  "!@expo-google-fonts/*/*"
+                ],
+                "message": "Import one font weight by subpath (e.g. @expo-google-fonts/inter/400Regular). The package root bundles every weight."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "apps/mobile/src/components/ui/**"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@react-native-async-storage/async-storage",
+                "message": "Persist data through src/library/storage.ts, which validates what it reads."
+              },
+              {
+                "name": "expo-asset",
+                "message": "Open bundled files through src/lib/asset-file.ts. Android release builds embed images as resources that Asset reports under a name file APIs cannot read."
               }
             ],
             "patterns": [
@@ -193,6 +243,18 @@
               {
                 "name": "expo-asset",
                 "message": "Open bundled files through src/lib/asset-file.ts. Android release builds embed images as resources that Asset reports under a name file APIs cannot read."
+              },
+              {
+                "name": "react-native",
+                "importNames": [
+                  "Pressable",
+                  "TouchableOpacity",
+                  "TouchableHighlight",
+                  "TouchableWithoutFeedback",
+                  "TouchableNativeFeedback",
+                  "Vibration"
+                ],
+                "message": "Use Press from src/components/ui/press.tsx and haptic from haptics.ts, so every control answers alike."
               }
             ]
           }
@@ -227,6 +289,18 @@
               {
                 "name": "@react-native-async-storage/async-storage",
                 "message": "Persist data through src/library/storage.ts, which validates what it reads."
+              },
+              {
+                "name": "react-native",
+                "importNames": [
+                  "Pressable",
+                  "TouchableOpacity",
+                  "TouchableHighlight",
+                  "TouchableWithoutFeedback",
+                  "TouchableNativeFeedback",
+                  "Vibration"
+                ],
+                "message": "Use Press from src/components/ui/press.tsx and haptic from haptics.ts, so every control answers alike."
               }
             ]
           }

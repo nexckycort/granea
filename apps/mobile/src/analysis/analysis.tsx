@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useState} from 'react';
-import {ActivityIndicator,FlatList,Pressable,ScrollView,View,useWindowDimensions} from 'react-native';
+import {ActivityIndicator,FlatList,ScrollView,View,useWindowDimensions} from 'react-native';
+import {Press} from '../components/ui/press';
 import Svg,{Path} from 'react-native-svg';
 import {Button,Control,Sheet,Txt} from '../components/ui/ui';
 import {cropSize,type Edit,type Photo} from '../editor/model';
@@ -78,7 +79,7 @@ export function Analysis({photo,photos,close,apply}:Props){
  const disabled=!active||!!reference||error;
  return <Sheet visible onClose={close} title={t('Análisis de color')}>
   <ScrollView contentContainerStyle={{gap:12,paddingBottom:12}}>
-   <Pressable style={{alignSelf:'center'}} disabled={disabled} accessibilityRole="button"
+   <Press scale={1} dim={1} faded={1} style={{alignSelf:'center'}} disabled={disabled} accessibilityRole="button"
     accessibilityLabel={t('Cuentagotas de balance de blancos')}
     onPress={({nativeEvent:e})=>{
      if(!active)return;
@@ -87,7 +88,7 @@ export function Analysis({photo,photos,close,apply}:Props){
     }}>
     <View pointerEvents="none"><PhotoRender uri={photo.preview} edit={edit} face={photo.face}
      sourceW={photo.width} sourceH={photo.height} width={w*scale} height={h*scale}/></View>
-   </Pressable>
+   </Press>
    <Txt size={13} color={badPoint?C.amber:C.muted}>{badPoint?t('Elige un gris con más detalle.'):t('Toca un gris neutro para corregir el balance de blancos.')}</Txt>
    {error?<Txt>{t('No se pudo analizar la foto.')}</Txt>:active&&!reference?<Histogram stats={active.stats}/>:<View style={{height:84,justifyContent:'center'}}><ActivityIndicator color={C.amber}/></View>}
    <Button secondary disabled={disabled} onPress={()=>{if(active)adjust(automatic(edit,active.stats));}}>{t('Luz automática')}</Button>
@@ -100,10 +101,10 @@ export function Analysis({photo,photos,close,apply}:Props){
    {others.length>0&&<>
     <Txt weight="600">{t('Igualar color con otra foto')}</Txt>
     <FlatList horizontal data={others} keyExtractor={item=>item.id} initialNumToRender={5} windowSize={3}
-     renderItem={({item})=><Pressable accessibilityRole="button" accessibilityLabel={item.name} disabled={disabled}
+     renderItem={({item})=><Press accessibilityRole="button" accessibilityLabel={item.name} disabled={disabled}
       style={{marginRight:8,borderRadius:8,overflow:'hidden'}} onPress={()=>setReference(item)}>
       <PhotoRender uri={item.thumb??item.preview} fallback={item.preview} face={item.face} width={74} height={74} edit={item.edit} sourceW={item.width} sourceH={item.height}/>
-     </Pressable>}/>
+     </Press>}/>
     {match&&!reference&&<Control name={t('Intensidad')} min={0} max={100} value={strength} onChange={value=>{
      setStrength(value);setEdit(matchColor(match.base,match.source,match.target,value));
     }}/>}

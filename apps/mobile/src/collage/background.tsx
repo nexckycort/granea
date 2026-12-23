@@ -43,7 +43,7 @@ export function BackgroundSheet({ratio,pages,initial,continuous,close,apply,own,
     <View style={{backgroundColor:color,height:30,borderRadius:8}}/>
     <ScrollView horizontal contentContainerStyle={{gap:8}}>
      {palette.map(c=><Press key={c} accessibilityRole="button" accessibilityLabel={c} onPress={()=>setColor(c)}
-      style={{width:36,height:36,borderRadius:18,backgroundColor:c,borderWidth:2,borderColor:c===color?C.amber:C.line}}/>)}
+      accessibilityState={{selected:c===color}} style={{width:44,height:44,borderRadius:22,backgroundColor:c,borderWidth:2,borderColor:c===color?C.amber:C.line}}/>)}
     </ScrollView>
     {['R','G','B'].map((label,i)=>{
      const start=1+i*2;

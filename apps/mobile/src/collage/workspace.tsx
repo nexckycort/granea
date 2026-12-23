@@ -6,6 +6,7 @@ import type {Photo} from '../editor/model';
 import {BackgroundSheet} from './background';
 import {showDialog} from '../components/ui/dialog';
 import {showToast} from '../components/ui/toast';
+import {haptic} from '../components/ui/haptics';
 import {router,useFocusEffect,useLocalSearchParams} from 'expo-router';
 import {File} from 'expo-file-system';
 import {type ComponentRef,useCallback,useEffect,useRef,useState} from 'react';
@@ -131,7 +132,7 @@ function Workspace({structured}:{structured:boolean}){
    else for(const picture of await picker.choose(target===undefined,onEdit))photos.push(await adoptPicture(picture));
    if(!photos.length)return;
    if(!board){
-    if(photos.length<2){showDialog(t('Selecciona al menos dos fotos.'));return;}
+    if(photos.length<2){haptic('warn');showToast(t('Selecciona al menos dos fotos.'));return;}
     const items=photos.map(photo=>({...template(0,'4:5')[0],photo,frame:0}));
     project.start('Layout');
     set(arrange({items,ratio:'4:5',design:0,pages:1,gap:0,margin:0}));return;
@@ -163,7 +164,7 @@ function Workspace({structured}:{structured:boolean}){
   if(!board||busy)return;
   for(let i=0;i<board.pages;i++){
    if(!backdrop(board,i).value&&!board.items.some(item=>item.photo&&onPage(item,board.ratio,i))){
-    show(false);jump(i);showDialog(t('Agrega una foto en cada página.'));return;
+    show(false);jump(i);haptic('warn');showToast(t('Agrega una foto en cada página.'));return;
    }
   }
   wait(true);
@@ -173,7 +174,9 @@ function Workspace({structured}:{structured:boolean}){
    await project.flush();
    const used=await saveCollage(board,{scale,resume:earlier,onPage:(saved,actual)=>{resume.current={board,requested:scale,saved,scale:actual};}});
    resume.current=undefined;
-   showDialog(t('Exportación completada'),used<scale?t('La memoria no alcanzó para esa resolución. Se exportó a {width} × {height} px.',{width:w*used,height:h*used}):undefined);show(false);
+   if(used<scale)showDialog(t('Exportación completada'),t('La memoria no alcanzó para esa resolución. Se exportó a {width} × {height} px.',{width:w*used,height:h*used}));
+   else{haptic('success');showToast(t('Exportación completada'));}
+   show(false);
   }catch(error){fail(error);}finally{wait(false);}
  }
  function open(entry:SavedCollage){
@@ -196,10 +199,12 @@ function Workspace({structured}:{structured:boolean}){
    commit({...canvas,items});reset();return;
   }
   if(!canvas.items[i].photo){void pick(i);return;}
-  select(i);tool('Encuadre');void pick(i,undefined,()=>edit(true));
+  // The first touch only selects, so the photo can be framed right away. Touching it again opens its options.
+  if(index!==i||tab!=='Encuadre'){select(i);tool('Encuadre');return;}
+  void pick(i,undefined,()=>edit(true));
  }
- function crop(delta:Partial<Picture>){
-  if(current?.photo)patch({...current,photo:{...current.photo,...delta}},true,String(index)+Object.keys(delta)[0]);
+ function crop(delta:Partial<Picture>,slider=Object.keys(delta)[0]){
+  if(current?.photo)patch({...current,photo:{...current.photo,...delta}},true,String(index)+slider);
  }
  function jump(i:number){
   offset.current=i;go(i);requestAnimationFrame(()=>list.current?.scrollTo({x:i*width,animated:true}));
@@ -250,7 +255,7 @@ function Workspace({structured}:{structured:boolean}){
       list.current?.scrollTo({x,animated:false});
       go(Math.round(x/width));
      }}>
-    <BoardView board={board} width={width} selected={index} choose={preview?undefined:choose}
+    <BoardView board={board} width={width} selected={index} choose={preview?undefined:choose} frame={tab==='Encuadre'&&!preview&&!swap?framing=>crop(framing,'frame'):undefined}
      start={i=>{select(i);tool('Fotos');}}
      move={structured||preview?undefined:(item,first,id)=>{
       const moved=positionPrint(board,item);
@@ -295,6 +300,7 @@ function Workspace({structured}:{structured:boolean}){
       <Action label={current.locked?'Desbloquear':'Bloquear'} run={()=>{patch({...current,locked:!current.locked});tool('Fotos');}}/>
       {photo&&!current.locked&&<Action label="Encuadre" run={()=>tool('Encuadre')}/>}
      </>}
+     {photo&&!current.locked&&<Action label="Editar foto" run={()=>edit(true)}/>}
      {structured&&<Action label="Reemplazar" run={()=>void pick(index)}/>}
     </ScrollView>
     <IconButton icon={Check} label={t('Listo')} onPress={reset}/>
