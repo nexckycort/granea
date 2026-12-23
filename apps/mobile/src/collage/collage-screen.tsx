@@ -8,6 +8,8 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import { ActivityIndicator, BackHandler, FlatList, StyleSheet, View } from 'react-native';
 import {Press} from '../components/ui/press';
 import { showDialog } from '../components/ui/dialog';
+import {showToast} from '../components/ui/toast';
+import {haptic} from '../components/ui/haptics';
 import {File} from 'expo-file-system';
 import {Button,Chips,Control,Header,IconButton,Segments,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
@@ -98,14 +100,14 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
   try{
    await saveCollage(project,n=>{saved=n;},pending);
    setResume(undefined);
-   showDialog(t('Collage guardado'),t('Páginas guardadas en tu galería: {count}',{count:saved}));
+   haptic('success');showToast(t('Páginas guardadas en tu galería: {count}',{count:saved}));
   }catch(error){
    if(saved)setResume({project,saved});
    showDialog(t('No se pudo crear el collage.'),saved?t('Páginas guardadas en tu galería: {count}',{count:saved}):error instanceof PermissionError?t(error.message):t('Vuelve a intentarlo con otras fotos.'),failureActions(error,t));
   }finally{setJob('idle');}
  }
  const enterPreview=()=>{
-  if(empty!==undefined){setPage(empty);showDialog(t('Agrega una foto en cada página.'));return;}
+  if(empty!==undefined){setPage(empty);haptic('warn');showToast(t('Agrega una foto en cada página.'));return;}
   select(undefined);setPreview(true);
  };
  if(booth)return <Booth plan={booth} project={project} close={()=>setBooth(undefined)} finish={photos=>{
@@ -130,7 +132,7 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
     getItemLayout={(_,i)=>({index:i,length:width,offset:i*width})}
     onMomentumScrollEnd={e=>{setPage(Math.max(0,Math.min(total-1,Math.round(e.nativeEvent.contentOffset.x/width))));select(undefined);}}
     renderItem={({item})=><View>
-     <Paper page={item} project={project} width={width} selected={selected} onSlot={preview?undefined:index=>{
+     <Paper page={item} project={project} width={width} selected={selected} onFrame={preview?undefined:adjust} onSlot={preview?undefined:index=>{
       if(!project.photos[index]){void add(index);return;}
       setTab('Fotos');select(index);
      }}/>

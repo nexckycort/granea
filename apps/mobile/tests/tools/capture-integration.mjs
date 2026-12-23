@@ -6,7 +6,6 @@ mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
 mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 let print;
 mock.module('react',()=>({useState:()=>[print,value=>{print=value;}]}));
-mock.module('expo-router',()=>({router:{back:()=>assert.fail('capture must keep the camera on the stack')}}));
 mock.module('expo-file-system',()=>({File:class{}}));
 mock.module('../../src/camera/analog-camera-screen',()=>({AnalogCameraScreen:'analog'}));
 mock.module('../../src/camera/develop-print',()=>({DevelopPrint:'print'}));
@@ -23,7 +22,7 @@ mock.module('../../src/library/storage',()=>({importOne:async asset=>({
  ...asset,id:asset.uri,preview:asset.uri+'.jpg',created:1000,edit:freshEdit(),history:[],
 })}));
 const {CameraScreen}=await import('../../src/camera/camera-screen.tsx');
-const capture=CameraScreen().props.children[0].props.onCapture;
+const capture=CameraScreen({back:()=>assert.fail('capture must keep the camera open')}).props.children[0].props.onCapture;
 const look={profile:'field',exposure:0,temperature:0,dateStamp:true};
 const asset=uri=>({uri,width:800,height:600});
 const roll={id:'test',size:24,used:0};
@@ -37,7 +36,7 @@ assert.deepEqual(opened,['d','Composición']);
 opened=undefined;
 await capture([asset('f')],{...look,profile:'instant'},{});
 assert.equal(opened,undefined);
-CameraScreen().props.children[1].props.done();
+CameraScreen({back:()=>assert.fail('capture must keep the camera open')}).props.children[1].props.done();
 assert.deepEqual(opened,['f']);
 assert.equal(db.photos.length,6);
 assert.equal(await capture(['g','h'].map(asset),look,{roll,drive:'Medio fotograma ×2'}),2);

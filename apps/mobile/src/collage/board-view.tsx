@@ -1,10 +1,13 @@
 import {Canvas,Picture,createPicture} from '@shopify/react-native-skia';
 import {memo,useMemo,useRef} from 'react';
-import {Pressable,StyleSheet,View,type GestureResponderEvent} from 'react-native';
+import {StyleSheet,View,type GestureResponderEvent} from 'react-native';
+import {Press} from '../components/ui/press';
 import {Plus,RotateCw} from 'lucide-react-native';
 import {useSharedImage} from '../lib/image-cache';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
+import {FrameTouch} from './frame-touch';
+import type {Framing} from './layout';
 import {drawPrint} from './print';
 import {backdrop,windowBox,dimensions,type Print,type Board} from './composition';
 
@@ -19,8 +22,8 @@ export const PrintArt=memo(function PrintArt({item,scale,clip}:{item:Print;scale
  return <Canvas pointerEvents="none" style={StyleSheet.absoluteFill}><Picture picture={picture}/></Canvas>;
 });
 
-type Props={board:Board;width:number;selected?:number;choose?:(index:number)=>void;start?:(index:number)=>void;move?:(item:Print,first:boolean,index:number)=>void};
-function Piece({item,scale,selected,press,move,start,id}:{item:Print;scale:number;selected:boolean;press?:()=>void;move?:Props['move'];start?:Props['start'];id:number}){
+type Props={board:Board;width:number;selected?:number;choose?:(index:number)=>void;start?:(index:number)=>void;move?:(item:Print,first:boolean,index:number)=>void;/** Lets the fingers frame the selected photo instead of moving its print. */frame?:(framing:Framing)=>void};
+function Piece({item,scale,selected,press,move,start,frame,id}:{frame?:Props['frame'];item:Print;scale:number;selected:boolean;press?:()=>void;move?:Props['move'];start?:Props['start'];id:number}){
  const t=useTranslation();
  const drag=useRef<{x:number;y:number;item:Print;first:boolean} | null>(null);
  const w=item.width*scale,h=item.height*scale;
@@ -57,16 +60,17 @@ function Piece({item,scale,selected,press,move,start,id}:{item:Print;scale:numbe
  return <View pointerEvents="box-none"  style={{position:'absolute',width:w,height:h,left:item.x*scale,top:item.y*scale,transform:[{rotate:item.angle+'deg'}]}}>
   <PrintArt item={item} scale={scale}/>
   {move&&<View style={StyleSheet.absoluteFill} {...gestures('drag')}/>}
-  {press&&<Pressable accessibilityRole="button" accessibilityLabel={t(item.photo?'Seleccionar foto':'Agregar foto')} onPress={item.locked?()=>{start?.(id);}:press} style={[styles.hit,move&&{left:x,right:x,top:y,bottom,borderRadius:item.frame===12?w/2:0}]}>
+  {press&&<Press accessibilityRole="button" accessibilityLabel={t(item.photo?'Seleccionar foto':'Agregar foto')} onPress={item.locked?()=>{start?.(id);}:press} style={[styles.hit,move&&{left:x,right:x,top:y,bottom,borderRadius:item.frame===12?w/2:0}]}>
    {!item.photo&&<View style={styles.plus}><Plus color={C.paper} size={20}/></View>}
-  </Pressable>}
+  </Press>}
+  {selected&&frame&&item.photo&&!item.locked&&<FrameTouch photo={item.photo} box={box} scale={scale} angle={item.angle} most={3} onChange={frame} onTap={press}/>}
   {selected&&<View style={styles.border} pointerEvents="box-none" >
    {move&&!item.locked&&[0,1,2,3].map(i=><View key={i} {...gestures(i)} style={[styles.handle,{left:i%2?w-24:0,top:i>1?h-24:0}]}><View pointerEvents="none" style={styles.dot}/></View>)}
    {move&&!item.locked&&<View {...gestures('rotate')} style={[styles.handle,{left:w/2-12,top:0,backgroundColor:C.amber}]}><RotateCw size={15} color={C.black} pointerEvents="none"/></View>}
   </View>}
  </View>;
 }
-export function BoardView({board,width,selected,choose,move,start}:Props){
+export function BoardView({board,width,selected,choose,move,start,frame}:Props){
  const [w,h]=dimensions[board.ratio],scale=width/w;
  return <View style={{width:width*board.pages,height:h*scale,backgroundColor:C.paper,overflow:'hidden'}}>
   {Array.from({length:board.pages},(_,page)=>{
@@ -75,7 +79,7 @@ export function BoardView({board,width,selected,choose,move,start}:Props){
     {value.photo&&<PrintArt item={print} scale={scale} clip={width}/>}
    </View>:null;
   })}
-  {board.items.map((item,i)=>!item.photo&&!choose?null:<Piece id={i} start={start} key={i} item={item} scale={scale} selected={selected===i} press={choose?()=>choose(i):undefined} move={move}/>)}
+  {board.items.map((item,i)=>!item.photo&&!choose?null:<Piece id={i} start={start} key={i} item={item} scale={scale} selected={selected===i} press={choose?()=>choose(i):undefined} move={move} frame={frame}/>)}
   {choose&&Array.from({length:board.pages-1},(_,i)=><View key={i} pointerEvents="none" style={{position:'absolute',left:width*(i+1),height:'100%',width:1,backgroundColor:'#17151270'}}/>)}
  </View>;
 }

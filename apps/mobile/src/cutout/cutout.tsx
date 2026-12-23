@@ -1,6 +1,8 @@
 import {useCallback,useMemo,useRef,useState} from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { showDialog, Modal } from '../components/ui/dialog';
+import {showToast} from '../components/ui/toast';
+import {haptic} from '../components/ui/haptics';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Eye,EyeOff} from 'lucide-react-native';
 import {Button,Header,IconButton,Segments,Txt,s} from '../components/ui/ui';
@@ -66,6 +68,7 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
   ]);
  },[edits,close,t]);
 
+ function full(message:string){haptic('warn');showToast(message);}
  function choose(next:Target){
   setTarget(next);
   // Selecting the sky is usually a step towards replacing it.
@@ -81,7 +84,8 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
    const uri=await exportCutout({photo,look,mask:found.image,guide:workspace.guide,brush,backdrop,size,signal:controller.signal});
    if(destination==='gallery'){
     await moveToGallery(uri);
-    showDialog(t('PNG guardado en tu galería'));
+    haptic('success');
+    showToast(t('PNG guardado en tu galería'));
     return;
    }
    await save(uri);
@@ -114,12 +118,12 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
      points={marks.points} target={target} tool={tab==='Refinar'?tool:null} width={width} height={height}
      onPoint={(point,reach)=>{
       const next=togglePoint(edits,base,point,reach);
-      if(next===edits)showDialog(t('Llegaste al máximo de puntos. Borra uno o usa el pincel.'));
+      if(next===edits)full(t('Llegaste al máximo de puntos. Borra uno o usa el pincel.'));
       setEdits(next);
      }}
      onStroke={stroke=>{
       const next=addStroke(edits,base,stroke);
-      if(next===edits)showDialog(t('Llegaste al máximo de trazos. Deshaz alguno para continuar.'));
+      if(next===edits)full(t('Llegaste al máximo de trazos. Deshaz alguno para continuar.'));
       setEdits(next);
      }}/>:<ActivityIndicator color={C.sand}/>}
    </View>

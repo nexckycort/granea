@@ -5,6 +5,6 @@ await tap('Capturar foto');
 await find('Exportar');
 await tap('Volver');
 await find('Capturar foto');
-await tap('Volver');
-await find('Cámara');
+await tap('Fotos');
+await find('Continuar');
 console.log('Capture, editor and return to active camera passed');

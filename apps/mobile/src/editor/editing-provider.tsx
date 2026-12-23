@@ -1,5 +1,8 @@
 import { useRequiredContext } from '../lib/use-required-context';
 import { router } from 'expo-router';
+import { Platform } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import type { Origin } from './flight';
 import {
   createContext,
   useCallback,
@@ -12,9 +15,12 @@ import { useCatalog } from '../library/catalog-provider';
 import { useFaceScans } from '../makeup/use-face-scans';
 function useEditingState() {
   const { db, setDB } = useCatalog();
-  const [session, change] = useState<{current:string|null;initialPanel?:Panel;editorVersion:number}>({current:null,editorVersion:0});
-  const {current,initialPanel,editorVersion}=session;
-  const setCurrent=(current:string|null)=>change(s=>({...s,current,initialPanel:undefined}));
+  const [session, change] = useState<{current:string|null;origin?:Origin;initialPanel?:Panel;editorVersion:number}>({current:null,editorVersion:0});
+  const {current,origin,initialPanel,editorVersion}=session;
+  const reduced = useReducedMotion();
+  // Only Android keeps the library attached behind the editor, where the photo can take off from it.
+  const flies = Platform.OS === 'android' && !reduced;
+  const setCurrent=(current:string|null)=>change(s=>({...s,current,origin:undefined,initialPanel:undefined}));
   const setInitialPanel=(initialPanel?:Panel)=>change(s=>({...s,initialPanel}));
   const setEditorVersion=(update:(version:number)=>number)=>change(s=>({...s,editorVersion:update(s.editorVersion)}));
   const [clipboard,copy]=useState<{kind:'empty'}|{kind:'edit';edit:Edit}>({kind:'empty'});
@@ -32,13 +38,14 @@ function useEditingState() {
     ),
   );
   const active = current === null ? undefined : db.photos.find((p) => p.id === current);
-  const openPhoto = (id: string, panel?: Panel) => {
-    change(s=>({current:id,initialPanel:panel,editorVersion:s.editorVersion+1}));
+  const openPhoto = (id: string, panel?: Panel, from?: Origin) => {
+    change(s=>({current:id,origin:flies?from:undefined,initialPanel:panel,editorVersion:s.editorVersion+1}));
     router.navigate('/editor');
   };
   return {
     active,
     openPhoto,
+    origin,
     setCurrent,
     initialPanel,
     setInitialPanel,

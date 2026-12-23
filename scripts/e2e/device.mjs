@@ -14,13 +14,29 @@ async function find(label,selected=false){
  do{
   const nodes=snapshot();
   assert.ok(!nodes.some(n=>n.label==='Reintentar cámara'||n.label?.includes('Camera is not active')),'Camera startup error');
-  const node=nodes.find(n=>n.label===label&&n.enabled&&(!selected||n.selected));
+  const node=nodes.find(n=>n.label===label&&n.enabled&&(!selected||n.selected||n.checked));
   if(node)return node;
   await wait(250);
  }while(Date.now()<end);
  throw new Error('Expected enabled control: '+label);
 }
-async function tap(label){run('press','@'+(await find(label)).ref);}
+/** Coordinates are only good once the screen that holds the control has stopped sliding in. */
+export async function findStill(label){
+ for(let last=await find(label);;){
+  await wait(300);
+  const node=await find(label);
+  if(node.rect.x===last.rect.x&&node.rect.y===last.rect.y)return node;
+  last=node;
+ }
+}
+async function tap(label){
+ for(let attempt=0;;attempt++){
+  const {ref}=await find(label);
+  try{return run('press','@'+ref);}
+  // The CLI refuses to press a control that is still moving, and says so. Nothing was pressed then.
+  catch(error){if(attempt===2||!String(error.stderr).includes('Not dispatched'))throw error;}
+ }
+}
 export const appId=process.env.GRANEA_PACKAGE??'cc.evuo.granea';
 run('open',appId);
 export {run,find,tap,snapshot,wait};

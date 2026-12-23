@@ -34,6 +34,10 @@ export function useSelectedPerson(photo:Photo){
   const used=added.filter(person=>edit.people?.some(item=>item.id===person.id));
   if(used.length)setDB(db=>({...db,photos:db.photos.map(p=>p.id===photo.id?{...p,face:withPeople(p.face,used)}:p)}));
  }
- function cancel(){setAdded([]);setId(undefined);}
+ /** Returns a function that takes the canceled choice back. */
+ function cancel(){
+  setAdded([]);setId(undefined);
+  return ()=>{setAdded(added);setId(id);};
+ }
  return {id,face,selected:face?.others?.find(person=>person.id===id)??face,select,commit,cancel};
 }

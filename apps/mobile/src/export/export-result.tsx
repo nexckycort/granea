@@ -3,10 +3,11 @@ import { useCatalog } from '../library/catalog-provider';
 import { PhotoRender } from '../render/engine';
 import { Check, TriangleAlert } from 'lucide-react-native';
 import { useEffect, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { Modal } from '../components/ui/dialog';
 import { spring } from '../components/ui/motion';
+import { Press } from '../components/ui/press';
 import { Button, Title, Txt } from '../components/ui/ui';
 import { useTranslation } from '../i18n/language-provider';
 import { openSettings } from '../lib/permissions';
@@ -39,7 +40,7 @@ export function ExportResultDialog({
   return (
     <Modal transparent animationType="fade" onRequestClose={close}>
       <View style={styles.overlay} accessibilityViewIsModal onAccessibilityEscape={close}>
-        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close} />
+        <Press scale={1} dim={1} accessible={false} style={StyleSheet.absoluteFill} onPress={close} />
         <View style={styles.card}>
           <ScrollView contentContainerStyle={styles.body} bounces={false}>
             {!result ? <ActivityIndicator size="large" color={C.sand} /> : success ? (

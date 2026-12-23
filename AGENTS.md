@@ -18,6 +18,7 @@ Granea is a local photo editor for iOS and Android. Editing should stay responsi
 | `apps/mobile/src/components/ui/ui.tsx` and `apps/mobile/src/theme/theme.ts` | Shared controls, typography, colors, and styling |
 | `apps/mobile/src/components/ui/motion.ts`, `press.tsx`, `haptics.ts`, and `toast.tsx` | Shared durations and easings, touch feedback, haptics, and short messages. Use these instead of a raw `Pressable`, `Vibration`, or local timings |
 | `packages/*` | Workspace libraries when shared code is needed |
+| `apps/mobile/src/components/ui/tab-header.tsx` and `empty-state.tsx` | The bar on top of every tab, and the notice that fills an empty place. Pushed pages and modals use `Header`, which has the same height |
 | `docs/adr` | Architecture decisions |
 
 Use pnpm from the repository root to install dependencies and run workspace scripts. Bun stays the runtime for the mobile test suite. Keep native Expo configuration in the mobile workspace.
@@ -39,11 +40,14 @@ Use pnpm from the repository root to install dependencies and run workspace scri
 - Skia caches decoded photos and textures and never frees them on its own. `export-buffer.ts` purges them with the patched `Skia.Surface.purgeCaches()` once exports stop or the app leaves the foreground. Never purge between tiles or photos. GPU caches belong to one thread, and purging does not touch the one that draws the views.
 - Decode photos for display with `useSharedImage` so every view of a preview shares one decoded image. Render lists of photo canvases with a virtualized list.
 - Grids and small rows draw `photo.thumb ?? photo.preview`. The editor draws the 1280 px preview and exports decode the original. Every file a photo references must be listed in `referencedFiles` so the orphan sweep keeps it.
+- The editor canvas keeps one size. `PhotoBox` scales and lifts it when a panel opens, because resizing an Android surface shows black or stale frames. `flight.tsx` carries the photo from its thumbnail to the editor on Android, where an ordinary canvas stands in for the live one.
 - Open bundled images through `assetFile`. Android release builds embed them as drawable resources that file and Skia APIs cannot read, and development builds hide this because Metro serves them over HTTP.
 
 ### Mobile views
 
 Review mobile view changes against [vercel-composition-patterns](.agents/skills/vercel-composition-patterns/SKILL.md) and [vercel-react-native-skills](.agents/skills/vercel-react-native-skills/SKILL.md). Fix issues found and summarize them in the final report.
+A drag inside a scroll view returns `true` from `onResponderGrant`. Otherwise Android hands the touch to the scroll view after a few pixels. Prefer a layout that has nothing to scroll, since a quick drag can be taken before JavaScript answers.
+Sheets and dialogs play their own exit. Set `visible` to false and continue in `onDismiss` when another modal follows. Confirm results and offer undo with `showToast`, and keep dialogs for decisions and errors.
 Use the existing theme, icon system, and reusable controls. Apply the [React Native performance skill](.agents/skills/react-native-best-practices/SKILL.md) when tuning performance.
 
 ## Testing
@@ -69,6 +73,7 @@ Use Argent on a supported device to investigate UI and performance issues. Follo
 - Release builds remove the `INTERNET` and `SYSTEM_ALERT_WINDOW` permissions through `plugins/with-release-permissions.cjs`. Granea must keep working without network access.
 - MediaPipe reports usage to Google in two ways. The Java uploader stays out of the Android app: the face landmarks module excludes `com.google.android.datatransport` and replaces it with no-op classes. The native Clearcut client inside `libmediapipe_tasks_jni.so` cannot be removed, so it ships and stays offline only because release builds have no `INTERNET` permission. Release manifests also drop `ACCESS_NETWORK_STATE`. `scripts/lint/androidTelemetry.test.ts` checks the configuration, and `bun scripts/release/check-android-artifact.ts <apk or aab>` checks a built release. Run the second one before changing the MediaPipe version.
 - Face detection can fail only in release builds, when R8 removes a class MediaPipe finds by name. After changing the MediaPipe version, the R8 rules, or the face landmarks module, run `pnpm run test:release-face <release apk>` with one Android emulator running. It installs the APK, starts it with the `cc.evuo.granea.faceCheck` extra, and fails unless the app logs landmarks for the bundled portrait.
+- React Native touchables and `Vibration` are imported only by `components/ui`. Views use `Press` and `haptic`.
 - Do not assign `ref.current` during render. Use `useLatest` or a layout effect.
 
 ## File size limit

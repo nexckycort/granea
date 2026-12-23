@@ -27,5 +27,9 @@ const fall=(distance:number)=>new Keyframe({
 export const enterBar=rise(64).duration(dur.sheet);
 export const enterToast=rise(16).duration(dur.base);
 export const exitToast=fall(16).duration(dur.exit);
+/** Editor panels slide over the bar they replace. The distance covers the tallest one. */
+export const enterPanel=new Keyframe({from:{transform:[{translateY:340}]},to:{transform:[{translateY:0}],easing:ease.sheet}}).duration(dur.sheet);
+export const exitPanel=new Keyframe({from:{transform:[{translateY:0}]},to:{transform:[{translateY:340}],easing:ease.in}}).duration(dur.exit);
+export const fadeOut=new Keyframe({from:{opacity:1},to:{opacity:0}}).duration(dur.fast);
 export const enterHud=rise(-8).duration(dur.fast);
 export const exitHud=fall(-8).duration(dur.exit);

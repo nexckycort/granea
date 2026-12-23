@@ -201,7 +201,7 @@ test('older Lightroom edits keep legacy HSL when saved alongside warm imports',(
   const warm={...develop,warmHsl:true as const};
   library.photos.push(photo('new',{...freshEdit(),develop:warm}));
   const raw=encodeLibrary(library);
-  assert.equal(libraryVersion,10);
+  assert.equal(libraryVersion,11);
   const saved=decodeLibrary(raw,newRoot).library.photos;
   assert.deepEqual(saved.map(item=>item.edit.develop),[develop,warm]);
   assert.deepEqual(saved[1].history[1].edit.develop,warm);
@@ -285,4 +285,27 @@ test('v8 edits migrate without control points, v9 preserves them in history and 
  const bad=decodeEdit({...edit,points:[null,{},...Array(12).fill({...point,radius:0,x:4,exposure:450})]});
  assert.ok(bad?.points&&bad.points.length<=6);
  assert.deepEqual(bad.points[0],{...point,radius:.03,x:1,exposure:100});
+});
+
+test('bundled samples of older libraries are recognized once, and later only by their mark',()=>{
+ const bundled={...photo('demo'),name:'Costa.jpg',width:1080,height:1350};
+ const own={...photo('own'),name:'Costa.jpg'};
+ const migrated=decodeLibrary(JSON.stringify({...blank,version:10,photos:[bundled,{...bundled,id:'en',name:'Sea.jpg'},own]}),newRoot).library;
+ assert.deepEqual(migrated.photos.map(item=>item.sample),[true,true,undefined]);
+ // From version 11 on, a photo of the user can have the name and size of a sample.
+ migrated.photos.push({...bundled,id:'imported'});
+ const saved=decodeLibrary(encodeLibrary(migrated),newRoot).library;
+ assert.deepEqual(saved.photos.map(item=>item.sample),[true,true,undefined,undefined]);
+});
+
+test('every bundled sample is covered by the migration',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {translators}=await import('../src/i18n/copy');
+ const source=readFileSync(import.meta.dir+'/../src/library/storage.ts','utf8');
+ const names=[...source.matchAll(/asset:images\.\w+,name:'([^']+)'/g)].map(match=>match[1]!);
+ assert.equal(names.length,10);
+ for(const name of [...names,...names.map(name=>translators.en(name))]){
+  const old=JSON.stringify({...blank,version:10,photos:[{...photo('a'),name:name+'.jpg',width:1080,height:1350}]});
+  assert.equal(decodeLibrary(old,newRoot).library.photos[0]!.sample,true,name);
+ }
 });

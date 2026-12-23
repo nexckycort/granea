@@ -9,7 +9,7 @@ import {bounded,finite,isObject,oneOf,text} from '../lib/validate';
 
 export type Library={photos:Photo[];albums:Album[];recipes:Recipe[];settings:Settings;onboarded:boolean};
 export const blank:Library={photos:[],albums:[],recipes:[],settings:defaults,onboarded:false};
-export const libraryVersion=10;
+export const libraryVersion=11;
 export const maxHistory=80;
 /** Every photo file lives below this folder of the app's document directory. */
 export const photoFolder='granea-photos';
@@ -95,6 +95,13 @@ function cameraLook(value:unknown):CameraLook|undefined{
  return {profile,...optics(value),...(isCaptureFormat(value.crop)?{crop:value.crop}:{}),...(value.signature===true?{signature:true}:{}),seed:bounded(value.seed,0,2**32,0),exposure:bounded(value.exposure,-100,100,0),temperature:bounded(value.temperature,-100,100,0)};
 }
 
+/** Names and size of the bundled photos, in both languages. Versions before 11 stored them like any other photo. */
+const sampleNames=new Set(['Retrato','Costa','Montaña','Ciudad','Flores','Olas','Atardecer','Mar','Colinas','Luz',
+ 'Portrait','Coast','Mountain','City','Flowers','Waves','Sunset','Sea','Hills','Light'].map(name=>name+'.jpg'));
+function legacySample({name,width,height}:Record<string,unknown>){
+ return typeof name==='string'&&sampleNames.has(name)&&width===1080&&height===1350;
+}
+
 export type DecodedLibrary={library:Library;dropped:number};
 
 /** Validates every persisted record. Invalid records are dropped one by one instead of failing the whole library. */
@@ -103,6 +110,7 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
  if(!isObject(data))throw new Error('El archivo de la biblioteca está dañado.');
  if(finite(data.version)&&data.version>libraryVersion)throw new NewerLibraryError('The library was written by a newer version of Granea.');
  const {version}=data;
+ const marksSamples=finite(version)&&version>=11;
  if(!Array.isArray(data.photos)||(version!==undefined&&(!finite(version)||!Number.isInteger(version)||version<1)))throw new Error('El archivo de la biblioteca está dañado.');
  const luts=isObject(data.luts)?data.luts:{};
  let dropped=0;
@@ -153,6 +161,7 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
    width:value.width,height:value.height,created:bounded(value.created,0,Number.MAX_SAFE_INTEGER,0),
    favorite:value.favorite===true,edit:current,
    history:[history[0]!,...history.slice(1).slice(-(maxHistory-1))],
+   ...((marksSamples?value.sample===true:legacySample(value))?{sample:true as const}:{}),
    ...(typeof value.thumb==='string'&&value.thumb?{thumb:path(value.thumb)}:{}),
    ...(typeof value.albumId==='string'?{albumId:value.albumId}:{}),
    ...(look?{cameraLook:look}:{}),

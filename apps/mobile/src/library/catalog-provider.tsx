@@ -1,16 +1,13 @@
 import {completeWelcome} from './library-session';
 import { useRequiredContext } from '../lib/use-required-context';
 import { createContext, useEffect, type ReactNode } from 'react';
-import { ActivityIndicator } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { haptic, setHapticsEnabled } from '../components/ui/haptics';
-import { Brand } from '../components/ui/ui';
+import { LaunchScreen } from '../components/launch-screen';
 import { type Photo } from '../editor/model';
 import { useTranslation } from '../i18n/language-provider';
 import { type Library } from '../library/storage';
 import { useLibrary } from '../library/use-library';
-import { C } from '../theme/theme';
 function useCatalogState() {
   const t = useTranslation();
   const { db, setDB, loaded, readOnly, entry } = useLibrary(t);
@@ -70,19 +67,6 @@ export function useCatalog() {
 export function CatalogProvider({ children }: { children: ReactNode }) {
   const value = useCatalogState();
   const { loaded } = value;
-  if (!loaded)
-    return (
-      <SafeAreaView
-        style={{
-          flex: 1,
-          backgroundColor: C.bg,
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}
-      >
-        <Brand size={51} />
-        <ActivityIndicator color={C.sand} style={{ marginTop: 20 }} />
-      </SafeAreaView>
-    );
+  if (!loaded) return <LaunchScreen />;
   return <Context value={value}>{children}</Context>;
 }

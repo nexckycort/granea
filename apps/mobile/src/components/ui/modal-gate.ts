@@ -6,7 +6,7 @@
 export function createModalGate(limit = 600) {
   const waiting = new Set<symbol>();
   const presented = new Set<symbol>();
-  const closing = new Map<symbol, ReturnType<typeof setTimeout>>();
+  const closing = new Map<symbol, ReturnType<typeof setTimeout> | undefined>();
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach(listener => listener());
   function settle() {
@@ -35,6 +35,14 @@ export function createModalGate(limit = 600) {
         closing.set(id, setTimeout(() => closed(id), limit));
         notify();
       };
+    },
+    /** Holds new modals back while this one plays its exit. Closing it starts the usual wait. */
+    leave(id: symbol) {
+      if (presented.has(id) && !closing.has(id)) closing.set(id, undefined);
+    },
+    /** Lets new modals through again when this one comes back before it closed. */
+    stay(id: symbol) {
+      if (presented.has(id)) closed(id);
     },
     closed,
   };

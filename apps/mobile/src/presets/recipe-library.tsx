@@ -1,10 +1,10 @@
 import {images} from '../lib/images';
 import React,{lazy,Suspense,useState} from 'react';
-import { ActivityIndicator, FlatList, Image, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, ScrollView, TextInput, View } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
 import {haptic} from '../components/ui/haptics';
 import {Press} from '../components/ui/press';
-import {Bookmark,Download,Ellipsis,Heart,QrCode,ScanQrCode,Upload} from 'lucide-react-native';
+import {Bookmark,Copy,Download,Ellipsis,Heart,QrCode,ScanQrCode,Trash2,Upload} from 'lucide-react-native';
 import {usePresetImport} from './use-preset-import';
 import * as Sharing from 'expo-sharing';
 import {File,Paths} from 'expo-file-system';
@@ -12,7 +12,7 @@ import {builtInRecipes,uid,type Recipe} from '../editor/model';
 import {recipeAuthor} from './preset-qr';
 import {portableRecipe} from './recipe-file';
 import {C} from '../theme/theme';
-import {Button,Chips,Control,IconButton,Segments,Sheet,Title,Txt,s} from '../components/ui/ui';
+import {Button,Chips,Control,Group,IconButton,Row,Segments,Sheet,Title,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 
 const PresetQrShare=lazy(()=>import('./preset-qr-share').then(module=>({default:module.PresetQrShare})));
@@ -21,7 +21,7 @@ const PresetQrImport=lazy(()=>import('./preset-qr-import').then(module=>({defaul
 const tabs=['Mis presets','Favoritos','Descubrir'];
 const thumbnails=[images.coast,images.waves,images.city,images.mountain];
 
-export function RecipeLibrary({recipes,onChange,onApply}:{recipes:Recipe[];onChange:(recipes:Recipe[])=>void;onApply:(recipe:Recipe)=>void}){
+export function RecipeLibrary({recipes,onChange,onRemove,onApply}:{recipes:Recipe[];onRemove:(recipe:Recipe)=>void;onChange:(recipes:Recipe[])=>void;onApply:(recipe:Recipe)=>void}){
  const t=useTranslation();
  const [tab,setTab]=useState(recipes.length?'Mis presets':'Descubrir');
  const [category,setCategory]=useState('Todos');
@@ -85,21 +85,25 @@ export function RecipeLibrary({recipes,onChange,onApply}:{recipes:Recipe[];onCha
    </Press>}/>
   <Sheet visible={!!draft} title={t(sharing?'Compartir con QR':'Opciones del preset')} onClose={close}>
    {draft&&sharing&&<Suspense fallback={loading}><PresetQrShare recipe={draft} author={author} onAuthor={value=>sign(draft,value)}/></Suspense>}
-   {draft&&!sharing&&<View style={{gap:8}}>
+   {draft&&!sharing&&<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:8}}>
     {own&&<>
      <TextInput cursorColor={C.amber} selectionColor={C.amber} accessibilityLabel={t('Nombre del preset')} value={draft.name} maxLength={80} onChangeText={name=>setDraft({...draft,name})} style={s.textInput}/>
      <TextInput cursorColor={C.amber} selectionColor={C.amber} accessibilityLabel={t('Categoría')} placeholder={t('Categoría')} placeholderTextColor={C.muted}
       value={draft.category??''} maxLength={40} onChangeText={category=>setDraft({...draft,category})} style={s.textInput}/>
-     <Button secondary onPress={()=>setDraft({...draft,favorite:!draft.favorite})}>{t(draft.favorite?'Quitar de favoritos':'Añadir a favoritos')}</Button>
     </>}
     <Control name={t('Intensidad')} value={draft.strength??100} min={0} max={100} resetValue={100} onChange={strength=>setDraft({...draft,strength})}/>
     <Button onPress={()=>{onApply(draft);setDraft(undefined);}}>{t('Aplicar a fotos')}</Button>
     {own&&<Button disabled={!draft.name.trim()} secondary onPress={()=>{onChange(recipes.map(recipe=>recipe.id===draft.id?{...draft,name:draft.name.trim(),category:draft.category?.trim()||undefined}:recipe));setCategory('Todos');setDraft(undefined);}}>{t('Guardar cambios')}</Button>}
-    <Button secondary onPress={()=>{onChange([{...draft,id:uid(),name:t('{name} copia',{name:draft.name})},...recipes]);changes('Mis presets');setDraft(undefined);}}>{t('Duplicar preset')}</Button>
-    <Button secondary icon={QrCode} disabled={!draft.name.trim()} onPress={()=>shareQr(draft)}>{t('Compartir con QR')}</Button>
-    <Button secondary icon={Upload} onPress={()=>void shareRecipe(draft)}>{t('Exportar preset JSON')}</Button>
-    {own&&<Button secondary onPress={()=>showDialog(t('¿Eliminar preset?'),draft.name,[{text:t('Cancelar'),style:'cancel'},{text:t('Eliminar'),style:'destructive',onPress:()=>{onChange(recipes.filter(recipe=>recipe.id!==draft.id));setDraft(undefined);setCategory('Todos');}}])}>{t('Eliminar preset')}</Button>}
-   </View>}
+    <Group>
+     {own&&<Row icon={Heart} title={t(draft.favorite?'Quitar de favoritos':'Añadir a favoritos')} onPress={()=>{
+      haptic('tap');onChange(recipes.map(recipe=>recipe.id===draft.id?{...recipe,favorite:!draft.favorite}:recipe));setDraft({...draft,favorite:!draft.favorite});
+     }}/>}
+     <Row icon={Copy} title={t('Duplicar preset')} onPress={()=>{onChange([{...draft,id:uid(),name:t('{name} copia',{name:draft.name})},...recipes]);changes('Mis presets');setDraft(undefined);}}/>
+     {!!draft.name.trim()&&<Row icon={QrCode} title={t('Compartir con QR')} onPress={()=>shareQr(draft)}/>}
+     <Row icon={Upload} title={t('Exportar preset JSON')} divider={!!own} onPress={()=>void shareRecipe(draft)}/>
+     {own&&<Row icon={Trash2} danger divider={false} title={t('Eliminar preset')} onPress={()=>{setDraft(undefined);setCategory('Todos');onRemove(draft);}}/>}
+    </Group>
+   </ScrollView>}
   </Sheet>
   <Sheet visible={scanning} title={t('Escanear QR')} onClose={()=>setScanning(false)}>
    {scanning&&<Suspense fallback={loading}><PresetQrImport onImport={recipe=>{onChange([recipe,...recipes]);changes('Mis presets');setScanning(false);}}/></Suspense>}

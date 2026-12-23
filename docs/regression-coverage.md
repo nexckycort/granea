@@ -5,10 +5,15 @@ The Android flows require an unlocked, onboarded Spanish QA phone, camera permis
 ```sh
 node scripts/e2e/android-library-back.mjs
 node scripts/e2e/android-camera.mjs
+node scripts/e2e/android-camera-link.mjs
 node scripts/e2e/android-guides.mjs
 # Single-shot mode, non-private scene. Leaves a new photo in the test library.
 node scripts/e2e/android-capture.mjs
 node scripts/e2e/android-makeup.mjs
+# Needs a fresh install with only the samples, and camera permission not granted yet.
+node scripts/e2e/android-tabs.mjs
+# Needs Ciudad.jpg unedited, or another sample named in GRANEA_PHOTO.
+node scripts/e2e/android-ux.mjs
 # Import a 12 MP photo and stack several effects on it first. Saves several copies to the gallery.
 GRANEA_PHOTO=photo.jpg ANDROID_SERIAL=serial node scripts/e2e/android-export-memory.mjs
 ```
@@ -38,5 +43,14 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | CI setup 9f0450b, 9c7e533, ff0048e, 70401b6 | Partial. Existing workflow runs exercise installation and build | No isolated reproduction | Cold caches and constrained runners |
 | Name sheet hidden behind the Android keyboard | Missing. Bun cannot measure the keyboard | Checked by hand on an Android 37 emulator with Gboard: the keyboard opens on its own and the sheet stays above it | iOS, and a scripted flow |
 | Tool tiles with the label against the bottom edge | Missing for layout | Checked by hand on an Android 37 emulator | iOS and large text |
+| Photo flashed at its final size, with black frames, when a panel opened or closed | zoom.test.ts covers the zoom that shares the fixed canvas. Partial: Bun cannot draw an Android surface | android-panel-resize.mjs passed on an Android 37 emulator, debug and release builds, and on a Xiaomi 2107113SG with Android 14, release build. The frames were also inspected in screen recordings | iOS |
+| Drag of a curve point, a control point or a layer taken over by the scroll view after a few pixels, Android | Missing. Bun has no native scroll view | android-ux.mjs for the curve and android-selective.mjs for control points passed on an Android 37 emulator, debug and release builds, and on a Xiaomi 2107113SG with Android 14, release build. A curve drag failed before the fix. Layers checked by hand | iOS |
+| Adjustments lost by tapping ✕ in a panel | feedback.test.ts covers the toast and its action | android-ux.mjs passed on an Android 37 emulator, debug and release builds, and on a Xiaomi 2107113SG with Android 14, release build | iOS |
+| Photo opening from its thumbnail and returning to it (Android) | framing.test.ts checks that it takes off covering its thumbnail and lands in place under an open panel. photo-tile.test.ts checks the reported origin | android-ux.mjs checks that the roll keeps its place. The flight was inspected in recordings on an Android 37 emulator, debug and release builds. On a Xiaomi 2107113SG, release build, 9 to 10% of the frames were janky while opening and at most 9% while leaving | A low-end phone. iOS uses the native transition |
+| Sheets that play their exit, and the next modal after them | modal-gate.test.ts | android-dialog.mjs passed on a Xiaomi 2107113SG with Android 14, release build | iOS, where a modal presented too early is dropped |
+| Framing a collage photo with the fingers | framing.test.ts | Checked by hand on an Android 37 emulator in Layout | Collages with rotated prints, and iOS |
+| Camera opened as a page instead of a tab, and its permission button floated over an empty screen | library-back.test.ts for the tab and Back. camera-integration.test.ts for the notice, the request and the way to the settings | android-tabs.mjs passed on an Android 37 emulator, release build. Granting the permission, android-capture.mjs, android-camera-catalog.mjs and android-camera-link.mjs passed there too. android-camera.mjs needs a 2× lens and was not completed | iOS, and denying the permission twice on a device |
+| Bundled sample photos shown as memories | memories.test.ts, and library-codec.test.ts for libraries saved before samples were marked | android-tabs.mjs passed on an Android 37 emulator, release build | Upgrade of a populated installation, and iOS |
+| Outline of the camera plate changed with every camera | Missing. Bun does not lay out views | Checked by hand on an Android 37 emulator | iOS |
 
 For every new user-visible regression, reproduce the failure in a device flow and add a focused integration test. Record which checks were actually run. Never run a live store submission as a routine test.

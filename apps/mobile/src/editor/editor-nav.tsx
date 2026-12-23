@@ -37,6 +37,7 @@ export function PanelTitle({title,cancel,commit}:{title:string;cancel:()=>void;c
  return <View style={{minHeight:60,flexDirection:'row',alignItems:'center',gap:4}}>
   <Title size={40} style={{flex:1}}>{title}</Title>
   <IconButton icon={X} label={t('Cancelar ajustes')} color={C.muted} onPress={cancel}/>
+  <View style={{width:8}}/>
   <IconButton icon={Check} label={t('Aplicar ajustes')} onPress={commit}/>
  </View>;
 }

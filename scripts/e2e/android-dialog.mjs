@@ -1,8 +1,10 @@
 // Spanish sample roll. Never press the destructive action.
 import {find,run,tap} from './device.mjs';
 await tap('Seleccionar fotos');
-await tap('Retrato.jpg');
-await tap('Acciones (1)');
+// One photo is removed at once and offers undo. Only several photos ask first.
+await tap('Costa.jpg');
+await tap('Montaña.jpg');
+await tap('Acciones (2)');
 for(const method of ['back','cancel']){
   await tap('Eliminar de Granea');
   await find('Eliminar');
@@ -11,6 +13,7 @@ for(const method of ['back','cancel']){
   await find('Eliminar de Granea');
 }
 run('back');
-await find('Acciones (1)');
+await find('Acciones (2)');
 await tap('Cancelar selección');
-await find('Retrato.jpg');
+await find('Costa.jpg');
+await find('Montaña.jpg');

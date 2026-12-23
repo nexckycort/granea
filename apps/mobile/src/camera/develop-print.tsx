@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useState} from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Modal } from '../components/ui/dialog';
+import {Press} from '../components/ui/press';
 import Animated,{Easing,SlideInDown,interpolate,useAnimatedStyle,useReducedMotion,useSharedValue,withTiming} from 'react-native-reanimated';
 import {clamp,type Photo} from '../editor/model';
 import {PhotoRender} from '../render/engine';
@@ -36,7 +37,7 @@ export function DevelopPrint({photo,done}:{photo:Photo;done:()=>void}){
  const chemicals=useAnimatedStyle(()=>({opacity:interpolate(progress.get(),[.14,.45,.85],[1,.5,0],'clamp')}));
  const image={uri:photo.preview,sourceW:photo.width,sourceH:photo.height,width:size,height:size/ratio};
  return <Modal transparent onRequestClose={done}>
-  <Pressable accessibilityRole="button" accessibilityLabel={t('Abrir foto revelada')} style={styles.back} onPress={done}>
+  <Press scale={1} dim={1} accessibilityRole="button" accessibilityLabel={t('Abrir foto revelada')} style={styles.back} onPress={done}>
    <View style={styles.tilt}>
     <Animated.View style={styles.paper} entering={reduced?undefined:SlideInDown.duration(ejectTime).easing(Easing.linear)}>
      <View style={{width:size,height:size/ratio}}>
@@ -47,7 +48,7 @@ export function DevelopPrint({photo,done}:{photo:Photo;done:()=>void}){
     </Animated.View>
    </View>
    <Txt>{developed?t('Abrir foto revelada'):t('Revelando… toca para abrirla ya')}</Txt>
-  </Pressable>
+  </Press>
  </Modal>;
 }
 const styles=StyleSheet.create({

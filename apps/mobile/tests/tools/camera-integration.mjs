@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 const state=[];
 let cursor=0;
 let focused=true;
+let settingsOpened=0;
 const platform={OS:'android'};
 const hooks={
  useState(initial){
@@ -21,17 +22,19 @@ mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 mock.module('react',()=>({...hooks,default:hooks}));
 mock.module('react-native',()=>({
  AppState:{currentState:'active'},Platform:platform,StyleSheet:{create:x=>x},
- useWindowDimensions:()=>({width:400,height:800}),ScrollView:'scroll',View:'view',Pressable:'press',Image:'image',Alert:{},
+ useWindowDimensions:()=>({width:400,height:800}),ScrollView:'scroll',View:'view',Image:'image',Alert:{},
 }));
+let permission={hasPermission:true};
 const device={minZoom:1,maxZoom:5,minExposureBias:-2,maxExposureBias:2,supportsExposureBias:true};
 mock.module('react-native-vision-camera',()=>({
- Camera:'native',useCameraDevice:()=>device,useCameraPermission:()=>({hasPermission:true}),usePhotoOutput:()=>({}),
+ Camera:'native',useCameraDevice:()=>device,useCameraPermission:()=>permission,usePhotoOutput:()=>({}),
 }));
 mock.module('react-native-vision-camera-skia',()=>({SkiaCamera:'skia'}));
 mock.module('expo-router',()=>({useIsFocused:()=>focused}));
 mock.module('expo-file-system',()=>({File:class{}}));
-mock.module('lucide-react-native',()=>({SwitchCamera:'switch',Zap:'flash',ZapOff:'off'}));
+mock.module('lucide-react-native',()=>({Camera:'camera',CameraOff:'camera-off',SwitchCamera:'switch',Zap:'flash',ZapOff:'off'}));
 mock.module('../../src/camera/gear',()=>({Guides:'guides'}));
+mock.module('../../src/camera/viewfinder-touch',()=>({ViewfinderTouch:'touch',ShutterBlink:'blink'}));
 mock.module('../../src/camera/finder-guide',()=>({FinderGuide:'finder'}));
 mock.module('../../src/signature/signature-ui',()=>({SignatureGuide:'signature'}));
 mock.module('../../src/camera/live-camera-renderer',()=>({createLiveFrameRenderer:()=>()=>{}}));
@@ -39,7 +42,8 @@ mock.module('../../src/components/ui/ui',()=>({Button:'button',Chips:'chips',Con
 mock.module('../../src/components/ui/press',()=>({Press:'press'}));
 mock.module('../../src/components/ui/dialog',()=>({showDialog:()=>{}}));
 mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>s=>s}));
-mock.module('../../src/lib/permissions',()=>({showCameraDenied:()=>{}}));
+mock.module('../../src/lib/permissions',()=>({openSettings:()=>{settingsOpened++;}}));
+mock.module('../../src/components/ui/empty-state',()=>({EmptyState:'empty'}));
 const {LivePhotoCamera}=await import('../../src/camera/live-photo-camera.tsx');
 function render(extra={}){
  cursor=0;
@@ -113,3 +117,20 @@ assert.equal(shutter().disabled,false);
 answer();
 await new Promise(resolve=>setTimeout(resolve));
 assert.equal(render({gear:undefined}).chips.value,'ISO Auto');
+
+// Without permission the notice explains the camera, asks once, and then leads to the settings.
+state.length=0;
+let requests=0;
+permission={hasPermission:false,canRequestPermission:true,requestPermission:async()=>{requests++;return false;}};
+let view=render(portrait);
+assert.equal(view.empty.title,'Tu cámara de película');
+assert.equal(view.scroll.children,'profiles');
+assert.equal(view.press.disabled,true);
+view.button.onPress();
+assert.equal(requests,1);
+permission={...permission,canRequestPermission:false};
+view=render(portrait);
+assert.equal(view.empty.title,'La cámara está desactivada');
+view.button.onPress();
+assert.equal(settingsOpened,1);
+assert.equal(requests,1);

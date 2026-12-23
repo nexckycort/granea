@@ -15,6 +15,13 @@ test('memories use local month boundaries and keep rolls together across years',
  assert.deepEqual(collections(photos,'Rollos',now)[0].photos,[photos[2],photos[0]]);
  assert.deepEqual(photos.map(p=>p.id),['a','b','c']);
 });
+test('bundled samples are not memories until they are marked as favorites',()=>{
+ const sample={...photo('sample',now,'roll-1'),sample:true as const};
+ const old={...sample,created:new Date(2025,0,3).getTime()};
+ for(const category of ['Por mes','Hace un año','Favoritas','Rollos'] as const)assert.deepEqual(collections([sample,old],category,now),[]);
+ assert.deepEqual(collections([{...sample,favorite:true}],'Favoritas',now)[0].photos.map(p=>p.id),['sample']);
+ assert.deepEqual(collections([sample,photo('mine',now)],'Por mes',now)[0].photos.map(p=>p.id),['mine']);
+});
 test('both templates fit rotated photos and every partial page without cropping',()=>{
  for(const template of templates){
   for(let count=0;count<=pageCapacity(template);count++){
