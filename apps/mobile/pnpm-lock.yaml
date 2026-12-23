@@ -12,6 +12,7 @@ catalogs:
 
 patchedDependencies:
   '@react-native-community/slider@5.2.1': 6a311fd0ccff259906a1662f743d640e5fd276f4c89a1f601c81af428a2f48dc
+  '@shopify/react-native-skia@2.14.0': 12d5a04de9ccfa15fc5a329d9ef9665b4fa7860b0f2fba9fc9fdffb9d0f40e16
   react-native-vision-camera-skia@5.2.5: 43a3521a647284966c1b7b523df52e80659c2e8067a51900dd75e3f4ca5d8bf0
 
 importers:
@@ -35,7 +36,7 @@ importers:
         version: 0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1)
       '@shopify/react-native-skia':
         specifier: 2.14.0
-        version: 2.14.0(f65956b7660a79c9cde0665551824ed2)
+        version: 2.14.0(patch_hash=12d5a04de9ccfa15fc5a329d9ef9665b4fa7860b0f2fba9fc9fdffb9d0f40e16)(f65956b7660a79c9cde0665551824ed2)
       expo:
         specifier: ~58.1.4
         version: 58.1.4(@babel/core@7.29.21(supports-color@8.1.1))(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.0(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3)
@@ -119,7 +120,7 @@ importers:
         version: 5.2.5(4c5967f9b3f13865fb2f3e1b3bcea2f8)
       react-native-vision-camera-skia:
         specifier: 5.2.5
-        version: 5.2.5(patch_hash=43a3521a647284966c1b7b523df52e80659c2e8067a51900dd75e3f4ca5d8bf0)(997bf74959c61bf4f533ca3164b66a70)
+        version: 5.2.5(patch_hash=43a3521a647284966c1b7b523df52e80659c2e8067a51900dd75e3f4ca5d8bf0)(afdd581e58649f430ca3b83c81dd4719)
       react-native-vision-camera-worklets:
         specifier: 5.2.5
         version: 5.2.5(1b4ee98d9d3184b350a2549581af9e87)
@@ -4070,7 +4071,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
-  '@shopify/react-native-skia@2.14.0(f65956b7660a79c9cde0665551824ed2)':
+  '@shopify/react-native-skia@2.14.0(patch_hash=12d5a04de9ccfa15fc5a329d9ef9665b4fa7860b0f2fba9fc9fdffb9d0f40e16)(f65956b7660a79c9cde0665551824ed2)':
     dependencies:
       canvaskit-wasm: 0.41.0
       react: 19.3.0
@@ -5584,9 +5585,9 @@ snapshots:
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1)
 
-  react-native-vision-camera-skia@5.2.5(patch_hash=43a3521a647284966c1b7b523df52e80659c2e8067a51900dd75e3f4ca5d8bf0)(997bf74959c61bf4f533ca3164b66a70):
+  react-native-vision-camera-skia@5.2.5(patch_hash=43a3521a647284966c1b7b523df52e80659c2e8067a51900dd75e3f4ca5d8bf0)(afdd581e58649f430ca3b83c81dd4719):
     dependencies:
-      '@shopify/react-native-skia': 2.14.0(f65956b7660a79c9cde0665551824ed2)
+      '@shopify/react-native-skia': 2.14.0(patch_hash=12d5a04de9ccfa15fc5a329d9ef9665b4fa7860b0f2fba9fc9fdffb9d0f40e16)(f65956b7660a79c9cde0665551824ed2)
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1)
       react-native-reanimated: 4.7.1(react-native-worklets@0.13.3(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
