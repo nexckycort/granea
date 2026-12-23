@@ -113,7 +113,7 @@ test('a saved composition restores both framings and clamps invalid values',()=>
 });
 
 test("spatial shaders compile and keep point effects in stack order",()=>{
- const effect=CK.RuntimeEffect.Make(spatialShaderSource);
+ const effect=CK.RuntimeEffect.Make(spatialShaderSource('fisheye'));
  assert.ok(effect);
  const layers=[
   {id:"1",type:"exposure",amount:20,intensity:100,enabled:true},

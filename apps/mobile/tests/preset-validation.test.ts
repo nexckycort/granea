@@ -37,17 +37,17 @@ test('a LUT table that is short by one byte is rejected, and every parsed table 
 });
 
 test('imported presets cannot exceed the spatial budget or lose layers',()=>{
- const layers=['a','b','c'].map(id=>layer(id));
+ const layers=['a','b','c','d','e','f','g'].map(id=>layer(id));
  expect(()=>read({layers})).toThrow('demasiados efectos');
  expect(()=>read({layers:layers.slice(1),eyes:{sharpness:20}})).toThrow('demasiados efectos');
- expect(read({layers:layers.slice(1)}).edit.layers).toHaveLength(2);
+ expect(read({layers:layers.slice(1)}).edit.layers).toHaveLength(6);
  expect(()=>read({layers:[layer('a'),{...layer('b'),type:'missing-effect'}]})).toThrow('no válido');
  expect(read({layers:[]}).edit.layers??[]).toHaveLength(0);
 });
 
 test('saved edits over the spatial budget still load untouched',()=>{
- const layers=['a','b','c'].map(id=>layer(id));
+ const layers=['a','b','c','d','e','f','g'].map(id=>layer(id));
  const {library,dropped}=decodeLibrary(encodeLibrary({...blank,photos:[{...photo,edit:{...edit,layers}}]}),'file:///docs/');
  expect(dropped).toBe(0);
- expect(library.photos[0].edit.layers).toHaveLength(3);
+ expect(library.photos[0].edit.layers).toHaveLength(7);
 });

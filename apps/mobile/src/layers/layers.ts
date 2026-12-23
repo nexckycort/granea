@@ -1,6 +1,6 @@
 import {gradingEffects,validateGrading,type LayerGrading} from './layer-grading';
 import {validateCube,type CubeLut} from '../presets/cube-lut';
-import {spatialEffects,spatialSampleBudget,spatialSamples} from '../render/spatial-effects';
+import {spatialEffects,spatialSampleBudget,spatialSamples,type SpatialId} from '../render/spatial-effects';
 import {isObject} from '../lib/validate';
 
 export const pointEffects = [
@@ -50,14 +50,15 @@ export type EffectLayer = {id:string; type:EffectId; amount:number; intensity:nu
 export const layerLimit = 24;
 
 /** Each spatial layer re-evaluates every layer below it, so the per-pixel cost is the product of their sample counts. */
+/** Every spatial layer reads the finished image below it once per sample, so the per-pixel cost is a sum. */
 export function spatialCost(layers:EffectLayer[]){
  return layers.reduce((cost,layer)=>{
   const effect=layer.enabled&&spatialEffects.find(item=>item.id===layer.type);
-  return effect?cost*spatialSamples(effect.id):cost;
- },1);
+  return effect?cost+spatialSamples(effect.id):cost;
+ },0);
 }
 /** Keeps preview and export within what low-end GPUs render without stalling. */
-export const fitsSpatialBudget=(layers:EffectLayer[],eyeSharpness=0)=>spatialCost(layers)*(eyeSharpness>0?spatialSamples('eye-sharpen'):1)<=spatialSampleBudget;
+export const fitsSpatialBudget=(layers:EffectLayer[],eyeSharpness=0)=>spatialCost(layers)+(eyeSharpness>0?spatialSamples('eye-sharpen'):0)<=spatialSampleBudget;
 
 export function validateLayers(value:unknown):EffectLayer[] {
  if (!Array.isArray(value)) return [];
@@ -102,7 +103,7 @@ export function layerUniforms(layers:readonly EffectLayer[],width:number,height:
 }
 
 export function layerPasses(layers:readonly EffectLayer[],width:number,height:number){
- const passes:({kind:'point';uniforms:ReturnType<typeof layerUniforms>}|{kind:'spatial';layer:EffectLayer}|{kind:'grading';layer:EffectLayer}|{kind:'lut';lut:CubeLut;strength:number})[]=[];
+ const passes:({kind:'point';uniforms:ReturnType<typeof layerUniforms>}|{kind:'spatial';layer:EffectLayer;effect:SpatialId}|{kind:'grading';layer:EffectLayer}|{kind:'lut';lut:CubeLut;strength:number})[]=[];
  let pending:EffectLayer[]=[];
  function flush(){
   if(!pending.length)return;
@@ -118,10 +119,13 @@ export function layerPasses(layers:readonly EffectLayer[],width:number,height:nu
   }else if(gradingEffects.some(effect=>effect.id===layer.type)){
    flush();
    passes.push({kind:'grading',layer});
-  }else if(spatialEffects.some(effect=>effect.id===layer.type)){
-   flush();
-   passes.push({kind:'spatial',layer});
-  }else pending.push(layer);
+  }else{
+   const spatial=spatialEffects.find(effect=>effect.id===layer.type);
+   if(spatial){
+    flush();
+    passes.push({kind:'spatial',layer,effect:spatial.id});
+   }else pending.push(layer);
+  }
  }
  flush();
  return passes;

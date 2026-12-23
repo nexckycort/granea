@@ -109,7 +109,7 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "El archivo de la biblioteca está dañado.": "The library file is damaged.",
   "LUT 3D": "3D LUT",
   "Demasiados efectos espaciales": "Too many spatial effects",
-  "Los desenfoques, brillos y distorsiones se multiplican entre sí. Desactiva uno antes de añadir otro.": "Blurs, glows and distortions multiply each other. Turn one off before adding another.",
+  "Los desenfoques, brillos y distorsiones suman demasiado trabajo para el teléfono. Desactiva uno antes de añadir otro.": "Together, these blurs, glows and distortions are too much work for the phone. Turn one off before adding another.",
   "Algunos datos dañados no se pudieron recuperar.": "Some damaged data could not be recovered.",
   "Tus datos se conservan. Los cambios no se guardarán hasta que se pueda leer la biblioteca.": "Your data is kept. Changes will not be saved until the library can be read.",
   "La foto supera el tamaño máximo admitido (150 MP).": "The photo exceeds the maximum supported size (150 MP).",

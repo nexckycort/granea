@@ -277,7 +277,7 @@ test('inactive eye and detail tools do not multiply makeup samples or change pix
 
 test('camera fisheye maps matching sample centers identically at preview and export sizes',async()=>{
  const {spatialShaderSource,spatialUniforms}=await import('../src/render/spatial-effects');
- const lens=CK.RuntimeEffect.Make(spatialShaderSource)!;
+ const lens=CK.RuntimeEffect.Make(spatialShaderSource('fisheye'))!;
  const layer={id:'lens',type:'fisheye',amount:65,intensity:100,enabled:true} as const;
  const sample=(scale:number)=>{
   const width=201*scale,height=151*scale;

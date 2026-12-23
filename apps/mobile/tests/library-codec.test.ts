@@ -230,7 +230,9 @@ test('version 4 faces need no rescan and eye settings survive history, presets a
  assert.equal(decodeFace({...frontalFace,pupils:[[.4,.42],[1,'bad']]})?.pupils,undefined);
  const blur={id:'a',type:'gaussian-blur' as const,amount:50,intensity:100,enabled:true};
  assert.ok(fitsSpatialBudget([blur],40));
- assert.ok(!fitsSpatialBudget([blur,{...blur,id:'b'}],40));
+ const blurs=Array.from({length:6},(_,i)=>({...blur,id:String(i)}));
+ assert.ok(fitsSpatialBudget(blurs));
+ assert.ok(!fitsSpatialBudget(blurs,40));
 });
 
 test('version 5 captures stay unsigned and version 6 keeps signature choice separate from edits',()=>{

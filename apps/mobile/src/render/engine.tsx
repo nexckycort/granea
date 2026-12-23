@@ -1,23 +1,21 @@
 import {drawSignature} from '../signature/draw';
 import {SignedPreview} from '../signature/signature-ui';
 import {gradingEdit} from '../layers/layer-grading';
-import {checkExportSignal,type ExportSettings,copyTile,exportTiles,photoExportPlan,tileEdge} from '../export/export-plan';
+import {checkExportSignal,type ExportSettings,copyTile,exportTiles,photoExportPlan} from '../export/export-plan';
 import {preparePhotoStamp,PhotoStampRender} from '../stamp/photo-stamp-render';
-import {lutShaderSource,type CubeLut} from '../presets/cube-lut';
+import type {CubeLut} from '../presets/cube-lut';
 import {lutUniforms,makeLutTexture} from './lut-texture';
 import {createQueue} from '../lib/serial';
-import {spatialShaderSource,spatialUniforms} from './spatial-effects';
-import {compositionShaderSource,compositionUniforms} from '../composition/composition';
-import {layerPasses,type layerUniforms} from '../layers/layers';
-import {pointKinds,specializeLayerShader} from '../layers/layer-shader';
+import {compositionUniforms} from '../composition/composition';
+import {layerPasses} from '../layers/layers';
 import {developStages} from '../editor/develop-shader';
 import {retouchPlan} from '../makeup/makeup-shader';
-import {RetouchShader,retouchShader} from '../makeup/retouch-render';
+import {RetouchShader} from '../makeup/retouch-render';
 import type {PhotoFace} from '../makeup/face';
-import {DevelopPost,DevelopPre,developPostShader,developPreShader,useDetailTextures} from '../editor/develop-render';
+import {DevelopPost,DevelopPre,useDetailTextures} from '../editor/develop-render';
 import React, {useMemo} from 'react';
-import {Image, View, ActivityIndicator} from 'react-native';
-import {Canvas, Fill, Rect, Shader, ImageShader, Skia, TileMode, FilterMode, MipmapMode, ImageFormat, ColorType, AlphaType, processUniforms, type SkCanvas, type SkImage, type SkSurface} from '@shopify/react-native-skia';
+import {Image, PixelRatio, View, ActivityIndicator} from 'react-native';
+import {BlendMode, Canvas, Fill, Group, Picture, Rect, Shader, ImageShader, Skia, FilterMode, MipmapMode, ImageFormat, ColorType, AlphaType, type SkImage, type SkShader} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
 import {freshEdit,clamp,uid,type Edit,type Photo} from '../editor/model';
 import {useImageResult} from '../lib/image-cache';
@@ -25,51 +23,11 @@ import {useTranslation} from '../i18n/language-provider';
 import {Txt} from '../components/ui/ui';
 import {C} from '../theme/theme';
 
-import {needsNeighbors,singleSampleSource,shaderSource,uniforms} from './shader';
-let runtime:ReturnType<typeof Skia.RuntimeEffect.Make>|undefined;
-let singleRuntime:typeof runtime;
-function effect(values:ReturnType<typeof uniforms>){
- if(needsNeighbors(values))return runtime??=Skia.RuntimeEffect.Make(shaderSource);
- return singleRuntime??=Skia.RuntimeEffect.Make(singleSampleSource);
-}
-const pointEffects=new Map<string,NonNullable<ReturnType<typeof Skia.RuntimeEffect.Make>>>();
-function layerEffect(values:ReturnType<typeof layerUniforms>){
- const kinds=pointKinds(values);
- const key=kinds.join(',');
- const cached=pointEffects.get(key);
- if(cached){
-  pointEffects.delete(key);
-  pointEffects.set(key,cached);
-  return cached;
- }
- const runtime=Skia.RuntimeEffect.Make(specializeLayerShader(kinds));
- if(!runtime)throw new Error('No se pudieron iniciar las capas de efectos.');
- // Shader objects in mounted canvases can outlive cache entries.
- if(pointEffects.size>=24){
-  const oldest=pointEffects.keys().next().value;
-  if(oldest!==undefined)pointEffects.delete(oldest);
- }
- pointEffects.set(key,runtime);
- return runtime;
-}
-let compositionRuntime:ReturnType<typeof Skia.RuntimeEffect.Make>|undefined;
-function compositionEffect(){
- if(compositionRuntime===undefined)compositionRuntime=Skia.RuntimeEffect.Make(compositionShaderSource);
- if(!compositionRuntime)throw new Error("No se pudo iniciar la composición.");
- return compositionRuntime;
-}
-let spatialRuntime:ReturnType<typeof Skia.RuntimeEffect.Make>|undefined;
-function spatialEffect(){
- if(spatialRuntime===undefined)spatialRuntime=Skia.RuntimeEffect.Make(spatialShaderSource);
- if(!spatialRuntime)throw new Error("No se pudieron iniciar los efectos espaciales.");
- return spatialRuntime;
-}
-let lutRuntime:ReturnType<typeof Skia.RuntimeEffect.Make>|undefined;
-function lutEffect(){
- if(lutRuntime===undefined)lutRuntime=Skia.RuntimeEffect.Make(lutShaderSource);
- if(!lutRuntime)throw new Error('No se pudo iniciar el shader de LUT 3D.');
- return lutRuntime;
-}
+import {uniforms} from './shader';
+import {photoStages} from './compose';
+import {compositionEffect,editEffect,layerEffect,lutEffect} from './effects';
+import {offscreen} from './offscreen';
+import {useStagedPicture} from './staged-preview';
 function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children:React.ReactNode}){
  const texture=useMemo(()=>makeLutTexture(lut),[lut]);
  if(!texture)return <>{children}</>;
@@ -93,15 +51,29 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
  const composition=edit.composition;
  const second=useImageResult(composition?.source.preview);
  const u=useMemo(()=>uniforms(edit,width,height,sourceW,sourceH),[edit,width,height,sourceW,sourceH]);
- const fx=effect(u);
+ const fx=editEffect(u);
  const passes=useMemo(()=>layerPasses(edit.layers??[],width,height).map(pass=>pass.kind==='grading'
   ?{...pass,values:uniforms(gradingEdit(pass.layer),width,height,width,height)}:pass),[edit.layers,width,height]);
  const stages=useMemo(()=>developStages(edit.develop,!!composition),[edit.develop,composition]);
  const retouch=useMemo(()=>retouchPlan(edit,face,width,height,sourceW/sourceH),[edit,face,width,height,sourceW,sourceH]);
  const detail=useDetailTextures(failedOver?fallback:uri,img??null,stages.pre.detail&&!early,Math.max(width,height));
+ const staged=useMemo(()=>{
+  if(!img||(composition&&!second))return null;
+  // Stages are images, so they are rendered at screen density rather than in layout units.
+  const density=PixelRatio.get();
+  const input={image:img,second:second??undefined,edit,face,width:Math.max(1,Math.round(width*density)),height:Math.max(1,Math.round(height*density)),sourceW,sourceH,preview:{detail}};
+  return photoStages(input).stages.length>1?input:null;
+ },[img,composition,second,edit,face,width,height,sourceW,sourceH,detail]);
+ const picture=useStagedPicture(staged);
  if(img===null||(composition&&second===null))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',overflow:'hidden'}}><Txt size={12} color={C.sand}>{t('No se pudo abrir la imagen.')}</Txt></View>;
  if(!img||(composition&&!second))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',alignItems:'center'}}>{width>160&&<ActivityIndicator color={C.sand}/>}</View>;
- if(!fx)return <Image source={{uri}} style={{width,height}} resizeMode="contain"/>;
+ const finish=(photo:React.ReactNode)=>{
+  const content=<>{photo}{edit.stamp&&<PhotoStampRender stamp={edit.stamp} width={width} height={height}/>}</>;
+  return signature?<SignedPreview width={width} height={height}>{content}</SignedPreview>:<Canvas opaque={direct} style={{width,height}}>{direct&&<Fill color={C.surface}/>}{content}</Canvas>;
+ };
+ if(staged&&picture)return finish(<Group transform={[{scaleX:width/staged.width},{scaleY:height/staged.height}]}><Picture picture={picture}/></Group>);
+ // Never nest what could not be staged: compiling it would freeze the app.
+ if(!fx||staged)return <Image source={{uri}} style={{width,height}} resizeMode="contain"/>;
  const plain=<ImageShader image={img} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/>;
  const first=retouch?<RetouchShader plan={retouch}>{plain}</RetouchShader>:plain;
  const source=composition&&second?<Shader source={compositionEffect()} uniforms={compositionUniforms(composition,width,height,sourceW/sourceH)}>{first}<ImageShader image={second} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/></Shader>:first;
@@ -116,29 +88,15 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
    ? <LutShader lut={pass.lut} strength={pass.strength}>{child}</LutShader>
    : pass.kind==='point'
    ? <Shader source={layerEffect(pass.uniforms)} uniforms={pass.uniforms}>{child}</Shader>
-   : pass.kind==='grading'
-   ? <Shader source={fx} uniforms={'values' in pass?pass.values:{}}>{child}</Shader>
-   : <Shader source={spatialEffect()} uniforms={spatialUniforms(pass.layer,width,height)}>{child}</Shader>,base);
+   : 'values' in pass
+   ? <Shader source={editEffect(pass.values)??fx} uniforms={pass.values}>{child}</Shader>
+   : child,base);
  }catch(error){
   // A layer shader that a graphics driver rejects must not take the whole library or editor down.
   console.warn('Granea: effect layers unavailable',error instanceof Error?error.message:error);
  }
- const content=<><Rect x={0} y={0} width={width} height={height}>{output}</Rect>{edit.stamp&&<PhotoStampRender stamp={edit.stamp} width={width} height={height}/>}</>;
- return signature?<SignedPreview width={width} height={height}>{content}</SignedPreview>:<Canvas opaque={direct} style={{width,height}}>{direct&&<Fill color={C.surface}/>}{content}</Canvas>;
+ return finish(<Rect x={0} y={0} width={width} height={height}>{output}</Rect>);
 });
-/**
- * One GPU tile surface serves every export. A canvas from `getCanvas()` keeps its surface alive until
- * the JS garbage collector runs, so surfaces created per tile or per export were never released.
- */
-let workspace:{surface:SkSurface;canvas:SkCanvas}|undefined;
-function tileWorkspace(){
- if(workspace)return workspace;
- const surface=Skia.Surface.MakeOffscreen(tileEdge,tileEdge)??Skia.Surface.Make(tileEdge,tileEdge);
- if(!surface)throw new Error('Memoria insuficiente para un bloque de exportación. Usa una resolución menor.');
- workspace={surface,canvas:surface.getCanvas()};
- return workspace;
-}
-
 /**
  * Hermes frees large typed arrays only on its next collection, so a fresh buffer per export piles up
  * 144 MB per 36 MP photo during batches. Back-to-back exports reuse one buffer, released when idle.
@@ -201,90 +159,92 @@ async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:Ab
   resources.push(resource);
   return resource;
  }
+ function release(){for(const resource of resources.splice(0).reverse())resource.dispose();}
+ const sources:SkImage[]=[];
+ let previous:SkImage|undefined;
  try{
   checkExportSignal(signal);
   const decode=async(uri:string,error:string)=>{
    const cached=images?.get(uri);
    if(cached)return cached;
    const image=await decodeFile(uri,error);
-   if(images)images.set(uri,image);else own(image);
+   if(images)images.set(uri,image);else sources.push(image);
    return image;
   };
-  const img=await decode(photo.uri,'Formato de imagen no compatible. Importa un JPEG o PNG.');
+  const image=await decode(photo.uri,'Formato de imagen no compatible. Importa un JPEG o PNG.');
   checkExportSignal(signal);
-  const {width:w,height:h}=photoExportPlan(img.width(),img.height(),edit,settings.size,maxEdge);
-  const matrix=own(Skia.Matrix());matrix.scale(w/img.width(),h/img.height());
-  // Strong downscales, such as 1080 px exports or GIF frames from 48 MP photos, alias without mipmaps.
-  const mipmap=(scale:number)=>scale<.5?MipmapMode.Linear:MipmapMode.None;
-  const child=own(img.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,mipmap(Math.min(w/img.width(),h/img.height())),matrix));
-  const retouch=retouchPlan(edit,photo.face,w,h,img.width()/img.height());
-  let source=retouch?retouchShader(retouch,child,own):child;
-  const first=source;
-  if(edit.composition){
-   const second=await decode(edit.composition.source.uri,'No se pudo leer la segunda foto.');
-   const secondMatrix=own(Skia.Matrix());
-   secondMatrix.scale(w/second.width(),h/second.height());
-   const secondShader=own(second.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,mipmap(Math.min(w/second.width(),h/second.height())),secondMatrix));
-   const compositor=compositionEffect();
-   const values=compositionUniforms(edit.composition,w,h,photo.width/photo.height);
-   source=own(compositor.makeShaderWithChildren(processUniforms(compositor,values),[first,secondShader]));
+  const {width,height}=photoExportPlan(image.width(),image.height(),edit,settings.size,maxEdge);
+  const second=edit.composition?await decode(edit.composition.source.uri,'No se pudo leer la segunda foto.'):undefined;
+  const {stages,sourceStages}=photoStages({image,second,edit,face:photo.face,width,height,sourceW:image.width(),sourceH:image.height()});
+  let rgba:Uint8Array|undefined;
+  for(const [index,stage] of stages.entries()){
+   const last=index===stages.length-1;
+   const shader=stage.build(own,previous);
+   const stamp=last&&edit.stamp?await preparePhotoStamp(edit.stamp,width,height):undefined;
+   if(stamp)own(stamp);
+   rgba=await renderTiles(shader,stage.width,stage.height,signal,stamp);
+   // Release the finished sources and shaders before the image is copied into native memory.
+   release();
+   previous?.dispose();
+   previous=undefined;
+   if(index===sourceStages-1)for(const source of sources.splice(0))source.dispose();
+   if(last&&settings.signature)drawSignature(rgba,width,height);
+   previous=assemble(rgba,stage.width,stage.height);
   }
-  const stages=developStages(edit.develop,!!edit.composition);
-  const developed=developPreShader(edit.develop,stages.pre,img,source,w,h,own);
-  const values=uniforms(edit,w,h,img.width(),img.height());
-  const fx=effect(values);
-  if(!fx)throw new Error('No se pudo iniciar el motor de edición.');
-  const base=own(fx.makeShaderWithChildren(processUniforms(fx,values),[developed]));
-  const shader=developPostShader(edit.develop,stages.post,base,w,h,own);
-  const composed=layerPasses(edit.layers??[],w,h).reduce((child,pass)=>{
-   if(pass.kind==='lut'){
-    const texture=makeLutTexture(pass.lut);
-    if(!texture)throw new Error('No se pudo crear la textura del LUT 3D.');
-    const sampler=own(texture.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None));
-    const effect=lutEffect();
-    return own(effect.makeShaderWithChildren(processUniforms(effect,lutUniforms(pass.lut,pass.strength)),[child,sampler]));
-   }
-   const effect=pass.kind==='point'?layerEffect(pass.uniforms):pass.kind==='grading'?fx:spatialEffect();
-   const values=pass.kind==='point'?pass.uniforms:pass.kind==='grading'?uniforms(gradingEdit(pass.layer),w,h,w,h):spatialUniforms(pass.layer,w,h);
-   return own(effect.makeShaderWithChildren(processUniforms(effect,values),[child]));
-  },shader);
-  const paint=own(Skia.Paint());paint.setShader(composed);
-  const stamp=edit.stamp?await preparePhotoStamp(edit.stamp,w,h):undefined;
-  if(stamp)own(stamp);
-  const workspace=tileWorkspace();
-  const info={width:w,height:h,colorType:ColorType.RGBA_8888,alphaType:AlphaType.Premul};
+  if(!previous)throw new Error('No se pudo codificar la foto.');
+  return consume(previous);
+ }finally{
+  releaseExportBuffer();
+  release();
+  previous?.dispose();
+  for(const source of sources)source.dispose();
+ }
+}
+
+const imageInfo=(width:number,height:number)=>({width,height,colorType:ColorType.RGBA_8888,alphaType:AlphaType.Premul});
+
+function assemble(rgba:Uint8Array,width:number,height:number){
+ const data=Skia.Data.fromBytes(rgba);
+ try{
+  const image=Skia.Image.MakeImage(imageInfo(width,height),data,width*4);
+  if(!image)throw new Error('Memoria insuficiente. Usa una resolución menor.');
+  return image;
+ }finally{data.dispose();}
+}
+
+/** Fills the shared export buffer with the shader, one GPU tile at a time. */
+async function renderTiles(shader:SkShader,width:number,height:number,signal?:AbortSignal,stamp?:Awaited<ReturnType<typeof preparePhotoStamp>>){
+ const paint=Skia.Paint();
+ try{
+  paint.setShader(shader);
+  // The shared surface still holds older pixels, which a transparent photo must not blend with.
+  paint.setBlendMode(BlendMode.Src);
   // Tiles cover every pixel, so a reused buffer needs no clearing.
-  const rgba=exportBuffer(w*h*4);
+  const rgba=exportBuffer(width*height*4);
   // Shaders sample in full-image coordinates, so neighborhoods work across tile edges.
-  for(const tile of exportTiles(w,h)){
+  for(const tile of exportTiles(width,height)){
    await new Promise<void>(resolve=>setTimeout(resolve,0));
    checkExportSignal(signal);
-   const canvas=workspace.canvas;
+   // A preview may have replaced the shared surface since the last tile.
+   const target=offscreen(tile.width,tile.height);
+   if(!target)throw new Error('Memoria insuficiente para un bloque de exportación. Usa una resolución menor.');
+   const {surface,canvas}=target;
    canvas.save();
    try{
     canvas.translate(-tile.x,-tile.y);
     canvas.drawRect(Skia.XYWHRect(tile.x,tile.y,tile.width,tile.height),paint);
     stamp?.draw(canvas);
    }finally{canvas.restore();}
-   workspace.surface.flush();
-   const snapshot=workspace.surface.makeImageSnapshot();
+   surface.flush();
+   const snapshot=surface.makeImageSnapshot();
    try{
-    const pixels=snapshot.readPixels(0,0,{...info,width:tile.width,height:tile.height});
+    const pixels=snapshot.readPixels(0,0,imageInfo(tile.width,tile.height));
     if(!(pixels instanceof Uint8Array))throw new Error('Memoria insuficiente para un bloque de exportación. Usa una resolución menor.');
-    copyTile(rgba,w,tile,pixels);
+    copyTile(rgba,width,tile,pixels);
    }finally{snapshot.dispose();}
   }
   checkExportSignal(signal);
-  // Release the decoded sources and shaders before the full image is copied into native memory.
-  for(const resource of resources.splice(0).reverse())resource.dispose();
-  if(settings.signature)drawSignature(rgba,w,h);
-  const data=own(Skia.Data.fromBytes(rgba));
-  const assembled=Skia.Image.MakeImage(info,data,w*4);
-  if(!assembled)throw new Error('Memoria insuficiente. Usa una resolución menor.');
-  return consume(own(assembled));
- }finally{
-  releaseExportBuffer();
-  for(const resource of resources.reverse())resource.dispose();
- }
+  return rgba;
+ }finally{paint.dispose();}
 }
 export const original=freshEdit();

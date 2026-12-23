@@ -21,10 +21,13 @@ test('luminance curves remain independent of the RGB channels',()=>{
  assert.deepEqual(gradingEdit(layer).curves.RGB,[0,.25,.5,.75,1]);
 });
 
-test('nested spatial layers are limited by their combined per-pixel cost',()=>{
+test('spatial layers are limited by the sum of their per-pixel costs',()=>{
  const layer=(type:EffectLayer['type'],enabled=true):EffectLayer=>({id:type+enabled,type,amount:50,intensity:100,enabled});
  assert.equal(spatialCost([layer('gaussian-blur'),layer('contrast')]),9);
  assert.ok(fitsSpatialBudget([layer('gaussian-blur'),layer('bloom')]));
- assert.ok(!fitsSpatialBudget([layer('gaussian-blur'),layer('gaussian-blur'),layer('bloom')]));
- assert.ok(fitsSpatialBudget([layer('gaussian-blur'),layer('gaussian-blur'),layer('bloom',false)]));
+ const blurs=(count:number)=>Array.from({length:count},()=>layer('gaussian-blur'));
+ assert.equal(spatialCost([...blurs(2),layer('bloom')]),23);
+ assert.ok(fitsSpatialBudget(blurs(6)));
+ assert.ok(!fitsSpatialBudget(blurs(7)));
+ assert.ok(fitsSpatialBudget([...blurs(6),layer('bloom',false)]));
 });

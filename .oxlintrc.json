@@ -250,6 +250,7 @@
         "apps/mobile/src/layers/layer-presets.ts",
         "apps/mobile/src/layers/layer-grading.ts",
         "apps/mobile/src/render/spatial-effects.ts",
+        "apps/mobile/src/render/stage-plan.ts",
         "apps/mobile/src/composition/composition.ts",
         "apps/mobile/src/composition/composition-mask.ts",
         "apps/mobile/src/presets/cube-lut.ts",
