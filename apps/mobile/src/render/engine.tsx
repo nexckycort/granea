@@ -14,7 +14,7 @@ import {RetouchShader} from '../makeup/retouch-render';
 import type {PhotoFace} from '../makeup/face';
 import {DevelopPost,DevelopPre,useDetailTextures} from '../editor/develop-render';
 import React, {useMemo} from 'react';
-import {Image, PixelRatio, View, ActivityIndicator} from 'react-native';
+import {ActivityIndicator, AppState, Image, PixelRatio, View} from 'react-native';
 import {BlendMode, Canvas, Fill, Group, Picture, Rect, Shader, ImageShader, Skia, FilterMode, MipmapMode, ImageFormat, ColorType, AlphaType, type SkImage, type SkShader} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
 import {freshEdit,clamp,uid,type Edit,type Photo} from '../editor/model';
@@ -26,6 +26,7 @@ import {C} from '../theme/theme';
 import {uniforms} from './shader';
 import {photoStages} from './compose';
 import {compositionEffect,editEffect,layerEffect,lutEffect} from './effects';
+import {createExportBuffer} from './export-buffer';
 import {offscreen} from './offscreen';
 import {useStagedPicture} from './staged-preview';
 function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children:React.ReactNode}){
@@ -97,23 +98,13 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
  }
  return finish(<Rect x={0} y={0} width={width} height={height}>{output}</Rect>);
 });
-/**
- * Hermes frees large typed arrays only on its next collection, so a fresh buffer per export piles up
- * 144 MB per 36 MP photo during batches. Back-to-back exports reuse one buffer, released when idle.
- */
-type BufferState={kind:'empty'}|{kind:'active';pixels:Uint8Array}|{kind:'cached';pixels:Uint8Array;timer:ReturnType<typeof setTimeout>};
-let buffer:BufferState={kind:'empty'};
-function exportBuffer(size:number){
- if(buffer.kind==='cached')clearTimeout(buffer.timer);
- const pixels=buffer.kind!=='empty'&&buffer.pixels.length===size?buffer.pixels:new Uint8Array(size);
- buffer={kind:'active',pixels};
- return pixels;
-}
-function releaseExportBuffer(){
- if(buffer.kind!=='active')return;
- const timer=setTimeout(()=>{if(buffer.kind==='cached'&&buffer.timer===timer)buffer={kind:'empty'};},5000);
- buffer={kind:'cached',pixels:buffer.pixels,timer};
-}
+/** Skia keeps the last decoded photo and up to 256 MB of finished textures until it is asked to purge them. */
+const exportBuffer=createExportBuffer(()=>{
+ // File and pixel buffers of finished exports live outside the Hermes heap, so it sees no reason to collect them.
+ (globalThis as {gc?:()=>void}).gc?.();
+ Skia.Surface.purgeCaches();
+});
+AppState.addEventListener('change',state=>{if(state!=='active')exportBuffer.drop();});
 
 /** Decoded sources shared by several renders of one photo. The owner disposes them with disposeImages. */
 export type DecodedImages=Map<string,SkImage>;
@@ -194,7 +185,7 @@ async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:Ab
   if(!previous)throw new Error('No se pudo codificar la foto.');
   return consume(previous);
  }finally{
-  releaseExportBuffer();
+  exportBuffer.release();
   release();
   previous?.dispose();
   for(const source of sources)source.dispose();
@@ -220,7 +211,7 @@ async function renderTiles(shader:SkShader,width:number,height:number,signal?:Ab
   // The shared surface still holds older pixels, which a transparent photo must not blend with.
   paint.setBlendMode(BlendMode.Src);
   // Tiles cover every pixel, so a reused buffer needs no clearing.
-  const rgba=exportBuffer(width*height*4);
+  const rgba=exportBuffer.take(width*height*4);
   const info=imageInfo(width,height);
   // Shaders sample in full-image coordinates, so neighborhoods work across tile edges.
   for(const tile of exportTiles(width,height)){
