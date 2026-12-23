@@ -13,7 +13,7 @@ import { useLibrary } from '../library/use-library';
 import { C } from '../theme/theme';
 function useCatalogState() {
   const t = useTranslation();
-  const { db, setDB, loaded, readOnly, entry } = useLibrary(t);
+  const { db, setDB, commit, loaded, readOnly, entry } = useLibrary(t);
   const update = (delta: Partial<Library>) =>
     setDB((d) => ({ ...d, ...delta }));
   const markOnboard = () => {
@@ -53,6 +53,7 @@ function useCatalogState() {
   return {
     db,
     setDB,
+    commit,
     loaded,
     readOnly,
     update,

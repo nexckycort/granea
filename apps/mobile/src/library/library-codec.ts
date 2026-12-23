@@ -47,7 +47,7 @@ export function contentKey(value:string){
  return (a>>>0).toString(36)+(b>>>0).toString(36)+value.length.toString(36);
 }
 
-/** Applies `path` to every file an edit names. Collage projects use it too, so a new kind of file is added here once. */
+/** Applies `path` to every file an edit names and `lut` to every 3D table. Collages and backups use it too, so a new kind of file is added here once. */
 export function mapEdit(edit:Edit,path:(uri:string)=>string,lut:(data:string)=>string):Edit{
  const layers=edit.layers?.map(layer=>layer.lut?{...layer,lut:{...layer.lut,data:lut(layer.lut.data)}}:layer);
  const source=edit.composition?.source;
