@@ -1,5 +1,5 @@
 // Start at the top of Carrete with at least one sample photo.
-import {find,run,tap} from './device.mjs';
+import {appId,find,run,tap} from './device.mjs';
 for(const label of ['Álbumes','Favoritas','Seleccionar fotos']){
  await find('Continuar');
  await tap(label);
@@ -14,7 +14,7 @@ console.log('Android Back returned to Carrete from albums, favorites and batch s
 if(process.env.ANDROID_SERIAL){
  const {execFileSync}=await import('node:child_process');
  const adb=(...args)=>execFileSync('adb',['-s',process.env.ANDROID_SERIAL,...args],{encoding:'utf8'});
- const pid=adb('shell','pidof','-s','cc.evuo.granea').trim();
+ const pid=adb('shell','pidof','-s',appId).trim();
  const warnings=adb('logcat','-t','1500','--pid='+pid,'-v','raw','-s','ReactNativeJS:W');
  if(/"\.(36|58)" is not a valid number or percentage string/.test(warnings))throw Error('Invalid gradient offset on the camera roll');
 }

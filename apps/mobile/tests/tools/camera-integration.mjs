@@ -93,6 +93,8 @@ for(const [width,height] of [[360,310],[320,560],[430,400]]){
  assert.equal(frame.aspectRatio,9/16);
  assert.ok(settings.children);
  assert.equal(scroll.children,'profiles');
+ // The catalogue sheet opens from the deck. Its first tap must reach the button, not only hide the keyboard.
+ assert.equal(scroll.keyboardShouldPersistTaps,'handled');
 }
 
 // A session that fails while an ISO request is pending must not lock the shutter after a retry.

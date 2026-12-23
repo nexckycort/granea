@@ -124,7 +124,8 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
   </Press>
   <View style={[styles.side,{alignItems:'flex-end'}]} pointerEvents={busy?'none':'auto'}>{trailing}</View>
  </View>;
- const deckArea=deck&&<ScrollView style={styles.deck} contentContainerStyle={{width:'100%'}} bounces={false} pointerEvents={busy?'none':'auto'}>{deck}</ScrollView>;
+ // The catalogue opens from the deck, and React sends its touches through here. Without this, the first one only hid the keyboard.
+ const deckArea=deck&&<ScrollView style={styles.deck} keyboardShouldPersistTaps="handled" contentContainerStyle={{width:'100%'}} bounces={false} pointerEvents={busy?'none':'auto'}>{deck}</ScrollView>;
  // Without an image the notice takes the place of the viewfinder and everything else stays where it will be.
  const unavailable=(notice:React.ReactNode)=><View style={styles.unavailable}>{notice}{deckArea}{deck?shutterRow:null}{renderSettings?.(null)}</View>;
  if(!permission.hasPermission)return unavailable(permission.canRequestPermission
