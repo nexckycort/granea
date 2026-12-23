@@ -160,7 +160,6 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Crear álbum": "Create album",
   "Organiza tus fotografías en álbumes.": "Organize your photos in albums.",
   "Volver a álbumes": "Back to albums",
-  "Orden: Recientes": "Sort: Recent",
   "Aún no tienes favoritas": "No favorites yet",
   "Tu biblioteca está vacía": "Your library is empty",
   "Importa fotos para empezar a editar y organizarlas.": "Import photos to start editing and organizing them.",
