@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useEffect,type ReactNode} from 'react';
 import {StyleSheet,View,type ViewStyle} from 'react-native';
 import {Check} from 'lucide-react-native';
 import Animated,{useAnimatedStyle,useReducedMotion,useSharedValue,withSpring,withTiming} from 'react-native-reanimated';
@@ -8,30 +8,30 @@ import {Press} from '../components/ui/press';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
 
+type Props={
+ name:string;children:ReactNode;footer?:ReactNode;style?:ViewStyle;checked?:boolean;selecting?:boolean;
+ /** Opens the photo, or marks it while photos are being selected. */
+ press:()=>void;
+ /** Starts a selection with this photo. */
+ select?:()=>void;
+};
+
 /** A photo of the library. `children` is the image and `footer` stays below it, outside the selection. */
-export function PhotoTile({name,children,footer,style,tap,edit,menu,checked=false,selecting=false}:{
- name:string;children:ReactNode;footer?:ReactNode;style?:ViewStyle;tap:()=>void;edit?:()=>void;menu?:()=>void;checked?:boolean;selecting?:boolean;
-}){
+export function PhotoTile({name,children,footer,style,press,select,checked=false,selecting=false}:Props){
  const t=useTranslation();
- const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
- // A second tap opens the photo, so the selection itself waits. The mark answers the first tap at once.
- const [early,setEarly]=useState<boolean>();
- const marked=early??checked;
- function clear(){clearTimeout(timer.current);timer.current=undefined;setEarly(undefined);}
- useEffect(()=>()=>clearTimeout(timer.current),[]);
- function press(){
-  if(!edit){tap();return;}
-  if(timer.current!==undefined){clear();edit();return;}
-  haptic('tap');
-  setEarly(!checked);
-  timer.current=setTimeout(()=>{clear();tap();},270);
+ const start=selecting?undefined:select;
+ function hold(){
+  if(start){haptic('hold');start();}
+  else{haptic('tap');press();}
  }
  return <Press accessibilityRole="button" accessibilityLabel={name} accessibilityState={{selected:checked}}
-  accessibilityHint={edit?t('Toca para seleccionar, toca dos veces para editar o mantén pulsado para ver opciones.'):undefined}
-  accessibilityActions={edit?[{name:'edit',label:t('Editar')}]:undefined}
-  onAccessibilityAction={event=>{if(event.nativeEvent.actionName==='edit')edit?.();}}
-  onPress={press} onLongPress={menu?()=>{clear();haptic('hold');menu();}:undefined}>
-  <Picture style={style} marked={marked} selecting={selecting||marked}>{children}</Picture>
+  accessibilityHint={start?t('Toca para editar o mantén pulsado para seleccionar.'):undefined}
+  accessibilityActions={start?[{name:'select',label:t('Seleccionar fotos')}]:undefined}
+  onAccessibilityAction={event=>{if(event.nativeEvent.actionName==='select')start?.();}}
+  haptic={selecting?'tap':undefined} onPress={press}
+  // Always set: if it went away while the finger is down, letting go would count as a tap and undo the selection.
+  onLongPress={select&&hold}>
+  <Picture style={style} marked={checked} selecting={selecting}>{children}</Picture>
   {footer}
  </Press>;
 }
