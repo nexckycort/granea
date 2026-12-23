@@ -25,7 +25,7 @@ test('nothing the app saves is reported as damaged',()=>{
  const makeup=applyMakeupLook(undefined,makeupLooks[0]);
  const eyes={...neutralEyes,color:lenses[1].color,lens:40};
  const edits:Edit[]=[edit,
-  {...edit,layers:[],mask:null,eyes:neutralEyes,makeup:{strength:50}},
+  {...edit,layers:[],masks:undefined,eyes:neutralEyes,makeup:{strength:50}},
   {...edit,layers:[{id:'a',type:'gaussian-blur',amount:20,intensity:100,enabled:true}],points:[newPoint(.5,.5)],luminanceCurve:[0,.2,.5,.8,1]},
   {...edit,develop:neutralDevelop(),stamp:{text:'',position:'Bottom right',light:true},makeup,eyes},
   {...edit,composition:{kind:'double-exposure',source,first:framing,second:framing,blend:'Screen',opacity:65,swapped:false}},

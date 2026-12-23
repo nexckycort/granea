@@ -8,7 +8,10 @@ import {layerPasses} from '../layers/layers';
 import type {PhotoFace} from '../makeup/face';
 import {retouchPlan} from '../makeup/makeup-shader';
 import {retouchShader} from '../makeup/retouch-render';
+import {cleanupSteps} from './cleanup-render';
+import type {HazeTexture} from './haze-texture';
 import {compositionEffect,editEffect,layerEffect,lutEffect,spatialEffect} from './effects';
+import {maskKind} from '../masks/mask-shader';
 import {lutUniforms,makeLutTexture} from './lut-texture';
 import {needsNeighbors,uniforms} from './shader';
 import {spatialSamples,spatialUniforms} from './spatial-effects';
@@ -18,10 +21,13 @@ export type Own=<T extends {dispose():void}>(resource:T)=>T;
 /** `build` receives the previous stage as an image, or undefined for the first stage. */
 export type Stage={width:number;height:number;inputs:readonly unknown[];build(own:Own,input?:SkImage):SkShader};
 export type PhotoInput={
- image:SkImage;second?:SkImage;edit:Edit;face?:PhotoFace|null;
+ image:SkImage;second?:SkImage;haze?:HazeTexture;
+ /** Areas of the local masks, see `mask-texture.ts`. */
+ areas?:SkImage|null;
+ edit:Edit;face?:PhotoFace|null;
  width:number;height:number;sourceW:number;sourceH:number;
  /** A preview leaves out what is not ready or what the device rejects; an export fails instead. */
- preview?:{detail?:DetailTextures};
+ preview?:{detail?:DetailTextures;maskOverlay?:string};
 };
 type Step=Link&{apply(own:Own,child:SkShader):SkShader};
 
@@ -39,20 +45,22 @@ function imageShader(own:Own,image:SkImage,width:number,height:number){
  return own(image.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,mipmap,matrix));
 }
 
-function sourceSteps({image,second,edit,face,sourceW,sourceH,preview}:PhotoInput,width:number,height:number){
- const steps:Step[]=[];
+function sourceSteps({image,second,haze,edit,face,sourceW,sourceH,preview}:PhotoInput,width:number,height:number){
+ const {composition}=edit;
+ // Eye sharpening and makeup go over the clean photo. A composition is cleaned as a whole, so both of its photos match.
+ const cleanup=cleanupSteps(edit,{width,height,haze,preview:!!preview,aspect:composition?.kind==='half-frame'?1.5:sourceW/sourceH});
+ const steps:Step[]=composition?[]:[...cleanup];
  const retouch=retouchPlan(edit,face,width,height,sourceW/sourceH);
- // Makeup reads the photo itself, so its samples never repeat another shader.
- if(retouch)steps.push({samples:1,apply(own,child){
+ if(retouch)steps.push({samples:retouch.samples,apply(own,child){
   try{return retouchShader(retouch,child,own);}
   catch(error){
    if(!preview)throw error;
    return child;
   }
  }});
- const {composition}=edit;
  if(composition&&second)steps.push({samples:4,apply:(own,child)=>
   run(own,compositionEffect(),compositionUniforms(composition,width,height,sourceW/sourceH),[child,imageShader(own,second,width,height)])});
+ if(composition)steps.push(...cleanup);
  const {pre}=developStages(edit.develop,!!composition);
  const features={...pre,detail:pre.detail&&(!preview||!!preview.detail)};
  if(features.detail||features.sharpen||features.calibration)steps.push({samples:features.sharpen?5:1,apply:(own,child)=>
@@ -60,12 +68,14 @@ function sourceSteps({image,second,edit,face,sourceW,sourceH,preview}:PhotoInput
  return steps;
 }
 
-function outputSteps({edit,preview,width,height,sourceW,sourceH}:PhotoInput){
- const values=uniforms(edit,width,height,sourceW,sourceH);
+function outputSteps({edit,areas,preview,width,height,sourceW,sourceH}:PhotoInput){
+ const values=uniforms(edit,width,height,sourceW,sourceH,{areas:!preview||!!areas,overlay:preview?.maskOverlay});
  const steps:Step[]=[{samples:needsNeighbors(values)?25:1,apply(own,child){
   const effect=editEffect(values);
   if(!effect)throw new Error('No se pudo iniciar el motor de edición.');
-  return run(own,effect,values,[child]);
+  if(maskKind(values)!=='areas')return run(own,effect,values,[child]);
+  if(!areas)throw new Error('No se pudo preparar la máscara.');
+  return run(own,effect,values,[child,own(areas.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None))]);
  }}];
  const {post}=developStages(edit.develop,!!edit.composition);
  steps.push({samples:1,apply:(own,child)=>developPostShader(edit.develop,post,child,width,height,own)});
@@ -114,13 +124,13 @@ export function photoStages(input:PhotoInput){
  const {layers,...settings}=edit;
  const groups=separate?[...source,...planStages(output)]:planStages([...source.flat(),...output]);
  const sourceStages=separate?source.length:1;
- const photo=[image,input.second,input.face,input.preview?.detail,input.sourceW,input.sourceH];
- const {makeup,eyes,people,composition,develop}=edit;
+ const photo=[image,input.second,input.haze,input.face,input.preview?.detail,input.sourceW,input.sourceH];
+ const {makeup,eyes,people,composition,develop,cleanup}=edit;
  const stages=groups.map((steps,index):Stage=>{
   const early=separate&&index<sourceStages;
   const dimensions=early?size:{width,height};
   return {...dimensions,
-   inputs:[...photo,index,dimensions.width,dimensions.height,...(early?[makeup,eyes,people,composition,develop]:[...Object.values(settings),...consumed(groups,index,layers)])],
+   inputs:[...photo,index,dimensions.width,dimensions.height,...(early?[makeup,eyes,people,composition,develop,cleanup]:[...Object.values(settings),input.areas,input.preview?.maskOverlay,...consumed(groups,index,layers)])],
    build:(own,previous)=>steps.reduce((child,step)=>step.apply(own,child),imageShader(own,previous??image,dimensions.width,dimensions.height)),
   };
  });

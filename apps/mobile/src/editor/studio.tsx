@@ -7,6 +7,7 @@ import {Aperture,Target,Camera,ChartColumn,Copy,Contrast,PanelsTopLeft,Scissors,
 import {Sheet,Group,Row} from '../components/ui/ui';
 import {NameSheet} from '../components/name-sheet';
 import {useCatalog} from '../library/catalog-provider';
+import {captureDate} from '../library/capture-date';
 import {importOne} from '../library/storage';
 import {useTranslation} from '../i18n/language-provider';
 import {useEditing} from './editing-provider';
@@ -62,7 +63,7 @@ export function Studio({photo,close,apply}:Props){
  }
  async function save(uri:string,makeup=false){
   if(importBlocked())throw new Error('No se pudo guardar la copia.');
-  const copy=await importOne({uri},t);
+  const copy=await importOne({uri,takenAt:captureDate(photo)},t);
   if(tool==='raw'&&!await keepNegative(uri,copy))throw new Error('No se pudo guardar la copia.');
   if(tool==='raw'){insert(retouchedVersion(photo,copy,'Revelado RAW'));return;}
   insert(tool==='retouch'?retouchedVersion(photo,copy):copy,makeup);

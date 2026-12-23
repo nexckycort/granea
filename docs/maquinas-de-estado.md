@@ -56,3 +56,4 @@ Los números siguen el inventario original. Algunos flujos comparten una transic
 | 50 | [Temporales compartidos](../apps/mobile/src/export/temporary-output.ts) | Tras entregar el archivo al sistema, la limpieza inmediata deja de pertenecer al renderizador. |
 | 51 | [Vuelo de la foto](../apps/mobile/src/editor/flight.tsx) | En espera, en vuelo, en el editor o de regreso. Despega al conocer su origen y su imagen, o al agotar la espera. Salir invalida el aterrizaje pendiente. |
 | 52 | [Hojas](../apps/mobile/src/components/ui/sheet.tsx) | Visible, saliendo o retirada. Una hoja que sale retiene el siguiente modal y puede volver si su dueño no la cierra. |
+| 53 | [Fotos de otras aplicaciones](../apps/mobile/src/import/incoming.ts) | Nuevas, consultadas, aplazadas o aceptadas. Solo se importan sin trabajo abierto, y vaciar la cola entrega cada foto una vez. |

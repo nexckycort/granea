@@ -12,10 +12,28 @@ node scripts/e2e/android-capture.mjs
 node scripts/e2e/android-makeup.mjs
 # Needs a fresh install with only the samples, and camera permission not granted yet.
 node scripts/e2e/android-tabs.mjs
+# Closes and reopens the app through granea://camera.
+node scripts/e2e/android-camera-link.mjs
 # Needs Ciudad.jpg unedited, or another sample named in GRANEA_PHOTO.
 node scripts/e2e/android-ux.mjs
+# No earlier collage made from the Protagonista template. Saves one JPG to the gallery.
+node scripts/e2e/android-collage-projects.mjs
+# Import the two dated photos described in the script first. Saves several pages to the gallery.
+node scripts/e2e/android-year-review.mjs
+node scripts/e2e/android-cleanup.mjs
+# Also needs Pared.png, described in android-sky.mjs. Both photos must have no masks.
+node scripts/e2e/android-masks.mjs
+# Needs the Play Store. Opens the store page and returns, without rating.
+node scripts/e2e/android-store-page.mjs
 # Import a 12 MP photo and stack several effects on it first. Saves several copies to the gallery.
 GRANEA_PHOTO=photo.jpg ANDROID_SERIAL=serial node scripts/e2e/android-export-memory.mjs
+# Any JPEG. Adds it to the gallery of the phone and leaves three copies in the test library.
+GRANEA_JPEG=photo.jpg ANDROID_SERIAL=serial node scripts/e2e/android-receive.mjs
+# Deletes all data of the app. Only for a QA phone or an isolated QA build (GRANEA_PACKAGE).
+GRANEA_CLEAR_DATA=yes ANDROID_SERIAL=serial node scripts/e2e/android-backup.mjs
+# Android 14 or later. Import the Ultra HDR photo that make-ultra-hdr.mjs writes, without edits or signature. Saves three copies to the gallery.
+node scripts/e2e/make-ultra-hdr.mjs photo.jpg ultra-hdr.jpg
+GRANEA_PHOTO=ultra-hdr.jpg ANDROID_SERIAL=serial node scripts/e2e/android-export-formats.mjs
 ```
 
 These are opt-in device checks. The normal CI test command runs the component and model tests without operating a phone. A passing UI selection does not prove visual fidelity.
@@ -30,6 +48,7 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | First makeup look or lipstick #58 | CanvasKit pixel rendering in image-quality.test.ts | android-makeup.mjs passed on Xiaomi 2107113SG | Repeat on 14T Pro GPU |
 | Release landmark detection with R8 | releaseFaceCheck.test.ts checks wiring | test:release-face on release emulator | Separate from routine CI |
 | Camera return #71 | Partial. CameraScreen passes the captured photo to editing with routing mocked | android-capture.mjs passed on Xiaomi 2107113SG | Repeat on iOS |
+| App Review 5.1.1(iv): the button before the camera request said “Allow camera access” | camera-permission-integration.mjs renders the step in Spanish and English, answers yes and no, and checks that every camera screen uses it | Missing. device.mjs needs the camera permission granted | Fresh install on iPhone and iPad: camera, photo booth and QR scanner |
 | Android native buffers and portable shaders #17 | Partial. CanvasKit shader tests | Partial. Camera preview opens on device | Buffer stability and pixel fidelity |
 | Library upgrade #26 | Partial. library-codec.test.ts validates migrations | Missing | Upgrade a populated installation |
 | Saved HSL #50 | develop-shader.test.ts | Missing | Reopen an older edit on device |
@@ -41,6 +60,11 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | Landing #41, #43, #44, #45 | Missing. Type checks cannot detect stale copy or images | Missing | Browser content and image checks |
 | Missing Expo modules #54, Play auth #57, independent delivery #68 | Partial. workflows.test.ts checks wiring and release validates artifacts | Live delivery only | Expired credentials and simultaneous Play edits |
 | CI setup 9f0450b, 9c7e533, ff0048e, 70401b6 | Partial. Existing workflow runs exercise installation and build | No isolated reproduction | Cold caches and constrained runners |
+| Collage or layout lost on leaving, on a crash or when Android closes the app | collage-projects.test.ts runs the real storage: it reopens a project after its library photo and the cache are gone, and covers a full disk, a cut write, a newer format, duplicates and cleanup. collage-autosave.test.ts covers timing. collage-project-codec.test.ts covers a moved container and damaged data. The screen itself is not rendered in tests | android-collage-projects.mjs passed on an Android 37 emulator with a release build, with a 3240 × 4320 export | Memory of a 3x export on a low-end phone. Layout projects, photos picked from the device, a full disk and iOS have no scenario. Edits inside the open photo editor are saved only after Listo |
+| Blurry collage export, fixed at 1080 px wide | collage-projects.test.ts renders pages with CanvasKit at 1x and 2x and compares borders, seams and size, and forces a failed surface. collage-resolution.test.ts covers limits. The photo renderer is replaced | android-collage-projects.mjs exports at 3x. Not run on a device | Sharpness, time and peak memory at 2x and 3x on a phone with 4 GB or less. Android can close the app instead of refusing the memory, and the fallback cannot catch that |
+| Collage template list with 16 templates | collage-templates.test.ts checks bounds, cuts and saved positions | Missing | Scrolling and memory on a low-end phone, large text and small screens |
+| Memories grouped by import date instead of capture date | capture-date.test.ts reads EXIF dates from synthetic JPEG, PNG, WebP, HEIC, DNG, CR3 and RAF files, with offsets and in several time zones. tools/capture-date-integration.mjs imports, captures, copies and backfills through the real import code with a fake file system and encoder | android-year-review.mjs passed on an Android 37 emulator with a release build, with two JPEG photos received from another app | Files from real phones and cameras, the picker on both systems, CR2 and compressed RAW, a real HEIC, the backfill time of a library with thousands of photos |
+| Year in review pages | year-review.test.ts checks the selection and layout with 0 to 5,000 photos. tools/year-save-integration.mjs paints and saves pages with the web build of Skia, and checks cancelling, a full phone and denied permission. Photo rendering is mocked | android-year-review.mjs passed on an Android 37 emulator with a release build. It found that the confirmation was hidden behind the screen | Memory and time of a full export of 36 originals on a low-end phone, gallery order, preview against export on a device, TalkBack, large text, small screens and iOS |
 | Name sheet hidden behind the Android keyboard | Missing. Bun cannot measure the keyboard | Checked by hand on an Android 37 emulator with Gboard: the keyboard opens on its own and the sheet stays above it | iOS, and a scripted flow |
 | Tool tiles with the label against the bottom edge | Missing for layout | Checked by hand on an Android 37 emulator | iOS and large text |
 | Photo flashed at its final size, with black frames, when a panel opened or closed | zoom.test.ts covers the zoom that shares the fixed canvas. Partial: Bun cannot draw an Android surface | android-panel-resize.mjs passed on an Android 37 emulator, debug and release builds, and on a Xiaomi 2107113SG with Android 14, release build. The frames were also inspected in screen recordings | iOS |
@@ -50,7 +74,22 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | Sheets that play their exit, and the next modal after them | modal-gate.test.ts | android-dialog.mjs passed on a Xiaomi 2107113SG with Android 14, release build | iOS, where a modal presented too early is dropped |
 | Framing a collage photo with the fingers | framing.test.ts | Checked by hand on an Android 37 emulator in Layout | Collages with rotated prints, and iOS |
 | Camera opened as a page instead of a tab, and its permission button floated over an empty screen | library-back.test.ts for the tab and Back. camera-integration.test.ts for the notice, the request and the way to the settings | android-tabs.mjs passed on an Android 37 emulator, release build. Granting the permission, android-capture.mjs, android-camera-catalog.mjs and android-camera-link.mjs passed there too. android-camera.mjs needs a 2× lens and was not completed | iOS, and denying the permission twice on a device |
-| Bundled sample photos shown as memories | memories.test.ts, and library-codec.test.ts for libraries saved before samples were marked | android-tabs.mjs passed on an Android 37 emulator, release build | Upgrade of a populated installation, and iOS |
+| Bundled sample photos shown as memories | memories.test.ts, and library-samples.test.ts for libraries saved before samples were marked | android-tabs.mjs passed on an Android 37 emulator, release build | Upgrade of a populated installation, and iOS |
 | Outline of the camera plate changed with every camera | Missing. Bun does not lay out views | Checked by hand on an Android 37 emulator | iOS |
+| Photos shared from other apps or opened with Granea | incoming.test.ts checks formats, names, the iOS Inbox, the queue and the whole path from delivery to editor or selection with native modules mocked. receivePhotos.test.ts checks the manifest settings and that native and JavaScript limits match | android-receive.mjs passed on an Android 37 emulator with a release build. The first run found a crash at startup in every build with the module | See below |
+| Dehaze and noise reduction (new) | cleanup.test.ts renders the app's own stages with CanvasKit: identity, noise and edge, sharpening order, halo, neutral greys, crops, and preview against a 3× export. cleanup-data.test.ts covers the library, presets, QR, paste and Lightroom. detail-panel.test.ts drives the panel | android-cleanup.mjs passed on an Android 37 emulator with a release build | Shader compilation and slider speed on Adreno and Mali, the preview while its haze map is built, a 12 MP export and its memory, iOS, and the panel with large text |
+| Several local masks per photo, with subject, sky and background | local-masks.test.ts covers migration from versions 10 and 11, files, sharing and strokes. local-masks-shader.test.ts compares pixels with the released single mask. local-masks-render.test.ts runs the engine over CanvasKit and compares the staged preview with a tiled export in six framings. mask-session.test.ts covers cancelled and replaced detections | android-masks.mjs passed on an Android 37 emulator with a release build: subject, background, a stroke, undo and a photo without a subject | Saving and reopening a detected mask, the sky mask, GPU compile and frame time of the mask variants, memory with six areas, upgrading a populated library, small screens with large text, screen readers, and all of iOS |
+| Backup and restore, new feature | backup.test.ts covers the manifest, path safety and merge rules. backup-restore.test.ts restores real files into every kind of data, and kills the process after each change to the disk, during the restore and during the next launches. modules/granea-backup/android/check-archive.sh and check-swift.sh check the ZIP code on Linux, including 4.6 GB archives with 66,000 files on a 64 MB heap, damaged and hostile archives, and backups exchanged between Kotlin and Swift | android-backup.mjs passed on an Android 37 emulator with a release build, with nine photos and 4.9 MB in Downloads | Progress, cancellation from the screen, speed and memory with several GB, an SD card or cloud drive as destination, and large text. The Android module compiles for release. GraneaBackupModule.swift, with the iOS pickers, security-scoped and iCloud files, has not been compiled |
+| HEIF export | export-format.test.ts and tools/export-formats.mjs run the real renderer with a stand-in for the native encoder: type, extension, size, fallback and cleanup. check-tiles.sh checks the color conversion on the JVM | android-export-formats.mjs passed on an Android 37 emulator with a release build and its software encoder. An 11 MP portrait took 0.95 MB as HEIF and 1.47 MB as JPEG at 95 | Encoders of real phones, above all those without constant quality, color in other viewers, odd crops, exports under 512 px, memory at 36 MP with android-export-memory.mjs, and sharing. The iOS module has not been compiled |
+| HDR lost on export | The same tests compare the gain map with the photo after crops, rotations, flips, straighten and perspective, and check the SDR fallbacks | android-export-formats.mjs passed on an Android 37 emulator with a release build and a synthetic Ultra HDR photo: the export kept its gain map | Photos of real phones, each EXIF orientation, and the look on an HDR screen. Not available on iOS |
+| Store rating dialog and the Valorar Granea row | review.test.ts covers the policy and stored state, and runs the export hook with a fake store: no request on the first day, after an error, while the result is open, or twice for one version | android-store-page.mjs opens the store page from About. Passed on an Android 37 emulator with a release build | The dialogs themselves. Google Play shows one only to builds installed from Play, and Apple shows none in TestFlight. Neither reports whether it appeared. Not run on iOS |
+
+Received photos:
+
+- On the emulator, cold and warm starts, coming back to the app, and two photos shared from the file manager worked with a release build. Relaunch from recents and an activity restored after its process died have not been checked. `am` cannot send a list of URIs, so share several photos by hand.
+- Cloud providers that download while the photo is copied, a full disk, and photos of 100 MP or more.
+- DNG and CR2 files. Granea is offered only when the other app reports an image type. Some file managers report `application/octet-stream` for CR2, and those have to be imported from Granea.
+- Android 9 has no callback with the saved state of the activity. A photo could be imported again if the system restores the activity there without going through recents.
+- iOS has not been built or run: which apps offer to copy photos to Granea, the cold and warm links, and the Inbox cleanup. There is no share extension, see [release.md](release.md#ios-share-extension).
 
 For every new user-visible regression, reproduce the failure in a device flow and add a focused integration test. Record which checks were actually run. Never run a live store submission as a routine test.

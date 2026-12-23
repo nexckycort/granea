@@ -43,6 +43,7 @@ mock.module('../../src/components/ui/press',()=>({Press:'press'}));
 mock.module('../../src/components/ui/dialog',()=>({showDialog:()=>{}}));
 mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>s=>s}));
 mock.module('../../src/lib/permissions',()=>({openSettings:()=>{settingsOpened++;}}));
+mock.module('../../src/camera/camera-permission',()=>({CameraPermission:'permission'}));
 mock.module('../../src/components/ui/empty-state',()=>({EmptyState:'empty'}));
 const {LivePhotoCamera}=await import('../../src/camera/live-photo-camera.tsx');
 function render(extra={}){
@@ -126,7 +127,7 @@ let view=render(portrait);
 assert.equal(view.empty.title,'Tu cámara de película');
 assert.equal(view.scroll.children,'profiles');
 assert.equal(view.press.disabled,true);
-view.button.onPress();
+await view.permission.request();
 assert.equal(requests,1);
 permission={...permission,canRequestPermission:false};
 view=render(portrait);

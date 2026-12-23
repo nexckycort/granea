@@ -81,7 +81,7 @@ test('edits are rebuilt with safe values for every renderer input',()=>{
  assert.deepEqual(edit.hsl.Rojo,[10,0,100]);
  assert.equal(edit.crop,'Libre');
  assert.equal(edit.rotation,90);
- assert.deepEqual(edit.mask&&[edit.mask.type,edit.mask.x,edit.mask.radius],['Radial',1,.05]);
+ assert.deepEqual(edit.masks?.map(mask=>mask.area),[{kind:'Radial',x:1,y:.5,radius:.05}]);
  assert.deepEqual(edit.layers,[]);
  assert.equal(edit.composition,undefined);
  assert.equal(decodeEdit('edit'),undefined);
@@ -201,7 +201,7 @@ test('older Lightroom edits keep legacy HSL when saved alongside warm imports',(
   const warm={...develop,warmHsl:true as const};
   library.photos.push(photo('new',{...freshEdit(),develop:warm}));
   const raw=encodeLibrary(library);
-  assert.equal(libraryVersion,11);
+ assert.equal(libraryVersion,14);
   const saved=decodeLibrary(raw,newRoot).library.photos;
   assert.deepEqual(saved.map(item=>item.edit.develop),[develop,warm]);
   assert.deepEqual(saved[1].history[1].edit.develop,warm);
@@ -287,25 +287,32 @@ test('v8 edits migrate without control points, v9 preserves them in history and 
  assert.deepEqual(bad.points[0],{...point,radius:.03,x:1,exposure:100});
 });
 
-test('bundled samples of older libraries are recognized once, and later only by their mark',()=>{
- const bundled={...photo('demo'),name:'Costa.jpg',width:1080,height:1350};
- const own={...photo('own'),name:'Costa.jpg'};
- const migrated=decodeLibrary(JSON.stringify({...blank,version:10,photos:[bundled,{...bundled,id:'en',name:'Sea.jpg'},own]}),newRoot).library;
- assert.deepEqual(migrated.photos.map(item=>item.sample),[true,true,undefined]);
- // From version 11 on, a photo of the user can have the name and size of a sample.
- migrated.photos.push({...bundled,id:'imported'});
- const saved=decodeLibrary(encodeLibrary(migrated),newRoot).library;
- assert.deepEqual(saved.photos.map(item=>item.sample),[true,true,undefined,undefined]);
+test('version 10 libraries load whole without capture dates, which version 11 validates and keeps',()=>{
+ const taken=Date.UTC(2019,6,14,16);
+ const saved=JSON.parse(encodeLibrary({...blank,onboarded:true,photos:[photo('a'),photo('b')]}));
+ const old=decodeLibrary(JSON.stringify({...saved,version:10}),newRoot);
+ assert.equal(old.dropped,0);
+ assert.deepEqual(old.library.photos.map(item=>[item.id,item.created,'takenAt' in item]),[['a',1,false],['b',1,false]]);
+ const dated={...old.library,photos:[{...old.library.photos[0]!,takenAt:taken},{...old.library.photos[1]!,takenAt:null}]};
+ const raw=encodeLibrary(dated);
+ assert.equal(JSON.parse(raw).version,libraryVersion);
+ assert.deepEqual(decodeLibrary(raw,newRoot).library.photos,dated.photos);
+ for(const takenAt of ['2019',1e30,Date.UTC(2100,0,2),{}]){
+  const damaged=decodeLibrary(JSON.stringify({...blank,version:11,photos:[{...photo('a'),takenAt}]}),newRoot);
+  assert.equal(damaged.dropped,0);
+  assert.equal('takenAt' in damaged.library.photos[0]!,false);
+ }
 });
 
-test('every bundled sample is covered by the migration',async()=>{
- const {readFileSync}=await import('node:fs');
- const {translators}=await import('../src/i18n/copy');
- const source=readFileSync(import.meta.dir+'/../src/library/storage.ts','utf8');
- const names=[...source.matchAll(/asset:images\.\w+,name:'([^']+)'/g)].map(match=>match[1]!);
- assert.equal(names.length,10);
- for(const name of [...names,...names.map(name=>translators.en(name))]){
-  const old=JSON.stringify({...blank,version:10,photos:[{...photo('a'),name:name+'.jpg',width:1080,height:1350}]});
-  assert.equal(decodeLibrary(old,newRoot).library.photos[0]!.sample,true,name);
- }
+test('version 12 keeps its export settings and version 13 adds HEIF and HDR',()=>{
+ const settings={...blank.settings,format:'PNG',quality:80};
+ const old=decodeLibrary(JSON.stringify({...blank,version:12,settings}),newRoot);
+ assert.equal(old.dropped,0);
+ assert.deepEqual(old.library.settings,settings);
+ const saved=decodeLibrary(encodeLibrary({...blank,settings:{...blank.settings,format:'HEIF',keepHdr:true}}),newRoot).library.settings;
+ assert.equal(saved.format,'HEIF');
+ assert.equal(saved.keepHdr,true);
+ const damaged=decodeLibrary(JSON.stringify({...blank,settings:{...settings,format:'AVIF',keepHdr:'yes'}}),newRoot).library.settings;
+ assert.equal(damaged.format,'JPEG');
+ assert.equal(damaged.keepHdr,undefined);
 });

@@ -1,9 +1,11 @@
+import {captureDate} from '../library/capture-date';
 import {panelSession,timeline,toggleActivity,travel} from './editor-state';
 import {AdjustmentSlider,type NumKey} from './adjustment-slider';
 import {FaceRings} from '../makeup/face-rings';
 import {useSelectedPerson} from '../makeup/use-selected-person';
 import {eyeSharpness,personRetouch,setPersonRetouch,shareableEdit} from '../makeup/person-edit';
 import {Curves} from './curves';
+import {DetailPanel} from './detail-panel';
 import {Studio} from './studio';
 import {useRecovery} from './use-recovery';
 import {usePanelHistory} from './use-panel-history';
@@ -14,6 +16,9 @@ import {LivePhoto} from './live-photo';
 import {PhotoStampPanel} from '../stamp/photo-stamp-panel';
 import {CompositionBrush} from '../composition/composition-brush';
 import {CompositionPanel} from '../composition/composition-panel';
+import {MaskCanvas} from '../masks/mask-canvas';
+import {MaskPanel} from '../masks/mask-panel';
+import {useMasks} from '../masks/use-masks';
 import {LayerPanel} from '../layers/layer-panel';
 import {RetouchPanel} from '../makeup/makeup-panel';
 import React,{startTransition,useCallback,useEffect,useState} from 'react';
@@ -28,17 +33,17 @@ import {PhotoLabel,SplitView} from './split-view';
 import {EditHud,useHud} from './edit-hud';
 import {barHeight,compareHeight,panelHeight,fit,presetSize,previewBox} from './preview-layout';
 import {historyLabel} from '../i18n/copy';
-import {ArrowLeft,Undo2,Redo2,Ellipsis,FlaskConical,ScanLine,Eye,SplitSquareHorizontal,RotateCcw,FlipHorizontal2,Brush,Target,History,Bookmark,Heart,Copy,ClipboardPaste} from 'lucide-react-native';
+import {ArrowLeft,Undo2,Redo2,Ellipsis,FlaskConical,Eye,SplitSquareHorizontal,RotateCcw,FlipHorizontal2,History,Bookmark,Heart,Copy,ClipboardPaste} from 'lucide-react-native';
 import {PhotoBox} from './photo-box';
-import {CropGrid,MaskGuide} from './photo-guides';
+import {CropGrid} from './photo-guides';
 import {useChrome,type Flight} from './flight';
 import {useDiscard} from './use-discard';
 import Animated,{LayoutAnimationConfig} from 'react-native-reanimated';
 import {dur,enterPanel,exitPanel} from '../components/ui/motion';
 import {C} from '../theme/theme';
-import {Edit,Photo,ColorBand,Mask,bands,bandColors,addStep,photoRecipeEdit,pastePhotoEdit,cropSize,freshEdit,type Recipe} from './model';
+import {Edit,Photo,ColorBand,bands,bandColors,addStep,photoRecipeEdit,pastePhotoEdit,cropSize,freshEdit,type Recipe} from './model';
 import {PhotoRender,original} from '../render/engine';
-import {Txt,IconButton,Button,Chips,Control,Group,Row,Sheet} from '../components/ui/ui';
+import {IconButton,Button,Chips,Control,Group,Row,Sheet} from '../components/ui/ui';
 import { useTranslation } from '../i18n/language-provider';
 import {EditorNav,PanelTitle} from './editor-nav';
 import {categoryOf,type Panel} from './editor-categories';
@@ -68,6 +73,7 @@ export function Editor({flight,arrived=true,focused,photo,onSave,onBack,onExport
  const chrome=useChrome(flight);
  const hud=useHud(),discard=useDiscard();
  const change=useCallback((delta:Partial<Edit>)=>update(e=>({...e,...delta})),[update]);
+ const masks=useMasks({photo,edit,update,active:panel==='Máscaras'});
  const selectFilter=useCallback((filter:string)=>update(value=>({...value,filter})),[update]);
  const selectRecipe=useCallback((recipe:Recipe)=>update(value=>photoRecipeEdit(value,recipe)),[update]);
 
@@ -110,43 +116,41 @@ export function Editor({flight,arrived=true,focused,photo,onSave,onBack,onExport
  const room=previewBox(size,navHeight,panelH);
  const shrink=panel?fit(room,ratio).width/pw:1,lift=panel?(box.h-room.h)/2:0;
  const control=(k:NumKey,name:string,min=-100,max=100,format?:(v:number)=>string)=><AdjustmentSlider key={k} field={k} name={t(name)} value={edit[k]} change={change} min={min} max={max} format={format}/>;
- const createMask=(type:Mask['type'])=>change({mask:{type,x:.5,y:.5,radius:.35,exposure:0,contrast:0,saturation:0,invert:false}});
- const mask=edit.mask;
  const compareOriginal={...original,crop:edit.crop,rotation:edit.rotation,flip:edit.flip,straighten:edit.straighten,perspective:edit.perspective};
  const sliderBody=(content:React.ReactNode)=><ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{gap:4,paddingBottom:12}}>{content}</ScrollView>;
  function panelBody(){
-  if(panel==='Fecha y texto')return <PhotoStampPanel stamp={edit.stamp} captured={photo.created} onChange={stamp=>change({stamp})}/>;
+  if(panel==='Fecha y texto')return <PhotoStampPanel stamp={edit.stamp} captured={captureDate(photo)} onChange={stamp=>change({stamp})}/>;
   if(panel==='Composición')return <CompositionPanel photoId={photo.id} alignment={{uri:photo.preview,aspect:photo.width/photo.height}} value={edit.composition} onChange={composition=>change({composition})} painting={painting} onPainting={setPainting} playing={playing} onPlaying={setPlaying}/>;
-  if(panel==='Maquillaje'||panel==='Ojos')return <RetouchPanel panel={panel} select={person.select} face={faceFailed?'failed':person.selected} layers={edit.layers} value={personRetouch(edit,person.id)} change={patch=>update(value=>setPersonRetouch(value,person.id,patch))}/>;
-  if(panel==='Capas')return <LayerPanel eyeSharpness={eyeSharpness(edit)} layers={edit.layers??[]} onChange={layers=>change({layers})}/>;
+  if(panel==='Maquillaje'||panel==='Ojos')return <RetouchPanel panel={panel} select={person.select} face={faceFailed?'failed':person.selected} noise={edit.cleanup?.noise} layers={edit.layers} value={personRetouch(edit,person.id)} change={patch=>update(value=>setPersonRetouch(value,person.id,patch))}/>;
+  if(panel==='Capas')return <LayerPanel noise={edit.cleanup?.noise} eyeSharpness={eyeSharpness(edit)} layers={edit.layers??[]} onChange={layers=>change({layers})}/>;
   if(panel==='Filtros')return <PresetGallery ready={arrived} size={presetSize(panelH)} photo={photo} edit={edit} recipes={recipes} onRecipes={onRecipes}
    onFilter={selectFilter} onRecipe={selectRecipe}
    onIntensity={intensity=>change({intensity})}/>;
   if(panel==='Luz')return sliderBody(lightControls.map(({name,k})=>control(k,name,-100,100,k==='exposure'?exposureLabel:undefined)));
   if(panel==='Color'||panel==='HSL')return sliderBody(<>{panel==='Color'?<>{control('temperature','Temperatura')}{control('tint','Matiz')}{control('vibrance','Intensidad')}{control('saturation','Saturación')}</>:<><View style={{flexDirection:'row',justifyContent:'space-between',paddingVertical:12}}>{bands.map((b,i)=><Press scale={.88} key={b} accessibilityRole="button" accessibilityState={{selected:band===b}} hitSlop={9} accessibilityLabel={t(b)} onPress={()=>{haptic('tick');setBand(b);}} style={{width:26,height:26,borderRadius:15,borderColor:band===b?C.ink:'transparent',borderWidth:2,padding:3}}><View style={{flex:1,backgroundColor:bandColors[i],borderRadius:12}}/></Press>)}</View>{['Tono','Saturación','Luminancia'].map((n,i)=><Control key={n} name={t(n)} value={edit.hsl[band][i]} onChange={v=>{const arr=[...edit.hsl[band]] as [number,number,number];arr[i]=v;change({hsl:{...edit.hsl,[band]:arr}})}}/>)}</>}</>);
   if(panel==='Curvas')return <Curves edit={edit} set={change}/>;
-  if(panel==='Detalles')return sliderBody(<>{control('clarity','Claridad')}{control('sharpness','Nitidez',0)}{control('blur','Desenfoque',0)}</>);
+  if(panel==='Detalles')return <DetailPanel edit={edit} change={change}/>;
   if(panel==='Película'||panel==='Grano'||panel==='Viñeta')return sliderBody(<>{control('grain','Grano',0)}{control('fade','Desvanecer',0)}{control('vignette','Viñeta',0)}</>);
   if(panel==='Recortar'||panel==='Perspectiva')return sliderBody(<><Chips items={['Libre','1:1','4:5','3:4','9:16','16:9','3:2']} value={edit.crop} onChange={crop=>change({crop})}/>{control('straighten','Enderezar',-45,45,v=>v.toFixed(0)+'°')}{control('perspective','Perspectiva',-45,45)}<View style={{flexDirection:'row',justifyContent:'space-around'}}><IconButton icon={RotateCcw} label={t('Rotar 90 grados')} onPress={()=>change({rotation:(edit.rotation+90)%360})}/><IconButton icon={FlipHorizontal2} label={t('Voltear')} onPress={()=>change({flip:!edit.flip})}/><IconButton icon={Undo2} label={t('Restablecer recorte')} onPress={()=>change({rotation:0,flip:false,crop:'Libre',straighten:0,perspective:0})}/></View></>);
-  if(panel==='Máscaras')return sliderBody(<>{!mask?<Group><Row title="Radial" icon={Target} onPress={()=>createMask('Radial')}/><Row title={t('Degradado')} icon={ScanLine} onPress={()=>createMask('Degradado')}/><Row title={t('Pincel circular')} icon={Brush} onPress={()=>createMask('Pincel')}/></Group>:<><Chips items={['Radial','Degradado','Pincel']} value={mask.type} onChange={type=>change({mask:{...mask,type}})}/><Txt size={12} color={C.muted}>{t('Toca la foto para mover la máscara.')}</Txt><Control name={t('Tamaño')} min={10} max={95} resetValue={35} value={mask.radius*100} onChange={v=>change({mask:{...mask,radius:v/100}})}/>{(['exposure','contrast','saturation'] as const).map((k,i)=><Control key={k} name={t(['Exposición','Contraste','Saturación'][i])} value={mask[k]} onChange={v=>change({mask:{...mask,[k]:v}})}/>)}<View style={{flexDirection:'row',gap:10}}><Button secondary style={{flex:1}} onPress={()=>change({mask:{...mask,invert:!mask.invert}})}>{mask.invert?t('Invertida'):t('Invertir')}</Button><Button secondary style={{flex:1}} onPress={()=>change({mask:null})}>{t('Eliminar')}</Button></View></>}</>);
+  if(panel==='Máscaras')return <MaskPanel masks={masks}/>;
   return null;
  }
  const category=categoryOf(panel);
  const cropping=panel==='Recortar'||panel==='Perspectiva';
  // The mask and brush overlays use touches on the photo, so hold-to-compare stays off there.
- const previewTouch=compare!=='split'&&!(panel==='Máscaras'&&mask)&&!(panel==='Composición'&&painting);
+ const previewTouch=compare!=='split'&&!masks.touching&&!(panel==='Composición'&&painting);
  const filmPanel=panel==='Grano'||panel==='Viñeta';
  return <View style={{flex:1}} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setSize(v=>v.width===width&&v.height===height?v:{width,height});}} {...draft.touches}>
  <Animated.View style={[{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:9,height:barHeight},chrome]}><IconButton icon={ArrowLeft} label={t('Volver')} onPress={focused?onBack:back}/><View style={{flexDirection:'row',gap:3}}><IconButton haptic="tap" icon={Undo2} label={t('Deshacer')} onPress={undo} disabled={panel?!draft.canUndo:history.length<2}/><IconButton haptic="tap" icon={Redo2} label={t('Rehacer')} onPress={redoIt} disabled={panel?!draft.canRedo:!redo.length}/></View><View style={{flexDirection:'row',alignItems:'center'}}>{focused?<Button onPress={()=>onExport(savePhoto())}>{t('Listo')}</Button>:<><IconButton icon={FlaskConical} label={t('Laboratorio')} onPress={()=>{commit();setStudio(true);}}/><QuickExport savePhoto={savePhoto} options={onExport}/><IconButton icon={Ellipsis} label={t('Más opciones')} onPress={()=>setMenu(true)}/></>}</View></Animated.View>
  <View style={{flex:1}}>
  <View style={[overlay.photo,{height:box.h}]}>
- <PhotoBox width={pw} height={ph} scale={shrink} lift={lift} open={panel!==null} flight={flight}><PreviewGestures overlay={(panel==='Maquillaje'||panel==='Ojos')&&person.selected&&!holding&&compare==='off'?<FaceRings photo={photo} edit={edit} width={pw} height={ph} selected={person.selected} select={person.select}/>:null} width={pw} height={ph} shrink={shrink} enabled={previewTouch} zoomable={arrived&&!cropping} onCompare={setHolding}><LivePhoto still={!arrived} shrink={shrink} playing={playing&&panel==='Composición'&&compare==='off'} uri={photo.preview} placeholder={photo.thumb} face={person.face} edit={compare==='before'||holding?compareOriginal:edit} width={pw} height={ph} sourceW={photo.width} sourceH={photo.height}/></PreviewGestures>
+ <PhotoBox width={pw} height={ph} scale={shrink} lift={lift} open={panel!==null} flight={flight}><PreviewGestures overlay={(panel==='Maquillaje'||panel==='Ojos')&&person.selected&&!holding&&compare==='off'?<FaceRings photo={photo} edit={edit} width={pw} height={ph} selected={person.selected} select={person.select}/>:null} width={pw} height={ph} shrink={shrink} enabled={previewTouch} zoomable={arrived&&!cropping} onCompare={setHolding}><LivePhoto still={!arrived} shrink={shrink} playing={playing&&panel==='Composición'&&compare==='off'} uri={photo.preview} placeholder={photo.thumb} face={person.face} maskOverlay={compare==='off'?masks.overlay:undefined} edit={compare==='before'||holding?compareOriginal:edit} width={pw} height={ph} sourceW={photo.width} sourceH={photo.height}/></PreviewGestures>
  {(holding||compare==='before')&&<PhotoLabel text={t('Antes')}/>}
  {compare==='split'&&<SplitView width={pw} height={ph}><PhotoRender uri={photo.preview} edit={compareOriginal} width={pw} height={ph} sourceW={photo.width} sourceH={photo.height}/></SplitView>}
  {compare==='off'&&panel==='Composición'&&painting&&edit.composition?.kind==='double-exposure'&&edit.composition.mask&&
   <CompositionBrush edit={edit} width={pw} height={ph} sourceWidth={photo.width} sourceHeight={photo.height} onChange={composition=>change({composition})}/>}
  {compare==='off'&&cropping&&<CropGrid width={pw} height={ph}/>}
- {compare==='off'&&panel==='Máscaras'&&mask&&<MaskGuide mask={mask} width={pw} height={ph} onChange={next=>change({mask:next})}/>}
+ {compare==='off'&&<MaskCanvas masks={masks} photo={photo} edit={edit} width={pw} height={ph}/>}
  </PhotoBox>
  </View>
  {panel&&<Animated.View pointerEvents="box-none" style={[overlay.bar,{bottom:panelH+6},chrome]}><Appear delay={dur.exit}>

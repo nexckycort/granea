@@ -15,9 +15,9 @@ export function CameraScreen({back,onLock}:Props){
  const {openPhoto}=useEditing();
  const [print,setPrint]=useState<Photo>();
  return <>
-  <AnalogCameraScreen developing={!!print} back={back} onLock={onLock} onCapture={async(assets,look,gear)=>{
+  <AnalogCameraScreen developing={!!print} back={back} onLock={onLock} onCapture={async(assets,look,gear,shotAt)=>{
    if(importBlocked())return 0;
-   const photos=await importCapture(assets.map(({uri,fileName,width,height})=>({uri,name:fileName??undefined,width,height})),look,gear,t);
+   const photos=await importCapture(assets.map(({uri,fileName,width,height})=>({uri,name:fileName??undefined,width,height})),look,gear,t,shotAt);
    const first=photos[0];
    if(!first)return 0;
    setDB(library=>addCapture(library,photos,gear.roll,t));

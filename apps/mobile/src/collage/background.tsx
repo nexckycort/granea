@@ -7,10 +7,11 @@ import {Button,Chips,Control,Segments,Sheet} from '../components/ui/ui';
 import {C} from '../theme/theme';
 import {useTranslation} from '../i18n/language-provider';
 import type {Background} from './composition';
+import type {Picture} from './layout';
 
 const palette=['#ffffff','#000000',C.paper,'#ffccd4','#ffdcb8','#f7edbb','#c5e3d5','#c7e0f5','#d9cff2'];
-export function BackgroundSheet({ratio,pages,initial,continuous,close,apply,track,fail}:{
- ratio:number;pages:number;initial?:Background;continuous:boolean;close:()=>void;apply:(value:Background,all:boolean)=>void;track:(uri:string)=>void;fail:(error:unknown)=>void;
+export function BackgroundSheet({ratio,pages,initial,continuous,close,apply,own,track,fail}:{
+ ratio:number;pages:number;initial?:Background;continuous:boolean;close:()=>void;apply:(value:Background,all:boolean)=>void;own:(picture:Picture)=>Promise<Picture>;track:(uri:string)=>void;fail:(error:unknown)=>void;
 }){
  const t=useTranslation();
  const picker=usePhotoPicker(track);
@@ -24,7 +25,7 @@ export function BackgroundSheet({ratio,pages,initial,continuous,close,apply,trac
  const tabs=['Color','Imagen'] as const;
  async function choose(){
   wait(true);
-  try{const [result]=await picker.choose();if(result)setPhoto(result);}catch(error){fail(error);}finally{wait(false);}
+  try{const [result]=await picker.choose();if(result)setPhoto(await own(result));}catch(error){fail(error);}finally{wait(false);}
  }
  return <Sheet visible title={t('Fondo')} onClose={close}>
   <ScrollView contentContainerStyle={{gap:12}}>

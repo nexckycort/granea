@@ -8,6 +8,8 @@ Granea imports only the photos you choose through the system photo picker, file 
 
 You can use your camera to take a photo for editing. When you choose to save an export, Granea writes the edited image to your device's photo library. When you choose to share, your device opens its share sheet so you can select the recipient or app. The recipient or app you choose handles that copy under its own privacy practices.
 
+You can create a backup file with your photos, edits, and preferences and choose where to save it. Granea does not upload it or keep a copy. The file is not encrypted, so anyone who has it can open the photos inside. If you save it in another app or a cloud drive, that service handles it under its own privacy practices.
+
 ## Deleting data
 
 You can remove photos from Granea through its library. Removing a photo from Granea does not remove its original from your device library or any copy you previously exported or shared. Removing the app deletes its private storage from the device. Copies retained by system backups are controlled by your device's backup settings.

@@ -13,13 +13,19 @@ import {type ComponentRef,useCallback,useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,BackHandler,ScrollView,StyleSheet,View} from 'react-native';
 import {Press} from '../components/ui/press';
 import {ArrowLeft,Undo2,Redo2,Images,Check,Copy,Trash2,Ellipsis} from 'lucide-react-native';
-import {Sheet,Button,Chips,Control,Header,IconButton,Title,Txt,s} from '../components/ui/ui';
+import {Sheet,Button,Chips,Control,Header,IconButton,Segments,Title,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
-import {positionPrint,backdrop,paintBackground,arrange,changePage,dimensions,onPage,reframe,template,type Board,type Print} from './composition';
+import {positionPrint,backdrop,paintBackground,arrange,changePage,dimensions,onPage,reframe,template,templates,type Board,type Print} from './composition';
 import {BoardView} from './board-view';
-import {Designs,Frames,Ratios,Templates} from './choices';
+import {Designs,Frames,Ratios} from './choices';
+import {adoptPicture,withoutMissing,type SavedCollage} from './project-files';
+import {hasContent} from './project-codec';
+import {allowedScales,defaultScale,fitScale,type Scale} from './resolution';
 import {preparePicture,saveCollage} from './save';
+import {SavedCollages} from './saved-collages';
+import {TemplatesScreen} from './templates-screen';
+import {useCollageProject} from './use-collage-project';
 import type {Picture} from './layout';
 
 export function LayoutScreen(){return <Workspace structured/>;}
@@ -46,7 +52,12 @@ function Workspace({structured}:{structured:boolean}){
  const files=useRef(new Set<string>());
  const track=(uri:string)=>{files.current.add(uri);};
  const picker=usePhotoPicker(track);
- const resume=useRef<{board:Board;saved:number}>(undefined);
+ const resume=useRef<{board:Board;requested:Scale;saved:number;scale:Scale}>(undefined);
+ const [resolution,setScale]=useState<Scale>(defaultScale);
+ const scale=fitScale(board?.ratio??'3:4',resolution);
+ const project=useCollageProject(structured?'layout':'free');
+ const {change,close,discard}=project;
+ useEffect(()=>{if(board)change({board,scale:resolution});},[board,resolution,change]);
  const [editing,edit]=useState(false);
  const {db}=useCatalog();
  const {ids}=useLocalSearchParams<{ids?:string}>();
@@ -95,11 +106,18 @@ function Workspace({structured}:{structured:boolean}){
   if(preview){show(false);return;}
   if(!board){router.back();return;}
   if(index!==undefined){select(undefined);exchange(false);tool(structured?'Diseño':'Fotos');return;}
-  function leave(){offset.current=0;set(undefined);undo([]);redo([]);go(0);tool(structured?'Diseño':'Fotos');}
-  if(board.items.some(i=>i.photo)||board.background||board.overrides)showDialog(t(structured?'¿Descartar el diseño?':'¿Descartar el collage?'),t('Las fotos originales se conservarán.'),[
-   {text:t('Cancelar'),style:'cancel'},{text:t('Descartar'),style:'destructive',onPress:leave},
-  ]);else leave();
- },[board,busy,editing,index,preview,structured,t]);
+  const leave=()=>{
+   offset.current=0;resume.current=undefined;
+   set(undefined);undo([]);redo([]);go(0);setScale(defaultScale);tool(structured?'Diseño':'Fotos');
+  };
+  wait(true);
+  void close().then(saved=>{
+   if(saved){leave();if(hasContent(board))showToast(t('Proyecto guardado'));return;}
+   showDialog(t('No se pudo guardar el proyecto.'),t('Los últimos cambios se perderán si sales ahora.'),[
+    {text:t('Cancelar'),style:'cancel'},{text:t('Salir sin guardar'),style:'destructive',onPress:()=>{discard();leave();}},
+   ]);
+  }).finally(()=>wait(false));
+ },[board,busy,close,discard,editing,index,preview,structured,t]);
  useFocusEffect(useCallback(()=>{
   const listener=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true;});
   return ()=>listener.remove();
@@ -110,12 +128,13 @@ function Workspace({structured}:{structured:boolean}){
   wait(true);
   try{
    const photos:Picture[]=[];
-   if(initial){for(const p of initial)photos.push(await preparePicture(p,track));}
-   else photos.push(...await picker.choose(target===undefined,onEdit));
+   if(initial){for(const p of initial)photos.push(await adoptPicture(await preparePicture(p,track)));}
+   else for(const picture of await picker.choose(target===undefined,onEdit))photos.push(await adoptPicture(picture));
    if(!photos.length)return;
    if(!board){
     if(photos.length<2){haptic('warn');showToast(t('Selecciona al menos dos fotos.'));return;}
     const items=photos.map(photo=>({...template(0,'4:5')[0],photo,frame:0}));
+    project.start('Layout');
     set(arrange({items,ratio:'4:5',design:0,pages:1,gap:0,margin:0}));return;
    }
    const items=[...board.items];
@@ -136,7 +155,7 @@ function Workspace({structured}:{structured:boolean}){
   if(!current?.photo||busy)return;
   wait(true);
   try{
-   const photo=await preparePicture(source,track,current.photo);
+   const photo=await adoptPicture(await preparePicture(source,track,current.photo));
    patch({...current,photo});
    edit(false);
   }catch(error){fail(error);}finally{wait(false);}
@@ -149,26 +168,37 @@ function Workspace({structured}:{structured:boolean}){
    }
   }
   wait(true);
-  const start=resume.current?.board===board?resume.current.saved:0;
+  const earlier=resume.current?.board===board&&resume.current.requested===scale?resume.current:undefined;
   try{
-   await saveCollage(board,saved=>{resume.current={board,saved};},start);
+   // An export uses the most memory in the app, so the draft is safe on disk before it starts.
+   await project.flush();
+   const used=await saveCollage(board,{scale,resume:earlier,onPage:(saved,actual)=>{resume.current={board,requested:scale,saved,scale:actual};}});
    resume.current=undefined;
-   haptic('success');showToast(t('Exportación completada'));show(false);
+   if(used<scale)showDialog(t('Exportación completada'),t('La memoria no alcanzó para esa resolución. Se exportó a {width} × {height} px.',{width:w*used,height:h*used}));
+   else{haptic('success');showToast(t('Exportación completada'));}
+   show(false);
   }catch(error){fail(error);}finally{wait(false);}
  }
+ function open(entry:SavedCollage){
+  const {board:available,missing}=withoutMissing(entry.project.board);
+  project.open(entry,{board:available,scale:entry.project.scale});
+  setScale(entry.project.scale);set(available);
+  if(missing)showDialog(t('No se encontraron algunas fotos. Sus marcos quedaron vacíos: {count}.',{count:missing}));
+ }
  if(!board)return structured?<View style={s.screen}><Header title="Layout" back={back}/>
+  <ScrollView contentContainerStyle={ui.start}><SavedCollages kind="layout" disabled={busy} open={open}/>
   <View style={ui.intro}><Images size={54} color={C.amber}/><Title>{t('Seleccionar fotos')}</Title>
    <Txt color={C.muted}>{t('Selecciona al menos dos fotos.')}</Txt>
    <Button disabled={busy} onPress={()=>void pick()}>{t('Agregar fotos')}</Button>{picker.sheet}{busy&&<ActivityIndicator/>}
-  </View></View>:<Templates begin={set}/>;
- const project=board;
+  </View></ScrollView></View>:<TemplatesScreen disabled={busy} open={open} begin={next=>{project.start(t(templates[next.design]));set(next);}}/>;
+ const canvas=board;
  function choose(i:number){
   if(swap&&current&&index!==undefined){
-   const items=[...project.items];
+   const items=[...canvas.items];
    items[index]={...current,photo:items[i].photo};items[i]={...items[i],photo:current.photo};
-   commit({...project,items});reset();return;
+   commit({...canvas,items});reset();return;
   }
-  if(!project.items[i].photo){void pick(i);return;}
+  if(!canvas.items[i].photo){void pick(i);return;}
   // The first touch only selects, so the photo can be framed right away. Touching it again opens its options.
   if(index!==i||tab!=='Encuadre'){select(i);tool('Encuadre');return;}
   void pick(i,undefined,()=>edit(true));
@@ -181,20 +211,20 @@ function Workspace({structured}:{structured:boolean}){
  }
  function pagesAction(action:Parameters<typeof changePage>[2]){
   menu(false);reset();
-  const next=changePage(project,page,action);
+  const next=changePage(canvas,page,action);
   commit(next);select(undefined);
   jump(Math.max(0,Math.min(next.pages-1,page+(action==='left'?-1:action==='remove'?0:1))));
  }
  function layer(action:'copy'|'delete'|'front'|'back'){
   if(!current||index===undefined)return;
-  const items=[...project.items];
+  const items=[...canvas.items];
   if(action!=='copy')items.splice(index,1);
   if(action==='delete')reset();
   else if(action==='back'){items.unshift(current);select(0);}
   else{items.push(action==='copy'?{...current,x:current.x+30,y:current.y+30}:current);select(items.length-1);}
-  commit({...project,items});
+  commit({...canvas,items});
  }
- const enabled=!!(board.items.some(p=>p.photo)||board.background||board.overrides?.some(Boolean))&&!busy;
+ const enabled=hasContent(board)&&!busy;
  const photo=current?.photo;
  return <View style={s.screen}>
   <View style={{flex:1,opacity:editing?0:1}} pointerEvents={editing?'none':'auto'}
@@ -239,11 +269,14 @@ function Workspace({structured}:{structured:boolean}){
    </View>}
   </View>
   <View style={ui.info}>
-   <Txt size={12} color={C.muted}>{w} × {h} px · JPG {pages>1?t('{current} de {total}',{current:page+1,total:pages}):''}</Txt>
+   <Txt size={12} color={C.muted}>{w*scale} × {h*scale} px · JPG {pages>1?t('{current} de {total}',{current:page+1,total:pages}):''}</Txt>
    {!structured&&!preview&&page===pages-1&&<Action label="+ Agregar página" run={()=>pagesAction('add')}/>}
    {!structured&&!preview&&pages>1&&<IconButton icon={Ellipsis} label={t('Más opciones')} onPress={()=>menu(true)}/>}
   </View>
-  {preview?<View style={ui.panel}><Button disabled={busy} onPress={()=>void save()}>{t('Guardar en el dispositivo')}</Button></View>:
+  {preview?<View style={ui.panel}>
+   <Txt size={13} color={C.muted}>{t('Resolución')}</Txt>
+   <Segments items={allowedScales(board.ratio).map(item=>`${item}x`)} value={`${scale}x`} onChange={value=>setScale(allowedScales(board.ratio).find(item=>`${item}x`===value)??defaultScale)}/>
+   <Button disabled={busy} onPress={()=>void save()}>{t('Guardar en el dispositivo')}</Button></View>:
   <View style={ui.panel}>
    {tab==='Encuadre'&&photo?<View>
     <Control name={t('Ampliación')} min={100} max={300} value={photo.zoom*100} onChange={v=>crop({zoom:v/100})}/>
@@ -290,7 +323,7 @@ function Workspace({structured}:{structured:boolean}){
    </View>
   </Sheet>}
   {tab==='Fondo'&&<BackgroundSheet ratio={w/h} pages={pages} initial={backdrop(board,page).value} continuous={!board.overrides?.[page]}
-   close={reset} apply={(value,all)=>{commit(paintBackground(board,page,value,all));reset();}}
+   close={reset} own={adoptPicture} apply={(value,all)=>{commit(paintBackground(board,page,value,all));reset();}}
    track={track} fail={fail}/>}
   {picker.sheet}
   </View>
@@ -300,7 +333,7 @@ function Workspace({structured}:{structured:boolean}){
 }
 const ui=StyleSheet.create({
  floating:{position:"absolute",alignSelf:"center",top:2,flexDirection:"row",backgroundColor:C.panel,borderRadius:24},
- intro:{flex:1,alignItems:'center',justifyContent:'center',gap:22},
+ start:{flexGrow:1,padding:16,gap:18},intro:{flex:1,alignItems:'center',justifyContent:'center',gap:22},
  stage:{flex:1,overflow:'hidden'},header:{flexDirection:'row',alignItems:'center',paddingHorizontal:8},
  panel:{paddingHorizontal:16,paddingBottom:14,paddingTop:10,borderTopWidth:1,borderColor:C.line,gap:5},
  row:{flexDirection:'row',alignItems:'center',gap:6},info:{flexDirection:'row',justifyContent:'center',alignItems:'center',minHeight:38,gap:10},

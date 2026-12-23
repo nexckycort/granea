@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["GraneaPhotoEncoderModule"] },
+  "android": { "modules": ["cc.evuo.granea.encoder.GraneaPhotoEncoderModule"] }
+}

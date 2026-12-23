@@ -2,6 +2,9 @@ import {drawSignature} from '../signature/draw';
 import {SignedPreview} from '../signature/signature-ui';
 import {gradingEdit} from '../layers/layer-grading';
 import {checkExportSignal,type ExportSettings,exportTiles,photoExportPlan,readTile} from '../export/export-plan';
+import {fileType,formatSize} from '../export/export-format';
+import {gainMapEdit,sameShape} from '../export/gain-map-edit';
+import {extractGainMap,writeHdrJpeg,writeHeif} from '../export/photo-encoder';
 import {preparePhotoStamp,PhotoStampRender} from '../stamp/photo-stamp-render';
 import type {CubeLut} from '../presets/cube-lut';
 import {lutUniforms,makeLutTexture} from './lut-texture';
@@ -23,12 +26,16 @@ import {useTranslation} from '../i18n/language-provider';
 import {Txt} from '../components/ui/ui';
 import {C} from '../theme/theme';
 
+import {maskKind} from '../masks/mask-shader';
+import {loadMaskTexture,useMaskTexture} from '../masks/mask-texture';
 import {uniforms} from './shader';
 import {photoStages} from './compose';
 import {compositionEffect,editEffect,layerEffect,lutEffect} from './effects';
 import {createExportBuffer} from './export-buffer';
 import {offscreen} from './offscreen';
 import {useStagedPicture} from './staged-preview';
+import {cleanupActive} from '../editor/cleanup';
+import {exportHazeTexture,useHazeTexture} from './haze-texture';
 function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children:React.ReactNode}){
  const texture=useMemo(()=>makeLutTexture(lut),[lut]);
  if(!texture)return <>{children}</>;
@@ -41,7 +48,7 @@ function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children
  * `direct` gives the canvas its own Android surface, so edits reach the compositor without waiting for the
  * next app window frame. It suits one large live photo. Lists and fading views need the default texture.
  */
-export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallback,edit,face,width,height,sourceW,sourceH,signature,direct=false,shrink=1}:{/** Scale the view is shown at, so staged effects render no more pixels than the screen shows. */shrink?:number;signature?:boolean;direct?:boolean;uri:string;placeholder?:string;fallback?:string;edit:Edit;face?:PhotoFace|null;width:number;height:number;sourceW:number;sourceH:number}){
+export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallback,edit,face,width,height,sourceW,sourceH,signature,maskOverlay,direct=false,shrink=1}:{/** Scale the view is shown at, so staged effects render no more pixels than the screen shows. */shrink?:number;signature?:boolean;/** Mask whose area is tinted. Never part of an export. */maskOverlay?:string;direct?:boolean;uri:string;placeholder?:string;fallback?:string;edit:Edit;face?:PhotoFace|null;width:number;height:number;sourceW:number;sourceH:number}){
  const t=useTranslation();
  const primary=useImageResult(uri);
  const alternate=useImageResult(primary===null?fallback:undefined);
@@ -51,20 +58,24 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
  const img=failedOver?alternate:primary===undefined?early:primary;
  const composition=edit.composition;
  const second=useImageResult(composition?.source.preview);
- const u=useMemo(()=>uniforms(edit,width,height,sourceW,sourceH),[edit,width,height,sourceW,sourceH]);
+ const areas=useMaskTexture(edit.masks,sourceW,sourceH);
+ const u=useMemo(()=>uniforms(edit,width,height,sourceW,sourceH,{areas:!!areas,overlay:maskOverlay}),[edit,width,height,sourceW,sourceH,areas,maskOverlay]);
  const fx=editEffect(u);
  const passes=useMemo(()=>layerPasses(edit.layers??[],width,height).map(pass=>pass.kind==='grading'
   ?{...pass,values:uniforms(gradingEdit(pass.layer),width,height,width,height)}:pass),[edit.layers,width,height]);
  const stages=useMemo(()=>developStages(edit.develop,!!composition),[edit.develop,composition]);
  const retouch=useMemo(()=>retouchPlan(edit,face,width,height,sourceW/sourceH),[edit,face,width,height,sourceW,sourceH]);
  const detail=useDetailTextures(failedOver?fallback:uri,img??null,stages.pre.detail&&!early,Math.max(width,height));
+ const dehazed=!!edit.cleanup?.dehaze&&!composition;
+ const haze=useHazeTexture((failedOver?fallback:primary===undefined?placeholder:uri)??uri,img,dehazed);
  const staged=useMemo(()=>{
   if(!img||(composition&&!second))return null;
   // Stages are images, so they are rendered at screen density rather than in layout units.
   const density=PixelRatio.get()*shrink;
-  const input={image:img,second:second??undefined,edit,face,width:Math.max(1,Math.round(width*density)),height:Math.max(1,Math.round(height*density)),sourceW,sourceH,preview:{detail}};
-  return photoStages(input).stages.length>1?input:null;
- },[img,composition,second,edit,face,width,height,sourceW,sourceH,detail,shrink]);
+  const input={image:img,second:second??undefined,haze,areas,edit,face,width:Math.max(1,Math.round(width*density)),height:Math.max(1,Math.round(height*density)),sourceW,sourceH,preview:{detail,maskOverlay}};
+  // Cleanup exists only in the shared stages, not in the tree of shaders below.
+  return cleanupActive(edit.cleanup)||photoStages(input).stages.length>1?input:null;
+ },[img,composition,second,haze,areas,edit,face,width,height,sourceW,sourceH,detail,maskOverlay,shrink]);
  const picture=useStagedPicture(staged);
  if(img===null||(composition&&second===null))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',overflow:'hidden'}}><Txt size={12} color={C.sand}>{t('No se pudo abrir la imagen.')}</Txt></View>;
  if(!img||(composition&&!second))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',alignItems:'center'}}>{width>160&&<ActivityIndicator color={C.sand}/>}</View>;
@@ -81,6 +92,7 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
  const base=<DevelopPost develop={edit.develop} features={stages.post} width={width} height={height}>
   <Shader source={fx} uniforms={u}>
    <DevelopPre develop={edit.develop} features={stages.pre} textures={detail} scale={Math.max(width,height)/Math.max(sourceW,sourceH)} width={width} height={height}>{source}</DevelopPre>
+   {areas&&maskKind(u)==='areas'?<ImageShader image={areas} tx="clamp" ty="clamp" fit="fill" x={0} y={0} width={areas.width()} height={areas.height()} sampling={{filter:FilterMode.Linear,mipmap:MipmapMode.None}}/>:null}
   </Shader>
  </DevelopPost>;
  let output=base;
@@ -121,30 +133,75 @@ async function decodeFile(uri:string,error:string){
 
 const enqueue=createQueue();
 /** Renders share the tile surface and the pixel buffer, so they run one at a time. */
-export function renderFile(...args:Parameters<typeof encodeFile>){
- return enqueue(()=>encodeFile(...args));
-}
+export const exportFile=(...args:Parameters<typeof encodeFile>)=>enqueue(()=>encodeFile(...args));
+export const renderFile=async(...args:Parameters<typeof encodeFile>)=>(await exportFile(...args)).uri;
+
+const newFile=(extension:string)=>new File(Paths.cache,'granea-'+uid()+extension);
 
 /**
  * Renders an edit into a cache file. Sources are decoded per call unless a shared `images` cache is given,
- * which lets frame sequences decode each photo once.
+ * which lets frame sequences decode each photo once. `hdr` tells whether the file kept the HDR of the photo.
  */
 async function encodeFile(photo:Photo,edit:Edit,settings:ExportSettings,signal?:AbortSignal,maxEdge?:number,images?:DecodedImages){
- const encoded=await render(photo,edit,settings,signal,maxEdge,images,image=>{
-  const bytes=image.encodeToBytes(settings.format==='PNG'?ImageFormat.PNG:ImageFormat.JPEG,clamp(settings.quality,1,100));
-  if(!bytes?.length)throw new Error('No se pudo codificar la foto.');
-  return bytes;
- });
- const out=new File(Paths.cache,'granea-'+uid()+(settings.format==='PNG'?'.png':'.jpg'));
- out.create({overwrite:true});await out.write(encoded);return out.uri;
+ const {format}=settings,quality=clamp(settings.quality,1,100);
+ const out=newFile(fileType(format).extension);
+ if(format==='HEIF'){
+  await render(photo,edit,settings,signal,maxEdge,images,{pixels:(rgba,width,height)=>writeHeif(out.uri,quality,rgba,width,height)});
+  return {uri:out.uri,hdr:false};
+ }
+ const gainMap=settings.keepHdr&&format==='JPEG'&&!settings.signature?await renderGainMap(photo,edit,signal):undefined;
+ try{
+  const encode=(image:SkImage)=>{
+   const bytes=image.encodeToBytes(format==='PNG'?ImageFormat.PNG:ImageFormat.JPEG,quality);
+   if(!bytes?.length)throw new Error('No se pudo codificar la foto.');
+   return bytes;
+  };
+  // Without a gain map the photo is written by the usual path, never as an HDR file.
+  const encoded=await render(photo,edit,settings,signal,maxEdge,images,!gainMap?{image:encode}:{pixels:async(rgba,width,height)=>{
+   if(await writeHdrJpeg(out.uri,quality,gainMap.uri,rgba,width,height))return null;
+   const image=assemble(rgba,width,height);
+   try{return encode(image);}finally{image.dispose();}
+  }});
+  if(encoded){out.create({overwrite:true});await out.write(encoded);}
+  return {uri:out.uri,hdr:!encoded};
+ }finally{if(gainMap?.exists)gainMap.delete();}
+}
+
+/** Moves the gain map of the photo through the same shader geometry as the photo itself. */
+async function renderGainMap(photo:Photo,edit:Edit,signal?:AbortSignal){
+ const moved=gainMapEdit(edit);
+ if(!moved)return;
+ const original=newFile('.png');
+ try{
+  if(!await extractGainMap(photo.uri,original.uri))return;
+  const settings:ExportSettings={format:'PNG',size:'Original',quality:100,info:false,haptics:false};
+  const encoded=await render({...photo,uri:original.uri,face:null},moved,settings,signal,undefined,undefined,{
+   image:image=>image.encodeToBytes(ImageFormat.PNG,100),
+   accepts:source=>sameShape(source,photo),
+   // The map is small. Taking the shared buffer would throw away the one the photos of a batch reuse.
+   buffer:size=>new Uint8Array(size),
+  });
+  if(!encoded?.length)return;
+  const out=newFile('.png');
+  out.create({overwrite:true});await out.write(encoded);return out;
+ }catch(error){
+  checkExportSignal(signal);
+  console.warn('Granea: gain map unavailable',error instanceof Error?error.message:error);
+ }finally{if(original.exists)original.delete();}
 }
 
 /** The image belongs to the renderer and is valid only during the synchronous callback. */
 export function withRenderedImage<T>(photo:Photo,maxEdge:number,consume:(image:SkImage)=>T,signal?:AbortSignal){
- return enqueue(()=>render(photo,photo.edit,{format:'PNG',size:'Original',quality:100,info:false,haptics:false},signal,maxEdge,undefined,consume));
+ return enqueue(()=>render(photo,photo.edit,{format:'PNG',size:'Original',quality:100,info:false,haptics:false},signal,maxEdge,undefined,{image:consume}));
 }
 
-async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:AbortSignal|undefined,maxEdge:number|undefined,images:DecodedImages|undefined,consume:(image:SkImage)=>T){
+/** `pixels` receives the shared export buffer, before the copy an image needs, and keeps it until it resolves. */
+type Output<T>=({image:(image:SkImage)=>T}|{pixels:(rgba:Uint8Array,width:number,height:number)=>Promise<T>})&{
+ accepts?:(source:{width:number;height:number})=>boolean;
+ buffer?:(size:number)=>Uint8Array;
+};
+
+async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:AbortSignal|undefined,maxEdge:number|undefined,images:DecodedImages|undefined,output:Output<T>){
  const resources:{dispose():void}[]=[];
  function own<T extends {dispose():void}>(resource:T):T{
   resources.push(resource);
@@ -164,26 +221,32 @@ async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:Ab
   };
   const image=await decode(photo.uri,'Formato de imagen no compatible. Importa un JPEG o PNG.');
   checkExportSignal(signal);
-  const {width,height}=photoExportPlan(image.width(),image.height(),edit,settings.size,maxEdge);
+  if(output.accepts?.({width:image.width(),height:image.height()})===false)throw new Error('No se pudo codificar la foto.');
+  const {width,height}=formatSize(settings.format,photoExportPlan(image.width(),image.height(),edit,settings.size,maxEdge));
   const second=edit.composition?await decode(edit.composition.source.uri,'No se pudo leer la segunda foto.'):undefined;
-  const {stages,sourceStages}=photoStages({image,second,edit,face:photo.face,width,height,sourceW:image.width(),sourceH:image.height()});
+  const haze=edit.cleanup?.dehaze&&!edit.composition
+   ?await exportHazeTexture(photo.preview,()=>decode(photo.preview,'No se pudo analizar la neblina de la foto.'),image):undefined;
+  const areas=await loadMaskTexture(edit.masks,image.width(),image.height());
+  checkExportSignal(signal);
+  const {stages,sourceStages}=photoStages({image,second,haze,areas,edit,face:photo.face,width,height,sourceW:image.width(),sourceH:image.height()});
   let rgba:Uint8Array|undefined;
   for(const [index,stage] of stages.entries()){
    const last=index===stages.length-1;
    const shader=stage.build(own,previous);
    const stamp=last&&edit.stamp?await preparePhotoStamp(edit.stamp,width,height):undefined;
    if(stamp)own(stamp);
-   rgba=await renderTiles(shader,stage.width,stage.height,signal,stamp);
+   rgba=await renderTiles(shader,stage.width,stage.height,output.buffer??(size=>exportBuffer.take(size)),signal,stamp);
    // Release the finished sources and shaders before the image is copied into native memory.
    release();
    previous?.dispose();
    previous=undefined;
    if(index===sourceStages-1)for(const source of sources.splice(0))source.dispose();
    if(last&&settings.signature)drawSignature(rgba,width,height);
+   if(last&&'pixels' in output)return await output.pixels(rgba,width,height);
    previous=assemble(rgba,stage.width,stage.height);
   }
-  if(!previous)throw new Error('No se pudo codificar la foto.');
-  return consume(previous);
+  if(!previous||!('image' in output))throw new Error('No se pudo codificar la foto.');
+  return output.image(previous);
  }finally{
   exportBuffer.release();
   release();
@@ -204,14 +267,14 @@ function assemble(rgba:Uint8Array,width:number,height:number){
 }
 
 /** Fills the shared export buffer with the shader, one GPU tile at a time. */
-async function renderTiles(shader:SkShader,width:number,height:number,signal?:AbortSignal,stamp?:Awaited<ReturnType<typeof preparePhotoStamp>>){
+async function renderTiles(shader:SkShader,width:number,height:number,take:(size:number)=>Uint8Array,signal?:AbortSignal,stamp?:Awaited<ReturnType<typeof preparePhotoStamp>>){
  const paint=Skia.Paint();
  try{
   paint.setShader(shader);
   // The shared surface still holds older pixels, which a transparent photo must not blend with.
   paint.setBlendMode(BlendMode.Src);
   // Tiles cover every pixel, so a reused buffer needs no clearing.
-  const rgba=exportBuffer.take(width*height*4);
+  const rgba=take(width*height*4);
   const info=imageInfo(width,height);
   // Shaders sample in full-image coordinates, so neighborhoods work across tile edges.
   for(const tile of exportTiles(width,height)){

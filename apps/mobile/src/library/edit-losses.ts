@@ -1,7 +1,7 @@
 import type {Edit} from '../editor/model';
 import {isObject} from '../lib/validate';
 
-const kept=['composition','develop','stamp','mask','luminanceCurve'] as const;
+const kept=['composition','develop','stamp','luminanceCurve'] as const;
 
 const activeEyes=(value:unknown)=>!isObject(value)||Object.entries(value).some(([key,amount])=>key!=='color'&&amount!==0);
 const activeMakeup=(value:unknown)=>!isObject(value)||Object.keys(value).some(key=>key!=='strength'&&key!=='look');
@@ -16,8 +16,10 @@ export function editLosses(saved:unknown,edit:Edit){
  let lost=0;
  for(const key of kept)if(saved[key]!=null&&edit[key]==null)lost++;
  if(saved.eyes!=null&&!edit.eyes&&activeEyes(saved.eyes))lost++;
+ if(saved.cleanup!=null&&!edit.cleanup&&!isObject(saved.cleanup))lost++;
  if(saved.makeup!=null&&!edit.makeup&&activeMakeup(saved.makeup))lost++;
- for(const key of ['layers','points'] as const){
+ if(saved.masks===undefined&&saved.mask!=null&&!edit.masks)lost++;
+ for(const key of ['layers','points','masks'] as const){
   const value=saved[key];
   if(value!=null&&(!Array.isArray(value)||value.length!==size(edit[key])))lost++;
  }

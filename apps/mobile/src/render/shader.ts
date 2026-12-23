@@ -1,6 +1,7 @@
 import {pointShader,pointLimit,pointUniforms} from '../selective/points';
+import {maskBody,maskDeclarations,maskKind,maskUniforms,maskVeil,type MaskKind,type MaskView} from '../masks/mask-shader';
 import {line,type Edit, effective, cropSize, bands} from '../editor/model.ts';
-function buildShader(detail:boolean){return `
+function buildShader(detail:boolean,masks:MaskKind='none'){return `
 uniform shader photo;
 uniform float2 size;
 uniform float4 geom; // crop source fractions, rotation radians, mirror
@@ -26,8 +27,7 @@ uniform float3 hsl6;
 uniform float3 hsl7;
 uniform float3 pointPosition[${pointLimit}];
 uniform float4 pointAdjust[${pointLimit}];
-uniform float4 maskA; // type, center, radius
-uniform float4 maskB; // exposure, contrast, saturation, invert
+${maskDeclarations(masks)}
 
 float lum(float3 c){return dot(c,float3(.2126,.7152,.0722));}
 float3 sat(float3 c,float s){return mix(float3(lum(c)),c,s);}
@@ -118,31 +118,26 @@ ${detail?` // Detail radii scale with the output so a 360 dp preview and a full-
  c=float3(curve(c.r,curve1,ends.y),curve(c.g,curve2,ends.z),curve(c.b,curve3,ends.w));
  float luminance=lum(c);
  c+=curve(luminance,curveLuma,lumaEnd)-luminance;
- if(maskA.x>.5){
-  float d=length((uv-maskA.yz)*float2(size.x/size.y,1.));
-  // Radial masks feather from 45% of the radius; the circular brush keeps a short, hard edge.
-  float m=1.-smoothstep(maskA.w*(maskA.x>2.5?.92:.45),maskA.w,d);
-  if(maskA.x>1.5 && maskA.x<2.5)m=1.-smoothstep(maskA.z-maskA.w,maskA.z+maskA.w,uv.y);
-  if(maskB.w>.5)m=1.-m;
-  float3 mc=c*pow(2.,maskB.x);
-  mc=(mc-.5)*(1.+maskB.y)+.5;mc=sat(mc,1.+maskB.z);
-  c=mix(c,mc,m);
- }
+${maskBody(masks)}
  ${pointShader}
  float edge=smoothstep(.2,.75,length(uv-.5));
  c*=1.-detail.x*edge*.75;
  c+=grainNoise(uv)*color.w*.24;
- return half4(clamp(c,0.,1.),1.);
+${maskVeil(masks)} return half4(clamp(c,0.,1.),1.);
 }
 `;}
 export const shaderSource=buildShader(true);
 // Drivers can inline the entire child shader at every sample, even behind a uniform branch.
 export const singleSampleSource=buildShader(false);
-export function needsNeighbors({detail}:ReturnType<typeof uniforms>){
+/** The masks compile into the shader only for edits that have them, so other photos keep the smaller programs. */
+export const editVariant=(values:Record<string,number[]>)=>({neighbors:needsNeighbors(values),masks:maskKind(values)});
+export const editShaderSource=({neighbors,masks}:ReturnType<typeof editVariant>)=>
+ masks==='none'?neighbors?shaderSource:singleSampleSource:buildShader(neighbors,masks);
+export function needsNeighbors({detail}:Record<string,number[]>){
  return detail[1]!==0||detail[2]!==0||detail[3]!==0;
 }
-export function uniforms(edit:Edit,w:number,h:number,sourceW:number,sourceH:number){
- const e=effective(edit), r=cropSize(sourceW,sourceH,e);
+export function uniforms(edit:Edit,w:number,h:number,sourceW:number,sourceH:number,view?:MaskView){
+ const e=effective(edit), r=cropSize(sourceW,sourceH,e),masks=maskUniforms(e.masks,sourceW,sourceH,view);
  if(e.composition?.kind==='half-frame'){sourceW=r.sourceW;sourceH=r.sourceH;if(Math.abs(Math.round(e.rotation/90))%2===1)[sourceW,sourceH]=[sourceH,sourceW];}
  const a=(e.rotation+e.straighten)*Math.PI/180;
  const viewRatio=w/h, cropRatio=r.w/r.h;
@@ -150,12 +145,9 @@ export function uniforms(edit:Edit,w:number,h:number,sourceW:number,sourceH:numb
  const scale=1/(1+Math.abs(e.straighten)/28+Math.abs(e.perspective)/180);
  const n=(x:number)=>x/100;
  const cur=(c:number[])=>c.slice(0,4);
- const m=e.mask;
- const u:Record<string,number[]>={...pointUniforms(e.points),size:[w,h],geom:[r.w/r.sourceW*scale*fillX,r.h/r.sourceH*scale*fillY,a,e.flip?-1:1],geometry:[r.sourceW/r.sourceH,sourceW/sourceH,n(e.perspective),r.sourceH/sourceH],
+ const u:Record<string,number[]>={...pointUniforms(e.points),...masks,size:[w,h],geom:[r.w/r.sourceW*scale*fillX,r.h/r.sourceH*scale*fillY,a,e.flip?-1:1],geometry:[r.sourceW/r.sourceH,sourceW/sourceH,n(e.perspective),r.sourceH/sourceH],
   light:[n(e.exposure)*2,n(e.contrast),n(e.highlights),n(e.shadows)],tone:[n(e.whites),n(e.blacks),n(e.temperature),n(e.tint)],color:[n(e.vibrance),n(e.saturation),n(e.fade),n(e.grain)],detail:[n(e.vignette),n(e.sharpness),n(e.blur),n(e.clarity)],
-  curveLuma:cur(e.luminanceCurve??line),lumaEnd:[(e.luminanceCurve??line)[4]],curve0:cur(e.curves.RGB),curve1:cur(e.curves.R),curve2:cur(e.curves.G),curve3:cur(e.curves.B),ends:[e.curves.RGB[4],e.curves.R[4],e.curves.G[4],e.curves.B[4]],
-  maskA:m?[m.type==='Degradado'?2:m.type==='Pincel'?3:1,m.x,m.y,m.radius]:[0,.5,.5,.3],
-  maskB:m?[n(m.exposure)*2,n(m.contrast),n(m.saturation),m.invert?1:0]:[0,0,0,0]};
+  curveLuma:cur(e.luminanceCurve??line),lumaEnd:[(e.luminanceCurve??line)[4]],curve0:cur(e.curves.RGB),curve1:cur(e.curves.R),curve2:cur(e.curves.G),curve3:cur(e.curves.B),ends:[e.curves.RGB[4],e.curves.R[4],e.curves.G[4],e.curves.B[4]]};
  bands.forEach((b,i)=>u['hsl'+i]=e.hsl[b].map(n));
  return u;
 }

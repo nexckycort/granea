@@ -5,11 +5,14 @@ import {Directory,File,Paths} from 'expo-file-system';
 import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
 import {Image} from 'react-native';
 import {photoFiles} from './library-session';
+import {readCaptureDate} from './photo-dates';
 import {NewerLibraryError,blank,contentKey,decodeLibrary,encodeLibrary,orphanFiles,photoFolder,type DecodedLibrary,type Library} from './library-codec';
 import {images} from '../lib/images';
 import {freshEdit,uid,type Photo} from '../editor/model';
 import {decodeCameraPreferences,defaultCameraPreferences,type CameraPreferences} from '../camera/analog-camera';
+import {decodeReview,type ReviewState} from '../review/review-policy';
 import {type Translate} from '../i18n/copy';
+import {isObject} from '../lib/validate';
 
 export {blank,type Library} from './library-codec';
 
@@ -98,7 +101,16 @@ export async function store(value:Library,rotate=true){
  next.moveSync(current,{overwrite:true});
 }
 
-export type ImportItem={uri:string;name?:string;width?:number;height?:number};
+/** Fingerprint of the library file on disk. */
+export async function savedLibraryKey(){
+ const file=libraryFile('library');
+ return file.exists?contentKey(await file.text()):'';
+}
+/** Makes the current file its own backup, so a later recovery never returns to a library whose files are gone. */
+export const sealBackup=()=>libraryFile('library').copySync(libraryFile('backup'),{overwrite:true});
+
+/** `takenAt` is the capture date when the caller already knows it. Otherwise it is read from the file. */
+export type ImportItem={uri:string;name?:string;width?:number;height?:number;takenAt?:number|null};
 const getSize=(uri:string)=>new Promise<{width:number;height:number}>((resolve,reject)=>Image.getSize(uri,(width,height)=>resolve({width,height}),reject));
 
 type Size={width:number;height:number};
@@ -181,9 +193,11 @@ export async function importOne(item:ImportItem,t:Translate,parentId?:string):Pr
    preview=track((await renderJpeg(original.uri,new File(d,id+'-preview.jpg'),previewResize(dim.width,dim.height),.86)).file);
   }
   const thumb=parentId?undefined:track((await renderJpeg(preview.uri,new File(d,id+'-thumb.jpg'),thumbResize(dim.width,dim.height),.82)).file);
+  // Read from the picked file, because re-encoding drops the metadata. An unreadable file is checked again later.
+  const takenAt=item.takenAt===undefined?await readCaptureDate(item.uri).catch(()=>undefined):item.takenAt;
   const edit=freshEdit();
   finish(thumb?[original,preview,thumb]:[original,preview]);
-  return {id,uri:original.uri,preview:preview.uri,...(thumb?{thumb:thumb.uri}:{}),name:item.name??t('Foto')+' '+id,width:dim.width,height:dim.height,created:Date.now(),favorite:false,edit,history:[{name:'Original',edit,time:Date.now()}]};
+  return {id,uri:original.uri,preview:preview.uri,...(thumb?{thumb:thumb.uri}:{}),name:item.name??t('Foto')+' '+id,width:dim.width,height:dim.height,created:Date.now(),...(takenAt===undefined?{}:{takenAt}),favorite:false,edit,history:[{name:'Original',edit,time:Date.now()}]};
  }catch(error){
   finish();
   throw error;
@@ -251,6 +265,14 @@ export async function loadCameraPreferences(){
 }
 export async function saveCameraPreferences(value:CameraPreferences){await AsyncStorage.setItem(cameraKey,JSON.stringify(value));}
 
+/** Left out of backups, because each store counts its rating requests per device. */
+const reviewKey='granea.review.1';
+export async function loadReviewState(now:number){
+ const raw=await AsyncStorage.getItem(reviewKey);
+ try{return decodeReview(raw?JSON.parse(raw):undefined,now);}catch{return decodeReview(undefined,now);}
+}
+export const saveReviewState=(value:ReviewState)=>AsyncStorage.setItem(reviewKey,JSON.stringify(value));
+
 export async function starterLibrary(t:Translate,active:()=>boolean):Promise<Library>{
  const photos:Photo[]=[];
  for(const {asset,name} of demoAssets){
@@ -275,3 +297,27 @@ export async function loadPresetFavorites(){
 export function savePresetFavorites(ids:string[]){
  return AsyncStorage.setItem(presetKey,JSON.stringify(ids));
 }
+
+/** The preferences kept outside the library, for a backup. Add new ones here and in `applyPreferences`. */
+export async function readPreferences(){
+ const camera=await AsyncStorage.getItem(cameraKey);
+ return JSON.stringify({version:1,...(camera?{camera:await loadCameraPreferences()}:{}),presetFavorites:await loadPresetFavorites()});
+}
+/** Without `replace`, the choices already made on this device win. */
+export async function applyPreferences(raw:string,replace:boolean){
+ let saved:unknown;
+ try{saved=JSON.parse(raw);}catch{return;}
+ if(!isObject(saved))return;
+ if(saved.camera!==undefined&&(replace||!await AsyncStorage.getItem(cameraKey)))await saveCameraPreferences(decodeCameraPreferences(saved.camera));
+ const ids:unknown[]=Array.isArray(saved.presetFavorites)?saved.presetFavorites:[];
+ const favorites=ids.filter(id=>typeof id==='string').filter(id=>id.length<=200).slice(0,1000);
+ await savePresetFavorites([...new Set(replace?favorites:[...await loadPresetFavorites(),...favorites])]);
+}
+
+const lastBackupKey='granea.lastBackup';
+/** When this device last finished a backup, or null. It stays out of the backup itself. */
+export async function loadLastBackup(){
+ const time=Number(await AsyncStorage.getItem(lastBackupKey));
+ return Number.isSafeInteger(time)&&time>0?time:null;
+}
+export const saveLastBackup=(time:number)=>AsyncStorage.setItem(lastBackupKey,String(time));

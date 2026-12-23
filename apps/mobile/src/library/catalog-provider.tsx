@@ -10,7 +10,7 @@ import { type Library } from '../library/storage';
 import { useLibrary } from '../library/use-library';
 function useCatalogState() {
   const t = useTranslation();
-  const { db, setDB, loaded, readOnly, entry } = useLibrary(t);
+  const { db, setDB, commit, loaded, readOnly, entry } = useLibrary(t);
   const update = (delta: Partial<Library>) =>
     setDB((d) => ({ ...d, ...delta }));
   const markOnboard = () => {
@@ -23,7 +23,7 @@ function useCatalogState() {
       ...d,
       photos: d.photos.map((p) =>
         p.id === photo.id
-          ? { ...photo, preview: p.preview, thumb: p.thumb, favorite: p.favorite, albumId: p.albumId, face: p.face }
+          ? { ...photo, preview: p.preview, thumb: p.thumb, favorite: p.favorite, albumId: p.albumId, face: p.face, takenAt: p.takenAt }
           : p,
       ),
     }));
@@ -50,6 +50,7 @@ function useCatalogState() {
   return {
     db,
     setDB,
+    commit,
     loaded,
     readOnly,
     update,

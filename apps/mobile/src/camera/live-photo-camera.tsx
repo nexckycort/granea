@@ -20,6 +20,7 @@ import {createLiveFrameRenderer} from './live-camera-renderer';
 import {C} from '../theme/theme';
 import {openSettings} from '../lib/permissions';
 import {EmptyState} from '../components/ui/empty-state';
+import {CameraPermission} from './camera-permission';
 import {Button,Chips,Control,IconButton,Txt} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 
@@ -127,8 +128,8 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
  // Without an image the notice takes the place of the viewfinder and everything else stays where it will be.
  const unavailable=(notice:React.ReactNode)=><View style={styles.unavailable}>{notice}{deckArea}{deck?shutterRow:null}{renderSettings?.(null)}</View>;
  if(!permission.hasPermission)return unavailable(permission.canRequestPermission
-  ?<EmptyState icon={Camera} title={t('Tu cámara de película')} text={t('Dispara con el look elegido y revela al momento. Tus fotos se quedan en este teléfono.')}>
-   <Button onPress={()=>{void permission.requestPermission();}}>{t('Permitir acceso a la cámara')}</Button>
+  ?<EmptyState icon={Camera} title={t('Tu cámara de película')}>
+   <CameraPermission reason={t('Granea usa la cámara para tomar fotos, que se guardan en este dispositivo.')} request={permission.requestPermission}/>
   </EmptyState>
   :<EmptyState icon={CameraOff} title={t('La cámara está desactivada')} text={t('Activa el permiso de cámara de Granea en los ajustes del dispositivo y vuelve aquí.')}>
    <Button onPress={openSettings}>{t('Abrir ajustes')}</Button>

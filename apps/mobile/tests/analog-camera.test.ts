@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {test} from 'bun:test';
+import {expect,test} from 'bun:test';
 import {cameraEdit,cameras,decodeCameraPreferences,makeNegative} from '../src/camera/analog-camera';
 import {freshEdit,type Photo} from '../src/editor/model';
 
@@ -93,4 +93,12 @@ test('film combinations are deterministic on every body and leave the lens last'
   assert.equal(edit.layers?.at(-1)?.type,'fisheye');
   assert.deepEqual(cameraEdit(look),edit);
  }
+});
+
+test('the date stamp uses the day the photo was taken, not the day it was imported',()=>{
+ const imported=new Date(2026,11,23,12).getTime(),taken=new Date(2026,6,4,12).getTime();
+ const base={id:'old',uri:'a.jpg',preview:'p.jpg',name:'a',width:10,height:10,created:imported,favorite:false,edit:freshEdit(),history:[]};
+ const look={profile:'instant' as const,exposure:0,temperature:0,seed:1,dateStamp:true};
+ expect(makeNegative({...base,takenAt:taken},look).edit.stamp?.date).toBe('2026-07-04');
+ expect(makeNegative({...base,takenAt:null},look).edit.stamp?.date).toBe('2026-12-23');
 });

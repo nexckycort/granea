@@ -20,7 +20,6 @@ export const feedbackCopy:Readonly<Record<string,string>>={
  'Preset eliminado':'Preset deleted',
  'Añadida a {name}':'Added to {name}',
  'Tu cámara de película':'Your film camera',
- 'Dispara con el look elegido y revela al momento. Tus fotos se quedan en este teléfono.':'Shoot with the look you pick and develop on the spot. Your photos stay on this phone.',
  'La cámara está desactivada':'Camera access is off',
  'Activa el permiso de cámara de Granea en los ajustes del dispositivo y vuelve aquí.':'Turn on camera access for Granea in your device settings, then come back.',
  'Sin cámara':'No camera',

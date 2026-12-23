@@ -29,6 +29,7 @@ export function SettingsPage({ screen }: { screen: SettingsRoute }) {
       setPref={setPref}
       goBack={() => router.back()}
       setScreen={(next) => router.push(paths[next])}
+      openBackup={() => router.push('/settings/backup')}
       openHistory={active ? () => router.push('/history') : undefined}
     />
   );

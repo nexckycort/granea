@@ -82,7 +82,7 @@ test('two people are drawn at once and each looks as when retouched alone',()=>{
  const together=render([group],width,height),bare=render([],width,height);
  // The reference runs the shader for one face over each person in turn.
  const single=(target:Face,makeup?:Makeup,look?:Edit['eyes']):RetouchPlan=>
-  ({source:makeupShaderSource,uniforms:makeupUniforms(makeup,target,width,height,width/height,look)!});
+  ({samples:5,source:makeupShaderSource,uniforms:makeupUniforms(makeup,target,width,height,width/height,look)!});
  const reference=render([single(left,night,both.eyes),single(right,peach,eyes)],width,height);
  const {worst,mean}=difference(together,reference);
  assert.ok(mean<.1&&worst<=10,`several faces differ from one by ${worst} at most and ${mean} on average`);

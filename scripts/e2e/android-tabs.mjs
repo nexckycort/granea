@@ -5,7 +5,7 @@ import {find,run,snapshot,tap} from './device.mjs';
 
 // The camera is a tab: the bar stays, it is the selected one, and Back returns to the roll.
 await tap('Cámara');
-await find('Permitir acceso a la cámara');
+await find('Tu cámara de película');
 await find('Cámara',true);
 assert.ok(!snapshot().some(node=>node.label==='Volver'),'The camera opened as a page');
 run('back');
@@ -19,7 +19,7 @@ await find('Importar fotos');
 assert.ok(!snapshot().some(node=>node.label==='Guardar página'),'Sample photos were shown as memories');
 await tap('Rollos');
 await tap('Abrir la cámara');
-await find('Permitir acceso a la cámara');
+await find('Tu cámara de película');
 await tap('Fotos');
 await find('Continuar');
 console.log('Camera tab, permission notice and empty memories passed');

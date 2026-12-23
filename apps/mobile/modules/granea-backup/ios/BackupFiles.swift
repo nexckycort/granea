@@ -1,0 +1,60 @@
+import Foundation
+
+/// File operations inside one folder. Every path is relative to it and checked.
+struct BackupFiles {
+  let root: URL
+  private var manager: FileManager { .default }
+
+  func file(_ path: String) throws -> URL { try BackupArchive.resolve(root, path) }
+
+  /// Regular files below the given folders. Links are never followed.
+  func list(_ folders: [String]) throws -> [ArchiveFile] {
+    var found: [ArchiveFile] = []
+    func visit(_ path: String) {
+      let url = root.appendingPathComponent(path)
+      guard let type = (try? manager.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType else { return }
+      if type == .typeDirectory {
+        for name in ((try? manager.contentsOfDirectory(atPath: url.path)) ?? []).sorted() { visit(path + "/" + name) }
+      } else if type == .typeRegular, let size = BackupArchive.size(of: url) {
+        found.append(ArchiveFile(path: path, size: size))
+      }
+    }
+    for folder in folders {
+      _ = try file(folder)
+      visit(folder)
+    }
+    return found
+  }
+
+  /// Renames files on the same volume. Without `replace`, an existing destination is an error. With it, a
+  /// missing source means an earlier attempt already moved it, so an interrupted replacement can be repeated.
+  func move(from: [String], to: [String], replace: Bool) throws {
+    guard from.count == to.count else { throw BackupError.changed }
+    for (source, target) in zip(from, to) {
+      let origin = try file(source)
+      let destination = try file(target)
+      if replace && !manager.fileExists(atPath: origin.path) { continue }
+      try manager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+      if manager.fileExists(atPath: destination.path) {
+        guard replace else { throw BackupError.changed }
+        guard rename(origin.path, destination.path) == 0 else { throw BackupError.access }
+      } else {
+        try manager.moveItem(at: origin, to: destination)
+      }
+    }
+  }
+
+  func remove(_ paths: [String]) throws {
+    for path in paths {
+      let url = try file(path)
+      if manager.fileExists(atPath: url.path) { try manager.removeItem(at: url) }
+    }
+  }
+
+  func identical(_ first: String, _ second: String) throws -> Bool {
+    let a = try file(first)
+    let b = try file(second)
+    guard let size = BackupArchive.size(of: a), size == BackupArchive.size(of: b) else { return false }
+    return manager.contentsEqual(atPath: a.path, andPath: b.path)
+  }
+}

@@ -1,10 +1,13 @@
-/** In-memory expo-file-system with the calls the RAW modules use. */
+/** In-memory expo-file-system with the calls the RAW, import and collage modules use. */
 export const cache='file:///data/cache/',documents='file:///data/files/';
-type Entry={text:string;lastModified:number};
+type Entry={text:string;lastModified:number;bytes?:Uint8Array};
 export const disk=new Map<string,Entry>();
 export const put=(uri:string,text='',lastModified=Date.now())=>{disk.set(uri,{text,lastModified});};
 /** Set to make the next writes fail, as a full disk does. */
 export const failure={write:false};
+
+/** Files opened to read their metadata, in order. */
+export const reads:string[]=[];
 
 type Part=string|{uri:string};
 const join=(parts:Part[])=>parts.map(part=>typeof part==='string'?part:part.uri).reduce((path,part)=>path.replace(/\/$/,'')+'/'+part);
@@ -15,9 +18,23 @@ class FakeFile{
  get exists(){return disk.has(this.uri);}
  get lastModified(){return this.entry().lastModified;}
  private entry(){const entry=disk.get(this.uri);if(!entry)throw new Error('missing '+this.uri);return entry;}
+ /** Text entries stand for their Latin-1 bytes. */
+ open(){
+  const bytes=new Uint8Array(Buffer.from(this.entry().text,'latin1'));
+  reads.push(this.uri);
+  return {offset:0,size:bytes.length,close(){},readBytesSync:(length:number)=>bytes.slice(0,length),readBytes(length:number){return Promise.resolve(bytes.slice(this.offset,this.offset+length));}};
+ }
  textSync(){return this.entry().text;}
+ async text(){await Promise.resolve();return this.textSync();}
+ async bytes(){await Promise.resolve();return this.entry().bytes??new TextEncoder().encode(this.entry().text);}
+ create(){put(this.uri);}
+ get size(){return this.entry().bytes?.length??this.entry().text.length;}
  delete(){this.entry();disk.delete(this.uri);}
- async write(text:string){await Promise.resolve();if(failure.write)throw new Error('disk full');put(this.uri,text);}
+ async write(value:string|Uint8Array){
+  await Promise.resolve();
+  if(failure.write)throw new Error('disk full');
+  disk.set(this.uri,{lastModified:Date.now(),...(typeof value==='string'?{text:value}:{text:'',bytes:value})});
+ }
  async copy(to:FakeFile,options?:{overwrite?:boolean}){
   const entry=this.entry();
   await Promise.resolve();
@@ -33,4 +50,4 @@ class FakeDirectory{
  create(){}
  list(){return [...disk.keys()].filter(uri=>uri.startsWith(this.uri)&&!uri.slice(this.uri.length).includes('/')).map(uri=>new FakeFile(uri));}
 }
-export const fakeFileSystem={File:FakeFile,Directory:FakeDirectory,Paths:{cache:{uri:cache},document:{uri:documents}}};
+export const fakeFileSystem={FileMode:{ReadOnly:'r'},File:FakeFile,Directory:FakeDirectory,Paths:{cache:{uri:cache},document:{uri:documents}}};

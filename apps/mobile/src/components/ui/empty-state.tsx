@@ -6,12 +6,12 @@ import {Appear} from './appear';
 import {Title,Txt} from './ui';
 
 /** Fills an empty place with what belongs there and how to get it. `paper` is for the light library pages. */
-export function EmptyState({icon:Icon,title,text,paper=false,children}:{icon:LucideIcon;title:string;text:string;paper?:boolean;children?:ReactNode}){
+export function EmptyState({icon:Icon,title,text,paper=false,children}:{icon:LucideIcon;title:string;text?:string;paper?:boolean;children?:ReactNode}){
  return <Appear rise={10} style={styles.fill}>
   <ScrollView bounces={false} contentContainerStyle={styles.content}>
    <Icon color={C.faint} size={44} strokeWidth={1.2}/>
    <Title size={30} color={paper?C.black:C.paper}>{title}</Title>
-   <Txt color={paper?C.olive:C.muted} style={styles.text}>{text}</Txt>
+   {text?<Txt color={paper?C.olive:C.muted} style={styles.text}>{text}</Txt>:null}
    {children?<View style={styles.actions}>{children}</View>:null}
   </ScrollView>
  </Appear>;

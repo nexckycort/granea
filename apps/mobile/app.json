@@ -2,7 +2,7 @@
   "expo": {
     "name": "Granea",
     "slug": "granea",
-    "version": "0.2.2",
+    "version": "0.3.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "scheme": "granea",
@@ -18,7 +18,24 @@
           "en",
           "es"
         ],
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "LSSupportsOpeningDocumentsInPlace": false,
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "Photo",
+            "CFBundleTypeRole": "Editor",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "public.jpeg",
+              "public.png",
+              "public.heic",
+              "public.heif",
+              "org.webmproject.webp",
+              "com.adobe.raw-image",
+              "public.camera-raw-image"
+            ]
+          }
+        ]
       }
     },
     "android": {
@@ -36,6 +53,28 @@
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
+      "intentFilters": [
+        {
+          "action": "SEND",
+          "category": ["DEFAULT"],
+          "data": [{ "mimeType": "image/*" }]
+        },
+        {
+          "action": "SEND_MULTIPLE",
+          "category": ["DEFAULT"],
+          "data": [{ "mimeType": "image/*" }]
+        },
+        {
+          "action": "VIEW",
+          "category": ["DEFAULT"],
+          "data": [{ "scheme": "content", "mimeType": "image/*" }]
+        },
+        {
+          "action": "EDIT",
+          "category": ["DEFAULT"],
+          "data": [{ "scheme": "content", "mimeType": "image/*" }]
+        }
       ]
     },
     "plugins": [

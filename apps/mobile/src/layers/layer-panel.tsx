@@ -15,10 +15,10 @@ import {useTranslation} from '../i18n/language-provider';
 
 let clipboard:EffectLayer[]=[];
 
-export function LayerPanel({layers,onChange,eyeSharpness}:{eyeSharpness?:number;layers:EffectLayer[];onChange:(layers:EffectLayer[])=>void}){
+export function LayerPanel({layers,onChange,eyeSharpness,noise}:{eyeSharpness?:number;noise?:number;layers:EffectLayer[];onChange:(layers:EffectLayer[])=>void}){
  const t=useTranslation();
  const commit=(next:EffectLayer[])=>{
-  if(!fitsSpatialBudget(next,eyeSharpness)&&spatialCost(next)>spatialCost(layers)){
+  if(!fitsSpatialBudget(next,eyeSharpness,noise)&&spatialCost(next)>spatialCost(layers)){
    showDialog(t('Demasiados efectos espaciales'),t('Los desenfoques, brillos y distorsiones suman demasiado trabajo para el teléfono. Desactiva uno antes de añadir otro.'));
    return;
   }

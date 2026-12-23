@@ -216,7 +216,8 @@ export function makeupUniforms(makeup:Makeup|undefined,face:Face|null|undefined,
  return values;
 }
 
-export type RetouchPlan={source:string;uniforms:Record<string,number[]>;table?:ReturnType<typeof packFaces>};
+/** `samples` counts the reads of the photo per pixel. */
+export type RetouchPlan={samples:number;source:string;uniforms:Record<string,number[]>;table?:ReturnType<typeof packFaces>};
 /** What to draw on the source photo for everyone retouched in it, or `undefined` for nobody. */
 export function retouchPlan(edit:Edit,face:PhotoFace|null|undefined,width:number,height:number,aspect:number):RetouchPlan|undefined{
  const people=retouchedFaces(edit,face).slice(0,maxFaces);
@@ -227,7 +228,8 @@ export function retouchPlan(edit:Edit,face:PhotoFace|null|undefined,width:number
  const eyes=people.some(person=>eyesActive(person.eyes));
  const [first]=values;
  if(!first)return;
- if(values.length===1)return {source:eyes?makeupShaderSource:cosmeticsSource,uniforms:first};
+ const samples=eyes?5:1;
+ if(values.length===1)return {samples,source:eyes?makeupShaderSource:cosmeticsSource,uniforms:first};
  const boxes=Array.from({length:maxFaces*4},(_,index)=>values[index>>2]?.box?.[index&3]??0);
- return {source:eyes?groupShaderSource:groupCosmeticsSource,uniforms:{size:[width,height],aspect:[aspect],boxes},table:packFaces(values)};
+ return {samples,source:eyes?groupShaderSource:groupCosmeticsSource,uniforms:{size:[width,height],aspect:[aspect],boxes},table:packFaces(values)};
 }

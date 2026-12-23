@@ -1,16 +1,17 @@
-import {renderFile} from '../render/engine';
-import {defaults,type Photo} from '../editor/model';
+import {renderFile,withRenderedImage} from '../render/engine';
+import {cropSize,defaults,uid,type Photo} from '../editor/model';
 import {withSource} from './photo-source';
-import {backdrop,dimensions,onPage,type Board} from './composition';
+import {backdrop,dimensions,onPage,windowBox,type Board} from './composition';
+import {defaultScale,openSurface,photoEdge,type Scale} from './resolution';
 import {drawPrint} from './print';
-import {BlurStyle,ClipOp,FilterMode,ImageFormat,MipmapMode,Skia,type SkCanvas,type SkImage} from '@shopify/react-native-skia';
+import {BlurStyle,ClipOp,FilterMode,ImageFormat,MipmapMode,Skia,type SkCanvas,type SkImage,type SkSurface} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
 import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
 import {requireGallery} from '../lib/permissions';
 import {C} from '../theme/theme';
-import {aperture,crop,filename,pageCount,pageHeight,visibleSlots,type Picture,type Project,type Slot} from './layout';
+import {aperture,crop,filename,pageCount,pageHeight,visibleSlots,type Box,type Picture,type Project,type Slot} from './layout';
 
 export async function jpeg(uri:string,edge:number,width=0,height=0){
  const context=ImageManipulator.manipulate(uri);
@@ -68,12 +69,39 @@ function draw(canvas:SkCanvas,slot:Slot,photo:Picture,image:SkImage){
  }finally{paint.dispose();canvas.restore();}
 }
 
-async function renderPage(project:Project|Board,page:number){
- const [width,height]="ratio" in project?dimensions[project.ratio]:[1080,pageHeight(project.format)];
- const surface=Skia.Surface.Make(width,height);
- if(!surface)throw new Error('No se pudo crear el collage.');
+type Draw=(image:SkImage)=>void;
+type Load=(photo:Picture,box:Box,draw:Draw)=>Promise<void>;
+
+async function withFile(file:File,use:Draw){
+ const data=Skia.Data.fromBytes(await file.bytes());
  try{
-  const canvas=surface.getCanvas();
+  const image=Skia.Image.MakeImageFromEncoded(data);
+  if(!image)throw new Error('No se pudo crear el collage.');
+  try{use(image);}finally{image.dispose();}
+ }finally{data.dispose();}
+}
+/** Renders the photo from its original with the pixels that its opening needs at this scale. */
+const originals=(scale:Scale):Load=>async(photo,box,use)=>{
+ const {source,sourceWidth=1,sourceHeight=1}=photo;
+ if(source){
+  const {w,h}=cropSize(source.width,source.height,source.edit);
+  await withRenderedImage(source,photoEdge(box,w,h,photo.zoom,scale),use);
+  return;
+ }
+ const file=new File((await jpeg(photo.uri,photoEdge(box,sourceWidth,sourceHeight,photo.zoom,scale),sourceWidth,sourceHeight)).uri);
+ try{await withFile(file,use);}finally{file.delete();}
+};
+const previews:Load=(photo,_box,use)=>withFile(new File(photo.preview),use);
+
+const pageSize=(project:Project|Board)=>'ratio' in project?dimensions[project.ratio]:[1080,pageHeight(project.format)] as const;
+
+/** Draws in page units under one transform, so borders, shadows, gaps and cuts grow together with the photos. */
+async function renderPage(surface:SkSurface,project:Project|Board,page:number,scale:number,load:Load){
+ const [width]=pageSize(project);
+ const canvas=surface.getCanvas();
+ canvas.save();
+ try{
+  canvas.scale(scale,scale);
   const bg='items' in project?backdrop(project,page):undefined;
   canvas.clear(Skia.Color(bg?.value?.color??C.paper));
   const prints='items' in project?project.items.filter(item=>onPage(item,project.ratio,page)).map(item=>({...item,x:item.x-page*width})):visibleSlots(project,page).map(slot=>({...slot,photo:project.photos[slot.index]}));
@@ -82,45 +110,71 @@ async function renderPage(project:Project|Board,page:number){
    if(slot.x+slot.width/2+radius<0||slot.x+slot.width/2-radius>width)continue;
    const photo=slot.photo;
    if(!photo)continue;
-   const edge=Math.ceil(Math.max(width,height,slot.width,slot.height)*photo.zoom);
-   const file=new File(photo.source
-    ?await renderFile(photo.source,photo.source.edit,output,undefined,edge)
-    :(await jpeg(photo.uri,edge,photo.sourceWidth,photo.sourceHeight)).uri);
-   try{
-    const data=Skia.Data.fromBytes(await file.bytes());
-    try{
-     const image=Skia.Image.MakeImageFromEncoded(data);
-     if(!image)throw new Error('No se pudo crear el collage.');
-     try{
-      if('frame' in slot){
-       canvas.save();
-       canvas.translate(slot.x,slot.y);
-       canvas.rotate(slot.angle,slot.width/2,slot.height/2);
-       drawPrint(canvas,slot,image);
-       canvas.restore();
-      }else draw(canvas,slot,photo,image);
-      surface.flush();
-     }finally{image.dispose();}
-    }finally{data.dispose();}
-   }finally{file.delete();}
+   // One decoded photo at a time. Several originals together would not fit on a small phone.
+   // oxlint-disable-next-line no-await-in-loop
+   await load(photo,'frame' in slot?windowBox(slot):aperture(slot),image=>{
+    if('frame' in slot){
+     canvas.save();
+     canvas.translate(slot.x,slot.y);
+     canvas.rotate(slot.angle,slot.width/2,slot.height/2);
+     drawPrint(canvas,slot,image);
+     canvas.restore();
+    }else draw(canvas,slot,photo,image);
+    surface.flush();
+   });
   }
-  const snapshot=surface.makeImageSnapshot();
-  try{return snapshot.encodeToBytes(ImageFormat.JPEG,95);}finally{snapshot.dispose();}
- }finally{surface.dispose();}
+ }finally{canvas.restore();}
+ const snapshot=surface.makeImageSnapshot();
+ try{
+  const bytes=snapshot.encodeToBytes(ImageFormat.JPEG,95);
+  if(!bytes?.length)throw new Error('No se pudo codificar la foto.');
+  return bytes;
+ }finally{snapshot.dispose();}
 }
 
-/** `start` skips pages that an earlier attempt already saved. */
-export async function saveCollage(project:Project|Board,onPage:(page:number)=>void,start=0){
+export type CollageExport={
+ scale?:Scale;
+ /** Pages that an earlier attempt already saved, and the scale it used, which the rest must match. */
+ resume?:{saved:number;scale:Scale};
+ onPage:(saved:number,scale:Scale)=>void;
+};
+/** Resolves to the scale of the saved pages, which is smaller than the requested one when memory ran out. */
+export async function saveCollage(project:Project|Board,{scale=defaultScale,resume,onPage:saved}:CollageExport){
  await requireGallery();
  const id=Date.now().toString(),total="items" in project?project.pages:pageCount(project);
- for(let page=start;page<total;page++){
-  const file=new File(Paths.cache,filename(id,page,total));
-  try{
-   const bytes=await renderPage(project,page);
-   file.create();
-   await file.write(bytes);
-   await MediaLibrary.Asset.create(file.uri);
-   onPage(page+1);
-  }finally{try{if(file.exists)file.delete();}catch{}}
- }
+ const [width,height]=pageSize(project);
+ const target=openSurface((w,h)=>Skia.Surface.Make(w,h),width,height,resume?.scale??scale,!!resume);
+ try{
+  for(let page=resume?.saved??0;page<total;page++){
+   const file=new File(Paths.cache,filename(id,page,total));
+   try{
+    // Pages share one surface and must be saved in order.
+    // oxlint-disable-next-line no-await-in-loop
+    const bytes=await renderPage(target.surface,project,page,target.scale,originals(target.scale));
+    file.create();
+    // oxlint-disable-next-line no-await-in-loop
+    await file.write(bytes);
+    // oxlint-disable-next-line no-await-in-loop
+    await MediaLibrary.Asset.create(file.uri);
+    saved(page+1,target.scale);
+   }finally{try{if(file.exists)file.delete();}catch{}}
+  }
+ }finally{target.surface.dispose();}
+ return target.scale;
+}
+
+/** Longest side of a cover, enough for a card on a dense screen. */
+const coverEdge=480;
+/** Draws the first page from the previews into a small cache file. */
+export async function renderCover(board:Board){
+ const [width,height]=dimensions[board.ratio],scale=coverEdge/Math.max(width,height);
+ const surface=Skia.Surface.Make(Math.round(width*scale),Math.round(height*scale));
+ if(!surface)throw new Error('No se pudo crear el collage.');
+ try{
+  const bytes=await renderPage(surface,board,0,scale,previews);
+  const file=new File(Paths.cache,'granea-cover-'+uid()+'.jpg');
+  file.create();
+  await file.write(bytes);
+  return file.uri;
+ }finally{surface.dispose();}
 }
