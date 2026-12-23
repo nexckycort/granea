@@ -3,30 +3,20 @@ import {validateComposition} from '../composition/composition';
 import {validateLayers} from '../layers/layers';
 import {validateDevelop} from './develop';
 import {decodeCleanup} from './cleanup';
-import {bands,freshEdit,line,presets,recipeNumericKeys,type Channel,type Edit,type Mask} from './model';
+import {decodeMasks} from '../masks/mask-codec';
+import {bands,freshEdit,line,presets,recipeNumericKeys,type Channel,type Edit} from './model';
 import {validateStamp} from '../stamp/photo-stamp';
 import {decodeEyes} from '../makeup/eye-tools';
 import {validateMakeup} from '../makeup/makeup';
 import {validatePeople} from '../makeup/person-edit';
-import {bounded,isObject,oneOf} from '../lib/validate';
+import {bounded,isObject} from '../lib/validate';
 
 const channels:Channel[]=['RGB','R','G','B'];
-const maskTypes:Mask['type'][]=['Radial','Degradado','Pincel'];
 const cropPattern=/^\d{1,3}(\.\d{1,3})?:\d{1,3}(\.\d{1,3})?$/;
 
 function curve(value:unknown):number[]|undefined{
  if(!Array.isArray(value)||value.length!==line.length)return;
  return value.map((point,index)=>bounded(point,0,1,line[index]??0));
-}
-
-function mask(value:unknown):Mask|null{
- if(!isObject(value))return null;
- return {
-  type:oneOf(maskTypes,value.type,'Radial'),
-  x:bounded(value.x,0,1,.5),y:bounded(value.y,0,1,.5),radius:bounded(value.radius,.05,1,.35),
-  exposure:bounded(value.exposure,-100,100,0),contrast:bounded(value.contrast,-100,100,0),
-  saturation:bounded(value.saturation,-100,100,0),invert:value.invert===true,
- };
 }
 
 /** Rebuilds an edit from untrusted data, replacing missing or invalid fields with neutral defaults. */
@@ -54,7 +44,8 @@ export function decodeEdit(value:unknown):Edit|undefined{
  edit.perspective=bounded(value.perspective,-45,45,0);
  const points=readPoints(value.points);
  if(points)edit.points=points;
- edit.mask=mask(value.mask);
+ const masks=decodeMasks(value);
+ if(masks)edit.masks=masks;
  if(value.layers!==undefined)edit.layers=validateLayers(value.layers);
  const develop=validateDevelop(value.develop);
  if(develop)edit.develop=develop;

@@ -1,3 +1,4 @@
+import {captureDate} from '../library/capture-date';
 import {blankStamp,dates,inks,fonts,type PhotoStamp} from '../stamp/photo-stamp';
 import type {EffectId} from '../layers/layers';
 import {addStep,clamp,freshEdit,type Edit,type Photo} from '../editor/model';
@@ -82,7 +83,7 @@ export function makeNegative(photo:Photo,{dateStamp,stampStyle,surprise,vary,...
  const profileEdit=cameraEdit(cameraLook);
  const edit=vary?varyShot(profileEdit,cameraLook.seed):profileEdit;
  if(dateStamp){
-  const day=new Date(photo.created);
+  const day=new Date(captureDate(photo));
   if(Number.isFinite(day.getTime())){
    day.setMinutes(day.getMinutes()-day.getTimezoneOffset());
    edit.stamp={...blankStamp,...stampStyle,date:day.toISOString().slice(0,10)};

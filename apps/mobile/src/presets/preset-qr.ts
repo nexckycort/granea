@@ -10,7 +10,7 @@ export const authorLimit=40;
 const authorMark='© ';
 const channels:Channel[]=['RGB','R','G','B'];
 /** Belongs to one photo, so it never travels with a preset. */
-const photoKeys=new Set<string>(['points','composition','stamp','mask','crop','rotation','flip','straighten','perspective']);
+const photoKeys=new Set<string>(['points','composition','stamp','masks','crop','rotation','flip','straighten','perspective']);
 
 const controlRanges=[[0,31],[127,159],[0x200e,0x200f],[0x202a,0x202e],[0x2066,0x2069]] as const;
 /** Removes control characters and the bidirectional marks that could disguise a name from a stranger's code. */
