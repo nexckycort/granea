@@ -54,3 +54,4 @@ Los números siguen el inventario original. Algunos flujos comparten una transic
 | 48 | [Texturas de detalle](../apps/mobile/src/editor/develop-render.tsx) | Una entrada por URI contiene la promesa o las texturas listas. Expulsar solo resultados listos. |
 | 49 | [Recursos de render](../apps/mobile/src/render/engine.tsx) | Búfer vacío, en uso o retenido con temporizador. Una liberación antigua no invalida una reutilización. |
 | 50 | [Temporales compartidos](../apps/mobile/src/export/temporary-output.ts) | Tras entregar el archivo al sistema, la limpieza inmediata deja de pertenecer al renderizador. |
+| 51 | [Fotos de otras aplicaciones](../apps/mobile/src/import/incoming.ts) | Nuevas, consultadas, aplazadas o aceptadas. Solo se importan sin trabajo abierto, y vaciar la cola entrega cada foto una vez. |

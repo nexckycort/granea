@@ -6,9 +6,13 @@ import { haptic } from '../components/ui/haptics';
 import { dur } from '../components/ui/motion';
 import { showToast } from '../components/ui/toast';
 import { type Photo } from '../editor/model';
+import { hasTranslation } from '../i18n/copy';
 import { useTranslation } from '../i18n/language-provider';
 import { ImportProgress } from '../import/import-screens';
 import { useImports } from '../import/imports-provider';
+import { discardReceived } from './incoming-files';
+import { developReceived } from './develop-raw';
+import { useEditing } from '../editor/editing-provider';
 import { useBrowser } from '../library/browser-provider';
 import { useCatalog } from '../library/catalog-provider';
 import { importOne } from '../library/storage';
@@ -18,11 +22,14 @@ export function ImportFlow() {
   const { pending, setPending } = useImports();
   const { setDB, update, importBlocked } = useCatalog();
   const { browser } = useBrowser();
-  const { album } = browser;
+  const { openPhoto } = useEditing();
   const t = useTranslation();
   const err = (error: unknown) =>
     t(error instanceof Error ? error.message : String(error));
   const [items] = useState(pending);
+  const received = items.some((item) => item.received);
+  // Photos from another app were not sent to the album that happens to be open.
+  const album = received ? null : browser.album;
   const [progress, setProgress] = useState(0);
   const job = useRef<AbortController | null>(null);
   useFocusEffect(
@@ -37,6 +44,7 @@ export function ImportFlow() {
   async function performImport() {
     if (job.current || !items.length) return;
     if (importBlocked()) {
+      setPending([]);
       router.back();
       return;
     }
@@ -47,16 +55,22 @@ export function ImportFlow() {
     job.current = controller;
     const results: Photo[] = [];
     const failures: string[] = [];
+    const sources: string[] = [];
     let withoutNegative = 0;
     for (const item of items) {
       if (controller.signal.aborted) break;
       try {
-        const p = await importOne(item, t);
+        const source = item.received === 'raw' ? await developReceived(item, controller.signal) : item;
+        if (!source) break;
+        sources.push(source.uri);
+        const p = await importOne(source, t);
         results.push(album ? { ...p, albumId: album } : p);
         // The photo is already safe, so losing the negative must not count as a failed import.
-        await keepNegative(item.uri, p).catch(() => withoutNegative++);
+        await keepNegative(source.uri, p).catch(() => withoutNegative++);
       } catch (e) {
-        failures.push(err(e));
+        // A damaged file sent by another app fails with the technical text of the decoder.
+        const known = !item.received || (e instanceof Error && hasTranslation(e.message));
+        failures.push(known ? err(e) : t('No se pudo abrir la imagen.'));
       }
       setProgress(results.length + failures.length);
     }
@@ -65,7 +79,8 @@ export function ImportFlow() {
       onboarded: true,
       photos: [...results, ...d.photos],
     }));
-    for (const item of items) discardDeveloped(item.uri);
+    for (const uri of [...items.map((item) => item.uri), ...sources]) discardDeveloped(uri);
+    if (received) for (const item of items) discardReceived(item.uri);
     job.current = null;
     setPending([]);
     // The bar needs a moment to reach the end.
@@ -73,8 +88,16 @@ export function ImportFlow() {
     if (results.length) {
       browser.setTab('Fotos');
       if (!album) browser.setSection('Recientes');
+      if (received) {
+        browser.setAlbum(null);
+        if (items.length > 1) {
+          browser.startSelection();
+          browser.setSelected(results.map((photo) => photo.id));
+        }
+      }
     }
     router.back();
+    if (received && items.length === 1 && results[0]) openPhoto(results[0].id);
     if (failures.length)
       showDialog(
         t('Importación parcial'),

@@ -30,6 +30,20 @@ The production profile builds a signed Android App Bundle and an App Store distr
 
 [App Store Connect app setup](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app) · [Expo Submit for iOS](https://docs.expo.dev/submit/ios/)
 
+## iOS share extension
+
+Granea appears in the iOS share sheet and in Files as an app that can receive a copy of a photo, through `CFBundleDocumentTypes` in `app.json`. It opens one photo at a time. It has no share extension, which would add Granea to the row of apps in the share sheet of Photos and accept several photos.
+
+The extension is left out because it breaks the release build until it is signed. It is a second target with its own provisioning profile, and `eas build --non-interactive` in CI cannot create one with only `EXPO_TOKEN`. Before adding it, the owner of the Apple team has to do this once:
+
+1. In [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list), register the App Group `group.cc.evuo.granea`.
+2. Register the App ID `cc.evuo.granea.share` with the App Groups capability and assign that group to it.
+3. Add the App Groups capability to `cc.evuo.granea` and assign the same group. This invalidates its current App Store profile.
+4. On a branch with the extension configured, run `eas build --profile production --platform ios` interactively from `apps/mobile` and sign in to Apple. EAS regenerates the App Store profile of the app and creates the one of the extension. Both are stored with the project, and CI uses them from then on.
+5. Check both targets with `eas credentials --platform ios`, then run **Mobile release build** for iOS.
+
+`expo-sharing` includes a config plugin that generates the extension (`ios.enabled`, `ios.extensionBundleIdentifier`, `ios.appGroupId`, `ios.activationRule`). It also declares the extension to EAS under `extra.eas.build.experimental.ios.appExtensions`. Its receiving API is experimental. On Android it opens `file://` URIs, copies without limits and ignores “Open with”, so Android uses `modules/granea-incoming` instead. Keep `android.enabled` off.
+
 ## GitHub Actions
 
 Run **Mobile release build** from `main` for Android, iOS or both. GitHub runs `eas build --local` on Ubuntu and macOS in parallel. Expo manages signing credentials and build numbers. The workflow verifies native modules before compilation and checks each signed binary before retaining it for 14 days.

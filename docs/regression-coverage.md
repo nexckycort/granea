@@ -15,6 +15,8 @@ node scripts/e2e/android-collage-projects.mjs
 node scripts/e2e/android-year-review.mjs
 # Import a 12 MP photo and stack several effects on it first. Saves several copies to the gallery.
 GRANEA_PHOTO=photo.jpg ANDROID_SERIAL=serial node scripts/e2e/android-export-memory.mjs
+# Any JPEG. Adds it to the gallery of the phone and leaves three copies in the test library.
+GRANEA_JPEG=photo.jpg ANDROID_SERIAL=serial node scripts/e2e/android-receive.mjs
 ```
 
 These are opt-in device checks. The normal CI test command runs the component and model tests without operating a phone. A passing UI selection does not prove visual fidelity.
@@ -47,5 +49,14 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | Year in review pages | year-review.test.ts checks the selection and layout with 0 to 5,000 photos. tools/year-save-integration.mjs paints and saves pages with the web build of Skia, and checks cancelling, a full phone and denied permission. Photo rendering is mocked | android-year-review.mjs, written but not run yet | Memory and time of a full export of 36 originals on a low-end phone, gallery order, preview against export on a device, TalkBack, large text, small screens and iOS |
 | Name sheet hidden behind the Android keyboard | Missing. Bun cannot measure the keyboard | Checked by hand on an Android 37 emulator with Gboard: the keyboard opens on its own and the sheet stays above it | iOS, and a scripted flow |
 | Tool tiles with the label against the bottom edge | Missing for layout | Checked by hand on an Android 37 emulator | iOS and large text |
+| Photos shared from other apps or opened with Granea | incoming.test.ts checks formats, names, the iOS Inbox, the queue and the whole path from delivery to editor or selection with native modules mocked. receivePhotos.test.ts checks the manifest settings and that native and JavaScript limits match | android-receive.mjs is written but has not been run | See below |
+
+Received photos, not verified yet:
+
+- Android has only been compiled and its merged manifest inspected. Cold and warm start, relaunch from recents, an activity restored after its process died, and the release build with R8 need a device. `am` cannot send a list of URIs, so share several photos from the gallery by hand.
+- Cloud providers that download while the photo is copied, a full disk, and photos of 100 MP or more.
+- DNG and CR2 files. Granea is offered only when the other app reports an image type. Some file managers report `application/octet-stream` for CR2, and those have to be imported from Granea.
+- Android 9 has no callback with the saved state of the activity. A photo could be imported again if the system restores the activity there without going through recents.
+- iOS has not been built or run: which apps offer to copy photos to Granea, the cold and warm links, and the Inbox cleanup. There is no share extension, see [release.md](release.md#ios-share-extension).
 
 For every new user-visible regression, reproduce the failure in a device flow and add a focused integration test. Record which checks were actually run. Never run a live store submission as a routine test.

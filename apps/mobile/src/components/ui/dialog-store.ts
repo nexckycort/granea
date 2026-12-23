@@ -29,6 +29,8 @@ export function createDialogs() {
         notify();
       };
     },
+    /** Whether a sheet or another modal is on screen. */
+    covered: () => hosts.length > 0,
     current: (host?: symbol) => hosts.at(-1) === host ? queue[0] : undefined,
     show(this: void, title: string, message?: string, actions: Action[] = []) {
       queue.push({title, message, actions});

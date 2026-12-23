@@ -14,6 +14,7 @@ import { EditingProvider } from '../editor/editing-provider';
 import { ExportQueueProvider } from '../export/export-queue-provider';
 import { LanguageProvider, useTranslation } from '../i18n/language-provider';
 import { ImportSheet } from '../import/import-sheet';
+import { IncomingPhotos } from '../import/incoming-photos';
 import { ImportsProvider } from '../import/imports-provider';
 import { BrowserProvider } from '../library/browser-provider';
 import { CatalogProvider, useCatalog } from '../library/catalog-provider';
@@ -59,6 +60,7 @@ function Navigation() {
       </Stack>
       <ToastRoot />
       <ImportSheet />
+      <IncomingPhotos />
       <PresetSheet />
     </SafeAreaView>
   );

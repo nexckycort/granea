@@ -8,15 +8,19 @@ import { useTranslation } from '../i18n/language-provider';
 import { useCatalog } from '../library/catalog-provider';
 import { failureActions, requireCamera } from '../lib/permissions';
 import type { ImportItem } from '../library/storage';
+import type { ReceivedPhoto } from './incoming';
 type Source = 'device' | 'camera';
+/** `received` marks photos sent by another app, which open on their own once imported. */
+export type PendingItem = ImportItem & Partial<Pick<ReceivedPhoto, 'received'>>;
 function useImportsState() {
   const t = useTranslation();
   const err = (error: unknown) =>
     t(error instanceof Error ? error.message : String(error));
   const { importBlocked } = useCatalog();
   const [importMenu, setImportMenu] = useState(false);
-  const [pending, setPending] = useState<ImportItem[]>([]);
+  const [pending, setPending] = useState<PendingItem[]>([]);
   const picking = useRef(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const queued = useRef<Source | null>(null);
   function choose(source: Source) {
     // iOS cannot present the picker until the menu has finished dismissing.
@@ -32,6 +36,7 @@ function useImportsState() {
   async function pick(source: Source) {
     if (picking.current || importBlocked()) return;
     picking.current = true;
+    setPickerOpen(true);
     try {
       if (source === 'camera') {
         await requireCamera();
@@ -73,14 +78,15 @@ function useImportsState() {
       showDialog(t('No se pudieron importar fotos'), err(e), failureActions(e, t));
     } finally {
       picking.current = false;
+      setPickerOpen(false);
     }
   }
-  function confirm(items: ImportItem[]) {
+  function confirm(items: PendingItem[]) {
     if (!items.length) return;
     setPending(items);
     router.push('/import');
   }
-  return { pending, setPending, importMenu, setImportMenu, choose, menuDismissed };
+  return { pending, setPending, pickerOpen, confirm, importMenu, setImportMenu, choose, menuDismissed };
 }
 const Context = createContext<ReturnType<typeof useImportsState> | null>(null);
 export function useImports() {

@@ -22,12 +22,13 @@ class FakeFile{
  open(){
   const bytes=new Uint8Array(Buffer.from(this.entry().text,'latin1'));
   reads.push(this.uri);
-  return {offset:0,size:bytes.length,close(){},readBytes(length:number){return Promise.resolve(bytes.slice(this.offset,this.offset+length));}};
+  return {offset:0,size:bytes.length,close(){},readBytesSync:(length:number)=>bytes.slice(0,length),readBytes(length:number){return Promise.resolve(bytes.slice(this.offset,this.offset+length));}};
  }
  textSync(){return this.entry().text;}
  async text(){await Promise.resolve();return this.textSync();}
  async bytes(){await Promise.resolve();return this.entry().bytes??new TextEncoder().encode(this.entry().text);}
  create(){put(this.uri);}
+ get size(){return this.entry().bytes?.length??this.entry().text.length;}
  delete(){this.entry();disk.delete(this.uri);}
  async write(value:string|Uint8Array){
   await Promise.resolve();
