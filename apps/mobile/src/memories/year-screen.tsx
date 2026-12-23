@@ -51,7 +51,7 @@ export function YearReview({year,photos,today,edited,change,onSaving,page:index,
  const total=pages.reduce((sum,item)=>sum+item.photos.length,0);
  const busy=done!==undefined;
  const {width,height}=useWindowDimensions();
- const scale=Math.min((width-36)/pageWidth,Math.max(260,height-400)/page.height);
+ const scale=Math.min((width-36)/pageWidth,Math.max(260,height-460)/page.height);
 
  async function save(){
   if(job.current||!type)return;
@@ -85,14 +85,15 @@ export function YearReview({year,photos,today,edited,change,onSaving,page:index,
    {children}
    <Segments items={yearFormats} value={format} onChange={setFormat}/>
    <PageView page={page} scale={scale} faces={type} press={setTarget}/>
-   <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
-    <IconButton icon={ChevronLeft} disabled={current===0} label={t('Página anterior')} onPress={()=>setIndex(current-1)}/>
-    <Txt style={s.tabular}>{current+1} / {pages.length}</Txt>
-    <IconButton icon={ChevronRight} disabled={current+1>=pages.length} label={t('Página siguiente')} onPress={()=>setIndex(current+1)}/>
-   </View>
    {total>0&&<Txt size={13} color={C.muted} style={{textAlign:'center'}}>{t('Toca una foto para cambiarla o quitarla.')}</Txt>}
    {edited&&<Button secondary icon={RotateCcw} onPress={()=>change(undefined)}>{t('Restablecer selección')}</Button>}
   </ScrollView>
+  {/* Outside the scroll view, so it is always clear that there are more pages. */}
+  <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginHorizontal:18}}>
+   <IconButton icon={ChevronLeft} disabled={current===0} label={t('Página anterior')} onPress={()=>setIndex(current-1)}/>
+   <Txt style={s.tabular}>{current+1} / {pages.length}</Txt>
+   <IconButton icon={ChevronRight} disabled={current+1>=pages.length} label={t('Página siguiente')} onPress={()=>setIndex(current+1)}/>
+  </View>
   <View style={{flexDirection:'row',gap:10,marginHorizontal:18,marginBottom:12}}>
    {busy&&<Button secondary onPress={()=>job.current?.abort()}>{t('Cancelar')}</Button>}
    <Button style={{flex:1}} disabled={!type} progress={busy?total?done/total:0:undefined} onPress={()=>void save()}>

@@ -90,7 +90,7 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
   <TextInput cursorColor={C.amber} selectionColor={C.amber} style={s.textInput} accessibilityLabel={t('Buscar cámara')} placeholder={t('Nombre, formato o escena')} placeholderTextColor={C.muted}
    autoCorrect={false} value={query} onChangeText={setQuery} returnKeyType="search"/>
   <Segments items={['Todas','Favoritas']} value={mode} onChange={setMode} underline/>
-  <Chips items={[allDecades,...decades]} value={decade} onChange={setDecade}/>
+  <View style={styles.decades}><Chips items={[allDecades,...decades]} value={decade} onChange={setDecade}/></View>
   <FlatList data={results} numColumns={2} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
    initialNumToRender={3} windowSize={3} keyExtractor={row=>row.item.id}
    ListEmptyComponent={<Txt style={{padding:16}}>{mode==='Favoritas'&&!favorites.length?t('Marca una cámara con el corazón para verla aquí.'):t('No se encontraron cámaras.')}</Txt>}
@@ -108,6 +108,8 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
 }
 
 const styles=StyleSheet.create({
+ // The keyboard leaves little height, and only the list may give some up.
+ decades:{flexShrink:0},
  actions:{flexDirection:'row',justifyContent:'center',gap:26},
  browse:{flexDirection:'row',alignItems:'center',gap:7,minHeight:44},
  card:{width:'48%',margin:'1%',padding:9,gap:5,alignItems:'center',borderRadius:14,borderWidth:1,borderColor:C.line,backgroundColor:C.surface},
