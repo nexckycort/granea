@@ -6,11 +6,12 @@ import {storedCaptureDate} from './capture-date';
 import {decodeStoredFace} from '../makeup/face';
 import {shareableEdit} from '../makeup/person-edit';
 import {defaults,freshEdit,type Album,type Edit,type Photo,type Recipe,type Settings,type Step} from '../editor/model';
+import {rasterOf} from '../masks/mask-model';
 import {bounded,finite,isObject,oneOf,text} from '../lib/validate';
 
 export type Library={photos:Photo[];albums:Album[];recipes:Recipe[];settings:Settings;onboarded:boolean};
 export const blank:Library={photos:[],albums:[],recipes:[],settings:defaults,onboarded:false};
-export const libraryVersion=11;
+export const libraryVersion=12;
 export const maxHistory=80;
 /** Every photo file lives below this folder of the app's document directory. */
 export const photoFolder='granea-photos';
@@ -46,12 +47,15 @@ export function contentKey(value:string){
  return (a>>>0).toString(36)+(b>>>0).toString(36)+value.length.toString(36);
 }
 
-function mapEdit(edit:Edit,path:(uri:string)=>string,lut:(data:string)=>string):Edit{
+/** Applies `path` to every file an edit names. Collage projects use it too, so a new kind of file is added here once. */
+export function mapEdit(edit:Edit,path:(uri:string)=>string,lut:(data:string)=>string):Edit{
  const layers=edit.layers?.map(layer=>layer.lut?{...layer,lut:{...layer.lut,data:lut(layer.lut.data)}}:layer);
  const source=edit.composition?.source;
+ const masks=edit.masks?.map(mask=>'raster' in mask.area?{...mask,area:{...mask.area,raster:path(mask.area.raster)}}:mask);
  return {
   ...edit,
   ...(layers?{layers}:{}),
+  ...(masks?{masks}:{}),
   ...(edit.composition&&source?{composition:{...edit.composition,source:{...source,uri:path(source.uri),preview:path(source.preview)}}}:{}),
  };
 }
@@ -201,7 +205,7 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
 export function referencedFiles(library:Library){
  const files=new Set<string>();
  const add=(uri:string|undefined)=>{if(uri)files.add(storedPath(uri));};
- const edit=(value:Edit)=>{add(value.composition?.source.uri);add(value.composition?.source.preview);};
+ const edit=(value:Edit)=>{add(value.composition?.source.uri);add(value.composition?.source.preview);for(const {area} of value.masks??[])add(rasterOf(area));};
  for(const photo of library.photos){
   add(photo.uri);add(photo.preview);add(photo.thumb);edit(photo.edit);
   for(const step of photo.history)edit(step.edit);

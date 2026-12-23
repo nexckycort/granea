@@ -1,3 +1,4 @@
+import {newMask} from '../src/masks/mask-model';
 import {expect,test} from 'bun:test';
 import {freshEdit,line,photoRecipeEdit,scaleRecipe,type Photo,type Recipe} from '../src/editor/model';
 import {blank,decodeLibrary,encodeLibrary} from '../src/library/library-codec';
@@ -11,11 +12,11 @@ const layer=(id:string)=>({id,type:'gaussian-blur' as const,amount:20,intensity:
 const read=(value:unknown)=>decodeRecipe(JSON.stringify({name:'x',version:1,format:'granea-preset',edit:value}));
 
 test('a preset keeps the mask of the photo it is applied to',()=>{
- const mask={type:'Radial' as const,x:.5,y:.5,radius:.4,exposure:20,contrast:0,saturation:0,invert:false};
- const target={...edit,mask};
- const preset={...recipe,edit:{...edit,exposure:10,mask:{...mask,x:0}}};
+ const masks=[{...newMask('m',{kind:'Radial',x:.5,y:.5,radius:.4}),exposure:20}];
+ const target={...edit,masks};
+ const preset={...recipe,edit:{...edit,exposure:10,masks:[newMask('other',{kind:'Degradado',x:0,y:0,radius:.4})]}};
  for(const item of [preset,decodeRecipe(portableRecipe(preset))]){
-  expect(photoRecipeEdit(target,item)).toMatchObject({mask,exposure:10});
+  expect(photoRecipeEdit(target,item)).toMatchObject({masks,exposure:10});
   expect(photoRecipeEdit(target,{...item,strength:0})).toBe(target);
  }
 });

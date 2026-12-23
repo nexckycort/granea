@@ -1,3 +1,4 @@
+import {newMask} from '../src/masks/mask-model';
 import {neutralEyes} from '../src/makeup/eye-tools';
 import {expect,test} from 'bun:test';
 import {cameraEdit,cameras,cameraSeed,makeNegative} from '../src/camera/analog-camera';
@@ -13,7 +14,7 @@ import {blankStamp} from '../src/stamp/photo-stamp';
 const photo:Photo={id:'a',uri:'a.jpg',preview:'p.jpg',name:'a',width:1200,height:800,created:0,favorite:false,edit:freshEdit(),history:[]};
 const worked:Edit={
  ...freshEdit(),filter:'F400',contrast:40,fade:20,crop:'4:5',rotation:90,flip:true,straighten:3,perspective:4,
- stamp:{...blankStamp,text:'Cali'},mask:{type:'Radial',x:.2,y:.3,radius:.4,exposure:20,contrast:0,saturation:0,invert:false},
+ stamp:{...blankStamp,text:'Cali'},masks:[{...newMask('m',{kind:'Radial',x:.2,y:.3,radius:.4}),exposure:20}],
  layers:[{id:'old',type:'invert',amount:100,intensity:100,enabled:true}],
 };
 
@@ -33,8 +34,8 @@ test('every camera and film gives a distinct edit that survives saving',()=>{
 test('developing replaces the look and keeps framing, masks and captions',()=>{
  const before=structuredClone(worked);
  const edit=redevelop(worked,startingLook(photo),'silver','Original',100);
- const {crop,rotation,flip,straighten,perspective,stamp,mask}=worked;
- expect(edit).toMatchObject({crop,rotation,flip,straighten,perspective,stamp,mask,filter:'Original',contrast:0,fade:0});
+ const {crop,rotation,flip,straighten,perspective,stamp,masks}=worked;
+ expect(edit).toMatchObject({crop,rotation,flip,straighten,perspective,stamp,masks,filter:'Original',contrast:0,fade:0});
  expect(edit.layers?.some(layer=>layer.id==='old')).toBe(false);
  expect(worked).toEqual(before);
 });
@@ -94,7 +95,7 @@ test('album development matches individual previews without transferring the fir
  expect(result.get(shot)?.layers?.at(-1)?.type).toBe('fisheye');
  expect(result.get(imported)?.layers?.at(-1)?.type).not.toBe('fisheye');
  expect(result.get(imported)?.crop).toBe(worked.crop);
- expect(result.get(imported)?.mask).toEqual(worked.mask);
+ expect(result.get(imported)?.masks).toEqual(worked.masks);
  expect(result.get(imported)?.stamp).toEqual(worked.stamp);
  expect(photos).toEqual(before);
 });

@@ -4,7 +4,8 @@ import path from 'node:path';
 import {test} from 'bun:test';
 import CanvasKitInit from 'canvaskit-wasm';
 import {freshEdit,type Edit} from '../src/editor/model.ts';
-import {needsNeighbors,singleSampleSource,shaderSource,uniforms} from '../src/render/shader.ts';
+import {newMask} from '../src/masks/mask-model';
+import {editShaderSource,editVariant,needsNeighbors,singleSampleSource,shaderSource,uniforms} from '../src/render/shader.ts';
 import {cosmeticsSource,makeupShaderSource,makeupUniforms} from '../src/makeup/makeup-shader.ts';
 import {applyMakeupLook,makeupLooks,makeupPalettes,makeupParts,setMakeupPart,type Makeup} from '../src/makeup/makeup.ts';
 import {frontalFace} from './fixtures/face.ts';
@@ -42,7 +43,7 @@ function render(edit:Edit,width:number,height:number,options:{flat?:number[];str
  const painter=options.reference||eyesActive(edit.eyes)?makeupFx:cosmeticsFx;
  const child=painted?painter.makeShaderWithChildren(pack(painter,painted),[plain]):plain;
  const u=uniforms(edit,width,height,width,height);
- const grading=options.reference||needsNeighbors(u)?fx:singleFx;
+ const grading=edit.masks?CK.RuntimeEffect.Make(editShaderSource(editVariant(u)))!:options.reference||needsNeighbors(u)?fx:singleFx;
  const shader=grading.makeShaderWithChildren(pack(grading,u),[child]);
  const surface=CK.MakeSurface(window.width,window.height)!;
  const paint=new CK.Paint();paint.setShader(shader);
@@ -112,7 +113,7 @@ test('blur looks the same in a 1080 px preview and a 4× export',()=>{
 
 test('the circular brush keeps a hard edge where the radial mask feathers',()=>{
  const masked=(type:'Radial'|'Pincel')=>{
-  const edit:Edit={...freshEdit(),mask:{type,x:.5,y:.5,radius:.4,exposure:30,contrast:0,saturation:0,invert:false}};
+  const edit:Edit={...freshEdit(),masks:[{...newMask('m',{kind:type,x:.5,y:.5,radius:.4}),exposure:30}]};
   // Sample along the horizontal centre line of a square output, 70% of the way to the edge of the mask.
   const pixels=render(edit,100,100,{},{x:78,y:50,width:1,height:1});
   return pixels[0]!;

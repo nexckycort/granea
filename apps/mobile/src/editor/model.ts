@@ -9,11 +9,11 @@ import {scaleCleanup,type Cleanup} from './cleanup';
 import {scaleEyes,type EyeEdit} from '../makeup/eye-tools';
 import {scaleMakeup,type Makeup} from '../makeup/makeup';
 import type {PhotoFace} from '../makeup/face';
+import type {LocalMask} from '../masks/mask-model';
 import {shareableEdit,type PersonRetouch} from '../makeup/person-edit';
 
 export type Channel = 'RGB'|'R'|'G'|'B';
 export type ColorBand = 'Rojo'|'Naranja'|'Amarillo'|'Verde'|'Cian'|'Azul'|'Violeta'|'Magenta';
-export type Mask = {type:'Radial'|'Degradado'|'Pincel'; x:number;y:number;radius:number;exposure:number;contrast:number;saturation:number;invert:boolean};
 export type Edit = {
   points?:Point[];
   layers?: EffectLayer[];
@@ -28,12 +28,12 @@ export type Edit = {
   temperature:number;tint:number;vibrance:number;saturation:number;clarity:number;sharpness:number;fade:number;grain:number;vignette:number;blur:number;
   luminanceCurve?:number[];
   curves:Record<Channel,number[]>; hsl:Record<ColorBand,[number,number,number]>;
-  crop:string; rotation:number; flip:boolean; straighten:number; perspective:number; mask:Mask|null;
+  crop:string; rotation:number; flip:boolean; straighten:number; perspective:number; masks?:LocalMask[];
 };
 export const bands:ColorBand[]=['Rojo','Naranja','Amarillo','Verde','Cian','Azul','Violeta','Magenta'];
 export const bandColors=['#CE5141','#DD9154','#E5C653','#79AD62','#58A398','#568DC5','#805FC4','#C04F88'];
 export const line=[0,.25,.5,.75,1];
-export const freshEdit=():Edit=>({filter:'Original',intensity:80,exposure:0,contrast:0,highlights:0,shadows:0,whites:0,blacks:0,temperature:0,tint:0,vibrance:0,saturation:0,clarity:0,sharpness:0,fade:0,grain:0,vignette:0,blur:0,curves:{RGB:[...line],R:[...line],G:[...line],B:[...line]},hsl:Object.fromEntries(bands.map(b=>[b,[0,0,0]])) as Edit['hsl'],crop:'Libre',rotation:0,flip:false,straighten:0,perspective:0,mask:null});
+export const freshEdit=():Edit=>({filter:'Original',intensity:80,exposure:0,contrast:0,highlights:0,shadows:0,whites:0,blacks:0,temperature:0,tint:0,vibrance:0,saturation:0,clarity:0,sharpness:0,fade:0,grain:0,vignette:0,blur:0,curves:{RGB:[...line],R:[...line],G:[...line],B:[...line]},hsl:Object.fromEntries(bands.map(b=>[b,[0,0,0]])) as Edit['hsl'],crop:'Libre',rotation:0,flip:false,straighten:0,perspective:0});
 export type Preset={id:string;name:string;category:string;description:string;values:Partial<Edit>};
 export const categories=['Todos','Película','Retrato','Vintage','Natural','Cine','B&N','C','L','G','Leica'];
 export const presets:Preset[]=[
@@ -161,8 +161,8 @@ export function addStep(photo:Photo,edit:Edit,name:string):Photo{
 
 export function photoRecipeEdit(current:Edit,recipe:Recipe):Edit{
  if(recipe.strength===0)return current;
- const {crop,rotation,flip,straighten,perspective,composition,stamp,mask}=current;
- return {...scaleRecipe(recipe.edit,recipe.strength??100),points:current.points,people:current.people,crop,rotation,flip,straighten,perspective,composition,stamp,mask};
+ const {crop,rotation,flip,straighten,perspective,composition,stamp,masks}=current;
+ return {...scaleRecipe(recipe.edit,recipe.strength??100),points:current.points,people:current.people,crop,rotation,flip,straighten,perspective,composition,stamp,masks};
 }
 
 export function applyPhotoRecipe(photo:Photo,recipe:Recipe):Photo{
@@ -175,8 +175,8 @@ export function applyPhotoRecipe(photo:Photo,recipe:Recipe):Photo{
  * Makeup settings are part of the look and are pasted on the main face. The faces, and the retouching of other people, never leave their photo.
  */
 export function pastedEdit(current:Edit,copied:Edit):Edit{
- const {crop,rotation,flip,straighten,perspective,composition,stamp,mask}=current;
- return {...shareableEdit(copied),points:current.points,people:current.people,crop,rotation,flip,straighten,perspective,composition,stamp,mask};
+ const {crop,rotation,flip,straighten,perspective,composition,stamp,masks}=current;
+ return {...shareableEdit(copied),points:current.points,people:current.people,crop,rotation,flip,straighten,perspective,composition,stamp,masks};
 }
 
 export function pastePhotoEdit(photo:Photo,copied:Edit):Photo{
@@ -196,7 +196,6 @@ export function scaleRecipe(edit:Edit,strength:number):Edit{
   const [h,s,l]=edit.hsl[band];
   output.hsl[band]=[h*scale,s*scale,l*scale];
  }
- if(edit.mask)output.mask={...edit.mask,exposure:edit.mask.exposure*scale,contrast:edit.mask.contrast*scale,saturation:edit.mask.saturation*scale};
  output.layers=edit.layers?.map(layer=>({...layer,intensity:layer.intensity*scale}));
  output.develop=scaleDevelop(edit.develop,scale);
  output.cleanup=scaleCleanup(edit.cleanup,scale);

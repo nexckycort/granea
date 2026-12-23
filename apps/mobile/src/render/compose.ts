@@ -11,6 +11,7 @@ import {retouchShader} from '../makeup/retouch-render';
 import {cleanupSteps} from './cleanup-render';
 import type {HazeTexture} from './haze-texture';
 import {compositionEffect,editEffect,layerEffect,lutEffect,spatialEffect} from './effects';
+import {maskKind} from '../masks/mask-shader';
 import {lutUniforms,makeLutTexture} from './lut-texture';
 import {needsNeighbors,uniforms} from './shader';
 import {spatialSamples,spatialUniforms} from './spatial-effects';
@@ -20,10 +21,13 @@ export type Own=<T extends {dispose():void}>(resource:T)=>T;
 /** `build` receives the previous stage as an image, or undefined for the first stage. */
 export type Stage={width:number;height:number;inputs:readonly unknown[];build(own:Own,input?:SkImage):SkShader};
 export type PhotoInput={
- image:SkImage;second?:SkImage;haze?:HazeTexture;edit:Edit;face?:PhotoFace|null;
+ image:SkImage;second?:SkImage;haze?:HazeTexture;
+ /** Areas of the local masks, see `mask-texture.ts`. */
+ areas?:SkImage|null;
+ edit:Edit;face?:PhotoFace|null;
  width:number;height:number;sourceW:number;sourceH:number;
  /** A preview leaves out what is not ready or what the device rejects; an export fails instead. */
- preview?:{detail?:DetailTextures};
+ preview?:{detail?:DetailTextures;maskOverlay?:string};
 };
 type Step=Link&{apply(own:Own,child:SkShader):SkShader};
 
@@ -64,12 +68,14 @@ function sourceSteps({image,second,haze,edit,face,sourceW,sourceH,preview}:Photo
  return steps;
 }
 
-function outputSteps({edit,preview,width,height,sourceW,sourceH}:PhotoInput){
- const values=uniforms(edit,width,height,sourceW,sourceH);
+function outputSteps({edit,areas,preview,width,height,sourceW,sourceH}:PhotoInput){
+ const values=uniforms(edit,width,height,sourceW,sourceH,{areas:!preview||!!areas,overlay:preview?.maskOverlay});
  const steps:Step[]=[{samples:needsNeighbors(values)?25:1,apply(own,child){
   const effect=editEffect(values);
   if(!effect)throw new Error('No se pudo iniciar el motor de edición.');
-  return run(own,effect,values,[child]);
+  if(maskKind(values)!=='areas')return run(own,effect,values,[child]);
+  if(!areas)throw new Error('No se pudo preparar la máscara.');
+  return run(own,effect,values,[child,own(areas.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None))]);
  }}];
  const {post}=developStages(edit.develop,!!edit.composition);
  steps.push({samples:1,apply:(own,child)=>developPostShader(edit.develop,post,child,width,height,own)});
@@ -124,7 +130,7 @@ export function photoStages(input:PhotoInput){
   const early=separate&&index<sourceStages;
   const dimensions=early?size:{width,height};
   return {...dimensions,
-   inputs:[...photo,index,dimensions.width,dimensions.height,...(early?[makeup,eyes,people,composition,develop,cleanup]:[...Object.values(settings),...consumed(groups,index,layers)])],
+   inputs:[...photo,index,dimensions.width,dimensions.height,...(early?[makeup,eyes,people,composition,develop,cleanup]:[...Object.values(settings),input.areas,input.preview?.maskOverlay,...consumed(groups,index,layers)])],
    build:(own,previous)=>steps.reduce((child,step)=>step.apply(own,child),imageShader(own,previous??image,dimensions.width,dimensions.height)),
   };
  });

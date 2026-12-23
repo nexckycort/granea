@@ -23,6 +23,8 @@ import {useTranslation} from '../i18n/language-provider';
 import {Txt} from '../components/ui/ui';
 import {C} from '../theme/theme';
 
+import {maskKind} from '../masks/mask-shader';
+import {loadMaskTexture,useMaskTexture} from '../masks/mask-texture';
 import {uniforms} from './shader';
 import {photoStages} from './compose';
 import {compositionEffect,editEffect,layerEffect,lutEffect} from './effects';
@@ -43,7 +45,7 @@ function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children
  * `direct` gives the canvas its own Android surface, so edits reach the compositor without waiting for the
  * next app window frame. It suits one large live photo. Lists and fading views need the default texture.
  */
-export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallback,edit,face,width,height,sourceW,sourceH,signature,direct=false}:{signature?:boolean;direct?:boolean;uri:string;placeholder?:string;fallback?:string;edit:Edit;face?:PhotoFace|null;width:number;height:number;sourceW:number;sourceH:number}){
+export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallback,edit,face,width,height,sourceW,sourceH,signature,maskOverlay,direct=false}:{signature?:boolean;/** Mask whose area is tinted. Never part of an export. */maskOverlay?:string;direct?:boolean;uri:string;placeholder?:string;fallback?:string;edit:Edit;face?:PhotoFace|null;width:number;height:number;sourceW:number;sourceH:number}){
  const t=useTranslation();
  const primary=useImageResult(uri);
  const alternate=useImageResult(primary===null?fallback:undefined);
@@ -53,7 +55,8 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
  const img=failedOver?alternate:primary===undefined?early:primary;
  const composition=edit.composition;
  const second=useImageResult(composition?.source.preview);
- const u=useMemo(()=>uniforms(edit,width,height,sourceW,sourceH),[edit,width,height,sourceW,sourceH]);
+ const areas=useMaskTexture(edit.masks,sourceW,sourceH);
+ const u=useMemo(()=>uniforms(edit,width,height,sourceW,sourceH,{areas:!!areas,overlay:maskOverlay}),[edit,width,height,sourceW,sourceH,areas,maskOverlay]);
  const fx=editEffect(u);
  const passes=useMemo(()=>layerPasses(edit.layers??[],width,height).map(pass=>pass.kind==='grading'
   ?{...pass,values:uniforms(gradingEdit(pass.layer),width,height,width,height)}:pass),[edit.layers,width,height]);
@@ -66,10 +69,10 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
   if(!img||(composition&&!second))return null;
   // Stages are images, so they are rendered at screen density rather than in layout units.
   const density=PixelRatio.get();
-  const input={image:img,second:second??undefined,haze,edit,face,width:Math.max(1,Math.round(width*density)),height:Math.max(1,Math.round(height*density)),sourceW,sourceH,preview:{detail}};
+  const input={image:img,second:second??undefined,haze,areas,edit,face,width:Math.max(1,Math.round(width*density)),height:Math.max(1,Math.round(height*density)),sourceW,sourceH,preview:{detail,maskOverlay}};
   // Cleanup exists only in the shared stages, not in the tree of shaders below.
   return cleanupActive(edit.cleanup)||photoStages(input).stages.length>1?input:null;
- },[img,composition,second,haze,edit,face,width,height,sourceW,sourceH,detail]);
+ },[img,composition,second,haze,areas,edit,face,width,height,sourceW,sourceH,detail,maskOverlay]);
  const picture=useStagedPicture(staged);
  if(img===null||(composition&&second===null))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',overflow:'hidden'}}><Txt size={12} color={C.sand}>{t('No se pudo abrir la imagen.')}</Txt></View>;
  if(!img||(composition&&!second))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',alignItems:'center'}}>{width>160&&<ActivityIndicator color={C.sand}/>}</View>;
@@ -86,6 +89,7 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
  const base=<DevelopPost develop={edit.develop} features={stages.post} width={width} height={height}>
   <Shader source={fx} uniforms={u}>
    <DevelopPre develop={edit.develop} features={stages.pre} textures={detail} scale={Math.max(width,height)/Math.max(sourceW,sourceH)} width={width} height={height}>{source}</DevelopPre>
+   {areas&&maskKind(u)==='areas'?<ImageShader image={areas} tx="clamp" ty="clamp" fit="fill" x={0} y={0} width={areas.width()} height={areas.height()} sampling={{filter:FilterMode.Linear,mipmap:MipmapMode.None}}/>:null}
   </Shader>
  </DevelopPost>;
  let output=base;
@@ -173,7 +177,9 @@ async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:Ab
   const second=edit.composition?await decode(edit.composition.source.uri,'No se pudo leer la segunda foto.'):undefined;
   const haze=edit.cleanup?.dehaze&&!edit.composition
    ?await exportHazeTexture(photo.preview,()=>decode(photo.preview,'No se pudo analizar la neblina de la foto.'),image):undefined;
-  const {stages,sourceStages}=photoStages({image,second,haze,edit,face:photo.face,width,height,sourceW:image.width(),sourceH:image.height()});
+  const areas=await loadMaskTexture(edit.masks,image.width(),image.height());
+  checkExportSignal(signal);
+  const {stages,sourceStages}=photoStages({image,second,haze,areas,edit,face:photo.face,width,height,sourceW:image.width(),sourceH:image.height()});
   let rgba:Uint8Array|undefined;
   for(const [index,stage] of stages.entries()){
    const last=index===stages.length-1;

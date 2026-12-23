@@ -1,3 +1,4 @@
+import {newMask} from '../src/masks/mask-model';
 import {neutralEyes} from '../src/makeup/eye-tools';
 import {portableRecipe,decodeRecipe} from '../src/presets/recipe-file';
 import {readFileSync} from 'node:fs';
@@ -65,7 +66,7 @@ test('the camera crop removes row padding and reads a code from the luminance pl
 
 test('photo content never travels in the code',()=>{
  const text=encodePresetQr(recipe({crop:'1:1',rotation:90,stamp:{text:'secret'} as unknown as Edit['stamp'],
-  mask:{type:'Radial',x:.2,y:.3,radius:.4,exposure:10,contrast:0,saturation:0,invert:false}},{image:'file:///private.jpg'}),'');
+  masks:[{...newMask('local',{kind:'Radial',x:.2,y:.3,radius:.4}),exposure:10}]},{image:'file:///private.jpg'}),'');
  for(const leak of ['secret','file:','Radial','1:1','local'])expect(text).not.toContain(leak);
  const smuggled=decodePresetQr(wrap({n:'x',e:{crop:'1:1',rotation:90,mask:{type:'Radial'},composition:{source:{uri:'file:///etc/passwd'}}}}));
  expect(smuggled.edit).toEqual({...freshEdit(),composition:undefined,stamp:undefined});

@@ -5,6 +5,7 @@ import type {SkImage} from '@shopify/react-native-skia';
 import {freshEdit,type Photo} from '../src/editor/model';
 import {templateBoard,type Board} from '../src/collage/composition';
 import type {Picture} from '../src/collage/layout';
+import {newMask} from '../src/masks/mask-model';
 import type {CollageProject} from '../src/collage/project-codec';
 
 // The real storage and export code, with the disk, the gallery and the photo renderer replaced.
@@ -191,4 +192,21 @@ test('an export that runs out of memory goes down a scale, and a retry only save
  await saveCollage(board,{scale:3,resume:{saved:1,scale:1},onPage:page=>saved.push(page)});
  expect(saved).toEqual([2]);
  expect(gallery.map(image=>image.width())).toEqual([1080]);
+});
+
+test('a collage photo keeps its detected mask after the library file is gone',async()=>{
+ const picture=fromLibrary('portrait'),raster=documents+'granea-photos/masks/area.png';
+ put(raster,'area');
+ const mask=newMask('subject',{kind:'Sujeto',raster,strokes:[],shift:0,soft:.02});
+ picture.source={...picture.source!,edit:{...freshEdit(),masks:[{...mask,exposure:30}]}};
+ const board=fill(templateBoard(0,'3:4'),[await files.adoptPicture(picture)]);
+ await files.writeCollage({id:'masked',project:project(board)});
+ await files.releaseFiles();
+ disk.delete(raster);
+ const {entries}=await files.listCollages('free');
+ const area=entries[0].project.board.items[0].photo?.source?.edit.masks?.[0].area;
+ expect(area?.kind).toBe('Sujeto');
+ const saved=area&&'raster' in area?area.raster:'';
+ expect(saved.startsWith(folder)).toBe(true);
+ expect(disk.get(saved)?.text).toBe('area');
 });

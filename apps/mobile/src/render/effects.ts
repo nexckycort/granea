@@ -3,7 +3,7 @@ import {compositionShaderSource} from '../composition/composition';
 import {pointKinds,specializeLayerShader} from '../layers/layer-shader';
 import type {layerUniforms} from '../layers/layers';
 import {lutShaderSource} from '../presets/cube-lut';
-import {needsNeighbors,singleSampleSource,shaderSource,type uniforms} from './shader';
+import {editShaderSource,editVariant,type uniforms} from './shader';
 import {spatialShaderSource,type SpatialId} from './spatial-effects';
 
 type Runtime=NonNullable<ReturnType<typeof Skia.RuntimeEffect.Make>>;
@@ -23,8 +23,10 @@ function required(key:string,source:()=>string,error:string){
  return runtime;
 }
 
-export const editEffect=(values:ReturnType<typeof uniforms>)=>needsNeighbors(values)
- ?optional('edit:neighbors',()=>shaderSource):optional('edit:single',()=>singleSampleSource);
+export function editEffect(values:ReturnType<typeof uniforms>){
+ const variant=editVariant(values);
+ return optional(`edit:${variant.neighbors?'neighbors':'single'}:${variant.masks}`,()=>editShaderSource(variant));
+}
 export const compositionEffect=()=>required('composition',()=>compositionShaderSource,'No se pudo iniciar la composición.');
 export const spatialEffect=(type:SpatialId)=>required('spatial:'+type,()=>spatialShaderSource(type),'No se pudieron iniciar los efectos espaciales.');
 export const lutEffect=()=>required('lut',()=>lutShaderSource,'No se pudo iniciar el shader de LUT 3D.');

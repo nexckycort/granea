@@ -39,7 +39,7 @@ function imageFrom(pixels:Uint8Array,size:Size){
 /** Renders the photo with its saved edits to a cache file, which the caller deletes. */
 const editedFile=async(photo:Photo,size:Settings['size'],signal?:AbortSignal,edge?:number)=>
  new File(await renderFile(photo,photo.edit,{...defaults,format:'JPEG',quality:98,size,signature:false},signal,edge));
-async function decode(file:File){
+export async function decode(file:File){
  const data=Skia.Data.fromBytes(await file.bytes());
  try{
   const image=Skia.Image.MakeImageFromEncoded(data);
@@ -72,7 +72,12 @@ function framing({crop,rotation,flip,straighten,perspective,composition}:Edit):E
 
 /** The small copy that is analysed, as pixels and as the image the shader compares colours with. */
 function reduce(image:SkImage){
- const size=fitEdge(image.width(),image.height(),maskEdge);
+ const raster=readRaster(image,fitEdge(image.width(),image.height(),maskEdge));
+ return {guide:imageFrom(raster.pixels,{width:raster.width,height:raster.height}),raster};
+}
+
+/** The pixels of a copy of the image at the given size. */
+export function readRaster(image:SkImage,size:Size):Raster{
  const surface=Skia.Surface.Make(size.width,size.height);
  if(!surface)throw new Error('No se pudo preparar el recorte.');
  try{
@@ -81,12 +86,12 @@ function reduce(image:SkImage){
   surface.flush();
   const pixels=canvas.readPixels(0,0,rgba(size));
   if(!(pixels instanceof Uint8Array))throw new Error('No se pudo preparar el recorte.');
-  return {guide:imageFrom(pixels,size),raster:{...size,pixels}};
+  return {...size,pixels};
  }finally{surface.dispose();}
 }
 
 /** Runs the segmentation in short slices. Resolves to undefined when a newer request replaced it. */
-export async function runSegmentation({raster,find}:Workspace,base:Base,points:readonly Point[],face:Photo['face'],signal:AbortSignal):Promise<Segmentation|undefined>{
+export async function runSegmentation({raster,find}:Pick<Workspace,'raster'|'find'>,base:Base,points:readonly Point[],face:Photo['face'],signal:AbortSignal):Promise<Segmentation|undefined>{
  const steps=segmentation(raster,base,points,face,await find(base));
  for(;;){
   await pause();

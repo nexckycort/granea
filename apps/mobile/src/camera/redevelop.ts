@@ -16,9 +16,9 @@ export function undevelopedEdit({crop,rotation,flip,straighten,perspective,compo
 
 /** Replaces the color look of a photo. Work tied to its content, such as framing, noise and haze correction, retouching, masks and captions, stays. */
 export function redevelop(current:Edit,look:CameraLook,camera:CameraId,film:Film,strength:number):Edit{
- const {stamp,mask,makeup,eyes,cleanup}=current;
+ const {stamp,masks,makeup,eyes,cleanup}=current;
  const {exposure,temperature,layers}=scaleRecipe(cameraEdit({...look,profile:camera,film}),strength);
- return {...undevelopedEdit(current),points:current.points,people:current.people,stamp,mask,makeup,eyes,cleanup,exposure,temperature,layers};
+ return {...undevelopedEdit(current),points:current.points,people:current.people,stamp,masks,makeup,eyes,cleanup,exposure,temperature,layers};
 }
 
 /** Only share the camera choice. Each negative retains its own seed, optics and local edits. */

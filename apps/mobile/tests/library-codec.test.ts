@@ -81,7 +81,7 @@ test('edits are rebuilt with safe values for every renderer input',()=>{
  assert.deepEqual(edit.hsl.Rojo,[10,0,100]);
  assert.equal(edit.crop,'Libre');
  assert.equal(edit.rotation,90);
- assert.deepEqual(edit.mask&&[edit.mask.type,edit.mask.x,edit.mask.radius],['Radial',1,.05]);
+ assert.deepEqual(edit.masks?.map(mask=>mask.area),[{kind:'Radial',x:1,y:.5,radius:.05}]);
  assert.deepEqual(edit.layers,[]);
  assert.equal(edit.composition,undefined);
  assert.equal(decodeEdit('edit'),undefined);
@@ -201,7 +201,7 @@ test('older Lightroom edits keep legacy HSL when saved alongside warm imports',(
   const warm={...develop,warmHsl:true as const};
   library.photos.push(photo('new',{...freshEdit(),develop:warm}));
   const raw=encodeLibrary(library);
-  assert.equal(libraryVersion,11);
+  assert.equal(libraryVersion,12);
   const saved=decodeLibrary(raw,newRoot).library.photos;
   assert.deepEqual(saved.map(item=>item.edit.develop),[develop,warm]);
   assert.deepEqual(saved[1].history[1].edit.develop,warm);

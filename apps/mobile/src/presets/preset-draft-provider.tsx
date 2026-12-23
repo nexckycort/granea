@@ -7,7 +7,7 @@ function usePresetDraftState() {
   const dismissDraft = () => setDraft({kind:'idle'});
   /** Masks, stamps and compositions belong to one photo, so presets leave them out. */
   function saveRecipe(edit: Edit, preview: string) {
-    setDraft({kind:'naming',edit:{ ...edit, composition: undefined, stamp: undefined, mask: null },preview});
+    setDraft({kind:'naming',edit:{ ...edit, composition: undefined, stamp: undefined, masks: undefined },preview});
   }
   return { recipeDraft, dismissDraft, saveRecipe };
 }
