@@ -48,11 +48,12 @@ export function LibraryHome() {
     setAlbum,
     setSection,
     selected,
+    selectedIds,
     setSelected,
     finishSelection,
   } = browser;
   const [target,setTarget]=useState<string>();
-  const photo=db.photos.find(p=>p.id===target);
+  const photo=target===undefined?undefined:db.photos.find(p=>p.id===target);
   const [sheet,showSheet]=useState<'creating'|'choosingGroups'|'batchMenu'|'albumMenu'|'recipeMenu'|null>(null);
   function closeSheet(name:typeof sheet){showSheet(current=>current===name?null:current);}
   const creating=sheet==='creating';
@@ -63,10 +64,11 @@ export function LibraryHome() {
 
   const recipes = [...db.recipes, ...builtInRecipes];
   function applyRecipe(recipe: Recipe, ids: string[]) {
+    const targets = new Set(ids);
     setDB((d) => ({
       ...d,
       photos: d.photos.map((p) =>
-        ids.includes(p.id) ? applyPhotoRecipe(p, recipe) : p,
+        targets.has(p.id) ? applyPhotoRecipe(p, recipe) : p,
       ),
     }));
     finishSelection();
@@ -95,6 +97,7 @@ export function LibraryHome() {
     buzz();
   }
   function confirmRemoval(ids: string[], onRemoved: () => void) {
+    const targets = new Set(ids);
     showDialog(
       t(ids.length === 1 ? 'Eliminar de Granea' : 'Eliminar fotos'),
       t(
@@ -111,7 +114,7 @@ export function LibraryHome() {
           onPress: () => {
             setDB((d) => ({
               ...d,
-              photos: d.photos.filter((p) => !ids.includes(p.id)),
+              photos: d.photos.filter((p) => !targets.has(p.id)),
             }));
             onRemoved();
           },
@@ -217,7 +220,7 @@ export function LibraryHome() {
               setDB((d) => ({
                 ...d,
                 photos: d.photos.map((p) =>
-                  selected.includes(p.id) ? { ...p, favorite: true } : p,
+                  selectedIds.has(p.id) ? { ...p, favorite: true } : p,
                 ),
               }));
               closeSheet('batchMenu');
@@ -288,7 +291,7 @@ export function LibraryHome() {
                 setDB((d) => ({
                   ...d,
                   photos: d.photos.map((p) =>
-                    selected.includes(p.id) ? { ...p, albumId: a.id } : p,
+                    selectedIds.has(p.id) ? { ...p, albumId: a.id } : p,
                   ),
                 }));
                 closeSheet('albumMenu');
@@ -303,7 +306,7 @@ export function LibraryHome() {
               setDB((d) => ({
                 ...d,
                 photos: d.photos.map((p) =>
-                  selected.includes(p.id) ? { ...p, albumId: undefined } : p,
+                  selectedIds.has(p.id) ? { ...p, albumId: undefined } : p,
                 ),
               }));
               closeSheet('albumMenu');
@@ -331,7 +334,7 @@ export function LibraryHome() {
               ...d,
               albums: [...d.albums, { id, name }],
               photos: d.photos.map((p) =>
-                selected.includes(p.id) ? { ...p, albumId: id } : p,
+                selectedIds.has(p.id) ? { ...p, albumId: id } : p,
               ),
             }));
             setSection('Álbumes');

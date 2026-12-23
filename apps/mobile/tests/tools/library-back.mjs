@@ -11,6 +11,7 @@ mock.module('react',()=>({
   if(!(i in slots))slots[i]=initial;
   return [slots[i],action=>{slots[i]=reducer(slots[i],action);}];
  },
+ useMemo:fn=>fn(),
  useState(initial){
   const i=cursor++;
   if(!(i in slots))slots[i]=initial;
@@ -48,9 +49,11 @@ library.setSection('Álbumes');
 library.setAlbum('roll');
 library.startSelection();
 library.selectionToggle('photo');
+assert.deepEqual(render().selectedIds,new Set(['photo']));
 const after=press();
 assert.equal(after.album,'roll');
 assert.deepEqual(after.selected,[]);
+assert.equal(after.selectedIds.size,0);
 assert.equal(after.selection,false);
 assert.equal(press().album,null);
 assert.equal(render().section,'Álbumes');
