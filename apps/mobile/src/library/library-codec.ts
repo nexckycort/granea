@@ -2,6 +2,7 @@ import {optics} from '../camera/film';
 import {isCaptureFormat,cameras,type CameraLook} from '../camera/analog-camera';
 import {decodeEdit} from '../editor/edit-codec';
 import {editLosses} from './edit-losses';
+import {storedCaptureDate} from './capture-date';
 import {decodeStoredFace} from '../makeup/face';
 import {shareableEdit} from '../makeup/person-edit';
 import {defaults,freshEdit,type Album,type Edit,type Photo,type Recipe,type Settings,type Step} from '../editor/model';
@@ -9,7 +10,7 @@ import {bounded,finite,isObject,oneOf,text} from '../lib/validate';
 
 export type Library={photos:Photo[];albums:Album[];recipes:Recipe[];settings:Settings;onboarded:boolean};
 export const blank:Library={photos:[],albums:[],recipes:[],settings:defaults,onboarded:false};
-export const libraryVersion=10;
+export const libraryVersion=11;
 export const maxHistory=80;
 /** Every photo file lives below this folder of the app's document directory. */
 export const photoFolder='granea-photos';
@@ -148,6 +149,7 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
   if(!decoded.at(-1)&&JSON.stringify(last.edit)!==JSON.stringify(current))history.push({name:'Edición',edit:current,time:last.time});
   const look=cameraLook(value.cameraLook);
   const face=decodeStoredFace(value.face);
+  const takenAt=storedCaptureDate(value.takenAt);
   return {
    id:value.id,uri:path(value.uri),preview:path(value.preview),name:text(value.name,200,'Foto'),
    width:value.width,height:value.height,created:bounded(value.created,0,Number.MAX_SAFE_INTEGER,0),
@@ -157,6 +159,7 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
    ...(typeof value.albumId==='string'?{albumId:value.albumId}:{}),
    ...(look?{cameraLook:look}:{}),
    ...(face!==undefined?{face}:{}),
+   ...(takenAt!==undefined?{takenAt}:{}),
   };
  });
  const albumIds=new Set<string>();

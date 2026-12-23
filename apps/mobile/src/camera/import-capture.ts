@@ -13,12 +13,15 @@ export function discardPhotos(photos:Photo[]){
  }
 }
 
-/** Imports the frames of one shutter press. Either every frame is imported or no files are left behind. */
+/**
+ * Imports the frames of one shutter press. Either every frame is imported or no files are left behind.
+ * `created` is when the shutter was pressed. Leave it out for photos picked from the gallery, which bring their own date.
+ */
 export async function importCapture(assets:ImportItem[],look:CaptureOptions,{roll,drive}:Gear,t:Translate,created?:number){
  const photos:Photo[]=[];
  try{
   for(const asset of assets){
-   const imported=await importOne(asset,t);
+   const imported=await importOne(created===undefined?asset:{...asset,takenAt:created},t);
    photos.push(makeNegative({...imported,created:created??imported.created,albumId:roll?.id},look));
   }
  }catch(error){

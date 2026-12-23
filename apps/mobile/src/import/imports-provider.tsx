@@ -40,6 +40,7 @@ function useImportsState() {
           quality: 1,
           base64: false,
         });
+        const takenAt = Date.now();
         if (!r.canceled)
           confirm(
             r.assets.map((a) => ({
@@ -47,6 +48,7 @@ function useImportsState() {
               name: a.fileName ?? undefined,
               width: a.width,
               height: a.height,
+              takenAt,
             })),
           );
       } else {

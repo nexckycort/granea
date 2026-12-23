@@ -22,7 +22,7 @@ import {useTranslation} from '../i18n/language-provider';
 const profileFormat='Del perfil';
 const formatLabels:Record<CaptureFormat,string>={'1:1':'1:1','4:5':'4:5 · Feed','9:16':'9:16 · Historia','3:4':'3:4','16:9':'16:9','3:2':'3:2','4:3':'4:3'};
 
-export function AnalogCameraScreen({back,onCapture,developing}:{developing:boolean;back:()=>void;onCapture:(assets:ImagePicker.ImagePickerAsset[],look:CaptureOptions,gear:Gear)=>Promise<number>}){
+export function AnalogCameraScreen({back,onCapture,developing}:{developing:boolean;back:()=>void;onCapture:(assets:ImagePicker.ImagePickerAsset[],look:CaptureOptions,gear:Gear,shotAt?:number)=>Promise<number>}){
  const t=useTranslation();
  const [override,overridePrefs]=useState<typeof defaults>();
  const loaded=useResource(loadCameraPreferences);
@@ -82,7 +82,7 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
   }
   setSaving(!!(prefs.keepOriginal||prefs.keepDeveloped));
   try{
-   const used=await onCapture(assets,captureOptions(prefs,seed),prefs);
+   const used=await onCapture(assets,captureOptions(prefs,seed),prefs,Date.now());
    if(roll&&used)change({roll:{...roll,used:roll.used+used}});
   }finally{setSaving(false);}
  }

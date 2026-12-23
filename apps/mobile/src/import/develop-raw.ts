@@ -1,5 +1,6 @@
 import {File,Paths} from 'expo-file-system';
 import {uid} from '../editor/model';
+import {readCaptureDate} from '../library/photo-dates';
 import type {ImportItem} from '../library/storage';
 import {stageNegative,discardDeveloped} from '../raw/raw-files';
 import {cameraSettings} from '../raw/raw-model';
@@ -28,8 +29,10 @@ export async function developRawFiles(module:RawModule,files:PickedFile[],signal
   const output=new File(Paths.cache,'granea-raw-'+uid()+'.jpg').uri;
   try{
    const size=developedSize(await module.develop(uri,output,nativeOptions(cameraSettings)));
+   // The developed JPEG carries no metadata, so the date comes from the RAW.
+   const takenAt=await readCaptureDate(uri).catch(()=>null);
    await stageNegative(output,{uri,name});
-   items.push({uri:output,name:developedName(name),...size});
+   items.push({uri:output,name:developedName(name),...size,takenAt});
   }catch(error){
    discardDeveloped(output);
    failures.push({name,message:rawErrorMessage(error)});

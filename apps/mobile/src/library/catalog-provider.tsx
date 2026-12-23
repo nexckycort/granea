@@ -26,7 +26,7 @@ function useCatalogState() {
       ...d,
       photos: d.photos.map((p) =>
         p.id === photo.id
-          ? { ...photo, preview: p.preview, thumb: p.thumb, favorite: p.favorite, albumId: p.albumId, face: p.face }
+          ? { ...photo, preview: p.preview, thumb: p.thumb, favorite: p.favorite, albumId: p.albumId, face: p.face, takenAt: p.takenAt }
           : p,
       ),
     }));

@@ -97,6 +97,12 @@ export function findNegative(photo:Pick<Photo,'uri'>):Negative|null{
  }catch{return null;}
 }
 
+/** The RAW file a photo was developed from, which keeps the metadata its JPEG lost. */
+export function negativeUri(photo:Pick<Photo,'uri'>){
+ const negative=findNegative(photo);
+ return negative?negativeFile(negative).uri:undefined;
+}
+
 function nativeModule(){
  const module=rawModule();
  if(!module)throw new Error('Esta versión de Granea no incluye el revelado RAW.');
