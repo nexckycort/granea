@@ -9,6 +9,8 @@ node scripts/e2e/android-guides.mjs
 # Single-shot mode, non-private scene. Leaves a new photo in the test library.
 node scripts/e2e/android-capture.mjs
 node scripts/e2e/android-makeup.mjs
+# Import a 12 MP photo and stack several effects on it first. Saves several copies to the gallery.
+GRANEA_PHOTO=photo.jpg ANDROID_SERIAL=serial node scripts/e2e/android-export-memory.mjs
 ```
 
 These are opt-in device checks. The normal CI test command runs the component and model tests without operating a phone. A passing UI selection does not prove visual fidelity.
@@ -26,7 +28,7 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | Android native buffers and portable shaders #17 | Partial. CanvasKit shader tests | Partial. Camera preview opens on device | Buffer stability and pixel fidelity |
 | Library upgrade #26 | Partial. library-codec.test.ts validates migrations | Missing | Upgrade a populated installation |
 | Saved HSL #50 | develop-shader.test.ts | Missing | Reopen an older edit on device |
-| Export memory #27 | Partial. export-plan and image-quality tests | Missing | Repeated exports with GPU memory measurements |
+| Export memory #27, buffer per exported tile | export-tiles.test.ts places tiles with CanvasKit. Partial for the rest: export-plan and image-quality tests | android-export-memory.mjs failed before the tile fix and passed after it on Xiaomi 2107113SG | iOS, phones with 4 GB or less, and Skia's GPU cache, which stays allocated after an export |
 | Editor controls #28 | Partial. layer-grading and shader tests | Missing | Compare editor selections to exported pixels |
 | Translation #18 | Partial. Localization keys and coverage | Missing | Inspect rendered copy in both locales |
 | Import placement #35, sample clarity #36, icons #20 and #69, privacy link 5f77f45 | Missing for the reported layout, assets and navigation | Missing | Physical screen checks |
