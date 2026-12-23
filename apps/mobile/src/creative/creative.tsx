@@ -48,7 +48,7 @@ export function Creative({photo,photos,close,save}:Props){
   try{await flatten(project,save);close();}
   catch{setBusy(false);showDialog(t('No se pudo guardar la copia.'));}
  }
- return <Modal visible onRequestClose={()=>{if(!busy)close();}}>
+ return <Modal visible animationType="slide" onRequestClose={()=>{if(!busy)close();}}>
   <SafeAreaView style={s.screen}>
    <Header title={t('Estudio creativo')} back={busy?undefined:close}
     right={<IconButton icon={FolderOpen} label={t('Proyectos')} disabled={busy} onPress={()=>show(true)}/>}/>

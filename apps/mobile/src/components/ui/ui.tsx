@@ -1,4 +1,5 @@
-import {useRef,type ReactNode} from 'react';
+import {useEffect,useRef,type ReactNode} from 'react';
+import Animated,{Easing,useAnimatedStyle,useSharedValue,withTiming} from 'react-native-reanimated';
 import { View, Text, Pressable, StyleSheet, ScrollView, Switch, ViewStyle, TextStyle } from 'react-native';
 import { Modal } from './dialog';
 import Slider from '@react-native-community/slider';
@@ -40,13 +41,24 @@ export function Row({title,subtitle,icon:Icon,right,onPress,divider=true}:{title
  return <Pressable disabled={!onPress} accessibilityLabel={onPress?title:undefined} accessibilityHint={onPress?subtitle:undefined} accessibilityRole={onPress?'button':undefined} onPress={onPress} style={{flexDirection:'row',gap:13,alignItems:'center',minHeight:56,paddingHorizontal:13,paddingVertical:10,borderBottomWidth:divider?StyleSheet.hairlineWidth:0,borderBottomColor:C.line}}>{Icon&&<Icon color={C.ink} size={21} strokeWidth={1.5}/>}<View style={{flex:1,gap:4}}><Txt>{title}</Txt>{subtitle&&<Txt size={12} color={C.muted}>{subtitle}</Txt>}</View>{right??(onPress?<ChevronRight color={C.muted} size={17}/>:null)}</Pressable>;
 }
 export function Group({children,style}:{children:ReactNode;style?:ViewStyle}){return <View style={[{backgroundColor:C.surface,borderRadius:14,overflow:'hidden'},style]}>{children}</View>;}
+// The scrim fades with the native window while only the panel slides, so no shade travels across the screen.
 export function Sheet({visible,title,onClose,onDismiss,children}:{visible:boolean;onDismiss?:()=>void;title:string;onClose:()=>void;children:ReactNode}){
  const t = useTranslation();
- return <Modal visible={visible} onDismiss={onDismiss} transparent animationType="slide" onRequestClose={onClose}><View style={{flex:1,justifyContent:'flex-end',backgroundColor:'#0009'}}><Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('Cerrar')} style={{flex:1}}/><View style={{backgroundColor:C.panel,borderTopLeftRadius:25,borderTopRightRadius:25,padding:19,paddingBottom:40,maxHeight:'88%',borderWidth:1,borderColor:C.line}}><View style={{width:36,height:4,backgroundColor:C.faint,borderRadius:4,alignSelf:'center',marginBottom:8}}/><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:12}}><Title size={32} style={{flexShrink:1}}>{title}</Title><IconButton icon={X} label={t('Cerrar')} onPress={onClose}/></View>{children}</View></View></Modal>;
+ return <Modal visible={visible} onDismiss={onDismiss} transparent animationType="fade" onRequestClose={onClose}><View style={s.scrim}><Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('Cerrar')} style={{flex:1}}/><SheetPanel><View style={s.handle}/><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:12}}><Title size={32} style={{flexShrink:1}}>{title}</Title><IconButton icon={X} label={t('Cerrar')} onPress={onClose}/></View>{children}</SheetPanel></View></Modal>;
+}
+function SheetPanel({children}:{children:ReactNode}){
+ const offset=useSharedValue(100);
+ useEffect(()=>{offset.set(withTiming(0,{duration:280,easing:Easing.out(Easing.cubic)}));},[offset]);
+ const slide=useAnimatedStyle(()=>({transform:[{translateY:`${offset.get()}%`}]}));
+ return <Animated.View style={[s.panel,slide]}>{children}</Animated.View>;
 }
 export function Toggle({value,onChange,label}:{value:boolean;onChange:(v:boolean)=>void;label?:string}){return <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{true:C.amber,false:C.line}} thumbColor={value?C.paper:C.muted}/>;}
 export function TabBar({items,active,onChange}:{items:{name:string;icon:LucideIcon;action?:"primary"|"secondary"}[];active:string;onChange:(v:string)=>void}){
  const t = useTranslation();
  return <View style={{flexDirection:'row',justifyContent:'space-around',alignItems:'center',borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:C.line,paddingVertical:8,minHeight:64,backgroundColor:C.bg}}>{items.map(({name,icon:Icon,action})=><Pressable key={name} accessibilityRole={action?"button":"tab"} accessibilityLabel={t(name)} accessibilityState={action?undefined:{selected:active===name}} onPress={()=>onChange(name)} style={{flex:1,alignItems:'center',justifyContent:'center',gap:4,minHeight:46}}>{action==="primary"?<View style={{width:43,height:43,borderRadius:24,backgroundColor:C.amber,alignItems:'center',justifyContent:'center'}}><Icon size={23} color={C.black} strokeWidth={1.7}/></View>:<><Icon size={22} color={active===name?C.amber:C.ink} strokeWidth={1.6}/><Text adjustsFontSizeToFit numberOfLines={1} style={{fontFamily:'InstrumentSerif_400Regular',fontSize:16,color:active===name?C.amber:C.ink,borderBottomWidth:active===name?1.5:0,borderBottomColor:C.amber}}>{t(name)}</Text></>}</Pressable>)}</View>;
 }
-export const s=StyleSheet.create({header:{height:54,paddingHorizontal:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},screen:{flex:1,backgroundColor:C.bg},page:{paddingHorizontal:18,paddingBottom:24,gap:16},textInput:{backgroundColor:C.raised,borderRadius:9,padding:13,color:C.ink,borderWidth:1,borderColor:C.line,fontSize:15}});
+export const s=StyleSheet.create({
+ scrim:{flex:1,justifyContent:'flex-end',backgroundColor:'#0009'},
+ panel:{backgroundColor:C.panel,borderTopLeftRadius:25,borderTopRightRadius:25,padding:19,paddingBottom:40,maxHeight:'88%',borderWidth:1,borderColor:C.line},
+ handle:{width:36,height:4,backgroundColor:C.faint,borderRadius:4,alignSelf:'center',marginBottom:8},
+ header:{height:54,paddingHorizontal:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},screen:{flex:1,backgroundColor:C.bg},page:{paddingHorizontal:18,paddingBottom:24,gap:16},textInput:{backgroundColor:C.raised,borderRadius:9,padding:13,color:C.ink,borderWidth:1,borderColor:C.line,fontSize:15}});

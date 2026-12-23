@@ -2,10 +2,13 @@ import { useRequiredContext } from '../lib/use-required-context';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { createContext, useRef, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
 import { useTranslation } from '../i18n/language-provider';
 import { useCatalog } from '../library/catalog-provider';
+import { failureActions, requireCamera } from '../lib/permissions';
 import type { ImportItem } from '../library/storage';
+type Source = 'device' | 'camera';
 function useImportsState() {
   const t = useTranslation();
   const err = (error: unknown) =>
@@ -14,17 +17,24 @@ function useImportsState() {
   const [importMenu, setImportMenu] = useState(false);
   const [pending, setPending] = useState<ImportItem[]>([]);
   const picking = useRef(false);
-  async function pick(source: 'device' | 'camera') {
+  const queued = useRef<Source | null>(null);
+  function choose(source: Source) {
+    // iOS cannot present the picker until the menu has finished dismissing.
+    if (Platform.OS === 'ios') queued.current = source;
+    else void pick(source);
     setImportMenu(false);
+  }
+  function menuDismissed() {
+    const source = queued.current;
+    queued.current = null;
+    if (source) void pick(source);
+  }
+  async function pick(source: Source) {
     if (picking.current || importBlocked()) return;
     picking.current = true;
     try {
       if (source === 'camera') {
-        const permission = await ImagePicker.requestCameraPermissionsAsync();
-        if (!permission.granted)
-          throw new Error(
-            'Permite el acceso a la cámara en los ajustes del dispositivo.',
-          );
+        await requireCamera();
         const r = await ImagePicker.launchCameraAsync({
           mediaTypes: ['images'],
           quality: 1,
@@ -58,7 +68,7 @@ function useImportsState() {
           );
       }
     } catch (e) {
-      showDialog(t('No se pudieron importar fotos'), err(e));
+      showDialog(t('No se pudieron importar fotos'), err(e), failureActions(e, t));
     } finally {
       picking.current = false;
     }
@@ -68,7 +78,7 @@ function useImportsState() {
     setPending(items);
     router.push('/import');
   }
-  return { pending, setPending, importMenu, setImportMenu, pick };
+  return { pending, setPending, importMenu, setImportMenu, choose, menuDismissed };
 }
 const Context = createContext<ReturnType<typeof useImportsState> | null>(null);
 export function useImports() {

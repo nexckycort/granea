@@ -8,7 +8,8 @@ import type {Photo} from '../editor/model';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
 import {CutoutCanvas,type Behind,type Tool} from './cutout-canvas';
-import {allowGallery,exportCutout,moveToGallery,type Backdrop} from './cutout-engine';
+import {exportCutout,moveToGallery,type Backdrop} from './cutout-engine';
+import {failureActions,requireGallery} from '../lib/permissions';
 import {addStroke,baseOf,clearMarks,hasMarks,noEdits,targets,togglePoint,undo,type Target} from './cutout-model';
 import {BackdropPanel,MaskPanel,RefinePanel,type OutputSize} from './cutout-panels';
 import {defaultEdge} from './cutout-shader';
@@ -76,7 +77,7 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
   saving.current=controller;
   setBusy(true);
   try{
-   if(destination==='gallery')await allowGallery();
+   if(destination==='gallery')await requireGallery();
    const uri=await exportCutout({photo,look,mask:found.image,guide:workspace.guide,brush,backdrop,size,signal:controller.signal});
    if(destination==='gallery'){
     await moveToGallery(uri);
@@ -87,7 +88,7 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
    saving.current=null;
    close();
   }catch(error){
-   if(!controller.signal.aborted)showDialog(t('No se pudo guardar el recorte.'),error instanceof Error?t(error.message):undefined);
+   if(!controller.signal.aborted)showDialog(t('No se pudo guardar el recorte.'),error instanceof Error?t(error.message):undefined,failureActions(error,t));
   }finally{
    saving.current=null;
    setBusy(false);

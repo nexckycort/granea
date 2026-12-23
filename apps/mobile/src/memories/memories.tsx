@@ -7,6 +7,8 @@ import {Button,Chips,Header,IconButton,Segments,Txt,s} from '../components/ui/ui
 import type {Photo} from '../editor/model';
 import {useLanguage,useTranslation} from '../i18n/language-provider';
 import {PhotoRender} from '../render/engine';
+import {PermissionError} from '../lib/permission-error';
+import {failureActions} from '../lib/permissions';
 import {C} from '../theme/theme';
 import {categories,collections,layout,pageCapacity,pageHeight,templates,type Category,type Template} from './groups';
 import {background,saveMemory} from './save';
@@ -39,13 +41,13 @@ export function Memories({photos,close,open}:Props){
   saving.current=true;
   setDone(0);
   try{
-   const ok=await saveMemory(items,template,setDone);
-   showDialog(ok?t('Página guardada'):t('Permite que Granea guarde fotos en los ajustes del dispositivo.'));
-  }catch{
-   showDialog(t('No se pudo guardar la página.'));
+   await saveMemory(items,template,setDone);
+   showDialog(t('Página guardada'));
+  }catch(error){
+   showDialog(t('No se pudo guardar la página.'),error instanceof PermissionError?t(error.message):undefined,failureActions(error,t));
   }finally{saving.current=false;setDone(null);}
  }
- return <Modal visible onRequestClose={dismiss}>
+ return <Modal visible animationType="slide" onRequestClose={dismiss}>
   <SafeAreaView style={s.screen}>
    <Header title={t('Recuerdos')} back={dismiss}/>
    <ScrollView pointerEvents={busy?'none':'auto'} contentContainerStyle={{paddingHorizontal:18,gap:12,paddingBottom:18}}>

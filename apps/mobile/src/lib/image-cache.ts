@@ -66,7 +66,10 @@ export function useImageResult(uri:string|null|undefined){
   if(entry.state.kind==='ready')listener(entry.state.image);
   return()=>{entry.listeners.delete(listener);release(uri,entry);};
  },[uri]);
- return state&&state.uri===uri?state.image:undefined;
+ if(state&&state.uri===uri)return state.image;
+ // An image another view already decoded is ready on the first frame.
+ const entry=uri?entries.get(uri):undefined;
+ return entry?.state.kind==='ready'?entry.state.image:undefined;
 }
 
 export function useSharedImage(uri:string|null|undefined){

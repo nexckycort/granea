@@ -1,3 +1,5 @@
+import {PermissionError} from '../lib/permission-error';
+import {failureActions} from '../lib/permissions';
 import type {BoothPlan} from './sequence';
 import {Booth} from './booth';
 import {router,useFocusEffect} from 'expo-router';
@@ -98,7 +100,7 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
    showDialog(t('Collage guardado'),t('Páginas guardadas en tu galería: {count}',{count:saved}));
   }catch(error){
    if(saved)setResume({project,saved});
-   showDialog(t('No se pudo crear el collage.'),saved?t('Páginas guardadas en tu galería: {count}',{count:saved}):error instanceof Error&&error.message==='Permite que Granea guarde fotos en los ajustes del dispositivo.'?t('Permite que Granea guarde fotos en los ajustes del dispositivo.'):t('Vuelve a intentarlo con otras fotos.'));
+   showDialog(t('No se pudo crear el collage.'),saved?t('Páginas guardadas en tu galería: {count}',{count:saved}):error instanceof PermissionError?t(error.message):t('Vuelve a intentarlo con otras fotos.'),failureActions(error,t));
   }finally{setJob('idle');}
  }
  const enterPreview=()=>{

@@ -1,3 +1,4 @@
+import {failureActions,requireCamera} from '../lib/permissions';
 import {LivePhotoCamera} from '../camera/live-photo-camera';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {defaultMotion,type PhotoMotion} from './photo-motion';
@@ -40,13 +41,13 @@ export function CompositionPanel({photoId,alignment,value,onChange,painting,onPa
   inFlight.current=true;
   setSourceMode(source);
   try{
-   if(source==='camera'&&!(await ImagePicker.requestCameraPermissionsAsync()).granted)throw new Error(t('Permite el acceso a la cámara en los ajustes del dispositivo.'));
+   if(source==='camera')await requireCamera();
    const options={mediaTypes:['images'] as ['images'],quality:1};
    const result=source==='camera'?await ImagePicker.launchCameraAsync(options):await ImagePicker.launchImageLibraryAsync(options);
    if(result.canceled)return;
    await attach(result.assets[0]);
   }catch(error){
-   showDialog(t('Segunda foto'),t(error instanceof Error?error.message:String(error)));
+   showDialog(t('Segunda foto'),t(error instanceof Error?error.message:String(error)),failureActions(error,t));
   }finally{
    inFlight.current=false;
    setSourceMode('idle');

@@ -82,12 +82,14 @@ function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children
  * `direct` gives the canvas its own Android surface, so edits reach the compositor without waiting for the
  * next app window frame. It suits one large live photo. Lists and fading views need the default texture.
  */
-export const PhotoRender=React.memo(function PhotoRender({uri,fallback,edit,face,width,height,sourceW,sourceH,signature,direct=false}:{signature?:boolean;direct?:boolean;uri:string;fallback?:string;edit:Edit;face?:PhotoFace|null;width:number;height:number;sourceW:number;sourceH:number}){
+export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallback,edit,face,width,height,sourceW,sourceH,signature,direct=false}:{signature?:boolean;direct?:boolean;uri:string;placeholder?:string;fallback?:string;edit:Edit;face?:PhotoFace|null;width:number;height:number;sourceW:number;sourceH:number}){
  const t=useTranslation();
  const primary=useImageResult(uri);
  const alternate=useImageResult(primary===null?fallback:undefined);
  const failedOver=primary===null&&fallback!==undefined;
- const img=failedOver?alternate:primary;
+ // The small thumbnail goes through the same edit, so colors and framing do not change when the preview arrives.
+ const early=useImageResult(primary===undefined?placeholder:undefined)??undefined;
+ const img=failedOver?alternate:primary===undefined?early:primary;
  const composition=edit.composition;
  const second=useImageResult(composition?.source.preview);
  const u=useMemo(()=>uniforms(edit,width,height,sourceW,sourceH),[edit,width,height,sourceW,sourceH]);
@@ -96,9 +98,9 @@ export const PhotoRender=React.memo(function PhotoRender({uri,fallback,edit,face
   ?{...pass,values:uniforms(gradingEdit(pass.layer),width,height,width,height)}:pass),[edit.layers,width,height]);
  const stages=useMemo(()=>developStages(edit.develop,!!composition),[edit.develop,composition]);
  const retouch=useMemo(()=>retouchPlan(edit,face,width,height,sourceW/sourceH),[edit,face,width,height,sourceW,sourceH]);
- const detail=useDetailTextures(failedOver?fallback:uri,img??null,stages.pre.detail,Math.max(width,height));
+ const detail=useDetailTextures(failedOver?fallback:uri,img??null,stages.pre.detail&&!early,Math.max(width,height));
  if(img===null||(composition&&second===null))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',overflow:'hidden'}}><Txt size={12} color={C.sand}>{t('No se pudo abrir la imagen.')}</Txt></View>;
- if(!img||(composition&&!second))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',alignItems:'center'}}><ActivityIndicator color={C.sand}/></View>;
+ if(!img||(composition&&!second))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',alignItems:'center'}}>{width>160&&<ActivityIndicator color={C.sand}/>}</View>;
  if(!fx)return <Image source={{uri}} style={{width,height}} resizeMode="contain"/>;
  const plain=<ImageShader image={img} fit="fill" tx="clamp" ty="clamp" x={0} y={0} width={width} height={height}/>;
  const first=retouch?<RetouchShader plan={retouch}>{plain}</RetouchShader>:plain;

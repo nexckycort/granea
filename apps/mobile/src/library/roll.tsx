@@ -29,7 +29,7 @@ export function Roll({actions,menu,photos,browser,open,camera,settings,add}:Prop
  const header=<>
   <View style={{height:h}}>
    <Pressable accessibilityRole="button" accessibilityLabel={lead?t('Continuar'):t('Importar')} onPress={()=>lead?open(lead):add()} style={StyleSheet.absoluteFill}>
-    {lead?<PhotoRender uri={lead.preview} edit={lead.edit} width={width} height={h} sourceW={lead.width} sourceH={lead.height}/>:<Image source={images.cover} style={[StyleSheet.absoluteFill,{width,height:h}]}/>}
+    {lead?<PhotoRender uri={lead.preview} placeholder={lead.thumb} edit={lead.edit} width={width} height={h} sourceW={lead.width} sourceH={lead.height}/>:<Image source={images.cover} style={[StyleSheet.absoluteFill,{width,height:h}]}/>}
     <Svg width={width} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
      <Defs><LinearGradient id="veil" x1="0" y1="0" x2="0%" y2="100%">
       <Stop offset="0" stopColor={C.black} stopOpacity=".62"/><Stop offset="36%" stopColor={C.black} stopOpacity=".02"/>

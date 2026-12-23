@@ -347,6 +347,7 @@ export const photoTranslations: Readonly<Record<string, string>> = {
   "No se encontró ningún rostro en esta foto.": "No face was found in this photo.",
   "Esta versión de Granea no incluye la detección de rostros.": "This version of Granea does not include face detection.",
   "No se pudo analizar esta foto para buscar un rostro.": "Could not scan this photo for a face.",
+  "Abrir ajustes": "Open settings",
   "No se pudo abrir la imagen.": "Could not open the image.",
   "No se pudo iniciar el maquillaje.": "Could not start makeup.",
 }

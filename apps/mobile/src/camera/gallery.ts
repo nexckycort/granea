@@ -1,5 +1,6 @@
 import { showDialog } from '../components/ui/dialog';
 import * as MediaLibrary from 'expo-media-library';
+import {failureActions,requireGallery} from '../lib/permissions';
 import {exportBatch} from '../export/export-batch';
 import {photoExportPlan} from '../export/export-plan';
 import type {Photo,Settings} from '../editor/model';
@@ -18,12 +19,11 @@ function outputSize(photo:Photo,size:Settings['size']):Settings['size']{
  */
 export async function saveToGallery(photos:Photo[],{keepOriginal,keepDeveloped}:Gear,settings:Settings,t:Translate){
  if(!photos.length||!keepOriginal&&!keepDeveloped)return;
- let failure:string|undefined;
- const fail=(error:unknown)=>{failure??=t(error instanceof Error?error.message:String(error));};
+ let failure:Error|undefined;
+ const fail=(error:unknown)=>{failure??=error instanceof Error?error:new Error(String(error));};
  const attempt=async(save:()=>Promise<unknown>)=>{try{await save();}catch(error){fail(error);}};
  try{
-  const permission=await MediaLibrary.requestPermissionsAsync(true,['photo']);
-  if(!permission.granted)throw new Error('Permite que Granea guarde fotos en los ajustes del dispositivo.');
+  await requireGallery();
   const {signal}=new AbortController();
   for(const photo of photos){
    if(keepOriginal)await attempt(()=>MediaLibrary.Asset.create(photo.uri));
@@ -32,5 +32,5 @@ export async function saveToGallery(photos:Photo[],{keepOriginal,keepDeveloped}:
    }));
   }
  }catch(error){fail(error);}
- if(failure)showDialog(t('Guardar en la galería'),t('Las fotos siguen en Granea, pero falta alguna copia en la galería. {error}',{error:failure}));
+ if(failure)showDialog(t('Guardar en la galería'),t('Las fotos siguen en Granea, pero falta alguna copia en la galería. {error}',{error:t(failure.message)}),failureActions(failure,t));
 }

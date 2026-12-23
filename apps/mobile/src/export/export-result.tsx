@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { Modal } from '../components/ui/dialog';
 import { Button, Title, Txt } from '../components/ui/ui';
 import { useTranslation } from '../i18n/language-provider';
+import { openSettings } from '../lib/permissions';
 import { C, R } from '../theme/theme';
 
 import type { ExportResult } from './export-state';
@@ -23,6 +24,7 @@ export function ExportResultDialog({
   const t = useTranslation();
   const success = result && 'count' in result;
   const title = !result ? t('Procesando imagen…') : success ? t('Exportación completada') : t('No se pudo exportar');
+  const failure = result && 'error' in result ? result : null;
   const message = !result ? null : success
     ? t(
         result.count === 1
@@ -54,10 +56,11 @@ export function ExportResultDialog({
             </View>
           </ScrollView>
           <View style={styles.actions}>
-            {result && 'error' in result && result.retry && (
-              <Button onPress={result.retry}>{t('Reintentar pendientes')}</Button>
+            {failure?.denied && <Button onPress={openSettings}>{t('Abrir ajustes')}</Button>}
+            {failure?.retry && (
+              <Button secondary={failure.denied} onPress={failure.retry}>{t('Reintentar pendientes')}</Button>
             )}
-            <Button secondary={!!result && 'error' in result && !!result.retry} onPress={close}>
+            <Button secondary={!!failure?.denied || !!failure?.retry} onPress={close}>
               {result ? t('Listo') : t('Cancelar')}
             </Button>
           </View>
@@ -100,6 +103,7 @@ export function ExportPreview({ photo: p }: { photo: Photo }) {
   return (
     <PhotoRender
       uri={p.preview}
+      placeholder={p.thumb}
       face={p.face}
       edit={p.edit}
       signature={signed}
