@@ -1,14 +1,34 @@
-import { Redirect, router } from 'expo-router';
-import { View } from 'react-native';
+import { Redirect, router, useNavigation } from 'expo-router';
+import { useEffect } from 'react';
+import { Platform, View } from 'react-native';
+import { haptic } from '../components/ui/haptics';
+import { showToast } from '../components/ui/toast';
 import { Txt } from '../components/ui/ui';
+import { useTranslation } from '../i18n/language-provider';
 import { useEditing } from '../editor/editing-provider';
 import { Editor } from '../editor/editor';
+import { libraryCovered } from '../editor/library-cover';
 import { useExportQueue } from '../export/export-queue-provider';
 import { useCatalog } from '../library/catalog-provider';
 import { usePresetDraft } from '../presets/preset-draft-provider';
 import { C } from '../theme/theme';
+/** Hides the library while the editor covers it, and shows it before the editor starts to leave. */
+function useCoverLibrary() {
+  const navigation = useNavigation();
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    const reveal = () => libraryCovered.set(false);
+    const ended = navigation.addListener('transitionEnd' as never, ((event: { data: { closing: boolean } }) => {
+      if (!event.data.closing) libraryCovered.set(true);
+    }) as never);
+    const removed = navigation.addListener('beforeRemove' as never, reveal as never);
+    return () => { ended(); removed(); reveal(); };
+  }, [navigation]);
+}
 export function EditorScreen() {
-  const { db, update, savePhoto, toggleFavorite, buzz } = useCatalog();
+  useCoverLibrary();
+  const { db, update, savePhoto, toggleFavorite } = useCatalog();
+  const t = useTranslation();
   const settings = db.settings;
   const {
     active,
@@ -50,7 +70,8 @@ export function EditorScreen() {
         copied={copiedEdit}
         onCopy={(edit) => {
           setCopiedEdit(edit);
-          buzz();
+          haptic('success');
+          showToast(t('Edición copiada'));
         }}
         onFace={faces.request}
         faceFailed={faces.failed.has(active.id)}

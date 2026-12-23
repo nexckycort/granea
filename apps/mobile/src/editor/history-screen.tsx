@@ -1,5 +1,6 @@
 import {memo,useCallback,useState} from 'react';
-import {FlatList,Pressable,StyleSheet,View,type ListRenderItem} from 'react-native';
+import {FlatList,StyleSheet,View,type ListRenderItem} from 'react-native';
+import {Press} from '../components/ui/press';
 import {Check} from 'lucide-react-native';
 import {PhotoRender} from '../render/engine';
 import {historyLabel} from '../i18n/copy';
@@ -12,11 +13,11 @@ type RowProps={photo:Photo;step:Step;index:number;selected:boolean;onSelect:(ind
 
 const HistoryRow=memo(function HistoryRow({photo,step,index,selected,onSelect}:RowProps){
  const t=useTranslation();
- return <Pressable accessibilityRole="button" accessibilityState={{selected}} onPress={()=>onSelect(index)} style={[styles.row,selected&&styles.selected]}>
+ return <Press accessibilityRole="button" accessibilityState={{selected}} onPress={()=>onSelect(index)} style={[styles.row,selected&&styles.selected]}>
   <View style={styles.thumbnail}><PhotoRender uri={photo.thumb??photo.preview} fallback={photo.preview} face={photo.face} edit={step.edit} width={46} height={56} sourceW={photo.width} sourceH={photo.height}/></View>
   <View style={styles.text}><Txt>{index===0?t('Estado actual'):historyLabel(step.name,t)}</Txt><Txt color={C.muted} size={12}>{new Date(step.time).toLocaleString()}</Txt></View>
   {selected&&<Check size={18} color={C.sand}/>}
- </Pressable>;
+ </Press>;
 });
 
 /** Lists edit history newest first. Rows are virtualized because a photo keeps up to 80 steps. */

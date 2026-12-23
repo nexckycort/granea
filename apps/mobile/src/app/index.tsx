@@ -1,1 +1,6 @@
-export { LibraryHome as default } from '../library/library-home'
+import { CoveredLibrary } from '../library/covered-library'
+import { LibraryHome } from '../library/library-home'
+
+export default function Index() {
+  return <CoveredLibrary><LibraryHome /></CoveredLibrary>
+}

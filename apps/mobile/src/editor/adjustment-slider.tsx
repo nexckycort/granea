@@ -16,5 +16,5 @@ type Props = {
 
 export const AdjustmentSlider = memo(function AdjustmentSlider({field,change,...props}: Props) {
  const onChange = useCallback((value: number) => change({[field]: value}), [change,field]);
- return <Control {...props} onChange={onChange}/>;
+ return <Control resetValue={0} {...props} onChange={onChange}/>;
 });
