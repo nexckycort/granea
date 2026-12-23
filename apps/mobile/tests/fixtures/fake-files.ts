@@ -45,7 +45,7 @@ class FakeFile{
 }
 class FakeDirectory{
  uri:string;
- constructor(...parts:Part[]){this.uri=join(parts)+'/';}
+ constructor(...parts:Part[]){this.uri=join(parts).replace(/\/$/,'')+'/';}
  get exists(){return [...disk.keys()].some(uri=>uri.startsWith(this.uri));}
  create(){}
  list(){return [...disk.keys()].filter(uri=>uri.startsWith(this.uri)&&!uri.slice(this.uri.length).includes('/')).map(uri=>new FakeFile(uri));}

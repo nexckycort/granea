@@ -1,4 +1,5 @@
 import {ColorType,AlphaType,Skia} from '@shopify/react-native-skia';
+import {discardPicked} from '../lib/picked-files';
 import React,{useEffect,useState} from 'react';
 import {ActivityIndicator,Image,ScrollView,View} from 'react-native';
 import {File} from 'expo-file-system';
@@ -60,7 +61,7 @@ export function PresetQrImport({onImport}:{onImport:(recipe:Recipe)=>void}){
   try{
    const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:1});
    const asset=result.assets?.[0];
-   if(asset)read(await codeFromPhoto(asset));
+   if(asset)try{read(await codeFromPhoto(asset));}finally{discardPicked(asset.uri);}
   }catch(reason){fail(reason);}
   finally{setBusy(false);}
  }

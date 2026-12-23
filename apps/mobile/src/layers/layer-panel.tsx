@@ -1,4 +1,5 @@
 import {LayerGradingControls} from './layer-grading-controls';
+import {discardPicked} from '../lib/picked-files';
 import {gradingEffects} from './layer-grading';
 import * as DocumentPicker from 'expo-document-picker';
 import {File} from 'expo-file-system';
@@ -44,12 +45,14 @@ export function LayerPanel({layers,onChange,eyeSharpness,noise}:{eyeSharpness?:n
    if(result.canceled)return;
    const asset=result.assets[0];
    const file=new File(asset.uri);
-   if(!asset.name.toLowerCase().endsWith('.cube')||file.size>maxCubeFileBytes)throw new Error(t('Elige un archivo .cube de menos de 2 MB.'));
-   const lut=parseCube(await file.text());
-   const id=uid();
-   commit([...layers,{id,type:'cube-lut',lut,amount:100,intensity:100,enabled:true}]);
-   setSelected(id);
-   setAdding(false);
+   try{
+    if(!asset.name.toLowerCase().endsWith('.cube')||file.size>maxCubeFileBytes)throw new Error(t('Elige un archivo .cube de menos de 2 MB.'));
+    const lut=parseCube(await file.text());
+    const id=uid();
+    commit([...layers,{id,type:'cube-lut',lut,amount:100,intensity:100,enabled:true}]);
+    setSelected(id);
+    setAdding(false);
+   }finally{discardPicked(asset.uri);}
   }catch(error){showDialog(t('LUT 3D'),t(error instanceof Error?error.message:String(error)));}
  }
  return <ScrollView scrollEnabled={!dragging} contentContainerStyle={{paddingBottom:12,gap:6}}>

@@ -12,11 +12,12 @@ mock.module('../../src/lib/images',()=>({images:{}}));
 mock.module('expo',()=>({requireOptionalNativeModule:()=>null}));
 mock.module('expo-file-system',()=>fakeFileSystem);
 let renders=0;
+const qualities=[];
 mock.module('expo-image-manipulator',()=>({SaveFormat:{JPEG:'jpeg'},ImageManipulator:{manipulate:uri=>({
  resize(){},release(){},
  renderAsync(){
   assert.ok(disk.has(uri));
-  return Promise.resolve({width:4000,height:3000,release(){},saveAsync(){const saved=cache+'render-'+ ++renders+'.jpg';put(saved,encoded);return Promise.resolve({uri:saved});}});
+  return Promise.resolve({width:4000,height:3000,release(){},saveAsync({compress}){qualities.push(compress);const saved=cache+'render-'+ ++renders+'.jpg';put(saved,encoded);return Promise.resolve({uri:saved});}});
  },
 })}}));
 const {importOne}=await import('../../src/library/storage');
@@ -39,6 +40,8 @@ assert.equal(photo.takenAt,taken);
 assert.ok(photo.created>=before,'the library order still follows the import');
 const converted=await importOne(pick('b.heic',heic(exif)),t);
 assert.equal(converted.takenAt,taken);
+// The converted original, its preview and its thumbnail. At 100 the original grew far beyond the HEIC.
+assert.deepEqual(qualities.slice(-3),[.95,.86,.82]);
 assert.equal(disk.get(converted.uri).text,encoded);
 assert.equal((await importOne(pick('screenshot.jpg',jpeg()),t)).takenAt,null);
 

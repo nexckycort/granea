@@ -1,5 +1,5 @@
 export const studioCopy={
- 'Crear copia PNG':'Create PNG copy',
+ 'Crear copia con ajustes':'Create copy with edits',
  'Integra los ajustes y abre la copia en Maquillaje.':'Flatten edits and open the copy in Makeup.',
  'Medio fotograma ×2':'Half frame ×2',
  'Retoque con pincel':'Retouch brush',
