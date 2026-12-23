@@ -11,6 +11,7 @@ catalogs:
       version: 6.0.3
 
 patchedDependencies:
+  '@react-native-community/slider@5.2.1': 6a311fd0ccff259906a1662f743d640e5fd276f4c89a1f601c81af428a2f48dc
   react-native-vision-camera-skia@5.2.5: 43a3521a647284966c1b7b523df52e80659c2e8067a51900dd75e3f4ca5d8bf0
 
 importers:
@@ -28,7 +29,7 @@ importers:
         version: 2.2.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))
       '@react-native-community/slider':
         specifier: 5.2.1
-        version: 5.2.1
+        version: 5.2.1(patch_hash=6a311fd0ccff259906a1662f743d640e5fd276f4c89a1f601c81af428a2f48dc)
       '@react-native/metro-config':
         specifier: 0.88.2
         version: 0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1)
@@ -3928,7 +3929,7 @@ snapshots:
       merge-options: 3.0.4
       react-native: 0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1)
 
-  '@react-native-community/slider@5.2.1': {}
+  '@react-native-community/slider@5.2.1(patch_hash=6a311fd0ccff259906a1662f743d640e5fd276f4c89a1f601c81af428a2f48dc)': {}
 
   '@react-native/asset-utils@0.88.2': {}
 

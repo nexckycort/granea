@@ -45,7 +45,11 @@ function Navigation() {
           <Stack.Screen
             key={name}
             name={name}
-            options={{ gestureEnabled: false }}
+            options={{
+              gestureEnabled: false,
+              // The editor photo has its own Android surface, which cannot fade with the screen.
+              animation: name === 'editor' ? 'slide_from_right' : 'default',
+            }}
           />
         ))}
       </Stack>

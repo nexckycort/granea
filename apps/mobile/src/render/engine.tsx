@@ -17,7 +17,7 @@ import type {PhotoFace} from '../makeup/face';
 import {DevelopPost,DevelopPre,developPostShader,developPreShader,useDetailTextures} from '../editor/develop-render';
 import React, {useEffect,useMemo} from 'react';
 import {Image, View, ActivityIndicator} from 'react-native';
-import {Canvas, Rect, Shader, ImageShader, Skia, TileMode, FilterMode, MipmapMode, ImageFormat, ColorType, AlphaType, processUniforms, type SkCanvas, type SkImage, type SkSurface} from '@shopify/react-native-skia';
+import {Canvas, Fill, Rect, Shader, ImageShader, Skia, TileMode, FilterMode, MipmapMode, ImageFormat, ColorType, AlphaType, processUniforms, type SkCanvas, type SkImage, type SkSurface} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
 import {freshEdit,clamp,uid,type Edit,type Photo} from '../editor/model';
 import {useImageResult} from '../lib/image-cache';
@@ -79,7 +79,11 @@ function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children
   <ImageShader image={texture} tx="clamp" ty="clamp" fit="fill" x={0} y={0} width={lut.edge} height={lut.edge**2} sampling={{filter:FilterMode.Linear,mipmap:MipmapMode.None}}/>
  </Shader>;
 }
-export function PhotoRender({uri,fallback,edit,face,width,height,sourceW,sourceH,signature}:{signature?:boolean;uri:string;fallback?:string;edit:Edit;face?:PhotoFace|null;width:number;height:number;sourceW:number;sourceH:number}){
+/**
+ * `direct` gives the canvas its own Android surface, so edits reach the compositor without waiting for the
+ * next app window frame. It suits one large live photo. Lists and fading views need the default texture.
+ */
+export const PhotoRender=React.memo(function PhotoRender({uri,fallback,edit,face,width,height,sourceW,sourceH,signature,direct=false}:{signature?:boolean;direct?:boolean;uri:string;fallback?:string;edit:Edit;face?:PhotoFace|null;width:number;height:number;sourceW:number;sourceH:number}){
  const t=useTranslation();
  const primary=useImageResult(uri);
  const alternate=useImageResult(primary===null?fallback:undefined);
@@ -119,8 +123,8 @@ export function PhotoRender({uri,fallback,edit,face,width,height,sourceW,sourceH
   console.warn('Granea: effect layers unavailable',error instanceof Error?error.message:error);
  }
  const content=<><Rect x={0} y={0} width={width} height={height}>{output}</Rect>{edit.stamp&&<PhotoStampRender stamp={edit.stamp} width={width} height={height}/>}</>;
- return signature?<SignedPreview width={width} height={height}>{content}</SignedPreview>:<Canvas style={{width,height}}>{content}</Canvas>;
-}
+ return signature?<SignedPreview width={width} height={height}>{content}</SignedPreview>:<Canvas opaque={direct} style={{width,height}}>{direct&&<Fill color={C.surface}/>}{content}</Canvas>;
+});
 /**
  * One GPU tile surface serves every export. A canvas from `getCanvas()` keeps its surface alive until
  * the JS garbage collector runs, so surfaces created per tile or per export were never released.

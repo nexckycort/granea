@@ -1,4 +1,5 @@
 import {panelSession,timeline,toggleActivity,travel} from './editor-state';
+import {AdjustmentSlider,type NumKey} from './adjustment-slider';
 import {FaceRings} from '../makeup/face-rings';
 import {useSelectedPerson} from '../makeup/use-selected-person';
 import {eyeSharpness,personRetouch,setPersonRetouch,shareableEdit} from '../makeup/person-edit';
@@ -30,7 +31,7 @@ import { useTranslation } from '../i18n/language-provider';
 import {EditorNav,PanelTitle} from './editor-nav';
 import {categoryOf,type Panel} from './editor-categories';
 export type {Panel} from './editor-categories';
-type NumKey={ [K in keyof Edit]-?:Edit[K] extends number?K:never}[keyof Edit];
+const exposureLabel=(v:number)=>(v/50).toFixed(2);
 const lightControls:{name:string;k:NumKey}[]=[{name:'Exposición',k:'exposure'},{name:'Contraste',k:'contrast'},{name:'Altas luces',k:'highlights'},{name:'Sombras',k:'shadows'},{name:'Blancos',k:'whites'},{name:'Negros',k:'blacks'}];
 
 export function Editor({focused,photo,onSave,onBack,onExport,onHistory,onRecipe,onFavorite,initialPanel,recipes,onRecipes,copied,onCopy,onFace,faceFailed}:{focused?:boolean;photo:Photo;onFace:(id:string)=>void;faceFailed:boolean;recipes:Recipe[];onRecipes:(recipes:Recipe[])=>void;copied:Edit|null;onCopy:(edit:Edit)=>void;onSave:(photo:Photo)=>void;onBack:()=>void;onExport:(photo:Photo)=>void;onHistory:(photo:Photo)=>void;onRecipe:(edit:Edit)=>void;onFavorite:()=>void;initialPanel?:Panel}){
@@ -50,7 +51,7 @@ export function Editor({focused,photo,onSave,onBack,onExport,onHistory,onRecipe,
  const [band,setBand]=useState<ColorBand>('Rojo');const [compare,setCompare]=useState<'off'|'before'|'split'>('off');const [divider,setDivider]=useState(.5);
  const [menu,setMenu]=useState(false);const [previewBox,setBox]=useState({w:320,h:420});
  const {height:screenH}=useWindowDimensions();
- const change=(delta:Partial<Edit>)=>update(e=>({...e,...delta}));
+ const change=useCallback((delta:Partial<Edit>)=>update(e=>({...e,...delta})),[update]);
  const selectFilter=useCallback((filter:string)=>update(value=>({...value,filter})),[update]);
  const selectRecipe=useCallback((recipe:Recipe)=>update(value=>photoRecipeEdit(value,recipe)),[update]);
 
@@ -68,6 +69,8 @@ export function Editor({focused,photo,onSave,onBack,onExport,onHistory,onRecipe,
  const savePhoto=()=>flush(panel??'Edición');
  const paste=(source:Edit)=>{person.commit(edit);const p=pastePhotoEdit({...photo,history,edit},source);setEdit(p.edit);setSteps(timeline(p.history));onSave(p);setSession(panelSession(null,edit));setCompare('off');};
  const back=()=>{savePhoto();onBack();};
+ const navigate=useLatest((next:Panel)=>{if(next==='Filtros'&&panel==='Filtros')commit();else open(next);});
+ const openPanel=useCallback((next:Panel)=>navigate.current(next),[navigate]);
  const onHardwareBack=useLatest(()=>{if(panel)cancel();else back();return true;});
  useFocusEffect(useCallback(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>onHardwareBack.current());return()=>sub.remove();},[onHardwareBack]));
  const move=(direction:'undo'|'redo')=>{
@@ -79,7 +82,7 @@ export function Editor({focused,photo,onSave,onBack,onExport,onHistory,onRecipe,
  const undo=()=>move('undo'),redoIt=()=>move('redo');
  const geometry=cropSize(photo.width,photo.height,edit);const ratio=geometry.w/geometry.h;
  const pw=Math.max(1,Math.min(previewBox.w,previewBox.h*ratio));const ph=pw/ratio;
- const control=(k:NumKey,name:string,min=-100,max=100,format?:(v:number)=>string)=><Control key={k} name={t(name)} value={edit[k]} onChange={v=>change({[k]:v})} min={min} max={max} format={format}/>;
+ const control=(k:NumKey,name:string,min=-100,max=100,format?:(v:number)=>string)=><AdjustmentSlider key={k} field={k} name={t(name)} value={edit[k]} change={change} min={min} max={max} format={format}/>;
  const createMask=(type:Mask['type'])=>change({mask:{type,x:.5,y:.5,radius:.35,exposure:0,contrast:0,saturation:0,invert:false}});
  const mask=edit.mask;
  const compareOriginal={...original,crop:edit.crop,rotation:edit.rotation,flip:edit.flip,straighten:edit.straighten,perspective:edit.perspective};
@@ -92,7 +95,7 @@ export function Editor({focused,photo,onSave,onBack,onExport,onHistory,onRecipe,
   if(panel==='Filtros')return <PresetGallery photo={photo} edit={edit} recipes={recipes} onRecipes={onRecipes}
    onFilter={selectFilter} onRecipe={selectRecipe}
    onIntensity={intensity=>change({intensity})}/>;
-  if(panel==='Luz')return sliderBody(lightControls.map(({name,k})=>control(k,name,-100,100,k==='exposure'?v=>(v/50).toFixed(2):undefined)));
+  if(panel==='Luz')return sliderBody(lightControls.map(({name,k})=>control(k,name,-100,100,k==='exposure'?exposureLabel:undefined)));
   if(panel==='Color'||panel==='HSL')return sliderBody(<>{panel==='Color'?<>{control('temperature','Temperatura')}{control('tint','Matiz')}{control('vibrance','Intensidad')}{control('saturation','Saturación')}</>:<><View style={{flexDirection:'row',justifyContent:'space-between',paddingVertical:12}}>{bands.map((b,i)=><Pressable key={b} accessibilityRole="button" accessibilityState={{selected:band===b}} hitSlop={5} accessibilityLabel={t(b)} onPress={()=>setBand(b)} style={{width:26,height:26,borderRadius:15,borderColor:band===b?C.ink:'transparent',borderWidth:2,padding:3}}><View style={{flex:1,backgroundColor:bandColors[i],borderRadius:12}}/></Pressable>)}</View>{['Tono','Saturación','Luminancia'].map((n,i)=><Control key={n} name={t(n)} value={edit.hsl[band][i]} onChange={v=>{const arr=[...edit.hsl[band]] as [number,number,number];arr[i]=v;change({hsl:{...edit.hsl,[band]:arr}})}}/>)}</>}</>);
   if(panel==='Curvas')return sliderBody(<Curves edit={edit} set={change}/>);
   if(panel==='Detalles')return sliderBody(<>{control('clarity','Claridad')}{control('sharpness','Nitidez',0)}{control('blur','Desenfoque',0)}</>);
@@ -110,7 +113,7 @@ export function Editor({focused,photo,onSave,onBack,onExport,onHistory,onRecipe,
  return <View style={s.screen} {...draft.touches}>
  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:9,height:52}}><IconButton icon={ArrowLeft} label={t('Volver')} onPress={focused?onBack:back}/>{!panel&&<View style={{flexDirection:'row',gap:3}}><IconButton icon={Undo2} label={t('Deshacer')} onPress={undo} disabled={history.length<2}/><IconButton icon={Redo2} label={t('Rehacer')} onPress={redoIt} disabled={!redo.length}/></View>}<View style={{flexDirection:'row',alignItems:'center'}}>{focused?<Button onPress={()=>onExport(savePhoto())}>{t('Listo')}</Button>:<><IconButton icon={FlaskConical} label={t('Laboratorio')} onPress={()=>{commit();setStudio(true);}}/><QuickExport savePhoto={savePhoto} options={onExport}/><IconButton icon={Ellipsis} label={t('Más opciones')} onPress={()=>setMenu(true)}/></>}</View></View>
  <View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:C.bg,marginHorizontal:0,overflow:'hidden'}} onLayout={e=>setBox({w:e.nativeEvent.layout.width,h:e.nativeEvent.layout.height})}>
- <View style={{width:pw,height:ph,overflow:'hidden',borderRadius:0,backgroundColor:C.surface}}><PreviewGestures overlay={(panel==='Maquillaje'||panel==='Ojos')&&person.selected&&!holding&&compare==='off'?<FaceRings photo={photo} edit={edit} width={pw} height={ph} selected={person.selected} select={person.select}/>:null} width={pw} height={ph} enabled={previewTouch} zoomable={!cropping} onCompare={setHolding}><MotionPhotoPreview playing={playing&&panel==='Composición'&&compare==='off'} uri={photo.preview} face={person.face} edit={compare==='before'||holding?compareOriginal:edit} width={pw} height={ph} sourceW={photo.width} sourceH={photo.height}/></PreviewGestures>
+ <View style={{width:pw,height:ph,overflow:'hidden',borderRadius:0,backgroundColor:C.surface}}><PreviewGestures overlay={(panel==='Maquillaje'||panel==='Ojos')&&person.selected&&!holding&&compare==='off'?<FaceRings photo={photo} edit={edit} width={pw} height={ph} selected={person.selected} select={person.select}/>:null} width={pw} height={ph} enabled={previewTouch} zoomable={!cropping} onCompare={setHolding}><MotionPhotoPreview direct playing={playing&&panel==='Composición'&&compare==='off'} uri={photo.preview} face={person.face} edit={compare==='before'||holding?compareOriginal:edit} width={pw} height={ph} sourceW={photo.width} sourceH={photo.height}/></PreviewGestures>
  {(holding||compare==='before')&&<View pointerEvents="none" style={{position:'absolute',top:10,left:10,backgroundColor:'#0009',padding:6,borderRadius:6}}><Txt size={10}>{t('Antes')}</Txt></View>}
  {compare==='split'&&<><View style={{position:'absolute',left:0,top:0,width:pw*divider,height:ph,overflow:'hidden'}}><PhotoRender uri={photo.preview} edit={compareOriginal} width={pw} height={ph} sourceW={photo.width} sourceH={photo.height}/></View><View style={{position:'absolute',top:0,bottom:0,left:pw*divider,width:1,backgroundColor:C.ink}}/><View style={{position:'absolute',top:10,left:10,backgroundColor:'#0009',padding:6,borderRadius:6}}><Txt size={10}>{t('Antes')}</Txt></View><View style={{position:'absolute',top:10,right:10,backgroundColor:'#0009',padding:6,borderRadius:6}}><Txt size={10}>{t('Después')}</Txt></View><View style={StyleSheet.absoluteFill} onStartShouldSetResponder={()=>true} onMoveShouldSetResponder={()=>true} onResponderMove={e=>setDivider(clamp(e.nativeEvent.locationX/pw,.05,.95))} onResponderGrant={e=>setDivider(clamp(e.nativeEvent.locationX/pw,.05,.95))}/></>}
  {compare==='off'&&panel==='Composición'&&painting&&edit.composition?.kind==='double-exposure'&&edit.composition.mask&&
@@ -131,7 +134,7 @@ export function Editor({focused,photo,onSave,onBack,onExport,onHistory,onRecipe,
   const result=addStep({...photo,edit,history},next,name);
   setEdit(result.edit);setSteps(timeline(result.history));onSave(result);setStudio(false);
  }}/>}
- <EditorNav focused={focused} current={category?.name??''} open={next=>{if(next==='Filtros'&&panel==='Filtros')commit();else open(next);}}/>
+ <EditorNav focused={focused} current={category?.name??''} open={openPanel}/>
  <Sheet visible={menu} title={t('Opciones de edición')} onClose={()=>setMenu(false)}><Group><Row title={photo.favorite?t('Quitar de favoritas'):t('Añadir a favoritas')} icon={Heart} onPress={()=>{onFavorite();setMenu(false);}}/><Row title={t('Copiar edición')} icon={Copy} onPress={()=>{setMenu(false);onCopy(shareableEdit(edit));}}/>{copied&&<Row title={t('Pegar edición')} icon={ClipboardPaste} onPress={()=>{setMenu(false);paste(copied);}}/>}<Row title={t('Guardar como preset')} icon={Bookmark} onPress={()=>{setMenu(false);onRecipe(shareableEdit(edit));}}/><Row title={t('Historial de edición')} icon={History} onPress={()=>{setMenu(false);onHistory(savePhoto());}}/><Row title={t('Restablecer edición')} icon={RotateCcw} onPress={()=>{setMenu(false);showDialog(t('Restablecer edición'),t('Se creará un nuevo estado sin ajustes.'),[{text:t('Cancelar')},{text:t('Restablecer'),onPress:()=>{person.cancel();const next=freshEdit();setEdit(next);const p=addStep({...photo,history,edit},next,'Restablecer');setSteps(timeline(p.history));onSave(p);setSession(panelSession(null,edit));setCompare('off');}}]);}}/></Group></Sheet>
  </View>
 }
