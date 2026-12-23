@@ -52,7 +52,7 @@ function Navigation() {
               // the editor arrives. A transparent presentation keeps the library attached behind it.
               ...(name === 'editor' && Platform.OS === 'android' && { presentation: 'containedTransparentModal' as const }),
               // The editor photo has its own Android surface, which cannot fade with the screen.
-              animation: name === 'editor' ? 'slide_from_right' : 'default',
+              animation: name === 'editor' ? 'slide_from_right' : name === 'import' ? 'fade' : 'default',
             }}
           />
         ))}

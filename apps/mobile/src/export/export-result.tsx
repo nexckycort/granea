@@ -2,9 +2,11 @@ import { cropSize, type Photo } from '../editor/model';
 import { useCatalog } from '../library/catalog-provider';
 import { PhotoRender } from '../render/engine';
 import { Check, TriangleAlert } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { Modal } from '../components/ui/dialog';
+import { spring } from '../components/ui/motion';
 import { Button, Title, Txt } from '../components/ui/ui';
 import { useTranslation } from '../i18n/language-provider';
 import { openSettings } from '../lib/permissions';
@@ -41,12 +43,7 @@ export function ExportResultDialog({
         <View style={styles.card}>
           <ScrollView contentContainerStyle={styles.body} bounces={false}>
             {!result ? <ActivityIndicator size="large" color={C.sand} /> : success ? (
-              <View style={styles.art} accessible={false}>
-                <View style={styles.print}>{preview}</View>
-                <View style={styles.badge}>
-                  <Check size={22} strokeWidth={2.5} color={C.black} />
-                </View>
-              </View>
+              <SavedPrint>{preview}</SavedPrint>
             ) : (
               <TriangleAlert color={C.danger} size={40} strokeWidth={1.5} />
             )}
@@ -70,6 +67,32 @@ export function ExportResultDialog({
   );
 }
 
+/** The saved photo lands like a fresh print, and the check follows once it has settled. */
+function SavedPrint({ children }: { children: ReactNode }) {
+  const reduced = useReducedMotion();
+  const landed = useSharedValue(0);
+  const checked = useSharedValue(0);
+  useEffect(() => {
+    landed.set(withSpring(1, spring.gentle));
+    checked.set(withDelay(120, withSpring(1, spring.bouncy)));
+  }, [landed, checked]);
+  const print = useAnimatedStyle(() => ({
+    opacity: Math.min(1, landed.get() * 2),
+    transform: reduced
+      ? [{ translateY: 0 }, { rotate: '-4deg' }]
+      : [{ translateY: 24 * (1 - landed.get()) }, { rotate: `${-10 + 6 * landed.get()}deg` }],
+  }));
+  const badge = useAnimatedStyle(() => ({ transform: [{ scale: checked.get() }] }));
+  return (
+    <View style={styles.art} accessible={false}>
+      <Animated.View style={[styles.print, print]}>{children}</Animated.View>
+      <Animated.View style={[styles.badge, badge]}>
+        <Check size={22} strokeWidth={2.5} color={C.black} />
+      </Animated.View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   overlay: {
     flex: 1, justifyContent: 'center', alignItems: 'center',
@@ -83,7 +106,7 @@ const styles = StyleSheet.create({
   art: { minWidth: 52, minHeight: 52, justifyContent: 'center', alignItems: 'center' },
   print: {
     padding: 4, paddingBottom: 11, borderRadius: R.small, backgroundColor: C.paper,
-    transform: [{ rotate: '-4deg' }], boxShadow: '0px 5px 12px #0006',
+    boxShadow: '0px 5px 12px #0006',
   },
   badge: {
     position: 'absolute', right: -13, bottom: -7, borderRadius: R.pill,

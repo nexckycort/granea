@@ -1,4 +1,5 @@
 import { useReducer, useRef } from 'react';
+import { haptic } from '../components/ui/haptics';
 import type { Photo } from '../editor/model';
 import { useTranslation } from '../i18n/language-provider';
 import { PermissionError } from '../lib/permission-error';
@@ -10,7 +11,7 @@ import { exportMotionGif } from './export-motion-gif';
 
 export function usePhotoExport() {
   const { faces } = useEditing();
-  const { db, buzz } = useCatalog();
+  const { db } = useCatalog();
   const t = useTranslation();
   const err = (error: unknown) =>
     t(error instanceof Error ? error.message : String(error));
@@ -53,7 +54,6 @@ export function usePhotoExport() {
         onProgress: value => onProgress(value + saved.length),
       });
       outcome = savedResult(job.signal, share, done + saved.length);
-      if (outcome) buzz();
     } catch (error) {
       const pending = pendingPhotos(photos, confirmed);
       if (confirmed.length) {
@@ -66,6 +66,7 @@ export function usePhotoExport() {
       } else if (!job.signal.aborted) outcome = { error: err(error), denied: error instanceof PermissionError };
     } finally {
       exportJob.current = null;
+      if (outcome) haptic('error' in outcome ? 'warn' : 'success');
       dispatch({ type: 'finish', result: outcome });
     }
   }
