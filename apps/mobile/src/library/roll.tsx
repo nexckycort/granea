@@ -1,5 +1,5 @@
-import {Thumbnail} from './thumbnail';
-import {PhotoTile} from './photo-tile';
+import {LibraryPhoto} from './library-photo';
+import {SectionBar,SectionLinks,SelectAll} from './section-bar';
 import {LibraryNav} from './library-nav';
 import {coverFrame} from './roll-order';
 import {FlatList,Image,Pressable,StyleSheet,Text,useWindowDimensions,View} from 'react-native';
@@ -11,7 +11,6 @@ import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
 import {Appear} from '../components/ui/appear';
 import {dur} from '../components/ui/motion';
-import {Press} from '../components/ui/press';
 import {IconButton,Txt} from '../components/ui/ui';
 import {SelectionBar} from './selection-bar';
 import type {Photo} from '../editor/model';
@@ -51,30 +50,22 @@ export function Roll({actions,photos,browser,open,camera,settings,add}:Props){
     <IconButton icon={SettingsIcon} label={t('Configuración')} onPress={settings}/>
    </View>
   </View>
-  <View style={[styles.row,{paddingHorizontal:14,paddingVertical:7}]}>
-   <Text style={styles.roll}>{t('Carrete')}</Text>
-   {browser.selection?<Press accessibilityRole="button" haptic="tap" style={styles.link} onPress={()=>browser.setSelected(photos.map(p=>p.id))}><Txt color={C.black}>{t('Seleccionar todo')}</Txt></Press>:['Álbumes','Favoritas'].map(label=><Press accessibilityRole="button" key={label} style={styles.link} onPress={()=>browser.setSection(label)}>
-    <Txt color={C.black} size={12} weight="600">{t(label)}</Txt>
-   </Press>)}
-  </View>
+  <SectionBar title={t('Carrete')}>
+   {browser.selection?<SelectAll onPress={()=>browser.setSelected(photos.map(p=>p.id))}/>:<SectionLinks current="Recientes" open={browser.setSection}/>}
+  </SectionBar>
  </>;
  function edit(photo:Photo){browser.finishSelection();open(photo);}
  return <Appear duration={dur.fast} style={{flex:1,backgroundColor:C.paper}}>
   <FlatList data={photos} keyExtractor={p=>p.id} numColumns={3} ListHeaderComponent={header}
    columnWrapperStyle={{paddingHorizontal:8,gap:4}} initialNumToRender={9} maxToRenderPerBatch={6} windowSize={5}
-   renderItem={({item:p,index})=><PhotoTile name={p.name} selecting={browser.selection} checked={browser.selectedIds.has(p.id)} style={{width:w,height:w*1.18}}
-    footer={<Txt size={10} color={C.black} style={{paddingVertical:5,fontVariant:['tabular-nums']}}>{String(index+1).padStart(2,'0')}{p.favorite?'  ♥':''}</Txt>}
-    press={()=>browser.selection?browser.selectionToggle(p.id):open(p)} select={()=>browser.selectionToggle(p.id)}>
-    {p.history.length>1?<PhotoRender uri={p.thumb??p.preview} fallback={p.preview} face={p.face} edit={p.edit} width={w} height={w*1.18} sourceW={p.width} sourceH={p.height}/>:<Thumbnail photo={p} style={{width:w,height:w*1.18}}/>}
-   </PhotoTile>}/>
+   renderItem={({item,index})=><LibraryPhoto photo={item} index={index} width={w} selecting={browser.selection} checked={browser.selectedIds.has(item.id)}
+    press={()=>browser.selection?browser.selectionToggle(item.id):open(item)} select={()=>browser.selectionToggle(item.id)}/>}/>
   {browser.selection?<SelectionBar count={browser.selected.length} cancel={browser.finishSelection} actions={actions}
    edit={()=>{const photo=photos.find(p=>browser.selectedIds.has(p.id));if(photo)edit(photo);}}/>:<LibraryNav active="Fotos" onChange={browser.setTab} camera={camera} add={add}/>}
  </Appear>;
 }
 const styles=StyleSheet.create({
  row:{flexDirection:'row',alignItems:'center'},
- link:{minHeight:44,paddingHorizontal:9,justifyContent:'center'},
  title:{fontFamily:'InstrumentSerif_400Regular_Italic',color:C.paper,fontSize:54,flexShrink:1,letterSpacing:-1.6},
  brand:{fontFamily:'InstrumentSerif_400Regular_Italic',color:C.paper,fontSize:60,letterSpacing:-2,flex:1},
- roll:{fontFamily:'InstrumentSerif_400Regular',color:C.black,fontSize:35,letterSpacing:-1,flex:1},
 });

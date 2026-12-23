@@ -17,8 +17,8 @@ export function EmptyPhotos({kind,add}:{kind:keyof typeof content;add:()=>void})
  const {icon:Icon,title,text}=content[kind];
  return <Appear rise={10} style={{flex:1,alignItems:'center',justifyContent:'center',paddingHorizontal:36,gap:12}}>
   <Icon color={C.faint} size={52} strokeWidth={1.2}/>
-  <Title size={32}>{t(title)}</Title>
-  <Txt color={C.muted} style={{textAlign:'center',lineHeight:22}}>{t(text)}</Txt>
-  {kind==='library'&&<View style={{alignSelf:'stretch',paddingTop:6}}><Button onPress={add} icon={ImageIcon}>{t('Importar fotos')}</Button></View>}
+  <Title size={32} color={C.black}>{t(title)}</Title>
+  <Txt color={C.olive} style={{textAlign:'center',lineHeight:22}}>{t(text)}</Txt>
+  {kind==='library'&&<View style={{alignSelf:'stretch',paddingTop:6}}><Button secondary onPress={add} icon={ImageIcon}>{t('Importar fotos')}</Button></View>}
  </Appear>;
 }
