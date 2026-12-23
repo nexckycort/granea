@@ -32,7 +32,9 @@ function changed(a,b){
 
 const rounds=Number(process.env.ROUNDS??20);
 try{
+ // The editor opens with the presets panel expanded.
  await openPhoto('Retrato.jpg');
+ await tap('Cancelar ajustes');
  await find('Luz');
  await wait(1500);
  const before=screen();
