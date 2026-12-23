@@ -5,6 +5,7 @@ import type {CameraLook} from '../camera/analog-camera';
 import {layerPresets} from '../layers/layer-presets';
 import type {EffectLayer} from '../layers/layers';
 import {scaleDevelop,type Develop} from './develop';
+import {scaleCleanup,type Cleanup} from './cleanup';
 import {scaleEyes,type EyeEdit} from '../makeup/eye-tools';
 import {scaleMakeup,type Makeup} from '../makeup/makeup';
 import type {PhotoFace} from '../makeup/face';
@@ -17,6 +18,7 @@ export type Edit = {
   points?:Point[];
   layers?: EffectLayer[];
   develop?: Develop;
+  cleanup?: Cleanup;
   composition?: Composition;
   stamp?: PhotoStamp;
   eyes?: EyeEdit;
@@ -197,6 +199,7 @@ export function scaleRecipe(edit:Edit,strength:number):Edit{
  if(edit.mask)output.mask={...edit.mask,exposure:edit.mask.exposure*scale,contrast:edit.mask.contrast*scale,saturation:edit.mask.saturation*scale};
  output.layers=edit.layers?.map(layer=>({...layer,intensity:layer.intensity*scale}));
  output.develop=scaleDevelop(edit.develop,scale);
+ output.cleanup=scaleCleanup(edit.cleanup,scale);
  output.eyes=scaleEyes(edit.eyes,scale);
  output.makeup=scaleMakeup(edit.makeup,scale);
  return output;

@@ -29,6 +29,8 @@ import {compositionEffect,editEffect,layerEffect,lutEffect} from './effects';
 import {createExportBuffer} from './export-buffer';
 import {offscreen} from './offscreen';
 import {useStagedPicture} from './staged-preview';
+import {cleanupActive} from '../editor/cleanup';
+import {exportHazeTexture,useHazeTexture} from './haze-texture';
 function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children:React.ReactNode}){
  const texture=useMemo(()=>makeLutTexture(lut),[lut]);
  if(!texture)return <>{children}</>;
@@ -58,13 +60,16 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
  const stages=useMemo(()=>developStages(edit.develop,!!composition),[edit.develop,composition]);
  const retouch=useMemo(()=>retouchPlan(edit,face,width,height,sourceW/sourceH),[edit,face,width,height,sourceW,sourceH]);
  const detail=useDetailTextures(failedOver?fallback:uri,img??null,stages.pre.detail&&!early,Math.max(width,height));
+ const dehazed=!!edit.cleanup?.dehaze&&!composition;
+ const haze=useHazeTexture((failedOver?fallback:primary===undefined?placeholder:uri)??uri,img,dehazed);
  const staged=useMemo(()=>{
   if(!img||(composition&&!second))return null;
   // Stages are images, so they are rendered at screen density rather than in layout units.
   const density=PixelRatio.get();
-  const input={image:img,second:second??undefined,edit,face,width:Math.max(1,Math.round(width*density)),height:Math.max(1,Math.round(height*density)),sourceW,sourceH,preview:{detail}};
-  return photoStages(input).stages.length>1?input:null;
- },[img,composition,second,edit,face,width,height,sourceW,sourceH,detail]);
+  const input={image:img,second:second??undefined,haze,edit,face,width:Math.max(1,Math.round(width*density)),height:Math.max(1,Math.round(height*density)),sourceW,sourceH,preview:{detail}};
+  // Cleanup exists only in the shared stages, not in the tree of shaders below.
+  return cleanupActive(edit.cleanup)||photoStages(input).stages.length>1?input:null;
+ },[img,composition,second,haze,edit,face,width,height,sourceW,sourceH,detail]);
  const picture=useStagedPicture(staged);
  if(img===null||(composition&&second===null))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',overflow:'hidden'}}><Txt size={12} color={C.sand}>{t('No se pudo abrir la imagen.')}</Txt></View>;
  if(!img||(composition&&!second))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',alignItems:'center'}}>{width>160&&<ActivityIndicator color={C.sand}/>}</View>;
@@ -166,7 +171,9 @@ async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:Ab
   checkExportSignal(signal);
   const {width,height}=photoExportPlan(image.width(),image.height(),edit,settings.size,maxEdge);
   const second=edit.composition?await decode(edit.composition.source.uri,'No se pudo leer la segunda foto.'):undefined;
-  const {stages,sourceStages}=photoStages({image,second,edit,face:photo.face,width,height,sourceW:image.width(),sourceH:image.height()});
+  const haze=edit.cleanup?.dehaze&&!edit.composition
+   ?await exportHazeTexture(photo.preview,()=>decode(photo.preview,'No se pudo analizar la neblina de la foto.'),image):undefined;
+  const {stages,sourceStages}=photoStages({image,second,haze,edit,face:photo.face,width,height,sourceW:image.width(),sourceH:image.height()});
   let rgba:Uint8Array|undefined;
   for(const [index,stage] of stages.entries()){
    const last=index===stages.length-1;

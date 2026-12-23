@@ -1,4 +1,5 @@
 import type {EffectLayer} from '../layers/layers';
+import {denoiseSamples} from './cleanup-shader';
 
 export const spatialEffects=[
  {id:'gaussian-blur',name:'Desenfoque gaussiano',min:0,max:100,initial:25},
@@ -17,12 +18,13 @@ export const spatialEffects=[
 
 export type SpatialId=typeof spatialEffects[number]['id'];
 /** Reads of the previous stage per output pixel. Each spatial layer reads a finished image, so costs add up. */
-const sampleCounts:Record<SpatialId|'eye-sharpen',number>={
- 'eye-sharpen':5,'gaussian-blur':9,'directional-blur':5,bloom:5,halation:5,'detail-sharpen':5,mirror:2,pixelate:2,
+type SampledStep=SpatialId|'eye-sharpen'|'denoise';
+const sampleCounts:Record<SampledStep,number>={
+ 'eye-sharpen':5,denoise:denoiseSamples,'gaussian-blur':9,'directional-blur':5,bloom:5,halation:5,'detail-sharpen':5,mirror:2,pixelate:2,
  aberration:3,fisheye:2,'radial-distortion':2,prism:3,'star-filter':7,
 };
 export const spatialSampleBudget=55;
-export const spatialSamples=(type:SpatialId|'eye-sharpen')=>sampleCounts[type];
+export const spatialSamples=(type:SampledStep)=>sampleCounts[type];
 
 export function spatialUniforms(layer:EffectLayer,width:number,height:number){
  return {size:[width,height],parameters:[

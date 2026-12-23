@@ -16,6 +16,7 @@ export function editLosses(saved:unknown,edit:Edit){
  let lost=0;
  for(const key of kept)if(saved[key]!=null&&edit[key]==null)lost++;
  if(saved.eyes!=null&&!edit.eyes&&activeEyes(saved.eyes))lost++;
+ if(saved.cleanup!=null&&!edit.cleanup&&!isObject(saved.cleanup))lost++;
  if(saved.makeup!=null&&!edit.makeup&&activeMakeup(saved.makeup))lost++;
  for(const key of ['layers','points'] as const){
   const value=saved[key];

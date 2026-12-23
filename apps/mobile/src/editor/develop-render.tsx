@@ -18,7 +18,7 @@ function required(effect:Runtime|undefined){
  return effect;
 }
 
-function blurred(image:SkImage,maxEdge:number,sigma:number){
+export function blurred(image:SkImage,maxEdge:number,sigma:number){
  const scale=Math.min(1,maxEdge/Math.max(image.width(),image.height()));
  const width=Math.max(1,Math.round(image.width()*scale)),height=Math.max(1,Math.round(image.height()*scale));
  const surface=Skia.Surface.MakeOffscreen(width,height)??Skia.Surface.Make(width,height);
