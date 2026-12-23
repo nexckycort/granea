@@ -8,6 +8,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { ToastRoot } from '../components/ui/toast';
 import { Txt, s } from '../components/ui/ui';
 import { EditingProvider } from '../editor/editing-provider';
 import { ExportQueueProvider } from '../export/export-queue-provider';
@@ -53,6 +54,7 @@ function Navigation() {
           />
         ))}
       </Stack>
+      <ToastRoot />
       <ImportSheet />
       <PresetSheet />
     </SafeAreaView>

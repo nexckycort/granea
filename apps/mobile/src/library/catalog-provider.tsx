@@ -1,9 +1,10 @@
 import {completeWelcome} from './library-session';
 import { useRequiredContext } from '../lib/use-required-context';
-import { createContext, type ReactNode } from 'react';
-import { ActivityIndicator, Platform, Vibration } from 'react-native';
+import { createContext, useEffect, type ReactNode } from 'react';
+import { ActivityIndicator } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { haptic, setHapticsEnabled } from '../components/ui/haptics';
 import { Brand } from '../components/ui/ui';
 import { type Photo } from '../editor/model';
 import { useTranslation } from '../i18n/language-provider';
@@ -13,15 +14,14 @@ import { C } from '../theme/theme';
 function useCatalogState() {
   const t = useTranslation();
   const { db, setDB, loaded, readOnly, entry } = useLibrary(t);
-  const settings = db.settings;
   const update = (delta: Partial<Library>) =>
     setDB((d) => ({ ...d, ...delta }));
   const markOnboard = () => {
     setDB(completeWelcome);
   };
-  const buzz = () => {
-    if (settings.haptics && Platform.OS === 'android') Vibration.vibrate(8);
-  };
+  const { haptics } = db.settings;
+  useEffect(() => setHapticsEnabled(haptics), [haptics]);
+  const buzz = () => haptic('tap');
   function savePhoto(photo: Photo) {
     setDB((d) => ({
       ...d,

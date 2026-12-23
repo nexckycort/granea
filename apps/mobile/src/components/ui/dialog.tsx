@@ -4,6 +4,7 @@ import { useTranslation } from '../../i18n/language-provider';
 import { C, R } from '../../theme/theme';
 import { createDialogs } from './dialog-store';
 import { createModalGate } from './modal-gate';
+import { Press } from './press';
 
 const dialogs = createDialogs();
 export const showDialog = dialogs.show;
@@ -15,6 +16,8 @@ function Card({dialog}: {dialog: Dialog}) {
   useLayoutEffect(() => { Keyboard.dismiss(); }, [dialog]);
   const cancel = () => dialogs.cancel(dialog);
   const actions = dialog.actions.length ? dialog.actions : [{text: t('Listo')}];
+  // One button leads: the last one that does not cancel, or the only one there is.
+  const primary = actions.length === 1 ? actions[0] : actions.findLast(action => action.style !== 'cancel');
   return <View style={styles.overlay} accessibilityViewIsModal onAccessibilityEscape={cancel}>
     <Pressable accessible={false} style={stylesFill} onPress={cancel}/>
     <View style={styles.card}>
@@ -23,13 +26,13 @@ function Card({dialog}: {dialog: Dialog}) {
         {!!dialog.message && <Text selectable style={styles.message}>{dialog.message}</Text>}
         <View style={styles.actions}>
           {actions.map(action => {
-            const secondary = action.style === 'cancel';
-            return <Pressable key={action.text} accessibilityRole="button"
+            const danger = action.style === 'destructive';
+            const secondary = !danger && action !== primary;
+            return <Press key={action.text} accessibilityRole="button" haptic={danger ? 'warn' : undefined}
               onPress={() => dialogs.finish(dialog, action)}
-              style={({pressed}) => [styles.button, secondary && styles.secondary,
-                action.style === 'destructive' && styles.danger, pressed && styles.pressed]}>
+              style={[styles.button, secondary && styles.secondary, danger && styles.danger]}>
               <Text style={[styles.label, secondary && styles.light]}>{action.text}</Text>
-            </Pressable>;
+            </Press>;
           })}
         </View>
       </ScrollView>
@@ -85,7 +88,6 @@ const styles = StyleSheet.create({
   button: {flexGrow:1, minWidth:'40%', maxWidth:'100%', minHeight:49, padding:12, justifyContent:'center', backgroundColor:C.paper, borderRadius:R.medium},
   secondary: {backgroundColor:C.raised},
   danger: {backgroundColor:C.danger},
-  pressed: {opacity:0.75},
   label: {fontFamily:'Inter_600SemiBold', fontSize:15, color:C.black, textAlign:'center'},
   light: {color:C.ink},
 });

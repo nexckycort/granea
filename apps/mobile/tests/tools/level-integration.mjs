@@ -6,6 +6,7 @@ mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 mock.module('react-native',()=>({View:'view',StyleSheet:{create:x=>x}}));
 mock.module('lucide-react-native',()=>({}));
 mock.module('../../src/components/ui/ui',()=>({Button:'button',Chips:'chips',Txt:'txt'}));
+mock.module('../../src/components/ui/press',()=>({Press:'press'}));
 mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>s=>s}));
 const sensor={value:{x:0,y:0}};
 let worklet;
