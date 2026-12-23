@@ -32,6 +32,7 @@ export function SettingsPage({ screen }: { screen: SettingsRoute }) {
       setPref={setPref}
       goBack={() => router.back()}
       setScreen={(next) => router.push(paths[next])}
+      openBackup={() => router.push('/settings/backup')}
       openHistory={() => {
         if (active) router.push('/history');
         else

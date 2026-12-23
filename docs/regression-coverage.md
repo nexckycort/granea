@@ -20,6 +20,8 @@ node scripts/e2e/android-masks.mjs
 GRANEA_PHOTO=photo.jpg ANDROID_SERIAL=serial node scripts/e2e/android-export-memory.mjs
 # Any JPEG. Adds it to the gallery of the phone and leaves three copies in the test library.
 GRANEA_JPEG=photo.jpg ANDROID_SERIAL=serial node scripts/e2e/android-receive.mjs
+# Deletes all data of the app. Only for a QA phone or an isolated QA build (GRANEA_PACKAGE).
+GRANEA_CLEAR_DATA=yes ANDROID_SERIAL=serial node scripts/e2e/android-backup.mjs
 ```
 
 These are opt-in device checks. The normal CI test command runs the component and model tests without operating a phone. A passing UI selection does not prove visual fidelity.
@@ -55,6 +57,7 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | Photos shared from other apps or opened with Granea | incoming.test.ts checks formats, names, the iOS Inbox, the queue and the whole path from delivery to editor or selection with native modules mocked. receivePhotos.test.ts checks the manifest settings and that native and JavaScript limits match | android-receive.mjs is written but has not been run | See below |
 | Dehaze and noise reduction (new) | cleanup.test.ts renders the app's own stages with CanvasKit: identity, noise and edge, sharpening order, halo, neutral greys, crops, and preview against a 3× export. cleanup-data.test.ts covers the library, presets, QR, paste and Lightroom. detail-panel.test.ts drives the panel | android-cleanup.mjs is written but has not been run | Every device check: shader compilation and slider speed on Adreno and Mali, the preview while its haze map is built, a 12 MP export and its memory, iOS, and the panel with large text |
 | Several local masks per photo, with subject, sky and background | local-masks.test.ts covers migration from versions 10 and 11, files, sharing and strokes. local-masks-shader.test.ts compares pixels with the released single mask. local-masks-render.test.ts runs the engine over CanvasKit and compares the staged preview with a tiled export in six framings. mask-session.test.ts covers cancelled and replaced detections | android-masks.mjs written, never run | Everything on a device: segmentation of a real photo, PNG round trip in native Skia, GPU compile and frame time of the mask variants, painting by touch, memory with six areas, upgrading a populated library, small screens with large text, screen readers, and all of iOS |
+| Backup and restore, new feature | backup.test.ts covers the manifest, path safety and merge rules. backup-restore.test.ts restores real files into every kind of data, and kills the process after each change to the disk, during the restore and during the next launches. modules/granea-backup/android/check-archive.sh and check-swift.sh check the ZIP code on Linux, including 4.6 GB archives with 66,000 files on a 64 MB heap, damaged and hostile archives, and backups exchanged between Kotlin and Swift | android-backup.mjs is written but has not been run | Not run on any phone: the system pickers, progress, cancellation from the screen, speed and memory with several GB, an SD card or cloud drive as destination, and large text. The Android module compiles for release. GraneaBackupModule.swift, with the iOS pickers, security-scoped and iCloud files, has not been compiled |
 
 Received photos, not verified yet:
 

@@ -1,6 +1,9 @@
 import {librarySession} from './library-session';
+import {settleInterruptedRestore} from '../backup/device';
+import {commitLibrary} from './commit';
 import {createPersister} from './persister';
 import {useEffect,useRef,useState} from 'react';
+import type {Commit} from '../backup/restore';
 import {watchCheckpoints} from './checkpoints';
 import {backfillCaptureDates,withCaptureDates} from './photo-dates';
 import {createPhotoRepair,withDerivedFiles} from './photo-repair';
@@ -37,6 +40,11 @@ export function useLibrary(t:Translate){
  const [writeError,setWriteError]=useState<unknown>(null);
  const [persister]=useState(()=>createPersister(store,setWriteError));
 
+ /** Keeps automatic saves out while a restored library takes the place of this one. */
+ const held=useRef(false);
+ /** The library a restore replaced. It stays in `latest` until React renders the new one, and must not be saved. */
+ const superseded=useRef<Library|null>(null);
+
  useEffect(()=>{
   if(!writeError)return;
   console.warn('Granea: library write failed',writeError instanceof Error?writeError.message:writeError);
@@ -50,6 +58,11 @@ export function useLibrary(t:Translate){
    const library=firstRun?await starterLibrary(t,()=>active):saved;
    if(!active)return;
    const session=librarySession(library,recovered,dropped);
+   // A recovered library cannot tell whether the restore was saved, so its files wait for a clean launch.
+   if(session.persistence==='checkpoint'&&!firstRun){
+    try{await settleInterruptedRestore(library);}catch(error){console.warn('Granea: could not settle a restore',error);}
+    if(!active)return;
+   }
    if(session.persistence==='protect-backup')persister.protectBackup();
    setDB(library);setStatus('ready');
    if(session.persistence==='protect-backup')showDialog(t('Biblioteca recuperada'),t('Algunos datos dañados no se pudieron recuperar.'));
@@ -67,7 +80,9 @@ export function useLibrary(t:Translate){
 
  useEffect(()=>{
   if(status!=='ready')return undefined;
-  const watcher=watchCheckpoints(()=>latest.current,value=>{void persister.save(value);});
+  const watcher=watchCheckpoints(()=>latest.current,value=>{
+   if(!held.current&&latest.current!==superseded.current)void persister.save(value);
+  });
   checkpoints.current=watcher;
   let active=true;
   const sub=AppState.addEventListener('change',state=>{
@@ -93,5 +108,15 @@ export function useLibrary(t:Translate){
   if(status==='ready'&&db===latest.current)checkpoints.current?.schedule();
  },[db,status,latest]);
 
- return {db,setDB,entry:librarySession(db,false,0).entry,loaded:status!=='loading',readOnly:status==='readOnly'};
+ /** Saves and shows a restored library. Nothing may be written before the first load, so it needs one. */
+ const commit:Commit=(...steps)=>{
+  if(status!=='ready')return Promise.reject(new Error('No se pudo leer la biblioteca'));
+  return commitLibrary({
+   read:()=>latest.current,writer:persister,
+   show:update=>{superseded.current=latest.current;setDB(update);},
+   hold:value=>{held.current=value;if(!value)checkpoints.current?.schedule();},
+  },...steps);
+ };
+
+ return {db,setDB,commit,entry:librarySession(db,false,0).entry,loaded:status!=='loading',readOnly:status==='readOnly'};
 }

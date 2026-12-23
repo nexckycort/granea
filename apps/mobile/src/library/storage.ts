@@ -11,6 +11,7 @@ import {images} from '../lib/images';
 import {freshEdit,uid,type Photo} from '../editor/model';
 import {decodeCameraPreferences,defaultCameraPreferences,type CameraPreferences} from '../camera/analog-camera';
 import {type Translate} from '../i18n/copy';
+import {isObject} from '../lib/validate';
 
 export {blank,type Library} from './library-codec';
 
@@ -98,6 +99,14 @@ export async function store(value:Library,rotate=true){
  if(rotate&&current.exists)current.copySync(libraryFile('backup'),{overwrite:true});
  next.moveSync(current,{overwrite:true});
 }
+
+/** Fingerprint of the library file on disk. */
+export async function savedLibraryKey(){
+ const file=libraryFile('library');
+ return file.exists?contentKey(await file.text()):'';
+}
+/** Makes the current file its own backup, so a later recovery never returns to a library whose files are gone. */
+export const sealBackup=()=>libraryFile('library').copySync(libraryFile('backup'),{overwrite:true});
 
 /** `takenAt` is the capture date when the caller already knows it. Otherwise it is read from the file. */
 export type ImportItem={uri:string;name?:string;width?:number;height?:number;takenAt?:number|null};
@@ -279,3 +288,27 @@ export async function loadPresetFavorites(){
 export function savePresetFavorites(ids:string[]){
  return AsyncStorage.setItem(presetKey,JSON.stringify(ids));
 }
+
+/** The preferences kept outside the library, for a backup. Add new ones here and in `applyPreferences`. */
+export async function readPreferences(){
+ const camera=await AsyncStorage.getItem(cameraKey);
+ return JSON.stringify({version:1,...(camera?{camera:await loadCameraPreferences()}:{}),presetFavorites:await loadPresetFavorites()});
+}
+/** Without `replace`, the choices already made on this device win. */
+export async function applyPreferences(raw:string,replace:boolean){
+ let saved:unknown;
+ try{saved=JSON.parse(raw);}catch{return;}
+ if(!isObject(saved))return;
+ if(saved.camera!==undefined&&(replace||!await AsyncStorage.getItem(cameraKey)))await saveCameraPreferences(decodeCameraPreferences(saved.camera));
+ const ids:unknown[]=Array.isArray(saved.presetFavorites)?saved.presetFavorites:[];
+ const favorites=ids.filter(id=>typeof id==='string').filter(id=>id.length<=200).slice(0,1000);
+ await savePresetFavorites([...new Set(replace?favorites:[...await loadPresetFavorites(),...favorites])]);
+}
+
+const lastBackupKey='granea.lastBackup';
+/** When this device last finished a backup, or null. It stays out of the backup itself. */
+export async function loadLastBackup(){
+ const time=Number(await AsyncStorage.getItem(lastBackupKey));
+ return Number.isSafeInteger(time)&&time>0?time:null;
+}
+export const saveLastBackup=(time:number)=>AsyncStorage.setItem(lastBackupKey,String(time));

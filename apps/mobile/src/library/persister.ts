@@ -26,6 +26,8 @@ export function createPersister(store:(value:Library,rotate:boolean)=>Promise<vo
    const saved=await save(value);
    if(saved===value)sweep(saved);
   },
+  /** Forgets a value that could not be written, so a later flush cannot save it. */
+  abandon(value:Library){if(latest===value)latest=null;},
   flush(){return writing??(latest?writing=drain():Promise.resolve(null));},
  };
 }

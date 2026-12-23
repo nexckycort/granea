@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { useState } from 'react';
 import { Linking, ScrollView, View } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
-import { Check, Code2, Download, History, Info, Palette, SettingsIcon, Trash2 } from 'lucide-react-native';
+import { Archive, Check, Code2, Download, History, Info, Palette, SettingsIcon, Trash2 } from 'lucide-react-native';
 import { C } from '../theme/theme';
 import { defaults, type Settings } from '../editor/model';
 import { clearPreservedData, hasPreservedData } from '../library/storage';
@@ -20,10 +20,11 @@ export function SettingsScreen(props: {
   goBack: () => void;
   setScreen: (screen: SettingsRoute) => void;
   openHistory: () => void;
+  openBackup: () => void;
 }) {
  const t = useTranslation();
  const language = useLanguage();
- const { screen, settings, setPref, goBack, setScreen, openHistory } = props;
+ const { screen, settings, setPref, goBack, setScreen, openHistory, openBackup } = props;
  const [preserved, setPreserved] = useState(hasPreservedData);
  const confirmClear = () => showDialog(t('Eliminar copias de recuperación'), t('Revisa tu biblioteca antes de continuar. Esta acción no se puede deshacer.'), [
   { text: t('Cancelar'), style: 'cancel' },
@@ -34,7 +35,7 @@ export function SettingsScreen(props: {
  ]);
   const title={settings:'Configuración',preferences:'Preferencias',color:'Gestión del color',exportSettings:'Exportación',about:'Acerca de Granea',license:'Código abierto'}[screen];
   return <View style={s.screen}><Header title={t(title)} back={goBack}/><ScrollView contentContainerStyle={{padding:18,gap:17}}>
-  {screen==='settings'&&<><Group><Row title={t('Preferencias')} chevron icon={SettingsIcon} onPress={()=>setScreen('preferences')}/><Row title={t('Gestión del color')} chevron icon={Palette} onPress={()=>setScreen('color')}/><Row title={t('Exportación')} chevron icon={Download} onPress={()=>setScreen('exportSettings')}/><Row title={t('Historial de edición')} chevron icon={History} onPress={openHistory}/><Row title={t('Acerca de Granea')} chevron icon={Info} onPress={()=>setScreen('about')}/><Row title={t('Código abierto')} chevron icon={Code2} onPress={()=>setScreen('license')} divider={false}/></Group><View style={{marginTop:30}}><Brand size={27}/><Txt size={12} color={C.muted}>{version} · {t('De evuo.')}</Txt></View></>}
+  {screen==='settings'&&<><Group><Row title={t('Preferencias')} chevron icon={SettingsIcon} onPress={()=>setScreen('preferences')}/><Row title={t('Gestión del color')} chevron icon={Palette} onPress={()=>setScreen('color')}/><Row title={t('Exportación')} chevron icon={Download} onPress={()=>setScreen('exportSettings')}/><Row title={t('Copia de seguridad')} chevron icon={Archive} onPress={openBackup}/><Row title={t('Historial de edición')} chevron icon={History} onPress={openHistory}/><Row title={t('Acerca de Granea')} chevron icon={Info} onPress={()=>setScreen('about')}/><Row title={t('Código abierto')} chevron icon={Code2} onPress={()=>setScreen('license')} divider={false}/></Group><View style={{marginTop:30}}><Brand size={27}/><Txt size={12} color={C.muted}>{version} · {t('De evuo.')}</Txt></View></>}
   {screen==='preferences'&&<><Txt weight="600">{t('Ajustes generales')}</Txt><Group><Row title={t('Idioma')} chevron right={<Txt color={C.muted}>{language==='es'?'Español':'English'}</Txt>} onPress={()=>{void Linking.openSettings();}}/><Row title={t('Mostrar información de la foto')} right={<Toggle value={settings.info} onChange={info=>setPref({info})}/>}/><Row title={t('Respuesta háptica')} right={<Toggle value={settings.haptics} onChange={haptics=>setPref({haptics})}/>}/></Group><Txt size={12} color={C.muted}>{t('Las fotos y los presets se guardan en este dispositivo.')}</Txt>{preserved&&<Group><Row title={t('Eliminar copias de recuperación')} subtitle={t('Granea guardó una copia de datos que no pudo leer y pausó la limpieza de archivos.')} icon={Trash2} danger onPress={confirmClear}/></Group>}</>}
   {screen==='color'&&<><Txt weight="600">{t('Perfil de color')}</Txt><Group><Row title={t('sRGB (recomendado)')} right={<Check size={18} color={C.sand}/>}/></Group><Txt size={13} color={C.muted}>{t('El motor de esta versión trabaja en sRGB con exportación de 8 bits. Display P3, Adobe RGB y 16 bits aún no están disponibles.')}</Txt><Txt weight="600">{t('Profundidad de color')}</Txt><Group><Row title={t('8 bits por canal')} right={<Check size={18} color={C.sand}/>}/></Group></>}
   {screen==='exportSettings'&&<ExportConfig value={settings} change={setPref}/>}
