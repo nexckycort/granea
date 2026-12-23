@@ -2,7 +2,7 @@ import {expect,test} from 'bun:test';
 import {spawnSync} from 'node:child_process';
 import {readdirSync,readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {join} from 'node:path';
+import {dirname,join} from 'node:path';
 import {artifactProblems,definedClasses} from '../release/check-android-artifact.ts';
 
 const root=join(import.meta.dir,'../..');
@@ -24,6 +24,18 @@ test('release builds remove network permissions and the metrics scheduler from t
  ]);
  const config=JSON.parse(readFileSync(join(mobile,'app.json'),'utf8')) as {expo:{plugins:unknown[]}};
  expect(config.expo.plugins).toContain('./plugins/with-release-permissions.cjs');
+});
+
+test('the store rating library keeps the dependencies checked for telemetry',()=>{
+ // The Play review library talks to the Play Store app, not to the network. It adds no permission and no
+ // datatransport. When this list changes, build a release and run scripts/release/check-android-artifact.ts on it.
+ const module=dirname(createRequire(join(mobile,'package.json')).resolve('expo-store-review/package.json'));
+ const gradle=readFileSync(join(module,'android/build.gradle'),'utf8');
+ expect([...gradle.matchAll(/^\s*(?:api|implementation)\s+"([^"]+)"/gm)].map(match=>match[1])).toEqual([
+  'com.google.android.play:review:2.0.1',
+  'com.google.android.play:review-ktx:2.0.0',
+  'com.google.android.gms:play-services-base:17.3.0',
+ ]);
 });
 
 const sources=readdirSync(join(root,standIns),{recursive:true,encoding:'utf8'}).filter(name=>name.endsWith('.java')).map(name=>standIns+'/'+name).sort();

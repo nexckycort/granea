@@ -2,12 +2,13 @@ import Constants from 'expo-constants';
 import { useState } from 'react';
 import { Linking, ScrollView, View } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
-import { Archive, Check, Code2, Download, History, Info, Palette, SettingsIcon, Trash2 } from 'lucide-react-native';
+import { Archive, Check, Code2, Download, History, Info, Palette, SettingsIcon, Star, Trash2 } from 'lucide-react-native';
 import { C } from '../theme/theme';
 import { type Settings } from '../editor/model';
 import { clearPreservedData, hasPreservedData } from '../library/storage';
 import { Brand, Group, Header, Row, Toggle, Txt, s } from '../components/ui/ui';
 import { ExportConfig } from './export-config';
+import { openStorePage } from '../review/review';
 import { useLanguage, useTranslation } from '../i18n/language-provider';
 
 const version='v'+(Constants.expoConfig?.version??'');
@@ -40,7 +41,7 @@ export function SettingsScreen(props: {
   {screen==='preferences'&&<><Txt weight="600">{t('Ajustes generales')}</Txt><Group><Row title={t('Idioma')} chevron right={<Txt color={C.muted}>{language==='es'?'Español':'English'}</Txt>} onPress={()=>{void Linking.openSettings();}}/><Row title={t('Mostrar información de la foto')} right={<Toggle value={settings.info} onChange={info=>setPref({info})}/>}/><Row title={t('Respuesta háptica')} right={<Toggle value={settings.haptics} onChange={haptics=>setPref({haptics})}/>}/></Group><Txt size={12} color={C.muted}>{t('Las fotos y los presets se guardan en este dispositivo.')}</Txt>{preserved&&<Group><Row title={t('Eliminar copias de recuperación')} subtitle={t('Granea guardó una copia de datos que no pudo leer y pausó la limpieza de archivos.')} icon={Trash2} danger onPress={confirmClear}/></Group>}</>}
   {screen==='color'&&<><Txt weight="600">{t('Perfil de color')}</Txt><Group><Row title={t('sRGB (recomendado)')} right={<Check size={18} color={C.sand}/>}/></Group><Txt size={13} color={C.muted}>{t('El motor de esta versión trabaja en sRGB con exportación de 8 bits. Display P3, Adobe RGB y 16 bits aún no están disponibles.')}</Txt><Txt weight="600">{t('Profundidad de color')}</Txt><Group><Row title={t('8 bits por canal')} right={<Check size={18} color={C.sand}/>}/></Group></>}
   {screen==='exportSettings'&&<ExportConfig value={settings} change={setPref}/>}
-  {screen==='about'&&<><View style={{alignItems:'center',gap:12,padding:24}}><Brand size={54}/><Txt>{version}</Txt><Txt color={C.muted} style={{textAlign:'center'}}>{t('Editor de fotos libre y de código abierto. Sin suscripción, sin anuncios y sin marca de agua.')}</Txt></View><Group><Row title={t('Licencia')} chevron icon={Code2} right={<Txt color={C.muted}>MIT</Txt>} onPress={()=>setScreen('license')}/><Row title={t('Privacidad')} chevron icon={Info} onPress={()=>showDialog(
+  {screen==='about'&&<><View style={{alignItems:'center',gap:12,padding:24}}><Brand size={54}/><Txt>{version}</Txt><Txt color={C.muted} style={{textAlign:'center'}}>{t('Editor de fotos libre y de código abierto. Sin suscripción, sin anuncios y sin marca de agua.')}</Txt></View><Group><Row title={t('Valorar Granea')} subtitle={t('Abre la página de Granea en la tienda.')} chevron icon={Star} onPress={()=>{openStorePage().catch(()=>showDialog(t('Valorar Granea'),t('No se pudo abrir la tienda.')));}}/><Row title={t('Licencia')} chevron icon={Code2} right={<Txt color={C.muted}>MIT</Txt>} onPress={()=>setScreen('license')}/><Row title={t('Privacidad')} chevron icon={Info} onPress={()=>showDialog(
     t('Privacidad'),
     t('Granea no tiene backend, cuenta, anuncios ni telemetría. Tus fotos se guardan localmente.'),
     [

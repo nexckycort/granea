@@ -16,6 +16,8 @@ node scripts/e2e/android-year-review.mjs
 node scripts/e2e/android-cleanup.mjs
 # Also needs Pared.png, described in android-sky.mjs. Both photos must have no masks.
 node scripts/e2e/android-masks.mjs
+# Needs the Play Store. Opens the store page and returns, without rating.
+node scripts/e2e/android-store-page.mjs
 # Import a 12 MP photo and stack several effects on it first. Saves several copies to the gallery.
 GRANEA_PHOTO=photo.jpg ANDROID_SERIAL=serial node scripts/e2e/android-export-memory.mjs
 # Any JPEG. Adds it to the gallery of the phone and leaves three copies in the test library.
@@ -63,6 +65,7 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | Backup and restore, new feature | backup.test.ts covers the manifest, path safety and merge rules. backup-restore.test.ts restores real files into every kind of data, and kills the process after each change to the disk, during the restore and during the next launches. modules/granea-backup/android/check-archive.sh and check-swift.sh check the ZIP code on Linux, including 4.6 GB archives with 66,000 files on a 64 MB heap, damaged and hostile archives, and backups exchanged between Kotlin and Swift | android-backup.mjs is written but has not been run | Not run on any phone: the system pickers, progress, cancellation from the screen, speed and memory with several GB, an SD card or cloud drive as destination, and large text. The Android module compiles for release. GraneaBackupModule.swift, with the iOS pickers, security-scoped and iCloud files, has not been compiled |
 | HEIF export | export-format.test.ts and tools/export-formats.mjs run the real renderer with a stand-in for the native encoder: type, extension, size, fallback and cleanup. check-tiles.sh checks the color conversion on the JVM | android-export-formats.mjs, not run yet | Everything native: encoders of real phones, color in other viewers, odd crops, exports under 512 px, memory at 36 MP with android-export-memory.mjs, sharing, and R8. The iOS module has not been compiled |
 | HDR lost on export | The same tests compare the gain map with the photo after crops, rotations, flips, straighten and perspective, and check the SDR fallbacks | android-export-formats.mjs, not run yet | Reading and writing Ultra HDR on Android 14 and later, each EXIF orientation, and the look on an HDR screen. Not available on iOS |
+| Store rating dialog and the Valorar Granea row | review.test.ts covers the policy and stored state, and runs the export hook with a fake store: no request on the first day, after an error, while the result is open, or twice for one version | android-store-page.mjs opens the store page from About. Written, not run | The dialogs themselves. Google Play shows one only to builds installed from Play, and Apple shows none in TestFlight. Neither reports whether it appeared. Not run on iOS |
 
 Received photos, not verified yet:
 
