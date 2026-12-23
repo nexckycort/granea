@@ -21,7 +21,8 @@ async function find(label,selected=false){
  throw new Error('Expected enabled control: '+label);
 }
 async function tap(label){run('press','@'+(await find(label)).ref);}
-run('open',process.env.GRANEA_PACKAGE??'cc.evuo.granea');
+export const appId=process.env.GRANEA_PACKAGE??'cc.evuo.granea';
+run('open',appId);
 export {run,find,tap,snapshot,wait};
 
 export async function openPhoto(label){

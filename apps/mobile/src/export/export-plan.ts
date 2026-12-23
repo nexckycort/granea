@@ -35,6 +35,17 @@ export function copyTile(image:Uint8Array,imageWidth:number,tile:Tile,pixels:Uin
  for(let y=0;y<tile.height;y++)image.set(pixels.subarray(y*row,(y+1)*row),((tile.y+y)*imageWidth+tile.x)*4);
 }
 
+type PixelReader<Info>={readPixels(srcX:number,srcY:number,info:Info,destination:Uint8Array,bytesPerRow:number):unknown};
+
+/**
+ * Reads a rendered tile straight into its place in the full image. Skia clips a negative origin, so the tile's
+ * first pixel lands at its own offset. A new array per tile held hundreds of megabytes until Hermes collected them.
+ * The surface can be larger than the tile. What it writes past the tile belongs to tiles that are read later.
+ */
+export function readTile<Info extends {width:number;height:number}>(canvas:PixelReader<Info>,image:Uint8Array,info:Info,tile:Tile){
+ return canvas.readPixels(-tile.x,-tile.y,info,image,info.width*4)===image;
+}
+
 export function checkExportSignal(signal?:AbortSignal){
  if(signal?.aborted)throw new Error('Exportación cancelada.');
 }

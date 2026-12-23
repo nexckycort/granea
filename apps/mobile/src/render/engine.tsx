@@ -1,7 +1,7 @@
 import {drawSignature} from '../signature/draw';
 import {SignedPreview} from '../signature/signature-ui';
 import {gradingEdit} from '../layers/layer-grading';
-import {checkExportSignal,type ExportSettings,copyTile,exportTiles,photoExportPlan} from '../export/export-plan';
+import {checkExportSignal,type ExportSettings,exportTiles,photoExportPlan,readTile} from '../export/export-plan';
 import {preparePhotoStamp,PhotoStampRender} from '../stamp/photo-stamp-render';
 import type {CubeLut} from '../presets/cube-lut';
 import {lutUniforms,makeLutTexture} from './lut-texture';
@@ -221,6 +221,7 @@ async function renderTiles(shader:SkShader,width:number,height:number,signal?:Ab
   paint.setBlendMode(BlendMode.Src);
   // Tiles cover every pixel, so a reused buffer needs no clearing.
   const rgba=exportBuffer(width*height*4);
+  const info=imageInfo(width,height);
   // Shaders sample in full-image coordinates, so neighborhoods work across tile edges.
   for(const tile of exportTiles(width,height)){
    await new Promise<void>(resolve=>setTimeout(resolve,0));
@@ -236,12 +237,7 @@ async function renderTiles(shader:SkShader,width:number,height:number,signal?:Ab
     stamp?.draw(canvas);
    }finally{canvas.restore();}
    surface.flush();
-   const snapshot=surface.makeImageSnapshot();
-   try{
-    const pixels=snapshot.readPixels(0,0,imageInfo(tile.width,tile.height));
-    if(!(pixels instanceof Uint8Array))throw new Error('Memoria insuficiente para un bloque de exportación. Usa una resolución menor.');
-    copyTile(rgba,width,tile,pixels);
-   }finally{snapshot.dispose();}
+   if(!readTile(canvas,rgba,info,tile))throw new Error('Memoria insuficiente para un bloque de exportación. Usa una resolución menor.');
   }
   checkExportSignal(signal);
   return rgba;
