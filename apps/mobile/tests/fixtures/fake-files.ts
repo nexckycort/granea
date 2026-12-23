@@ -1,6 +1,6 @@
-/** In-memory expo-file-system with the calls the RAW modules use. */
+/** In-memory expo-file-system with the calls the RAW and collage modules use. */
 export const cache='file:///data/cache/',documents='file:///data/files/';
-type Entry={text:string;lastModified:number};
+type Entry={text:string;lastModified:number;bytes?:Uint8Array};
 export const disk=new Map<string,Entry>();
 export const put=(uri:string,text='',lastModified=Date.now())=>{disk.set(uri,{text,lastModified});};
 /** Set to make the next writes fail, as a full disk does. */
@@ -16,8 +16,15 @@ class FakeFile{
  get lastModified(){return this.entry().lastModified;}
  private entry(){const entry=disk.get(this.uri);if(!entry)throw new Error('missing '+this.uri);return entry;}
  textSync(){return this.entry().text;}
+ async text(){await Promise.resolve();return this.textSync();}
+ async bytes(){await Promise.resolve();return this.entry().bytes??new TextEncoder().encode(this.entry().text);}
+ create(){put(this.uri);}
  delete(){this.entry();disk.delete(this.uri);}
- async write(text:string){await Promise.resolve();if(failure.write)throw new Error('disk full');put(this.uri,text);}
+ async write(value:string|Uint8Array){
+  await Promise.resolve();
+  if(failure.write)throw new Error('disk full');
+  disk.set(this.uri,{lastModified:Date.now(),...(typeof value==='string'?{text:value}:{text:'',bytes:value})});
+ }
  async copy(to:FakeFile,options?:{overwrite?:boolean}){
   const entry=this.entry();
   await Promise.resolve();

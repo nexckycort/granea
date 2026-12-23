@@ -1,24 +1,30 @@
 import type {Box,Picture} from './layout';
+import {templateSpecs} from './templates';
 
-export const ratios=['4:5','3:4','9:16','1:1','21:9'] as const;
+export const ratios=['3:4','4:5','9:16','1:1','21:9'] as const;
 export type Ratio=typeof ratios[number];
 export const dimensions:Record<Ratio,[number,number]>={'4:5':[1080,1350],'3:4':[1080,1440],'9:16':[1080,1920],'1:1':[1080,1080],'21:9':[2520,1080]};
-export const templates=['Protagonista','Dos instantáneas','Cuatro instantáneas','Álbum','Editorial','Tira fotográfica'];
+export const templates=templateSpecs.map(({name})=>name);
 export const styles=['Sin marco','Clásico','Cuadrado','Vertical','Wide','Mini','Crema','Papel','Desgastado','Irregular','Película negra','Negativo','Circular'];
 export type Print=Box&{locked?:boolean;angle:number;frame:number;photo?:Picture};
 export type Background={color:string;photo?:Picture};
 export type Board={background?:Background;overrides?:(Background|undefined)[];ratio:Ratio;pages:number;items:Print[];design:number;gap:number;margin:number};
-export function template(design:number,ratio:Ratio,page=0):Print[]{
+type Cell=typeof templateSpecs[number]['prints'][number];
+function place(design:number,ratio:Ratio,cells:readonly Cell[],page:number):Print[]{
  const [w,h]=dimensions[ratio];
- const patterns=[
- [[.13,.12,.74,.76,0]],
- [[.07,.09,.58,.57,-7],[.37,.38,.56,.55,8]],
- [[.06,.05,.43,.44,0],[.51,.05,.43,.44,0],[.06,.51,.43,.44,0],[.51,.51,.43,.44,0]],
- [[.09,.08,.55,.46,-8],[.44,.27,.49,.45,9],[.12,.51,.54,.42,-4]],
- [[.06,.08,.54,.65,0],[.63,.08,.31,.31,0],[.63,.42,.31,.48,0]],
- Array.from({length:4},(_,i)=>[.29,.04+i*.23,.42,.22,0]),
- ];
- return patterns[design].map(([x,y,a,b,angle])=>({x:x*w+page*w,y:y*h,width:a*w,height:b*h,angle,frame:design===4?0:design===5?10:1}));
+ return cells.map(([x,y,width,height,angle=0])=>({x:(x+page)*w,y:y*h,width:width*w,height:height*h,angle,frame:templateSpecs[design].frame}));
+}
+/** Prints for one page added to a board. Photos that cross a cut are left out because their other half would cover a page that is already in use. */
+export function template(design:number,ratio:Ratio,page=0):Print[]{
+ const {prints,pages=1}=templateSpecs[design];
+ const local=page%pages;
+ const inside=prints.filter(([x,,width])=>x>=local&&x+width<=local+1);
+ return inside.length?place(design,ratio,inside,page-local):place(design,ratio,templateSpecs[0].prints,page);
+}
+/** A new board with every page of a template. Its previews are drawn from this same board. */
+export function templateBoard(design:number,ratio:Ratio):Board{
+ const {prints,pages=1}=templateSpecs[design];
+ return {design,ratio,pages,items:place(design,ratio,prints,0),gap:0,margin:0};
 }
 export function grids(n:number){
  const bands=(count:number,rotate=false,hero=false)=>{

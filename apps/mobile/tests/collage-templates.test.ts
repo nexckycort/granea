@@ -1,0 +1,67 @@
+import {expect,test} from 'bun:test';
+import {changePage,dimensions,onPage,ratios,template,templateBoard,templates} from '../src/collage/composition';
+import {translators} from '../src/i18n/copy';
+
+test('the templates of saved projects keep their position and geometry',()=>{
+ expect(templates.slice(0,6)).toEqual(['Protagonista','Dos instantáneas','Cuatro instantáneas','Álbum','Editorial','Tira fotográfica']);
+ const first=templates.slice(0,6).map((_,design)=>templateBoard(design,'4:5'));
+ expect(first.map(board=>board.pages)).toEqual([1,1,1,1,1,1]);
+ expect(first.map(board=>board.items.length)).toEqual([1,2,4,3,3,4]);
+ expect(first.map(board=>board.items[0].frame)).toEqual([1,1,1,1,0,10]);
+ const {x,y,width,height,angle}=first[3].items[1];
+ expect([x/1080,y/1350,width/1080,height/1350].map(value=>+value.toFixed(6))).toEqual([.44,.27,.49,.45]);
+ expect(angle).toBe(9);
+});
+
+test('every new template is translated and stays inside its pages, rotated corners included',()=>{
+ expect(templates.length).toBeGreaterThanOrEqual(16);
+ expect(new Set(templates).size).toBe(templates.length);
+ templates.forEach((name,design)=>{
+  if(name!=='Editorial')expect(translators.en(name)).not.toBe(name);
+  for(const ratio of ratios.slice(0,4)){
+   const board=templateBoard(design,ratio),[w,h]=dimensions[ratio];
+   for(const item of board.items){
+    const angle=Math.abs(item.angle)*Math.PI/180;
+    // The first six are kept as they were, so only their unrotated frame is checked.
+    const [halfWidth,halfHeight]=design<6?[item.width/2,item.height/2]:[
+     (item.width*Math.cos(angle)+item.height*Math.sin(angle))/2,(item.width*Math.sin(angle)+item.height*Math.cos(angle))/2,
+    ];
+    const x=item.x+item.width/2,y=item.y+item.height/2,margin=1e-6;
+    expect(x-halfWidth).toBeGreaterThanOrEqual(-margin);
+    expect(y-halfHeight).toBeGreaterThanOrEqual(-margin);
+    expect(x+halfWidth).toBeLessThanOrEqual(w*board.pages+margin);
+    expect(y+halfHeight).toBeLessThanOrEqual(h+margin);
+   }
+   // An export asks for a photo on every page, so no page may start without a frame.
+   for(let page=0;page<board.pages;page++)expect(board.items.some(item=>onPage(item,ratio,page))).toBe(true);
+  }
+ });
+});
+
+test('grids give 3:4 cells on a 3:4 page and never overlap',()=>{
+ for(const name of ['Cuadrícula de cuatro','Cuadrícula de nueve']){
+  const {items}=templateBoard(templates.indexOf(name),'3:4');
+  for(const [i,a] of items.entries()){
+   expect(a.width/a.height).toBeCloseTo(.75);
+   for(const b of items.slice(i+1))expect(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y).toBe(true);
+  }
+ }
+});
+
+test('carousels carry photos across every cut, and an added page never overlaps the one before it',()=>{
+ for(const name of ['Panorámica','Recorrido','Instantáneas en ruta']){
+  const design=templates.indexOf(name),board=templateBoard(design,'3:4');
+  for(let cut=1;cut<board.pages;cut++)expect(board.items.some(item=>onPage(item,'3:4',cut-1)&&onPage(item,'3:4',cut))).toBe(true);
+ }
+ templates.forEach((_,design)=>{
+  let board=templateBoard(design,'3:4');
+  for(let i=0;i<5;i++){
+   const page=board.pages,before=board.items.length;
+   board=changePage(board,page-1,'add');
+   const added=board.items.slice(before);
+   expect(added.length).toBeGreaterThan(0);
+   expect(added.every(item=>item.x>=page*1080-1e-6&&item.x+item.width<=(page+1)*1080+1e-6)).toBe(true);
+  }
+  expect(template(design,'3:4',board.pages).length).toBeGreaterThan(0);
+ });
+});

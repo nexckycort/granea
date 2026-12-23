@@ -10,7 +10,6 @@ export const photoTranslations: Readonly<Record<string, string>> = {
   "Posición": "Position",
   "Bloquear": "Lock",
   "Desbloquear": "Unlock",
-  "¿Descartar el diseño?": "Discard layout?",
   "Layout": "Layout",
   "Protagonista": "Hero photo",
   "Dos instantáneas": "Two prints",

@@ -1,5 +1,5 @@
 import {ClipOp,FilterMode,MipmapMode,Skia,type SkCanvas,type SkImage} from '@shopify/react-native-skia';
-import {windowBox,type Print} from './composition';
+import {dimensions,windowBox,type Board,type Print} from './composition';
 import {crop} from './layout';
 
 export function drawPrint(canvas:SkCanvas,item:Print,image?:SkImage|null){
@@ -44,4 +44,21 @@ export function drawPrint(canvas:SkCanvas,item:Print,image?:SkImage|null){
    canvas.drawImageRectOptions(image,Skia.XYWHRect(0,0,iw,ih),crop(box,iw,ih,photo),FilterMode.Linear,MipmapMode.None,paint);
   }else rect(0,0,w,h,'#aaa59e');
  }finally{paint.dispose();canvas.restore();}
+}
+
+/** Draws every page of a board side by side. One canvas per board keeps a screen full of small previews light. */
+export function drawBoard(canvas:SkCanvas,board:Board,image:(index:number)=>SkImage|null){
+ const [w,h]=dimensions[board.ratio];
+ canvas.save();
+ try{
+  canvas.clipRect(Skia.XYWHRect(0,0,w*board.pages,h),ClipOp.Intersect,true);
+  for(const [index,item] of board.items.entries()){
+   canvas.save();
+   try{
+    canvas.translate(item.x,item.y);
+    canvas.rotate(item.angle,item.width/2,item.height/2);
+    drawPrint(canvas,item,image(index));
+   }finally{canvas.restore();}
+  }
+ }finally{canvas.restore();}
 }
