@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["GraneaBackupModule"] },
+  "android": { "modules": ["cc.evuo.granea.backup.GraneaBackupModule"] }
+}
