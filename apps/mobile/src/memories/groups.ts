@@ -1,6 +1,7 @@
 import {cropSize,type Photo} from '../editor/model';
+import {captureDate} from '../library/capture-date';
 
-export const categories=['Por mes','Hace un año','Favoritas','Rollos'] as const;
+export const categories=['Por mes','Tu año','Hace un año','Favoritas','Rollos'] as const;
 export type Category=typeof categories[number];
 export const templates=['Hoja de contactos','Historia'] as const;
 export type Template=typeof templates[number];
@@ -10,17 +11,17 @@ export function collections(photos:Photo[],category:Category,now:Date):Memory[]{
  const groups=new Map<string,Photo[]>();
  for(const photo of photos){
   if(category==='Favoritas'&&!photo.favorite)continue;
-  const date=new Date(photo.created);
+  const date=new Date(captureDate(photo));
   if(!Number.isFinite(date.getTime()))continue;
   if(category==='Hace un año'&&(date.getFullYear()!==now.getFullYear()-1||date.getMonth()!==now.getMonth()))continue;
   const roll=category==='Rollos';
   if(roll&&!photo.albumId?.startsWith('roll-'))continue;
-  const id=roll?photo.albumId!:date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0');
+  const id=roll?photo.albumId!:category==='Tu año'?String(date.getFullYear()):date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0');
   const list=groups.get(id);
   if(list)list.push(photo);else groups.set(id,[photo]);
  }
- const entries=Array.from(groups,([id,items])=>({id,photos:items.sort((a,b)=>b.created-a.created)}));
- return entries.sort((a,b)=>b.photos[0].created-a.photos[0].created);
+ const entries=Array.from(groups,([id,items])=>({id,photos:items.sort((a,b)=>captureDate(b)-captureDate(a))}));
+ return entries.sort((a,b)=>captureDate(b.photos[0])-captureDate(a.photos[0]));
 }
 
 export const pageCapacity=(template:Template)=>template==='Historia'?6:12;

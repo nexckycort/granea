@@ -11,6 +11,8 @@ node scripts/e2e/android-capture.mjs
 node scripts/e2e/android-makeup.mjs
 # No earlier collage made from the Protagonista template. Saves one JPG to the gallery.
 node scripts/e2e/android-collage-projects.mjs
+# Import the two dated photos described in the script first. Saves several pages to the gallery.
+node scripts/e2e/android-year-review.mjs
 # Import a 12 MP photo and stack several effects on it first. Saves several copies to the gallery.
 GRANEA_PHOTO=photo.jpg ANDROID_SERIAL=serial node scripts/e2e/android-export-memory.mjs
 ```
@@ -41,6 +43,8 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | Collage or layout lost on leaving, on a crash or when Android closes the app | collage-projects.test.ts runs the real storage: it reopens a project after its library photo and the cache are gone, and covers a full disk, a cut write, a newer format, duplicates and cleanup. collage-autosave.test.ts covers timing. collage-project-codec.test.ts covers a moved container and damaged data. The screen itself is not rendered in tests | android-collage-projects.mjs is written but has not been run on a device | Run the scenario. Layout projects, photos picked from the device, a full disk and iOS have no scenario. Edits inside the open photo editor are saved only after Listo |
 | Blurry collage export, fixed at 1080 px wide | collage-projects.test.ts renders pages with CanvasKit at 1x and 2x and compares borders, seams and size, and forces a failed surface. collage-resolution.test.ts covers limits. The photo renderer is replaced | android-collage-projects.mjs exports at 3x. Not run on a device | Sharpness, time and peak memory at 2x and 3x on a phone with 4 GB or less. Android can close the app instead of refusing the memory, and the fallback cannot catch that |
 | Collage template list with 16 templates | collage-templates.test.ts checks bounds, cuts and saved positions | Missing | Scrolling and memory on a low-end phone, large text and small screens |
+| Memories grouped by import date instead of capture date | capture-date.test.ts reads EXIF dates from synthetic JPEG, PNG, WebP, HEIC, DNG, CR3 and RAF files, with offsets and in several time zones. tools/capture-date-integration.mjs imports, captures, copies and backfills through the real import code with a fake file system and encoder | android-year-review.mjs, written but not run yet | Everything on a device: files from real phones and cameras, the picker on both systems, CR2 and compressed RAW, a real HEIC, the backfill time of a library with thousands of photos |
+| Year in review pages | year-review.test.ts checks the selection and layout with 0 to 5,000 photos. tools/year-save-integration.mjs paints and saves pages with the web build of Skia, and checks cancelling, a full phone and denied permission. Photo rendering is mocked | android-year-review.mjs, written but not run yet | Memory and time of a full export of 36 originals on a low-end phone, gallery order, preview against export on a device, TalkBack, large text, small screens and iOS |
 | Name sheet hidden behind the Android keyboard | Missing. Bun cannot measure the keyboard | Checked by hand on an Android 37 emulator with Gboard: the keyboard opens on its own and the sheet stays above it | iOS, and a scripted flow |
 | Tool tiles with the label against the bottom edge | Missing for layout | Checked by hand on an Android 37 emulator | iOS and large text |
 
