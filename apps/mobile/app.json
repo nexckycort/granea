@@ -2,7 +2,7 @@
   "expo": {
     "name": "Granea",
     "slug": "granea",
-    "version": "0.2.2",
+    "version": "0.3.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "scheme": "granea",
