@@ -1,6 +1,7 @@
 import { Settings2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Text } from 'react-native';
+import { Press } from '../components/ui/press';
 import { IconButton } from '../components/ui/ui';
 import type { Photo } from '../editor/model';
 import { useTranslation } from '../i18n/language-provider';
@@ -24,12 +25,12 @@ export function QuickExport({ savePhoto, options }: {
   }
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('Exportar')} onPress={save}
-        style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+      <Press accessibilityRole="button" accessibilityLabel={t('Exportar')} onPress={save} scale={0.94} dim={0.6}
+        style={{ minHeight: 44, justifyContent: 'center' }}>
         <Text maxFontSizeMultiplier={1.15} style={{ fontFamily: 'InstrumentSerif_400Regular_Italic', fontSize: 23, color: C.paper }}>
           {t('Exportar')}
         </Text>
-      </Pressable>
+      </Press>
       <IconButton icon={Settings2} label={t('Ajustes de exportación')} onPress={() => options(savePhoto())} />
       {(exportBusy || result) && (
         <ExportResultDialog result={result} close={result ? close : cancel}

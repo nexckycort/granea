@@ -2,7 +2,6 @@ import { Redirect, router, useFocusEffect } from 'expo-router';
 import { Bookmark, Download, Share2 } from 'lucide-react-native';
 import { useCallback } from 'react';
 import {
-  ActivityIndicator,
   BackHandler,
   ScrollView,
   View,
@@ -86,7 +85,7 @@ export function ExportScreen() {
             </View>
           </View>
         )}
-        <Txt size={13} color={C.muted}>{t('Se guardan para las próximas exportaciones.')}</Txt>
+        <Txt size={13} color={C.muted}>{t('Estos ajustes se recuerdan para la próxima exportación.')}</Txt>
         <ExportConfig value={opts} change={change} />
         <BatchSignatureControl value={opts.signature} onChange={signature => change({ signature })} />
         <Txt size={12} color={C.muted}>
@@ -105,28 +104,28 @@ export function ExportScreen() {
         )}
       </ScrollView>
       <View style={{ padding: 19, gap: 10 }}>
+        <Button
+          icon={Download}
+          onPress={() => run()}
+          progress={exportBusy ? exportProgress / exportIds.length : undefined}
+        >
+          {!exportBusy
+            ? t('Guardar en el dispositivo')
+            : exportIds.length === 1
+              ? t('Procesando imagen…')
+              : t('Procesando {progress} de {total}…', {
+                  progress: Math.min(exportIds.length, Math.floor(exportProgress) + 1),
+                  total: exportIds.length,
+                })}
+        </Button>
         {exportBusy ? (
-          <View style={{ padding: 12, alignItems: 'center', gap: 8 }}>
-            <ActivityIndicator color={C.sand} />
-            <Txt color={C.muted}>
-              {t('Procesando imagen…')}{' '}
-              {Math.round((exportProgress / exportIds.length) * 100)}%
-            </Txt>
-            <Button secondary onPress={() => exportJob.current?.abort()}>
-              {t('Cancelar')}
-            </Button>
-          </View>
+          <Button secondary onPress={() => exportJob.current?.abort()}>
+            {t('Cancelar')}
+          </Button>
         ) : (
           <>
-            <Button icon={Download} onPress={() => run()}>
-              {t('Guardar en el dispositivo')}
-            </Button>
             {exportIds.length === 1 && (
-              <Button
-                secondary
-                icon={Share2}
-                onPress={() => run(true)}
-              >
+              <Button secondary icon={Share2} onPress={() => run(true)}>
                 {t('Compartir…')}
               </Button>
             )}

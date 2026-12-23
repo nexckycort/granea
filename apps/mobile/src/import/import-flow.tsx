@@ -1,55 +1,50 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
+import { haptic } from '../components/ui/haptics';
+import { dur } from '../components/ui/motion';
+import { showToast } from '../components/ui/toast';
 import { type Photo } from '../editor/model';
 import { useTranslation } from '../i18n/language-provider';
-import { ImportScreen } from '../import/import-screens';
+import { ImportProgress } from '../import/import-screens';
 import { useImports } from '../import/imports-provider';
 import { useBrowser } from '../library/browser-provider';
 import { useCatalog } from '../library/catalog-provider';
-import { importOne, type ImportItem } from '../library/storage';
+import { importOne } from '../library/storage';
+import { useLatest } from '../lib/use-latest';
 import { discardDeveloped, keepNegative } from '../raw/raw-files';
 export function ImportFlow() {
-  const { pending, setPending, setImportMenu } = useImports();
+  const { pending, setPending } = useImports();
   const { setDB, update, importBlocked } = useCatalog();
   const { browser } = useBrowser();
   const { album } = browser;
   const t = useTranslation();
   const err = (error: unknown) =>
     t(error instanceof Error ? error.message : String(error));
-  const [phase, transition] = useState<
-    | { screen: 'importConfirm' }
-    | { screen: 'importing'; progress: number }
-    | { screen: 'importDone'; imported: number }
-  >({ screen: 'importConfirm' });
-  const { screen } = phase;
-  const progress = phase.screen === 'importing' ? phase.progress : 0;
-  const imported = phase.screen === 'importDone' ? phase.imported : 0;
+  const [items] = useState(pending);
+  const [progress, setProgress] = useState(0);
   const job = useRef<AbortController | null>(null);
-  // RAW copies are large, so the ones that will not be imported go right away.
-  const discardPending = useCallback(() => {
-    for (const item of pending) discardDeveloped(item.uri);
-  }, [pending]);
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (screen === 'importConfirm') discardPending();
-        if (screen !== 'importing') return false;
         job.current?.abort();
         return true;
       });
       return () => sub.remove();
-    }, [screen, discardPending]),
+    }, []),
   );
-  if (!pending.length && screen === 'importConfirm')
-    return <Redirect href="/" />;
-  async function performImport(items: ImportItem[] = pending) {
-    if (job.current || !items.length || importBlocked()) return;
+  async function performImport() {
+    if (job.current || !items.length) return;
+    if (importBlocked()) {
+      router.back();
+      return;
+    }
+    // A single photo takes a fraction of a second. Leaving at once would only flash this screen.
+    const settled = new Promise((resolve) => setTimeout(resolve, 500));
     update({ onboarded: true });
     const controller = new AbortController();
     job.current = controller;
-    transition({ screen: 'importing', progress: 0 });
     const results: Photo[] = [];
     const failures: string[] = [];
     let withoutNegative = 0;
@@ -63,7 +58,7 @@ export function ImportFlow() {
       } catch (e) {
         failures.push(err(e));
       }
-      transition({ screen: 'importing', progress: results.length + failures.length });
+      setProgress(results.length + failures.length);
     }
     setDB((d) => ({
       ...d,
@@ -73,6 +68,13 @@ export function ImportFlow() {
     for (const item of items) discardDeveloped(item.uri);
     job.current = null;
     setPending([]);
+    // The bar needs a moment to reach the end.
+    await Promise.all([settled, new Promise((resolve) => setTimeout(resolve, dur.sheet + 60))]);
+    if (results.length) {
+      browser.setTab('Fotos');
+      if (!album) browser.setSection('Recientes');
+    }
+    router.back();
     if (failures.length)
       showDialog(
         t('Importación parcial'),
@@ -90,31 +92,12 @@ export function ImportFlow() {
           count: withoutNegative,
         }),
       );
-    if (results.length) transition({ screen: 'importDone', imported: results.length });
-    else router.back();
+    if (!results.length) return;
+    haptic('success');
+    showToast(t(results.length === 1 ? '{count} foto importada' : '{count} fotos importadas', { count: results.length }));
   }
-  return (
-    <ImportScreen
-      screen={screen}
-      pending={pending}
-      progress={progress}
-      imported={imported}
-      onBack={() => {
-        discardPending();
-        router.back();
-      }}
-      onImport={() => performImport()}
-      onCancel={() => {
-        job.current?.abort();
-      }}
-      onOpenLibrary={() => {
-        router.back();
-        browser.setTab('Fotos');
-      }}
-      onImportMore={() => {
-        router.back();
-        setImportMenu(true);
-      }}
-    />
-  );
+  const start = useLatest(performImport);
+  useEffect(() => { void start.current(); }, [start]);
+  if (!items.length) return <Redirect href="/" />;
+  return <ImportProgress items={items} progress={progress} onCancel={() => job.current?.abort()} />;
 }
