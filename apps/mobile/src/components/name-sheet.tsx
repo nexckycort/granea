@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { TextInput, View } from 'react-native';
 import { Button, Sheet, s } from '../components/ui/ui';
 import { useTranslation } from '../i18n/language-provider';
@@ -15,13 +15,17 @@ export function NameSheet({
   onClose: () => void;
 }) {
   const t = useTranslation();
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [newName, setNewName] = useState('');
   return (
-    <Sheet visible title={title} onClose={onClose}>
-      <TextInput
+    // Android ignores a focus request that arrives before the window of the sheet is ready, and then shows no keyboard.
+    <Sheet visible title={title} onClose={onClose} onEntered={() => input.current?.focus()}>
+      <TextInput cursorColor={C.amber} selectionColor={C.amber}
         placeholder={placeholder}
         placeholderTextColor={C.faint}
-        autoFocus
+        ref={input}
+        returnKeyType="done"
+        onSubmitEditing={() => { if (newName.trim()) onSave(newName.trim()); }}
         value={newName}
         onChangeText={setNewName}
         style={s.textInput}

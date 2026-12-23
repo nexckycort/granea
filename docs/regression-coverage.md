@@ -32,5 +32,6 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | Landing #41, #43, #44, #45 | Missing. Type checks cannot detect stale copy or images | Missing | Browser content and image checks |
 | Missing Expo modules #54, Play auth #57, independent delivery #68 | Partial. workflows.test.ts checks wiring and release validates artifacts | Live delivery only | Expired credentials and simultaneous Play edits |
 | CI setup 9f0450b, 9c7e533, ff0048e, 70401b6 | Partial. Existing workflow runs exercise installation and build | No isolated reproduction | Cold caches and constrained runners |
+| Name sheet hidden behind the Android keyboard | Missing. Bun cannot measure the keyboard | Checked by hand on an Android 37 emulator with Gboard: the keyboard opens on its own and the sheet stays above it | iOS, and a scripted flow |
 
 For every new user-visible regression, reproduce the failure in a device flow and add a focused integration test. Record which checks were actually run. Never run a live store submission as a routine test.

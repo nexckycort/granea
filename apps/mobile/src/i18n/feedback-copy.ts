@@ -1,0 +1,20 @@
+/** Short messages that confirm or explain what just happened. */
+export const feedbackCopy:Readonly<Record<string,string>>={
+ 'Respuesta háptica':'Haptic feedback',
+ 'Restablecer {name}':'Reset {name}',
+ 'Foto eliminada':'Photo removed',
+ '{count} fotos eliminadas':'{count} photos removed',
+ 'Edición copiada':'Edit copied',
+ 'Edición pegada':'Edit pasted',
+ 'Edición restablecida':'Edit reset',
+ 'Preset guardado':'Preset saved',
+ 'Preset aplicado':'Preset applied',
+ 'Álbum creado':'Album created',
+ 'Este álbum está vacío':'This album is empty',
+ 'Mantén pulsada una foto y elige “Añadir a favoritas”.':'Touch and hold a photo and choose “Add to favorites”.',
+ 'Mantén pulsada una foto y elige “Mover a álbum”.':'Touch and hold a photo and choose “Move to album”.',
+ 'Marca un preset como favorito desde sus opciones.':'Mark a preset as a favorite from its options.',
+ 'Guarda una edición como preset desde ⋯ en el editor.':'Save an edit as a preset from ⋯ in the editor.',
+ 'Estos ajustes se recuerdan para la próxima exportación.':'These settings are remembered for your next export.',
+ 'Procesando {progress} de {total}…':'Processing {progress} of {total}…',
+};
