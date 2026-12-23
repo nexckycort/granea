@@ -1,8 +1,9 @@
 # Granea Landing
 
 The website at <https://granea.evuo.cc>: a static Astro site in Spanish with
-the home page and the privacy policy (`/privacidad`). It links to Google Play and
-the GitHub repo.
+the home page and the privacy policy (`/privacidad`). It links to the App Store,
+Google Play and the GitHub repo. The header button opens the visitor's own store on a phone or
+tablet, and scrolls to both links elsewhere.
 
 ## Development
 

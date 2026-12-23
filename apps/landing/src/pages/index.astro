@@ -2,9 +2,9 @@
 import SiteFooter from '../components/SiteFooter.astro'
 import SiteHeader from '../components/SiteHeader.astro'
 import Layout from '../layouts/Layout.astro'
-import { PLAY_STORE_URL } from '../site'
+import { APP_STORE_URL, PLAY_STORE_URL } from '../site'
 
-const title = 'Granea — Cámara y editor de fotos para Android'
+const title = 'Granea — Cámara y editor de fotos para iPhone y Android'
 const description =
   'Explora el color de la película con Granea. Cámara analógica, presets de Lightroom y revelado local. Gratis, sin cuentas ni marcas de agua.'
 const tools = [
@@ -100,10 +100,13 @@ const tools = [
           }
         </div>
       </section>
-      <section class='close'>
+      <section class='close' id='descargar'>
         <h2>Tu foto se queda<br /><em>en tu teléfono.</em></h2>
         <p>Edita sin conexión, sin anuncios y sin registro.</p>
-        <a class='cta' href={PLAY_STORE_URL}>Descargar para Android</a>
+        <div class='stores'>
+          <a class='cta' href={APP_STORE_URL}>Descargar para iPhone</a>
+          <a class='cta' href={PLAY_STORE_URL}>Descargar para Android</a>
+        </div>
       </section>
     </main>
     <SiteFooter home='#inicio' />

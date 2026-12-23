@@ -1,5 +1,5 @@
 ---
-import { GITHUB_URL, PLAY_STORE_URL } from '../site'
+import { APP_STORE_URL, GITHUB_URL, PLAY_STORE_URL } from '../site'
 
 interface Props {
   home: string
@@ -16,10 +16,13 @@ const sections = home === '#inicio' ? '' : '/'
     <a href={`${sections}#estudio`}>La app</a>
     <a href={GITHUB_URL}>GitHub</a>
   </nav>
-  <a class='cta' href={PLAY_STORE_URL}>
+  <a class='cta' id='download' href={`${sections}#descargar`} data-ios={APP_STORE_URL} data-android={PLAY_STORE_URL}>
     <svg width='17' height='17' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8'>
       <path d='M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5'></path>
     </svg>
     Descargar gratis
   </a>
 </header>
+<script>
+  import '../download.ts'
+</script>
