@@ -1,5 +1,6 @@
 import type {Dispatch} from 'react';
-import {FlatList,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {FlatList,ScrollView,StyleSheet,View} from 'react-native';
+import {Press} from '../components/ui/press';
 import {Trash2,Undo2} from 'lucide-react-native';
 import {Control,IconButton,Segments,Txt} from '../components/ui/ui';
 import type {Photo,Settings} from '../editor/model';
@@ -63,15 +64,15 @@ export function BackdropPanel({photos,backdrop,size,onBackdrop,onSize}:{
  return <>
   <Segments items={photos.length?backdrops:backdrops.slice(0,2)} value={kind} onChange={choose}/>
   {backdrop.kind==='color'?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.swatches}>
-   {colors.map(({value,name})=><Pressable key={value} accessibilityRole="button" accessibilityLabel={t(name)} accessibilityState={{selected:backdrop.color===value}}
+   {colors.map(({value,name})=><Press key={value} accessibilityRole="button" accessibilityLabel={t(name)} accessibilityState={{selected:backdrop.color===value}}
     onPress={()=>onBackdrop({kind:'color',color:value})} style={[styles.swatch,{backgroundColor:value},backdrop.color===value?styles.selected:null]}/>)}
   </ScrollView>:null}
   {backdrop.kind==='photo'?<FlatList horizontal data={photos} keyExtractor={item=>item.id} showsHorizontalScrollIndicator={false}
    initialNumToRender={6} windowSize={3} contentContainerStyle={styles.photos} style={styles.strip}
-   renderItem={({item})=><Pressable accessibilityRole="button" accessibilityLabel={item.name} accessibilityState={{selected:backdrop.photo.id===item.id}}
+   renderItem={({item})=><Press accessibilityRole="button" accessibilityLabel={item.name} accessibilityState={{selected:backdrop.photo.id===item.id}}
     onPress={()=>onBackdrop({kind:'photo',photo:item})} style={[styles.photo,backdrop.photo.id===item.id?styles.selected:null]}>
     <PhotoRender uri={item.thumb??item.preview} fallback={item.preview} edit={item.edit} face={item.face} width={60} height={60} sourceW={item.width} sourceH={item.height}/>
-   </Pressable>}/>:null}
+   </Press>}/>:null}
   <Segments items={sizes} value={size} onChange={onSize}/>
   {backdrop.kind==='none'?<Txt size={12} color={C.muted}>{t('Guardar PNG conserva la transparencia en tu galería. Las copias dentro de Granea no la conservan.')}</Txt>:null}
  </>;

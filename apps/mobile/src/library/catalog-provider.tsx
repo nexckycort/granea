@@ -21,7 +21,6 @@ function useCatalogState() {
   };
   const { haptics } = db.settings;
   useEffect(() => setHapticsEnabled(haptics), [haptics]);
-  const buzz = () => haptic('tap');
   function savePhoto(photo: Photo) {
     setDB((d) => ({
       ...d,
@@ -32,13 +31,15 @@ function useCatalogState() {
       ),
     }));
   }
-  const toggleFavorite = (id: string) =>
+  const toggleFavorite = (id: string) => {
+    haptic('tap');
     setDB((d) => ({
       ...d,
       photos: d.photos.map((p) =>
         p.id === id ? { ...p, favorite: !p.favorite } : p,
       ),
     }));
+  };
   function importBlocked() {
     if (readOnly)
       showDialog(
@@ -57,7 +58,6 @@ function useCatalogState() {
     update,
     entry,
     markOnboard,
-    buzz,
     savePhoto,
     toggleFavorite,
     importBlocked,

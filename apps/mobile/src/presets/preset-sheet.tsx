@@ -1,3 +1,5 @@
+import { haptic } from '../components/ui/haptics';
+import { showToast } from '../components/ui/toast';
 import { NameSheet } from '../components/name-sheet';
 import { uid, type Recipe } from '../editor/model';
 import { useTranslation } from '../i18n/language-provider';
@@ -6,7 +8,7 @@ import { recipeThumbnail } from '../library/storage';
 import { usePresetDraft } from '../presets/preset-draft-provider';
 export function PresetSheet() {
   const t = useTranslation();
-  const { setDB, buzz } = useCatalog();
+  const { setDB } = useCatalog();
   const { recipeDraft, dismissDraft } = usePresetDraft();
   if (!recipeDraft) return null;
   return (
@@ -33,7 +35,8 @@ export function PresetSheet() {
             })),
           )
           .catch(() => {});
-        buzz();
+        haptic('success');
+        showToast(t('Preset guardado'));
       }}
     />
   );

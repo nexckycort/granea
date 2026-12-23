@@ -1,5 +1,6 @@
 import React,{useState} from 'react';
-import {ActivityIndicator,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {ActivityIndicator,ScrollView,StyleSheet,View} from 'react-native';
+import {Press} from '../components/ui/press';
 import {Ban} from 'lucide-react-native';
 import {EyePanel} from './eye-panel';
 import {eyesActive} from './eye-tools';
@@ -31,7 +32,7 @@ const notices={failed:'No se pudo analizar esta foto para buscar un rostro.',non
 const ring=(selected:boolean)=>({borderColor:selected?C.sand:'transparent'});
 
 function LookTile({name,selected,onPress,look}:{name:string;selected:boolean;onPress:()=>void;look?:MakeupLook}){
- return <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{selected}} onPress={onPress} style={styles.tile}>
+ return <Press accessibilityRole="button" accessibilityLabel={name} accessibilityState={{selected}} onPress={onPress} style={styles.tile}>
   <View style={[styles.ring,ring(selected)]}>
    {look?<View style={styles.look}>
     <View style={[styles.half,{backgroundColor:look.parts.lips?.color}]}/>
@@ -39,7 +40,7 @@ function LookTile({name,selected,onPress,look}:{name:string;selected:boolean;onP
    </View>:<View style={styles.none}><Ban size={20} color={C.muted} strokeWidth={1.6}/></View>}
   </View>
   <Txt size={11} lines={1} color={selected?C.ink:C.muted}>{name}</Txt>
- </Pressable>;
+ </Press>;
 }
 
 function Looks({value,onChange}:{value?:Makeup;onChange:(makeup?:Makeup)=>void}){
@@ -61,9 +62,9 @@ function Part({part,value,onChange}:{part:MakeupPart;value?:Makeup;onChange:(mak
  const tone=value?.[part];
  return <>
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-   {palette.map((color,index)=><Pressable key={color} accessibilityRole="button" accessibilityLabel={t('Tono {count}',{count:index+1})}
+   {palette.map((color,index)=><Press key={color} accessibilityRole="button" accessibilityLabel={t('Tono {count}',{count:index+1})}
     accessibilityState={{selected:tone?.color===color}} onPress={()=>onChange(setMakeupPart(value,part,{color,amount:tone?.amount||60}))}
-    style={[styles.swatchRing,ring(tone?.color===color)]}><View style={[styles.swatch,{backgroundColor:color}]}/></Pressable>)}
+    style={[styles.swatchRing,ring(tone?.color===color)]}><View style={[styles.swatch,{backgroundColor:color}]}/></Press>)}
   </ScrollView>
   <Control name={t('Intensidad')} value={tone?.amount??0} min={0} max={100} format={amount=>String(Math.round(amount))}
    onChange={amount=>onChange(setMakeupPart(value,part,{color:tone?.color??palette[0]!,amount}))}/>

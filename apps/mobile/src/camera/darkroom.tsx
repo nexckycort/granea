@@ -1,5 +1,6 @@
 import {memo,useCallback,useMemo,useState} from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
+import {Press} from '../components/ui/press';
 import { showDialog } from '../components/ui/dialog';
 import {Button,Segments,Sheet,Title,Txt} from '../components/ui/ui';
 import {Dial} from '../editor/darkroom';
@@ -24,10 +25,10 @@ const Thumbnail=memo(function Thumbnail({photo,edit}:{photo:Photo;edit:Edit}){
 });
 
 function Tile({photo,edit,name,selected,onPress}:TileProps){
- return <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{selected}} onPress={onPress} style={styles.tile}>
+ return <Press accessibilityRole="button" accessibilityLabel={name} accessibilityState={{selected}} onPress={onPress} style={styles.tile}>
   <View style={[styles.frame,selected&&styles.selected]}><View style={styles.image}><Thumbnail photo={photo} edit={edit}/></View></View>
   <Title size={17} color={selected?C.paper:C.muted} style={styles.name}>{name}</Title>
- </Pressable>;
+ </Press>;
 }
 
 function Strip<T extends string>({photo,items,value,onChange}:{photo:Photo;items:Item<T>[];value:T;onChange:(id:T)=>void}){

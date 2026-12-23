@@ -11,7 +11,7 @@ export function PhotoStampPanel({stamp,captured,onChange}:{stamp?:PhotoStamp;cap
  const date=new Date(captured);
  const capturedDate=Number.isFinite(date.getTime())?date.toISOString().slice(0,10):undefined;
  return <ScrollView contentContainerStyle={{gap:8,paddingBottom:12}} keyboardShouldPersistTaps="handled">
-  <TextInput accessibilityLabel={t('Texto de la foto')} placeholder={t('Texto')} placeholderTextColor={C.muted}
+  <TextInput cursorColor={C.amber} selectionColor={C.amber} accessibilityLabel={t('Texto de la foto')} placeholder={t('Texto')} placeholderTextColor={C.muted}
    value={value.text} maxLength={60} style={s.textInput}
    onChangeText={text=>onChange({...value,text:text.replace(/[\r\n]/g,' ')})}/>
   <Chips items={[...stampPositions]} value={value.position} onChange={position=>{

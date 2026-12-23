@@ -1,5 +1,6 @@
 import {useState} from 'react';
-import {Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {ScrollView,StyleSheet,View} from 'react-native';
+import {Press} from '../components/ui/press';
 import {eyeLabels,eyeTools,lenses,neutralEyes,type EyeEdit,type EyeTool} from './eye-tools';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
@@ -22,13 +23,13 @@ export function EyePanel({value=neutralEyes,onChange,canSharpen}:{value?:EyeEdit
   {tool==='lens'?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.colors}>
    {lenses.map(({color,name})=>{
     const selected=value.color===color&&value.lens>0;
-    return <Pressable key={color} accessibilityRole="button" accessibilityLabel={t(name)} accessibilityState={{selected}}
+    return <Press key={color} accessibilityRole="button" accessibilityLabel={t(name)} accessibilityState={{selected}}
      style={styles.tile} onPress={()=>onChange({...value,color,lens:selected?0:value.lens||60})}>
      <View style={[styles.rim,{borderColor:selected?C.amber:'transparent'}]}>
       <View style={[styles.iris,{backgroundColor:color}]}><View style={styles.pupil}/><View style={styles.shine}/></View>
      </View>
      <Txt size={11} color={selected?C.amber:C.muted}>{t(name)}</Txt>
-    </Pressable>;
+    </Press>;
    })}
   </ScrollView>:null}
   {tool==='sharpness'&&!canSharpen&&!value.sharpness?<Txt color={C.muted}>{t('Desactiva un efecto espacial para ajustar la nitidez de los ojos.')}</Txt>:

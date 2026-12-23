@@ -1,4 +1,5 @@
-import {Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {ScrollView,StyleSheet,View} from 'react-native';
+import {Press} from '../components/ui/press';
 import {WandSparkles} from 'lucide-react-native';
 import {Button,Control,Segments} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
@@ -23,10 +24,10 @@ export function HairPanel({settings,selected,brush,onBrush,onSelect,onChange}:{
   </View>
   <Control name={t('Alcance del tono')} min={0} max={100} resetValue={50} value={settings.reach} format={value=>Math.round(value)+' %'} onChange={reach=>onChange({reach})}/>
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.colors}>
-   {hairNames.map(name=><Pressable key={name} accessibilityRole="button" accessibilityLabel={t(name)} accessibilityState={{selected:settings.color===name}}
+   {hairNames.map(name=><Press key={name} accessibilityRole="button" accessibilityLabel={t(name)} accessibilityState={{selected:settings.color===name}}
     onPress={()=>onChange({color:name})} style={[styles.color,{borderColor:settings.color===name?C.amber:'transparent'}]}>
     <View style={[styles.swatch,{backgroundColor:hairColors[name]}]}/>
-   </Pressable>)}
+   </Press>)}
   </ScrollView>
  </>;
 }
