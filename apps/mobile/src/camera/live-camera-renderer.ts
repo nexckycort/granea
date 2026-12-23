@@ -41,7 +41,7 @@ export function createLiveFrameRenderer(edit:Edit):SkiaCameraProps['onFrame']{
  // The native viewfinder crops to its aspect ratio. Frame coordinates remain uncropped here.
  const baseValues=uniforms({...edit,crop:'Libre'},1,1,1,1);
  const fish=edit.layers?.find(layer=>layer.type==='fisheye');
- const lensSource=spatialShaderSource;
+ const lensSource=spatialShaderSource('fisheye');
  const lens=fish?processUniforms(layout(lensSource,'size').effect,spatialUniforms(fish,1,1)):undefined;
  const layerValues=layerUniforms(edit.layers?.filter(layer=>layer.type!=='fisheye')??[],1,1);
  const layersSource=specializeLayerShader(pointKinds(layerValues));

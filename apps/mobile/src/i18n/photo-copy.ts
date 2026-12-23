@@ -202,6 +202,7 @@ export const photoTranslations: Readonly<Record<string, string>> = {
   "Quitar composición": "Remove composition",
   "No se pudo iniciar la composición.": "Could not start the composition.",
   "No se pudo leer la segunda foto.": "Could not read the second photo.",
+  "Memoria insuficiente para la vista previa.": "Not enough memory for the preview.",
   "No se pudieron iniciar los efectos espaciales.": "Could not start the spatial effects.",
   "Memoria insuficiente. Usa una resolución menor.": "Not enough memory. Choose a lower resolution.",
   "Compartir GIF": "Share GIF",

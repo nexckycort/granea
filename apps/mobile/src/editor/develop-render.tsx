@@ -119,14 +119,15 @@ export function DevelopPost({develop,features,width,height,children}:{develop:De
 
 type Own=<T extends {dispose():void}>(resource:T)=>T;
 
-export function developPreShader(develop:Develop|undefined,features:PreFeatures,image:SkImage,source:SkShader,width:number,height:number,own:Own){
- const scale=Math.max(width,height)/Math.max(image.width(),image.height());
+export function developPreShader(develop:Develop|undefined,features:PreFeatures,image:SkImage,source:SkShader,width:number,height:number,own:Own,sourceEdge:number,ready?:DetailTextures){
+ const scale=Math.max(width,height)/sourceEdge;
  if(!develop||!hasPre(features))return source;
  const children=[source];
  let airlight:[number,number,number]|undefined;
  if(features.detail){
-  const textures=makeDetailTextures(image);
-  for(const texture of [own(textures.soft),own(textures.wide)]){
+  const textures=ready??makeDetailTextures(image);
+  if(!ready){own(textures.soft);own(textures.wide);}
+  for(const texture of [textures.soft,textures.wide]){
    const matrix=own(Skia.Matrix());
    matrix.scale(width/texture.width(),height/texture.height());
    children.push(own(texture.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None,matrix)));

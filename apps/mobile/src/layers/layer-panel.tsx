@@ -19,7 +19,7 @@ export function LayerPanel({layers,onChange,eyeSharpness}:{eyeSharpness?:number;
  const t=useTranslation();
  const commit=(next:EffectLayer[])=>{
   if(!fitsSpatialBudget(next,eyeSharpness)&&spatialCost(next)>spatialCost(layers)){
-   showDialog(t('Demasiados efectos espaciales'),t('Los desenfoques, brillos y distorsiones se multiplican entre sí. Desactiva uno antes de añadir otro.'));
+   showDialog(t('Demasiados efectos espaciales'),t('Los desenfoques, brillos y distorsiones suman demasiado trabajo para el teléfono. Desactiva uno antes de añadir otro.'));
    return;
   }
   onChange(next);
