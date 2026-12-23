@@ -1,0 +1,192 @@
+// Exports photos through the real renderer, with the web build of Skia and a stand-in for the native encoder.
+import {mock} from 'bun:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import path from 'node:path';
+import CanvasKitInit from 'canvaskit-wasm';
+
+const require=createRequire(import.meta.url);
+const CK=await CanvasKitInit({locateFile:file=>path.join(path.dirname(require.resolve('canvaskit-wasm')),file)});
+const entry=path.dirname(require.resolve('@shopify/react-native-skia'));
+const {JsiSkApi}=await import(path.join(entry,'skia/web/JsiSkia.js'));
+const types=await import(path.join(entry,'skia/types/index.js'));
+const shaders=await import(path.join(entry,'skia/core/index.js')).catch(()=>({}));
+const Skia=JsiSkApi(CK);
+
+/** Native Skia writes into the array it receives. CanvasKit needs its own heap, so this copies in and out of it. */
+function nativeReads(canvas){
+ canvas.readPixels=(x,y,info,image,rowBytes)=>{
+  const heap=CK.Malloc(Uint8Array,image.length);
+  try{
+   heap.toTypedArray().set(image);
+   const target={width:info.width,height:info.height,colorType:CK.ColorType.RGBA_8888,alphaType:CK.AlphaType.Premul,colorSpace:CK.ColorSpace.SRGB};
+   if(!canvas.ref.readPixels(x,y,target,heap,rowBytes))return null;
+   image.set(heap.toTypedArray());
+   return image;
+  }finally{CK.Free(heap);}
+ };
+ return canvas;
+}
+const makeSurface=Skia.Surface.Make.bind(Skia.Surface);
+Skia.Surface.Make=Skia.Surface.MakeOffscreen=(width,height)=>{
+ const surface=makeSurface(width,height),canvas=nativeReads(surface.getCanvas());
+ surface.getCanvas=()=>canvas;
+ return surface;
+};
+// The web build has no JPEG encoder. These tests only need to tell that this path was taken.
+const makeImage=Skia.Image.MakeImage.bind(Skia.Image);
+Skia.Image.MakeImage=(...args)=>{
+ const image=makeImage(...args),encode=image.encodeToBytes.bind(image);
+ image.encodeToBytes=(format,quality)=>format===types.ImageFormat.JPEG?new Uint8Array([0xff,0xd8]):encode(format,quality);
+ return image;
+};
+Skia.Surface.purgeCaches=()=>{};
+const stub=()=>null;
+const views=Object.fromEntries(['Canvas','Fill','Group','Picture','Rect','Shader','ImageShader','Text','useFont'].map(name=>[name,stub]));
+mock.module('@shopify/react-native-skia',()=>({...views,processUniforms:shaders.processUniforms,...types,Skia}));
+
+const disk=new Map();
+class File{
+ constructor(...parts){this.uri=parts.map(part=>part.uri??part).join('/');}
+ get exists(){return disk.has(this.uri);}
+ create(){disk.set(this.uri,new Uint8Array());}
+ async bytes(){return disk.get(this.uri);}
+ async write(bytes){disk.set(this.uri,bytes);}
+ delete(){if(!disk.delete(this.uri))throw new Error('missing '+this.uri);}
+}
+mock.module('expo-file-system',()=>({File,Paths:{cache:{uri:'file:///cache'}}}));
+mock.module('react-native',()=>({ActivityIndicator:stub,AppState:{addEventListener(){}},Image:stub,PixelRatio:{get:()=>1},View:stub}));
+for(const [file,names] of Object.entries({
+ 'signature/signature-ui':['SignedPreview'],'signature/draw':['drawSignature'],
+ 'stamp/photo-stamp-render':['preparePhotoStamp','PhotoStampRender'],'lib/image-cache':['useImageResult'],
+ 'i18n/language-provider':['useTranslation'],'components/ui/ui':['Txt'],'theme/theme':['C'],'render/staged-preview':['useStagedPicture'],
+}))mock.module(import.meta.dir+'/../../src/'+file,()=>Object.fromEntries(names.map(name=>[name,stub])));
+mock.module(import.meta.dir+'/../../src/lib/permissions',()=>({requireGallery:async()=>{}}));
+
+const gallery=[],shared=[];
+mock.module('expo-media-library',()=>({Asset:{create:async uri=>{gallery.push({uri,bytes:disk.get(uri)});}}}));
+mock.module('expo-sharing',()=>({isAvailableAsync:async()=>true,shareAsync:async(uri,options)=>{shared.push({uri,...options});}}));
+
+const picture=(width,height,color)=>{
+ const data=new Uint8Array(width*height*4);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)data.set([...color((x+.5)/width,(y+.5)/height),255],(y*width+x)*4);
+ return Skia.Image.MakeImage({width,height,colorType:4,alphaType:1},Skia.Data.fromBytes(data),width*4).encodeToBytes(types.ImageFormat.PNG,100);
+};
+const decode=bytes=>{
+ const image=Skia.Image.MakeImageFromEncoded(Skia.Data.fromBytes(bytes));
+ return {width:image.width(),height:image.height(),pixels:image.readPixels(0,0,{width:image.width(),height:image.height(),colorType:4,alphaType:1})};
+};
+
+// Failures are expected below and reported on the console.
+console.warn=()=>{};
+
+// The native module. `loaded` proves that the shared buffer is always handed back.
+let loaded=null,heif=true,gainMap=null,hdrWorks=true,heifWorks=true;
+const heifFiles=[],hdrFiles=[];
+const encoder={
+ supportsHeif:()=>heif,
+ supportsGainMap:()=>true,
+ load(pixels,width,height){assert.equal(pixels.length,width*height*4);assert.equal(loaded,null);loaded={pixels,width,height};},
+ unload(){loaded=null;},
+ async writeHeif(uri,quality){
+  await Promise.resolve();
+  if(!heifWorks)throw new Error('codec');
+  heifFiles.push({uri,quality,width:loaded.width,height:loaded.height,pixels:loaded.pixels.slice()});
+  disk.set(uri,new Uint8Array([1]));
+ },
+ async extractGainMap(photo,output){if(!gainMap)return false;disk.set(output,gainMap);return true;},
+ async writeHdrJpeg(uri,quality,map){
+  await Promise.resolve();
+  if(!hdrWorks)return false;
+  hdrFiles.push({uri,map:decode(disk.get(map)),width:loaded.width,height:loaded.height,pixels:loaded.pixels.slice()});
+  disk.set(uri,new Uint8Array([2]));
+  return true;
+ },
+};
+let native=encoder;
+mock.module('expo',()=>({requireOptionalNativeModule:()=>native}));
+
+const {exportBatch}=await import('../../src/export/export-batch.ts');
+const {freshEdit,defaults}=await import('../../src/editor/model.ts');
+const {keepsHdr}=await import('../../src/export/photo-encoder.ts');
+
+// Bright only in the top left corner, so that every crop, turn and mirror moves it somewhere else.
+const corner=(u,v)=>u<.5&&v<.5?[240,240,240]:[30,30,30];
+const photoUri='file:///photos/a.jpg';
+disk.set(photoUri,picture(81,60,corner));
+const photo={id:'a',uri:photoUri,preview:photoUri,name:'a',width:81,height:60,created:0,favorite:false,edit:freshEdit(),history:[]};
+const run=async(settings,edit=photo.edit,share=false)=>{
+ const kept=[];
+ await exportBatch({photos:[{...photo,edit}],settings:{...defaults,...settings},share,shareTitle:'',signal:new AbortController().signal,
+  onProgress(){},onSaved:(_,hdr)=>kept.push(hdr)});
+ assert.equal(loaded,null);
+ return kept[0];
+};
+/** Only the photo may remain in the cache once an export is over. */
+const leftovers=()=>[...disk.keys()].filter(uri=>uri!==photoUri&&!shared.some(file=>file.uri===uri));
+
+await run({format:'HEIF',quality:80});
+assert.match(gallery[0].uri,/\.heic$/);
+const [first]=heifFiles;
+assert.deepEqual([first.width,first.height,first.quality],[80,60,80]);
+assert.ok(first.pixels[0]>200&&first.pixels[(59*80+79)*4]<60,'HEIF pixels are upright');
+await run({format:'HEIF'},photo.edit,true);
+assert.deepEqual([shared[0].mimeType,shared[0].UTI],['image/heic','public.heic']);
+assert.match(shared[0].uri,/\.heic$/);
+
+heifWorks=false;
+await assert.rejects(run({format:'HEIF'}),/HEIF/);
+assert.equal(loaded,null);
+assert.deepEqual(leftovers(),[]);
+
+await run({format:'PNG'},photo.edit,true);
+assert.equal(shared[1].mimeType,'image/png');
+assert.equal(decode(disk.get(shared[1].uri)).width,81);
+
+// The photo itself carries the pattern of its gain map, so both have to match wherever the edit moves them.
+const settings={format:'JPEG',keepHdr:true};
+assert.equal(keepsHdr({...defaults,...settings}),true);
+assert.equal(keepsHdr({...defaults,...settings,format:'PNG'}),false);
+assert.equal(await run(settings),false,'a photo without a gain map is SDR');
+gainMap=picture(27,20,corner);
+const edits=[{},{rotation:90},{rotation:180,flip:true},{rotation:270},{crop:'1:1'},{crop:'9:16',rotation:90,flip:true},{straighten:8},{perspective:20},
+ {exposure:-20,flip:true}];
+for(const change of edits){
+ assert.equal(await run(settings,{...freshEdit(),...change}),true);
+ const {map,width,height,pixels}=hdrFiles.at(-1);
+ let checked=0;
+ for(let y=0;y<map.height;y++)for(let x=0;x<map.width;x++){
+  const around=[-1.2,0,1.2].flatMap(dy=>[-1.2,0,1.2].map(dx=>{
+   const px=Math.min(width-1,Math.max(0,Math.floor((x+.5+dx)/map.width*width)));
+   const py=Math.min(height-1,Math.max(0,Math.floor((y+.5+dy)/map.height*height)));
+   return pixels[(py*width+px)*4]>110;
+  }));
+  // Edges differ by part of a pixel of the smaller map.
+  if(around.some(bright=>bright!==around[0]))continue;
+  checked++;
+  assert.equal(map.pixels[(y*map.width+x)*4]>110,around[0],`${JSON.stringify(change)} moved the gain map to another place at ${x},${y}`);
+ }
+ assert.ok(checked>map.width*map.height/2);
+}
+const [flat]=hdrFiles;
+assert.deepEqual([flat.map.pixels[0],flat.map.pixels.at(-4)].map(value=>[240,30].some(gain=>Math.abs(gain-value)<=1)),[true,true],'gains keep their values');
+
+const written=hdrFiles.length;
+assert.equal(await run(settings,{...freshEdit(),grain:20}),false);
+assert.equal(await run({...settings,signature:true}),false);
+assert.equal(await run({...settings,keepHdr:false}),false);
+gainMap=picture(20,27,corner);
+assert.equal(await run(settings),false,'a map with another orientation');
+assert.equal(hdrFiles.length,written);
+gainMap=picture(27,20,corner);
+hdrWorks=false;
+assert.equal(await run(settings),false);
+assert.match(gallery.at(-1).uri,/\.jpg$/);
+assert.deepEqual([...gallery.at(-1).bytes],[0xff,0xd8],'the fallback is a regular JPEG');
+assert.deepEqual(leftovers(),[]);
+
+// A build without the module keeps exporting.
+native=null;
+assert.equal(await run(settings),false);
+assert.match(gallery.at(-1).uri,/\.jpg$/);
+process.exit(0);

@@ -13,6 +13,7 @@ class File{
  delete(){files.delete(this.uri);}
 }
 class Directory{constructor(...parts){this.uri=parts.map(part=>part.uri??part).join('/');}create(){}}
+mock.module('expo',()=>({requireOptionalNativeModule:()=>null}));
 mock.module('expo-file-system',()=>({File,Directory,Paths:{document:{uri:'file:///docs'},cache:{uri:'file:///cache'}}}));
 mock.module('@shopify/react-native-skia',()=>skiaModule);
 mock.module('react-native',()=>({AppState:{addEventListener(){}},PixelRatio:{get:()=>1},ActivityIndicator:'',Image:'',View:''}));

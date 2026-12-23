@@ -1,0 +1,16 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'cc.evuo.granea.encoder'
+version = '0.1.0'
+
+android {
+  namespace 'cc.evuo.granea.encoder'
+}
+
+dependencies {
+  // Only to release the pixels of an export at once. The app already ships it with React Native.
+  compileOnly 'com.facebook.fbjni:fbjni:0.5.1'
+}

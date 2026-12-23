@@ -17,6 +17,7 @@ Granea is a local photo editor for iOS and Android. Editing should stay responsi
 | `apps/mobile/src/masks/` | Local masks: pure list model, codec, SkSL and area maths, plus detection, files, texture, and panel |
 | `apps/mobile/modules/granea-face-landmarks` | On-device face landmark detector (MediaPipe Face Landmarker on Android, Vision on iOS) |
 | `apps/mobile/src/backup` and `apps/mobile/modules/granea-backup` | Backup manifest, merge plan, journaled restore, and the streaming ZIP reader and writer |
+| `apps/mobile/modules/granea-photo-encoder` | HEIF encoder and Ultra HDR writer. See [ADR 5](docs/adr/0005-heif-and-hdr-export.md) |
 | `apps/mobile/src/components/ui/ui.tsx` and `apps/mobile/src/theme/theme.ts` | Shared controls, typography, colors, and styling |
 | `apps/mobile/src/components/ui/motion.ts`, `press.tsx`, `haptics.ts`, and `toast.tsx` | Shared durations and easings, touch feedback, haptics, and short messages. Use these instead of a raw `Pressable`, `Vibration`, or local timings |
 | `packages/*` | Workspace libraries when shared code is needed |

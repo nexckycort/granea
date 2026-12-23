@@ -8,6 +8,8 @@ import {
 } from 'react-native';
 import { Button, Group, Header, Row, Txt, s } from '../components/ui/ui';
 import type { Photo, Settings } from '../editor/model';
+import { availableFormat, formatSize } from './export-format';
+import { heifSupported } from './photo-encoder';
 import { photoExportPlan } from './export-plan';
 import { ExportResultDialog, ExportPreview } from './export-result';
 import { usePhotoExport } from './use-photo-export';
@@ -16,7 +18,7 @@ import { useTranslation } from '../i18n/language-provider';
 import { useCatalog } from '../library/catalog-provider';
 import { usePresetDraft } from '../presets/preset-draft-provider';
 import { BatchSignatureControl } from '../signature/signature-ui';
-import { ExportConfig } from '../settings/settings-screen';
+import { ExportConfig } from '../settings/export-config';
 import { C } from '../theme/theme';
 export function ExportScreen() {
   const { db, setDB } = useCatalog();
@@ -49,7 +51,10 @@ export function ExportScreen() {
   const p = db.photos.find((x) => x.id === exportIds[0]);
   function outputSize(photo: Photo) {
     try {
-      const { width, height } = photoExportPlan(photo.width, photo.height, photo.edit, opts.size);
+      const { width, height } = formatSize(
+        availableFormat(opts.format, heifSupported()),
+        photoExportPlan(photo.width, photo.height, photo.edit, opts.size),
+      );
       return `${width} × ${height} px`;
     } catch (error) {
       return t(error instanceof Error ? error.message : String(error));

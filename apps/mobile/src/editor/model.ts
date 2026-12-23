@@ -119,7 +119,7 @@ export type Step={name:string;edit:Edit;time:number};
 export type Photo={id:string;uri:string;preview:string;thumb?:string;name:string;width:number;height:number;created:number;takenAt?:number|null;favorite:boolean;albumId?:string;cameraLook?:CameraLook;face?:PhotoFace|null;edit:Edit;history:Step[]};
 export type Album={id:string;name:string};
 export type Recipe={id:string;name:string;description:string;edit:Edit;image?:string;category?:string;favorite?:boolean;strength?:number};
-export type Settings={signature?:boolean;format:'JPEG'|'PNG';quality:number;size:'Original'|'4K'|'Alta'|'Media'|'1080 px';info:boolean;haptics:boolean};
+export type Settings={signature?:boolean;keepHdr?:boolean;format:'JPEG'|'PNG'|'HEIF';quality:number;size:'Original'|'4K'|'Alta'|'Media'|'1080 px';info:boolean;haptics:boolean};
 export const defaults:Settings={format:'JPEG',quality:95,size:'Original',info:false,haptics:true};
 export const builtInRecipes:Recipe[]=[
  {id:'r1',name:'Verano analógico',description:'Película · Curvas · Grano',edit:{...freshEdit(),filter:'F400',intensity:85,temperature:8,curves:{...freshEdit().curves,RGB:[.04,.22,.53,.8,.98]}}},

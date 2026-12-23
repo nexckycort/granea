@@ -25,6 +25,12 @@ export function ExportResultDialog({
 }) {
   const t = useTranslation();
   const success = result && 'count' in result;
+  const hdrNote = ({ count, hdr }: { count: number; hdr?: number }) => {
+    if (hdr === undefined) return '';
+    if (hdr === count) return ' ' + t('HDR conservado.');
+    if (count === 1) return ' ' + t('Guardada en SDR: la foto no tiene HDR o la edición no permite conservarlo.');
+    return ' ' + t('HDR conservado en {hdr} de {count}. Las demás se guardaron en SDR.', { hdr, count });
+  };
   const title = !result ? t('Procesando imagen…') : success ? t('Exportación completada') : t('No se pudo exportar');
   const failure = result && 'error' in result ? result : null;
   const message = !result ? null : success
@@ -33,7 +39,7 @@ export function ExportResultDialog({
           ? '{count} foto guardada en tu dispositivo.'
           : '{count} fotos guardadas en tu dispositivo.',
         { count: result.count },
-      )
+      ) + hdrNote(result)
     : result.error;
 
   return (
