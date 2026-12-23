@@ -2,7 +2,7 @@ import {FilterMode,ImageFormat,MipmapMode,Skia} from '@shopify/react-native-skia
 import {File,Paths} from 'expo-file-system';
 import * as MediaLibrary from 'expo-media-library';
 import {uid,type Photo} from '../editor/model';
-import {renderFile} from '../render/engine';
+import {withRenderedImage} from '../render/engine';
 import {C} from '../theme/theme';
 import {layout,pageHeight,type Template} from './groups';
 
@@ -21,19 +21,10 @@ export async function saveMemory(photos:Photo[],template:Template,progress:(done
   let done=0;
   // Render sequentially to keep only one decoded original in memory.
   for(const {photo,x,y,width,height} of layout(photos,template)){
-   const uri=await renderFile(photo,photo.edit,{format:'PNG',quality:100,size:'Original',info:false,haptics:false},undefined,Math.ceil(Math.max(width,height)));
-   const file=new File(uri);
-   try{
-    const data=Skia.Data.fromBytes(await file.bytes());
-    try{
-     const image=Skia.Image.MakeImageFromEncoded(data);
-     if(!image)throw new Error('No se pudo crear el collage.');
-     try{
-      canvas.drawImageRectOptions(image,Skia.XYWHRect(0,0,image.width(),image.height()),Skia.XYWHRect(x,y,width,height),FilterMode.Linear,MipmapMode.None);
-      surface.flush();
-     }finally{image.dispose();}
-    }finally{data.dispose();}
-   }finally{if(file.exists)file.delete();}
+   await withRenderedImage(photo,Math.ceil(Math.max(width,height)),image=>{
+    canvas.drawImageRectOptions(image,Skia.XYWHRect(0,0,image.width(),image.height()),Skia.XYWHRect(x,y,width,height),FilterMode.Linear,MipmapMode.None);
+    surface.flush();
+   });
    progress(++done);
   }
   const file=new File(Paths.cache,'granea-'+uid()+'.jpg');

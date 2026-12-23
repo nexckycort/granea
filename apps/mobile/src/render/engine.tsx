@@ -15,7 +15,7 @@ import {retouchPlan} from '../makeup/makeup-shader';
 import {RetouchShader,retouchShader} from '../makeup/retouch-render';
 import type {PhotoFace} from '../makeup/face';
 import {DevelopPost,DevelopPre,developPostShader,developPreShader,useDetailTextures} from '../editor/develop-render';
-import React, {useEffect,useMemo} from 'react';
+import React, {useMemo} from 'react';
 import {Image, View, ActivityIndicator} from 'react-native';
 import {Canvas, Fill, Rect, Shader, ImageShader, Skia, TileMode, FilterMode, MipmapMode, ImageFormat, ColorType, AlphaType, processUniforms, type SkCanvas, type SkImage, type SkSurface} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
@@ -72,7 +72,6 @@ function lutEffect(){
 }
 function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children:React.ReactNode}){
  const texture=useMemo(()=>makeLutTexture(lut),[lut]);
- useEffect(()=>()=>texture?.dispose(),[texture]);
  if(!texture)return <>{children}</>;
  return <Shader source={lutEffect()} uniforms={lutUniforms(lut,strength)}>
   {children}
@@ -171,15 +170,30 @@ async function decodeFile(uri:string,error:string){
 
 const enqueue=createQueue();
 /** Renders share the tile surface and the pixel buffer, so they run one at a time. */
-export function renderFile(...args:Parameters<typeof renderExclusive>){
- return enqueue(()=>renderExclusive(...args));
+export function renderFile(...args:Parameters<typeof encodeFile>){
+ return enqueue(()=>encodeFile(...args));
 }
 
 /**
  * Renders an edit into a cache file. Sources are decoded per call unless a shared `images` cache is given,
  * which lets frame sequences decode each photo once.
  */
-async function renderExclusive(photo:Photo,edit:Edit,settings:ExportSettings,signal?:AbortSignal,maxEdge?:number,images?:DecodedImages){
+async function encodeFile(photo:Photo,edit:Edit,settings:ExportSettings,signal?:AbortSignal,maxEdge?:number,images?:DecodedImages){
+ const encoded=await render(photo,edit,settings,signal,maxEdge,images,image=>{
+  const bytes=image.encodeToBytes(settings.format==='PNG'?ImageFormat.PNG:ImageFormat.JPEG,clamp(settings.quality,1,100));
+  if(!bytes?.length)throw new Error('No se pudo codificar la foto.');
+  return bytes;
+ });
+ const out=new File(Paths.cache,'granea-'+uid()+(settings.format==='PNG'?'.png':'.jpg'));
+ out.create({overwrite:true});await out.write(encoded);return out.uri;
+}
+
+/** The image belongs to the renderer and is valid only during the synchronous callback. */
+export function withRenderedImage<T>(photo:Photo,maxEdge:number,consume:(image:SkImage)=>T,signal?:AbortSignal){
+ return enqueue(()=>render(photo,photo.edit,{format:'PNG',size:'Original',quality:100,info:false,haptics:false},signal,maxEdge,undefined,consume));
+}
+
+async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:AbortSignal|undefined,maxEdge:number|undefined,images:DecodedImages|undefined,consume:(image:SkImage)=>T){
  const resources:{dispose():void}[]=[];
  function own<T extends {dispose():void}>(resource:T):T{
   resources.push(resource);
@@ -224,7 +238,6 @@ async function renderExclusive(photo:Photo,edit:Edit,settings:ExportSettings,sig
    if(pass.kind==='lut'){
     const texture=makeLutTexture(pass.lut);
     if(!texture)throw new Error('No se pudo crear la textura del LUT 3D.');
-    own(texture);
     const sampler=own(texture.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None));
     const effect=lutEffect();
     return own(effect.makeShaderWithChildren(processUniforms(effect,lutUniforms(pass.lut,pass.strength)),[child,sampler]));
@@ -266,12 +279,7 @@ async function renderExclusive(photo:Photo,edit:Edit,settings:ExportSettings,sig
   const data=own(Skia.Data.fromBytes(rgba));
   const assembled=Skia.Image.MakeImage(info,data,w*4);
   if(!assembled)throw new Error('Memoria insuficiente. Usa una resolución menor.');
-  const snapshot=own(assembled);
-  const encoded=snapshot.encodeToBytes(settings.format==='PNG'?ImageFormat.PNG:ImageFormat.JPEG,clamp(settings.quality,1,100));
-  if(!encoded?.length)throw new Error('No se pudo codificar la foto.');
-  for(const resource of resources.splice(0).reverse())resource.dispose();
-  const out=new File(Paths.cache,'granea-'+uid()+(settings.format==='PNG'?'.png':'.jpg'));
-  out.create({overwrite:true});await out.write(encoded);return out.uri;
+  return consume(own(assembled));
  }finally{
   releaseExportBuffer();
   for(const resource of resources.reverse())resource.dispose();
