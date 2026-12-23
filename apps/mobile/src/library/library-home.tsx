@@ -3,7 +3,7 @@ import { PasteOptions } from './paste-options';
 import { pasteSelected, type PasteGroup } from '../editor/selective-paste';
 import { router } from 'expo-router';
 import {
-  LayoutGrid, Pencil, Copy, ClipboardPaste,
+  LayoutGrid, Copy, ClipboardPaste,
   Bookmark,
   Download,
   Folder,
@@ -40,7 +40,7 @@ import { LibraryScreen } from '../library/library-screen';
 import { usePresetDraft } from '../presets/preset-draft-provider';
 export function LibraryHome() {
   const t = useTranslation();
-  const { db, setDB, update, entry, markOnboard, toggleFavorite } = useCatalog();
+  const { db, setDB, update, entry, markOnboard } = useCatalog();
   const { active, setCurrent, openPhoto, copiedEdit, setCopiedEdit } =
     useEditing();
   const { showExport } = useExportQueue();
@@ -55,8 +55,6 @@ export function LibraryHome() {
     setSelected,
     finishSelection,
   } = browser;
-  const [target,setTarget]=useState<string>();
-  const photo=target===undefined?undefined:db.photos.find(p=>p.id===target);
   const [sheet,showSheet]=useState<'creating'|'choosingGroups'|'batchMenu'|'albumMenu'|'recipeMenu'|null>(null);
   function closeSheet(name:typeof sheet){showSheet(current=>current===name?null:current);}
   const creating=sheet==='creating';
@@ -65,6 +63,7 @@ export function LibraryHome() {
   const albumMenu=sheet==='albumMenu';
   const recipeMenu=sheet==='recipeMenu';
 
+  const allFavorite = selected.length > 0 && db.photos.every((p) => !selectedIds.has(p.id) || p.favorite);
   const recipes = [...db.recipes, ...builtInRecipes];
   function applyRecipe(recipe: Recipe, ids: string[]) {
     const targets = new Set(ids);
@@ -148,7 +147,6 @@ export function LibraryHome() {
     <>
       {' '}
       <LibraryScreen
-        menu={p=>setTarget(p.id)}
         db={db}
         browser={browser}
         active={active}
@@ -177,24 +175,6 @@ export function LibraryHome() {
           pasteEdit(copiedEdit, selected, groups);
         }}
       />}
-      {photo&&<Sheet visible title={t('Opciones de foto')} onClose={()=>setTarget(undefined)}>
-        <ScrollView><Group>
-          <Row title={t('Editar')} icon={Pencil} onPress={()=>{setTarget(undefined);finishSelection();openPhoto(photo.id);}}/>
-          <Row title={t('Copiar edición')} icon={Copy} onPress={()=>{setTarget(undefined);copyPhotoEdit(photo.id);browser.startSelection();}}/>
-          {copiedEdit&&<Row title={t('Pegar edición')} icon={ClipboardPaste} onPress={()=>{setTarget(undefined);pasteEdit(copiedEdit,[photo.id]);}}/>}
-          <Row title={photo.favorite?t('Quitar de favoritas'):t('Añadir a favoritas')} icon={Heart} onPress={()=>{toggleFavorite(photo.id);setTarget(undefined);}}/>
-          <Row title={t('Exportar')} icon={Download} onPress={()=>{setTarget(undefined);showExport([photo.id]);}}/>
-          <Row title={t('Mover a álbum')} icon={FolderPlus} onPress={()=>{setTarget(undefined);browser.startSelection();setSelected([photo.id]);showSheet('albumMenu');}}/>
-          <Row title={t('Eliminar de Granea')} icon={Trash2} danger divider={false}
-            onPress={() => {
-              setTarget(undefined);
-              setSelected((ids) => ids.filter((id) => id !== photo.id));
-              haptic('warn');
-              remove([photo.id]);
-            }}
-          />
-        </Group></ScrollView>
-      </Sheet>}
       <Sheet
         visible={batchMenu}
         title={t(
@@ -228,13 +208,14 @@ export function LibraryHome() {
             }}
           />
           <Row
-            title={t('Añadir a favoritas')}
+            title={allFavorite?t('Quitar de favoritas'):t('Añadir a favoritas')}
             icon={Heart}
             onPress={() => {
+              haptic('tap');
               setDB((d) => ({
                 ...d,
                 photos: d.photos.map((p) =>
-                  selectedIds.has(p.id) ? { ...p, favorite: true } : p,
+                  selectedIds.has(p.id) ? { ...p, favorite: !allFavorite } : p,
                 ),
               }));
               closeSheet('batchMenu');

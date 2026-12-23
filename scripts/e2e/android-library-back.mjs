@@ -1,9 +1,9 @@
 // Start at the top of Carrete with at least one sample photo.
 import {find,run,tap} from './device.mjs';
-for(const label of ['Álbumes','Favoritas','Lote']){
+for(const label of ['Álbumes','Favoritas','Seleccionar fotos']){
  await find('Continuar');
  await tap(label);
- await find(label==='Lote'?'Cancelar selección':'Recientes');
+ await find(label==='Seleccionar fotos'?'Cancelar selección':'Recientes');
  run('back');
  await find('Continuar');
  await find('Álbumes');

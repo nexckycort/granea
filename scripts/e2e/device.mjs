@@ -25,6 +25,6 @@ export {run,find,tap,snapshot,wait};
 
 export async function openPhoto(label){
  const tile=await find(label);
- run('press','@'+tile.ref,'--double-tap');
+ run('press','@'+tile.ref);
  await find('Exportar');
 }

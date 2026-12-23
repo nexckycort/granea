@@ -19,11 +19,11 @@ import type {LibraryBrowser} from './use-library-browser';
 
 type Props={
  actions:()=>void;
- menu:(photo:Photo)=>void;photos:Photo[];browser:LibraryBrowser;open:(photo:Photo)=>void;
+ photos:Photo[];browser:LibraryBrowser;open:(photo:Photo)=>void;
  camera:()=>void;settings:()=>void;add:()=>void;
 };
 
-export function Roll({actions,menu,photos,browser,open,camera,settings,add}:Props){
+export function Roll({actions,photos,browser,open,camera,settings,add}:Props){
  const t=useTranslation();
  const {width,height}=useWindowDimensions();
  const h=Math.min(530,Math.round(height*.49));
@@ -64,7 +64,7 @@ export function Roll({actions,menu,photos,browser,open,camera,settings,add}:Prop
    columnWrapperStyle={{paddingHorizontal:8,gap:4}} initialNumToRender={9} maxToRenderPerBatch={6} windowSize={5}
    renderItem={({item:p,index})=><PhotoTile name={p.name} selecting={browser.selection} checked={browser.selectedIds.has(p.id)} style={{width:w,height:w*1.18}}
     footer={<Txt size={10} color={C.black} style={{paddingVertical:5,fontVariant:['tabular-nums']}}>{String(index+1).padStart(2,'0')}{p.favorite?'  ♥':''}</Txt>}
-    tap={()=>{browser.selectionToggle(p.id);}} edit={()=>edit(p)} menu={()=>menu(p)}>
+    press={()=>browser.selection?browser.selectionToggle(p.id):open(p)} select={()=>browser.selectionToggle(p.id)}>
     {p.history.length>1?<PhotoRender uri={p.thumb??p.preview} fallback={p.preview} face={p.face} edit={p.edit} width={w} height={w*1.18} sourceW={p.width} sourceH={p.height}/>:<Thumbnail photo={p} style={{width:w,height:w*1.18}}/>}
    </PhotoTile>}/>
   {browser.selection?<SelectionBar count={browser.selected.length} cancel={browser.finishSelection} actions={actions}

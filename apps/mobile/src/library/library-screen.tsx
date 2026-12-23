@@ -28,7 +28,6 @@ const gridGap=3;
 const toolItems:{name:string;panel:Panel;icon:LucideIcon}[]=[{name:'Layout',panel:null,icon:LayoutGrid},{name:'Collages',panel:null,icon:Images},{name:'Recortar',panel:'Recortar',icon:Crop},{name:'Rotar',panel:'Recortar',icon:RotateCcw},{name:'Perspectiva',panel:'Perspectiva',icon:ScanLine},{name:'Enderezar',panel:'Recortar',icon:Focus},{name:'Grano',panel:'Grano',icon:Circle},{name:'Viñeta',panel:'Viñeta',icon:Frame},{name:'Nitidez',panel:'Detalles',icon:Triangle},{name:'Desenfoque',panel:'Detalles',icon:Droplets}];
 
 type LibraryScreenProps = {
-  menu:(photo:Photo)=>void;
   db: Library;
   browser: LibraryBrowser;
   active: Photo | undefined;
@@ -58,9 +57,8 @@ export function LibraryScreen(props: LibraryScreenProps) {
  function photoTile(p:Photo,size:number){
   const checked=browser.selectedIds.has(p.id);
   return <PhotoTile key={p.id} name={p.name} checked={checked} selecting={selection}
-   tap={()=>{if(chooseTool){openPhoto(p.id,chooseTool);finishSelection();}else{selectionToggle(p.id);}}}
-   menu={chooseTool||recipeFor?undefined:()=>props.menu(p)}
-   edit={chooseTool||recipeFor?undefined:()=>editPhoto(p)} style={{width:size,height:size*1.15,borderRadius:5,overflow:'hidden',backgroundColor:C.surface}}>
+   press={()=>{if(chooseTool){openPhoto(p.id,chooseTool);finishSelection();}else if(selection)selectionToggle(p.id);else editPhoto(p);}}
+   select={chooseTool?undefined:()=>selectionToggle(p.id)} style={{width:size,height:size*1.15,borderRadius:5,overflow:'hidden',backgroundColor:C.surface}}>
    {p.history.length>1?<PhotoRender uri={p.thumb??p.preview} fallback={p.preview} face={p.face} edit={p.edit} width={size} height={size*1.15} sourceW={p.width} sourceH={p.height}/>:<Thumbnail photo={p} style={StyleSheet.absoluteFill} resizeMode="cover"/>}
    {p.favorite&&!selection&&<View pointerEvents="none" style={{position:'absolute',top:6,right:6,padding:4,backgroundColor:'#0008',borderRadius:12}}><Heart size={14} color={C.sand} fill={C.sand}/></View>}
   </PhotoTile>
@@ -87,7 +85,7 @@ export function LibraryScreen(props: LibraryScreenProps) {
  const canPaste=!selectedRecipe&&copied&&selected.length>0;
 
   if(tab==='Fotos'&&section==='Recientes'&&!album&&!recipeFor&&!chooseTool){
-   return <Roll actions={()=>setBatchMenu(true)} menu={props.menu} photos={db.photos} browser={browser} open={p=>openPhoto(p.id,'Filtros')} camera={openAnalogCamera} settings={openSettings} add={()=>setImportMenu(true)}/>;
+   return <Roll actions={()=>setBatchMenu(true)} photos={db.photos} browser={browser} open={p=>openPhoto(p.id,'Filtros')} camera={openAnalogCamera} settings={openSettings} add={()=>setImportMenu(true)}/>;
   }
   const tile=(width-16-gridGap*2)/3;
   return <Appear duration={dur.fast} style={s.screen}>

@@ -49,7 +49,7 @@ export const photoTranslations: Readonly<Record<string, string>> = {
   "Duplicar": "Duplicate",
   "Editar": "Edit",
   "Opciones de foto": "Photo options",
-  "Toca para seleccionar, toca dos veces para editar o mantén pulsado para ver opciones.": "Tap to select, double-tap to edit or hold for options.",
+  "Toca para editar o mantén pulsado para seleccionar.": "Tap to edit, or touch and hold to select.",
   "Mantén pulsado un preset para añadirlo a favoritos.": "Touch and hold a preset to add it to favorites.",
   "Explorar cámaras": "Browse cameras",
   "Buscar cámara": "Search cameras",

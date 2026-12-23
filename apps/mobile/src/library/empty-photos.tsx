@@ -7,8 +7,8 @@ import {C} from '../theme/theme';
 
 const content={
  library:{icon:Images,title:'Tu biblioteca está vacía',text:'Importa fotos para empezar a editar y organizarlas.'},
- favorites:{icon:Heart,title:'Aún no tienes favoritas',text:'Mantén pulsada una foto y elige “Añadir a favoritas”.'},
- album:{icon:FolderOpen,title:'Este álbum está vacío',text:'Mantén pulsada una foto y elige “Mover a álbum”.'},
+ favorites:{icon:Heart,title:'Aún no tienes favoritas',text:'Mantén pulsada una foto y elige “Añadir a favoritas” en Acciones.'},
+ album:{icon:FolderOpen,title:'Este álbum está vacío',text:'Mantén pulsada una foto y elige “Mover a álbum” en Acciones.'},
 };
 
 /** Says how to fill this particular place. Only an empty library asks for an import. */
