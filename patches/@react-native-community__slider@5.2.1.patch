@@ -1,0 +1,14 @@
+diff --git a/android/src/main/java/com/reactnativecommunity/slider/ReactSliderManagerImpl.java b/android/src/main/java/com/reactnativecommunity/slider/ReactSliderManagerImpl.java
+index 4d76b98330cd40949e62f9ed871639da9aec73ba..cca87a74659e542ff3c2b37d8b444afb5cc7acf3 100644
+--- a/android/src/main/java/com/reactnativecommunity/slider/ReactSliderManagerImpl.java
++++ b/android/src/main/java/com/reactnativecommunity/slider/ReactSliderManagerImpl.java
+@@ -23,6 +23,9 @@ public class ReactSliderManagerImpl {
+ 
+     public static ReactSlider createViewInstance(ThemedReactContext context) {
+         ReactSlider slider = new ReactSlider(context, null);
++        // The default background is a ripple whose shader Android compiles on the first touch. That
++        // frame misses its deadline and leaves the rest of the drag one buffer behind the finger.
++        slider.setBackground(null);
+ 
+         if (Build.VERSION.SDK_INT >= 21) {
+             /**

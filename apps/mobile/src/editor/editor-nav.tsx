@@ -1,3 +1,4 @@
+import {memo} from 'react';
 import {Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {Check,X} from 'lucide-react-native';
 import {C} from '../theme/theme';
@@ -5,7 +6,7 @@ import {categories,type Panel} from './editor-categories';
 import {useTranslation} from '../i18n/language-provider';
 import {IconButton,Title} from '../components/ui/ui';
 
-export function EditorNav({current,open,focused}:{focused?:boolean;current:string;open:(panel:Panel)=>void}){
+export const EditorNav=memo(function EditorNav({current,open,focused}:{focused?:boolean;current:string;open:(panel:Panel)=>void}){
  const t=useTranslation();
  return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bar} contentContainerStyle={styles.tabs}>
   {(focused?categories.filter(c=>["Presets","Luz","Color"].includes(c.name)):categories).map(({name,panels})=>{
@@ -17,7 +18,7 @@ export function EditorNav({current,open,focused}:{focused?:boolean;current:strin
    </Pressable>;
   })}
  </ScrollView>;
-}
+});
 
 const styles=StyleSheet.create({
  bar:{flexGrow:0,flexShrink:0,borderTopWidth:1,borderColor:C.line},

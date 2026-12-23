@@ -31,7 +31,7 @@ function useEditingState() {
       [setDB],
     ),
   );
-  const active = db.photos.find((p) => p.id === current);
+  const active = current === null ? undefined : db.photos.find((p) => p.id === current);
   const openPhoto = (id: string, panel?: Panel) => {
     change(s=>({current:id,initialPanel:panel,editorVersion:s.editorVersion+1}));
     router.navigate('/editor');
