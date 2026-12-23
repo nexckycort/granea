@@ -1,3 +1,98 @@
+diff --git a/android/cpp/rnskia-android/RNSkAndroidPlatformContext.h b/android/cpp/rnskia-android/RNSkAndroidPlatformContext.h
+index 46aca6f3e887b646d70ff1b33bdef1e20c35eb53..2d67b12bc043c39ae45e0efb95ee1a7246de6e7d 100644
+--- a/android/cpp/rnskia-android/RNSkAndroidPlatformContext.h
++++ b/android/cpp/rnskia-android/RNSkAndroidPlatformContext.h
+@@ -234,6 +234,10 @@ public:
+     return OpenGLContext::getInstance().getDirectContext();
+   }
+ 
++  void makeContextCurrent() override {
++    OpenGLContext::getInstance().makeCurrent();
++  }
++
+   const TextureInfo getTexture(sk_sp<SkImage> image) override {
+     GrBackendTexture texture;
+     if (!SkImages::GetBackendTextureFromImage(image, &texture, true)) {
+diff --git a/cpp/api/JsiSkSurfaceFactory.h b/cpp/api/JsiSkSurfaceFactory.h
+index 798aabb099df76c722757cfddad77de318ed17a0..c12bc06e45315229f22effb38f28eed2de1f2134 100644
+--- a/cpp/api/JsiSkSurfaceFactory.h
++++ b/cpp/api/JsiSkSurfaceFactory.h
+@@ -17,6 +17,7 @@
+ #pragma clang diagnostic push
+ #pragma clang diagnostic ignored "-Wdocumentation"
+ 
++#include "include/core/SkGraphics.h"
+ #include "include/core/SkSurface.h"
+ 
+ #pragma clang diagnostic pop
+@@ -98,6 +99,16 @@ public:
+ #endif
+   }
+ 
++  void purgeCaches() {
++    // Holds the last decoded photo, even when it is far over the cache limit.
++    SkGraphics::PurgeResourceCache();
++#if !defined(SK_GRAPHITE)
++    // Each thread owns a GPU context that can only be purged from that thread.
++    // Views draw on the main thread, so their cache is not touched here.
++    getContext()->purgeGpuCache();
++#endif
++  }
++
+   size_t getMemoryPressure() override { return 2048; }
+ 
+   static void definePrototype(jsi::Runtime &runtime, jsi::Object &prototype) {
+@@ -106,6 +117,8 @@ public:
+                       &JsiSkSurfaceFactory::MakeOffscreen);
+     installHostMethod(runtime, prototype, "MakeFromNativeTexture",
+                       &JsiSkSurfaceFactory::MakeFromNativeTexture);
++    installMethod(runtime, prototype, "purgeCaches",
++                  &JsiSkSurfaceFactory::purgeCaches);
+   }
+ 
+   explicit JsiSkSurfaceFactory(std::shared_ptr<RNSkPlatformContext> context)
+diff --git a/cpp/rnskia/RNSkPlatformContext.h b/cpp/rnskia/RNSkPlatformContext.h
+index 370f5764836103f655f30bb4f430a941ea09861d..94c9ca870d370cc734a89defa9f59a5719eff647 100644
+--- a/cpp/rnskia/RNSkPlatformContext.h
++++ b/cpp/rnskia/RNSkPlatformContext.h
+@@ -21,6 +21,7 @@
+ #include "include/core/SkImage.h"
+ #include "include/core/SkStream.h"
+ #include "include/core/SkSurface.h"
++#include "include/gpu/ganesh/GrDirectContext.h"
+ 
+ #pragma clang diagnostic pop
+ 
+@@ -115,6 +116,29 @@ public:
+   virtual const TextureInfo getTexture(sk_sp<SkImage> image) = 0;
+ 
+   virtual GrDirectContext *getDirectContext() = 0;
++
++  /**
++   * Makes the GPU context of the calling thread current. Contexts are thread
++   * local. Metal has no current context, so only OpenGL overrides this.
++   */
++  virtual void makeContextCurrent() {}
++
++  /**
++   * Returns the cached textures and buffers of the calling thread that no
++   * drawing uses. Skia keeps up to 256 MB of them per context and never gives
++   * them back on its own. Compiled programs stay, so nothing recompiles.
++   */
++  void purgeGpuCache() {
++    auto directContext = getDirectContext();
++    if (directContext == nullptr) {
++      return;
++    }
++    makeContextCurrent();
++    // Pending work locks its resources until it is submitted.
++    directContext->flushAndSubmit();
++    directContext->purgeUnlockedResources(
++        GrPurgeResourceOptions::kAllResources);
++  }
+ #else
+   sk_sp<SkImage> makeImageFromNativeTexture(const TextureInfo &textureInfo,
+                                             int width, int height,
 diff --git a/cpp/rnskia/RNSkView.h b/cpp/rnskia/RNSkView.h
 index 1b96dced7be0c0820ce89fa2c1d1bd929b427e56..08f72fd36e40268782edb3ef3a6fb4386de44c9d 100644
 --- a/cpp/rnskia/RNSkView.h
@@ -36,3 +131,68 @@ index 1b96dced7be0c0820ce89fa2c1d1bd929b427e56..08f72fd36e40268782edb3ef3a6fb438
    }
  
    /**
+diff --git a/lib/module/skia/web/JsiSkSurfaceFactory.js b/lib/module/skia/web/JsiSkSurfaceFactory.js
+index c91b7ee554a52b128b1f3c2866d5e41c0b2f2019..45910de7838107f50816bf3f56928b21949085b7 100644
+--- a/lib/module/skia/web/JsiSkSurfaceFactory.js
++++ b/lib/module/skia/web/JsiSkSurfaceFactory.js
+@@ -31,5 +31,6 @@ export class JsiSkSurfaceFactory extends Host {
+   MakeFromNativeTexture(_pointer) {
+     return throwNotImplementedOnRNWeb();
+   }
++  purgeCaches() {}
+ }
+ //# sourceMappingURL=JsiSkSurfaceFactory.js.map
+\ No newline at end of file
+diff --git a/lib/typescript/src/skia/types/Surface/SurfaceFactory.d.ts b/lib/typescript/src/skia/types/Surface/SurfaceFactory.d.ts
+index 3f82a03dd0dbe9102439ae9492a1832e1cfa73bb..9b62fb271d527b4c7b3e59ff59a04fd03559e226 100644
+--- a/lib/typescript/src/skia/types/Surface/SurfaceFactory.d.ts
++++ b/lib/typescript/src/skia/types/Surface/SurfaceFactory.d.ts
+@@ -39,4 +39,11 @@ export interface SurfaceFactory {
+      * @returns An SkSurface rendering into the texture, or throws if the texture is invalid
+      */
+     MakeFromNativeTexture: (pointer: bigint) => SkSurface;
++
++    /**
++     * Frees what Skia cached and no drawing uses: decoded images, and the GPU
++     * textures and buffers for offscreen drawing on the calling thread. Drawing the
++     * same images again fills the caches again. Does nothing on the web.
++     */
++    purgeCaches: () => void;
+ }
+diff --git a/lib/typescript/src/skia/web/JsiSkSurfaceFactory.d.ts b/lib/typescript/src/skia/web/JsiSkSurfaceFactory.d.ts
+index 8ea3cee399848bf8a354d0301e79c75effba0b07..d5d370e90ecd4897b545df0f44d42f1bc92ce342 100644
+--- a/lib/typescript/src/skia/web/JsiSkSurfaceFactory.d.ts
++++ b/lib/typescript/src/skia/web/JsiSkSurfaceFactory.d.ts
+@@ -7,4 +7,5 @@ export declare class JsiSkSurfaceFactory extends Host implements SurfaceFactory
+     Make(width: number, height: number): JsiSkSurface;
+     MakeOffscreen(width: number, height: number): JsiSkSurface | null;
+     MakeFromNativeTexture(_pointer: bigint): SkSurface;
++    purgeCaches(): void;
+ }
+diff --git a/src/skia/types/Surface/SurfaceFactory.ts b/src/skia/types/Surface/SurfaceFactory.ts
+index b2301c354a817fbbef0cc34fa20ea5761550e263..814ca86b90b99ca64524f10a851785b66b0347aa 100644
+--- a/src/skia/types/Surface/SurfaceFactory.ts
++++ b/src/skia/types/Surface/SurfaceFactory.ts
+@@ -49,4 +49,11 @@ export interface SurfaceFactory {
+    * @returns An SkSurface rendering into the texture, or throws if the texture is invalid
+    */
+   MakeFromNativeTexture: (pointer: bigint) => SkSurface;
++
++  /**
++   * Frees what Skia cached and no drawing uses: decoded images, and the GPU
++   * textures and buffers for offscreen drawing on the calling thread. Drawing the
++   * same images again fills the caches again. Does nothing on the web.
++   */
++  purgeCaches: () => void;
+ }
+diff --git a/src/skia/web/JsiSkSurfaceFactory.ts b/src/skia/web/JsiSkSurfaceFactory.ts
+index e5659ca5a40b186b445cb937315b3fcfed84ebee..e3c000b93351a1d95d4f39ef9ac6265b924af65e 100644
+--- a/src/skia/web/JsiSkSurfaceFactory.ts
++++ b/src/skia/web/JsiSkSurfaceFactory.ts
+@@ -42,4 +42,6 @@ export class JsiSkSurfaceFactory extends Host implements SurfaceFactory {
+   MakeFromNativeTexture(_pointer: bigint): SkSurface {
+     return throwNotImplementedOnRNWeb<SkSurface>();
+   }
++
++  purgeCaches() {}
+ }
