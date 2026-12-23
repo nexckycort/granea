@@ -25,7 +25,9 @@ En el editor, toca el matraz junto a Exportar. Abrir el laboratorio aplica los a
 
 En la cámara, **Medio fotograma ×2** captura una pareja y abre Composición. En los rollos de 24 o 36 fotos puedes aplazar el revelado. Para guardar originales o revelados también en la galería del teléfono activa cada opción por separado. Consulta [Accesos a cámara](camera-shortcuts.md).
 
-En **Herramientas → Recuerdos**, elige un mes, favoritas, el mismo mes del año pasado o un rollo. Los meses se calculan con la fecha de incorporación a Granea. Se guarda la página visible, con hasta 12 fotos por hoja de contactos o 6 por historia.
+En **Herramientas → Recuerdos**, elige un mes, favoritas, el mismo mes del año pasado o un rollo. Los meses se calculan con la fecha de captura que guarda cada foto o, si no la tiene, con la de incorporación a Granea. Se guarda la página visible, con hasta 12 fotos por hoja de contactos o 6 por historia.
+
+En **Tu año**, Granea prepara una portada, páginas por mes y un cierre en 9:16 o 3:4. Elige hasta 36 fotos repartidas entre los meses y da prioridad a las favoritas. Toca una foto para cambiarla o quitarla. **Guardar páginas** guarda todo el conjunto en la galería.
 
 En **Presets**, comparte una tarjeta con código QR desde las opciones del preset. Puedes indicar autor. Los presets que incluyen LUT 3D o exceden la capacidad del QR se comparten como JSON.
 

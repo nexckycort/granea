@@ -10,4 +10,6 @@ function integration(name:string){
 test('camera only forwards user controls to a started foreground session',()=>integration('camera'));
 test('camera settings toggle the horizon and forward only shared gravity readings',()=>integration('level'));
 test('captures open the editor from the camera with the correct roll and composition',()=>integration('capture'));
+test('imports, captures, copies and older photos get their real capture date',()=>integration('capture-date'));
+test('a year in review saves every page once and cleans up when it stops',()=>integration('year-save'),60_000);
 test('Skia preview releases replaced images in the UI runtime',()=>integration('texture'));

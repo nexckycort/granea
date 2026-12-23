@@ -5,6 +5,7 @@ import {Directory,File,Paths} from 'expo-file-system';
 import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
 import {Image} from 'react-native';
 import {photoFiles} from './library-session';
+import {readCaptureDate} from './photo-dates';
 import {NewerLibraryError,blank,contentKey,decodeLibrary,encodeLibrary,orphanFiles,photoFolder,type DecodedLibrary,type Library} from './library-codec';
 import {images} from '../lib/images';
 import {freshEdit,uid,type Photo} from '../editor/model';
@@ -98,7 +99,8 @@ export async function store(value:Library,rotate=true){
  next.moveSync(current,{overwrite:true});
 }
 
-export type ImportItem={uri:string;name?:string;width?:number;height?:number};
+/** `takenAt` is the capture date when the caller already knows it. Otherwise it is read from the file. */
+export type ImportItem={uri:string;name?:string;width?:number;height?:number;takenAt?:number|null};
 const getSize=(uri:string)=>new Promise<{width:number;height:number}>((resolve,reject)=>Image.getSize(uri,(width,height)=>resolve({width,height}),reject));
 
 type Size={width:number;height:number};
@@ -181,9 +183,11 @@ export async function importOne(item:ImportItem,t:Translate,parentId?:string):Pr
    preview=track((await renderJpeg(original.uri,new File(d,id+'-preview.jpg'),previewResize(dim.width,dim.height),.86)).file);
   }
   const thumb=parentId?undefined:track((await renderJpeg(preview.uri,new File(d,id+'-thumb.jpg'),thumbResize(dim.width,dim.height),.82)).file);
+  // Read from the picked file, because re-encoding drops the metadata. An unreadable file is checked again later.
+  const takenAt=item.takenAt===undefined?await readCaptureDate(item.uri).catch(()=>undefined):item.takenAt;
   const edit=freshEdit();
   finish(thumb?[original,preview,thumb]:[original,preview]);
-  return {id,uri:original.uri,preview:preview.uri,...(thumb?{thumb:thumb.uri}:{}),name:item.name??t('Foto')+' '+id,width:dim.width,height:dim.height,created:Date.now(),favorite:false,edit,history:[{name:'Original',edit,time:Date.now()}]};
+  return {id,uri:original.uri,preview:preview.uri,...(thumb?{thumb:thumb.uri}:{}),name:item.name??t('Foto')+' '+id,width:dim.width,height:dim.height,created:Date.now(),...(takenAt===undefined?{}:{takenAt}),favorite:false,edit,history:[{name:'Original',edit,time:Date.now()}]};
  }catch(error){
   finish();
   throw error;

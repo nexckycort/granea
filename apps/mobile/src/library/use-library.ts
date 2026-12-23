@@ -2,6 +2,7 @@ import {librarySession} from './library-session';
 import {createPersister} from './persister';
 import {useEffect,useRef,useState} from 'react';
 import {watchCheckpoints} from './checkpoints';
+import {backfillCaptureDates,withCaptureDates} from './photo-dates';
 import {createPhotoRepair,withDerivedFiles} from './photo-repair';
 import {onImageFailure} from '../lib/image-cache';
 import {useLatest} from '../lib/use-latest';
@@ -55,6 +56,7 @@ export function useLibrary(t:Translate){
    else persister.saveAndSweep(library,removeOrphanFiles).catch(()=>{});
    try{clearStaleCache();}catch{}
    void backfillThumbnails(library,()=>active,(id,files)=>setDB(d=>({...d,photos:d.photos.map(p=>p.id===id?{...p,...files}:p)})));
+   void backfillCaptureDates(library.photos,()=>active,dates=>setDB(d=>({...d,photos:withCaptureDates(d.photos,dates)})));
   },()=>{
    if(!active)return;
    setStatus('readOnly');
