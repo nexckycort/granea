@@ -58,11 +58,16 @@ function mapEdit(edit:Edit,path:(uri:string)=>string,lut:(data:string)=>string):
 /** Serializes the library with relative paths and each 3D LUT stored once, however many edits use it. */
 export function encodeLibrary(library:Library){
  const luts:Record<string,string>={};
+ const references=new Map<string,string>();
  const lut=(data:string)=>{
+  const existing=references.get(data);
+  if(existing!==undefined)return existing;
   let key=contentKey(data);
   while(luts[key]!==undefined&&luts[key]!==data)key+='_';
   luts[key]=data;
-  return lutPrefix+key;
+  const reference=lutPrefix+key;
+  references.set(data,reference);
+  return reference;
  };
  const edit=(value:Edit)=>mapEdit(value,storedPath,lut);
  const photos=library.photos.map(photo=>({

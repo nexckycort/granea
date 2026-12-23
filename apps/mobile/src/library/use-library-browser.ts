@@ -1,8 +1,9 @@
-import {useCallback,useReducer,useState} from 'react';
+import {useCallback,useMemo,useReducer,useState} from 'react';
 import {photoSelection} from './photo-selection';
 import type {Panel} from '../editor/editor-categories';
 import type {Recipe} from '../editor/model';
 
+const none:string[]=[];
 const libraryTabs=['Fotos','Presets','Herramientas'] as const;
 export type LibraryTab=typeof libraryTabs[number];
 export const isLibraryTab=(value:string):value is LibraryTab=>(libraryTabs as readonly string[]).includes(value);
@@ -14,7 +15,8 @@ export function useLibraryBrowser(){
  const [album,setAlbum]=useState<string|null>(null);
  const [mode,dispatch]=useReducer(photoSelection,{kind:'browse'});
  const selection=mode.kind==='batch';
- const selected=selection?mode.ids:[];
+ const selected=selection?mode.ids:none;
+ const selectedIds=useMemo(()=>new Set(selected),[selected]);
  const recipeFor=selection?mode.recipe:null;
  const chooseTool=mode.kind==='tool'?mode.panel:null;
  const selectionToggle=useCallback((id:string)=>dispatch({type:'toggle',id}),[]);
@@ -30,7 +32,7 @@ export function useLibraryBrowser(){
   showRecent();dispatch({type:'tool',panel});
  },[showRecent]);
  return {
-  tab,setTab,section,setSection,album,setAlbum,selected,setSelected,selection,startSelection,
+  tab,setTab,section,setSection,album,setAlbum,selected,selectedIds,setSelected,selection,startSelection,
   recipeFor,chooseTool,choosePhotoForTool,selectionToggle,finishSelection,choosePhotosForRecipe,
  };
 }
