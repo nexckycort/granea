@@ -16,6 +16,9 @@ import {
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
+import { haptic } from '../components/ui/haptics';
+import { showToast } from '../components/ui/toast';
+import { restorePhotos, takePhotos } from './remove-photos';
 import { NameSheet } from '../components/name-sheet';
 import { Group, Row, Sheet } from '../components/ui/ui';
 import { useEditing } from '../editor/editing-provider';
@@ -37,7 +40,7 @@ import { LibraryScreen } from '../library/library-screen';
 import { usePresetDraft } from '../presets/preset-draft-provider';
 export function LibraryHome() {
   const t = useTranslation();
-  const { db, setDB, update, entry, markOnboard, toggleFavorite, buzz } = useCatalog();
+  const { db, setDB, update, entry, markOnboard, toggleFavorite } = useCatalog();
   const { active, setCurrent, openPhoto, copiedEdit, setCopiedEdit } =
     useEditing();
   const { showExport } = useExportQueue();
@@ -74,7 +77,8 @@ export function LibraryHome() {
     finishSelection();
 
     closeSheet('batchMenu');
-    buzz();
+    haptic('success');
+    showToast(t('Preset aplicado'));
   }
   function copyPhotoEdit(id: string) {
     const source = db.photos.find((p) => p.id === id);
@@ -82,7 +86,7 @@ export function LibraryHome() {
     // Selection mode stays on so the photos to paste onto can be picked right away.
     setCopiedEdit(source.edit);
     setSelected([]);
-    buzz();
+    haptic('success');
   }
   function pasteEdit(source: Edit, ids: string[], groups?: PasteGroup[]) {
     const targets = new Set(ids);
@@ -94,31 +98,39 @@ export function LibraryHome() {
     }));
     finishSelection();
     closeSheet('batchMenu');
-    buzz();
+    haptic('success');
+    showToast(t('Edición pegada'));
   }
-  function confirmRemoval(ids: string[], onRemoved: () => void) {
+  // Files stay on disk until the sweep of the next launch, so undoing only puts the records back.
+  function remove(ids: string[]) {
     const targets = new Set(ids);
+    const removed = takePhotos(db.photos, targets);
+    setDB((d) => ({ ...d, photos: d.photos.filter((p) => !targets.has(p.id)) }));
+    showToast(
+      t(removed.length === 1 ? 'Foto eliminada' : '{count} fotos eliminadas', { count: removed.length }),
+      {
+        text: t('Deshacer'),
+        onPress: () => setDB((d) => ({ ...d, photos: restorePhotos(d.photos, removed) })),
+      },
+    );
+  }
+  function removeSelected(ids: string[]) {
+    const run = () => {
+      remove(ids);
+      finishSelection();
+      closeSheet('batchMenu');
+    };
+    if (ids.length === 1) {
+      haptic('warn');
+      run();
+      return;
+    }
     showDialog(
-      t(ids.length === 1 ? 'Eliminar de Granea' : 'Eliminar fotos'),
-      t(
-        ids.length === 1
-          ? 'Se eliminará {count} proyecto de Granea. La foto original se conservará.'
-          : 'Se eliminarán {count} proyectos de Granea. Las fotos originales se conservarán.',
-        { count: ids.length },
-      ),
+      t('Eliminar fotos'),
+      t('Se eliminarán {count} proyectos de Granea. Las fotos originales se conservarán.', { count: ids.length }),
       [
         { text: t('Cancelar'), style: 'cancel' },
-        {
-          text: t('Eliminar'),
-          style: 'destructive',
-          onPress: () => {
-            setDB((d) => ({
-              ...d,
-              photos: d.photos.filter((p) => !targets.has(p.id)),
-            }));
-            onRemoved();
-          },
-        },
+        { text: t('Eliminar'), style: 'destructive', onPress: run },
       ],
     );
   }
@@ -173,11 +185,13 @@ export function LibraryHome() {
           <Row title={photo.favorite?t('Quitar de favoritas'):t('Añadir a favoritas')} icon={Heart} onPress={()=>{toggleFavorite(photo.id);setTarget(undefined);}}/>
           <Row title={t('Exportar')} icon={Download} onPress={()=>{setTarget(undefined);showExport([photo.id]);}}/>
           <Row title={t('Mover a álbum')} icon={FolderPlus} onPress={()=>{setTarget(undefined);browser.startSelection();setSelected([photo.id]);showSheet('albumMenu');}}/>
-          <Row title={t('Eliminar de Granea')} icon={Trash2} divider={false}
-            onPress={() => confirmRemoval([photo.id], () => {
-              setSelected((ids) => ids.filter((id) => id !== photo.id));
+          <Row title={t('Eliminar de Granea')} icon={Trash2} danger divider={false}
+            onPress={() => {
               setTarget(undefined);
-            })}
+              setSelected((ids) => ids.filter((id) => id !== photo.id));
+              haptic('warn');
+              remove([photo.id]);
+            }}
           />
         </Group></ScrollView>
       </Sheet>}
@@ -205,7 +219,7 @@ export function LibraryHome() {
           </>}
           {batchMenu&&<AutoBatch selected={selected} done={()=>{closeSheet('batchMenu');finishSelection();}}/>}
           <Row
-            title={t('Exportar lote')}
+            title={t(selected.length === 1 ? 'Exportar' : 'Exportar lote')}
             icon={Download}
             onPress={() => {
               closeSheet('batchMenu');
@@ -246,10 +260,8 @@ export function LibraryHome() {
           <Row
             title={t('Eliminar de Granea')}
             icon={Trash2}
-            onPress={() => confirmRemoval(selected, () => {
-              finishSelection();
-              closeSheet('batchMenu');
-            })}
+            danger
+            onPress={() => removeSelected(selected)}
           />
         </Group>
         </ScrollView>
@@ -341,7 +353,8 @@ export function LibraryHome() {
             setAlbum(id);
             finishSelection();
             closeSheet('creating');
-            buzz();
+            haptic('success');
+            showToast(t('Álbum creado'));
           }}
         />
       ) : null}
