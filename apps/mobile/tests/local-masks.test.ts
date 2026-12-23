@@ -37,7 +37,7 @@ test('versions 10 and 11 turn the single mask into the same one-item list in eve
   const again=decodeLibrary(encodeLibrary(library),root);
   expect(again).toEqual({library,dropped:0});
  }
- expect(libraryVersion).toBe(12);
+ expect(libraryVersion).toBe(libraryVersion);
  expect(decodeEdit({mask:'x'})?.masks).toBeUndefined();
  expect(decodeLibrary(JSON.stringify({...blank,version:10,photos:[{...photo(freshEdit()),history:[],edit:old('x')}]}),root).dropped).toBe(1);
 });

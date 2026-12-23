@@ -4,9 +4,10 @@ import { Linking, ScrollView, View } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
 import { Archive, Check, Code2, Download, History, Info, Palette, SettingsIcon, Trash2 } from 'lucide-react-native';
 import { C } from '../theme/theme';
-import { defaults, type Settings } from '../editor/model';
+import { type Settings } from '../editor/model';
 import { clearPreservedData, hasPreservedData } from '../library/storage';
-import { Brand, Control, Group, Header, Row, Segments, Toggle, Txt, s } from '../components/ui/ui';
+import { Brand, Group, Header, Row, Toggle, Txt, s } from '../components/ui/ui';
+import { ExportConfig } from './export-config';
 import { useLanguage, useTranslation } from '../i18n/language-provider';
 
 const version='v'+(Constants.expoConfig?.version??'');
@@ -50,8 +51,3 @@ export function SettingsScreen(props: {
   {screen==='license'&&<><Brand size={33}/><Txt weight="600">{t('Licencia MIT')}</Txt><Txt color={C.muted}>{t('El código fuente de Granea se entrega bajo la licencia MIT. Conserva el aviso de copyright y la licencia cuando redistribuyas el software. Las dependencias conservan sus propias licencias.')}</Txt><Group><Row title="Expo + React Native"/><Row title="React Native Skia"/><Row title="Lucide Icons"/><Row title="React Native SVG"/></Group></>}
   </ScrollView></View>;
  }
-
-export function ExportConfig({ value, change }: { value: Settings; change: (value: Partial<Settings>) => void }) {
- const t = useTranslation();
- return <View style={{gap:19}}><View style={{gap:9}}><Txt weight="600" size={14}>{t('Formato')}</Txt><Segments items={['JPEG','PNG']} value={value.format} onChange={format=>change({format})}/></View><View style={{gap:9}}><Txt weight="600" size={14}>{t('Resolución')}</Txt><Segments items={['Original','4K','Alta','Media','1080 px']} value={value.size} onChange={size=>change({size})}/><Txt size={12} color={C.muted}>{value.size==='4K'?'Hasta 3840 px':value.size==='1080 px'?'Hasta 1080 px':value.size==='Alta'?t('Hasta 2048 px'):value.size==='Media'?t('Hasta 1280 px'):t('Conservar dimensiones de origen, tras el recorte.')}</Txt></View>{value.format==='JPEG'&&<Control name={t('Calidad')} value={value.quality} onChange={quality=>change({quality})} min={1} max={100} resetValue={defaults.quality} format={v=>v+'%'}/>}</View>;
-}

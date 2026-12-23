@@ -1,6 +1,6 @@
 # Granea
 
-Granea is a local, non-destructive photo editor for iOS and Android. It includes film-inspired looks, color and tone adjustments, curves, masks, and JPEG and PNG export.
+Granea is a local, non-destructive photo editor for iOS and Android. It includes film-inspired looks, color and tone adjustments, curves, masks, and JPEG, HEIF and PNG export.
 
 ## Development
 

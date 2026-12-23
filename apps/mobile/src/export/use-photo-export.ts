@@ -7,6 +7,7 @@ import { useEditing } from '../editor/editing-provider';
 import { useCatalog } from '../library/catalog-provider';
 import { exportState, pendingPhotos, savedResult, type ExportResult } from './export-state';
 import { exportBatch } from './export-batch';
+import { keepsHdr } from './photo-encoder';
 import { exportMotionGif } from './export-motion-gif';
 
 export function usePhotoExport() {
@@ -20,12 +21,13 @@ export function usePhotoExport() {
   const exportBusy = state.kind === 'running';
   const exportProgress = state.kind === 'running' ? state.progress : 0;
   const exportJob = useRef<AbortController | null>(null);
-  async function exportPhotos(photos: Photo[], share = false, gif = false, saved: Photo[] = []) {
+  async function exportPhotos(photos: Photo[], share = false, gif = false, saved: Photo[] = [], savedHdr = 0) {
     if (exportJob.current) return;
     const job = new AbortController();
     exportJob.current = job;
     dispatch({ type: 'start' });
     const confirmed = [...saved];
+    let hdr = savedHdr;
     let outcome: ExportResult | null = null;
     const onProgress = (value: number) => {
       if (!job.signal.aborted) dispatch({ type: 'progress', value });
@@ -46,14 +48,17 @@ export function usePhotoExport() {
       const done = await exportBatch({
         photos,
         prepare: faces.prepare,
-        onSaved: photo => confirmed.push(photo),
+        onSaved: (photo, kept) => {
+          confirmed.push(photo);
+          if (kept) hdr++;
+        },
         settings: opts,
         share,
         shareTitle: t('Compartir foto'),
         signal: job.signal,
         onProgress: value => onProgress(value + saved.length),
       });
-      outcome = savedResult(job.signal, share, done + saved.length);
+      outcome = savedResult(job.signal, share, done + saved.length, keepsHdr(opts) ? hdr : undefined);
     } catch (error) {
       const pending = pendingPhotos(photos, confirmed);
       if (confirmed.length) {
@@ -61,7 +66,7 @@ export function usePhotoExport() {
         outcome = {
           error: `${err(error)}\n${t('Fotos guardadas: {names}', { names })}`,
           denied: error instanceof PermissionError,
-          retry: pending.length ? () => void exportPhotos(pending, false, false, confirmed) : undefined,
+          retry: pending.length ? () => void exportPhotos(pending, false, false, confirmed, hdr) : undefined,
         };
       } else if (!job.signal.aborted) outcome = { error: err(error), denied: error instanceof PermissionError };
     } finally {

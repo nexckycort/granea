@@ -201,7 +201,7 @@ test('older Lightroom edits keep legacy HSL when saved alongside warm imports',(
   const warm={...develop,warmHsl:true as const};
   library.photos.push(photo('new',{...freshEdit(),develop:warm}));
   const raw=encodeLibrary(library);
-  assert.equal(libraryVersion,12);
+  assert.equal(libraryVersion,13);
   const saved=decodeLibrary(raw,newRoot).library.photos;
   assert.deepEqual(saved.map(item=>item.edit.develop),[develop,warm]);
   assert.deepEqual(saved[1].history[1].edit.develop,warm);
@@ -302,4 +302,17 @@ test('version 10 libraries load whole without capture dates, which version 11 va
   assert.equal(damaged.dropped,0);
   assert.equal('takenAt' in damaged.library.photos[0]!,false);
  }
+});
+
+test('version 12 keeps its export settings and version 13 adds HEIF and HDR',()=>{
+ const settings={...blank.settings,format:'PNG',quality:80};
+ const old=decodeLibrary(JSON.stringify({...blank,version:12,settings}),newRoot);
+ assert.equal(old.dropped,0);
+ assert.deepEqual(old.library.settings,settings);
+ const saved=decodeLibrary(encodeLibrary({...blank,settings:{...blank.settings,format:'HEIF',keepHdr:true}}),newRoot).library.settings;
+ assert.equal(saved.format,'HEIF');
+ assert.equal(saved.keepHdr,true);
+ const damaged=decodeLibrary(JSON.stringify({...blank,settings:{...settings,format:'AVIF',keepHdr:'yes'}}),newRoot).library.settings;
+ assert.equal(damaged.format,'JPEG');
+ assert.equal(damaged.keepHdr,undefined);
 });

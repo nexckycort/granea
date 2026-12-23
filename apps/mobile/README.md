@@ -27,7 +27,8 @@ Granea asks for camera and photo permissions when needed. Import a photo from yo
 - Manual radial, gradient, and circular point masks.
 - Before-and-after comparison, edit history, undo, and redo.
 - Built-in and custom recipes, with batch application.
-- JPEG and PNG export at the original size or with a 2,048 or 1,280 pixel limit. JPEG quality is configurable.
+- JPEG, PNG and, where the device can encode it, HEIF export at the original size or with a 2,048 or 1,280 pixel limit. JPEG and HEIF quality is configurable.
+- On Android 14 or later, JPEG exports can keep the HDR of Ultra HDR photos after cropping, rotating or small adjustments.
 
 ## Rendering and storage
 
@@ -66,7 +67,7 @@ CanvasKit tests check pixel output deterministically. Measure performance on an 
 
 ## Format support
 
-Granea exports JPEG and PNG. The import path can normalize HEIC to JPEG when the operating system decodes it. Granea supports English and Spanish. It follows the preferred supported language in your device settings. On Android and iOS versions with per-app language settings, you can change Granea’s language there.
+Granea exports JPEG, HEIF and PNG. The import path can normalize HEIC to JPEG when the operating system decodes it. Granea supports English and Spanish. It follows the preferred supported language in your device settings. On Android and iOS versions with per-app language settings, you can change Granea’s language there.
 
 ## License
 
