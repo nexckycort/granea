@@ -1,5 +1,6 @@
 import {memo} from 'react';
-import {FlatList,Pressable,StyleSheet,View} from 'react-native';
+import {FlatList,StyleSheet,View} from 'react-native';
+import {Press} from '../components/ui/press';
 import {Canvas,Group,Image as SkiaImage,rrect,rect} from '@shopify/react-native-skia';
 import {useEditing} from '../editor/editing-provider';
 import {useTranslation} from '../i18n/language-provider';
@@ -23,14 +24,14 @@ const styles=StyleSheet.create({
 const Person=memo(function Person({uri,face,index,selected,onSelect}:{uri:string;face:Face;index:number;selected:boolean;onSelect:(face:Face)=>void}){
  const t=useTranslation();
  const image=useSharedImage(uri);
- return <Pressable accessibilityRole="button" accessibilityLabel={t('Persona {number}',{number:index+1})} accessibilityState={{selected}}
+ return <Press accessibilityRole="button" accessibilityLabel={t('Persona {number}',{number:index+1})} accessibilityState={{selected}}
   onPress={()=>onSelect(face)} style={[styles.ring,{borderColor:selected?C.sand:'transparent'}]}>
   <View style={styles.portrait}>
    {image&&<Canvas style={styles.canvas} pointerEvents="none"><Group clip={circle}>
     <SkiaImage image={image} fit="fill" {...portraitFrame(face,image.width(),image.height(),portrait)}/>
    </Group></Canvas>}
   </View>
- </Pressable>;
+ </Press>;
 });
 
 /** Chooses who wears the makeup when the open photo shows several people. */

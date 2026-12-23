@@ -8,7 +8,8 @@ import {showDialog} from '../components/ui/dialog';
 import {router,useFocusEffect,useLocalSearchParams} from 'expo-router';
 import {File} from 'expo-file-system';
 import {type ComponentRef,useCallback,useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,BackHandler,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {ActivityIndicator,BackHandler,ScrollView,StyleSheet,View} from 'react-native';
+import {Press} from '../components/ui/press';
 import {ArrowLeft,Undo2,Redo2,Images,Check,Copy,Trash2,Ellipsis} from 'lucide-react-native';
 import {Sheet,Button,Chips,Control,Header,IconButton,Title,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
@@ -25,7 +26,7 @@ const tools=['Fotos','Marco','Fondo'] as const;
 type Tool=typeof tools[number]|'Posición'|'Encuadre'|'Espaciado'|'Diseño';
 function Action({label,run}:{label:string;run:()=>void}){
  const t=useTranslation();
- return <Pressable accessibilityRole="button" onPress={run} style={ui.action}><Txt size={13}>{t(label)}</Txt></Pressable>;
+ return <Press accessibilityRole="button" onPress={run} style={ui.action}><Txt size={13}>{t(label)}</Txt></Press>;
 }
 function Workspace({structured}:{structured:boolean}){
  const t=useTranslation();
@@ -199,9 +200,9 @@ function Workspace({structured}:{structured:boolean}){
    {!preview&&<><IconButton icon={Undo2} label={t('Deshacer')} disabled={!past.length||busy} onPress={()=>travel(true)}/>
    <IconButton icon={Redo2} label={t('Rehacer')} disabled={!future.length||busy} onPress={()=>travel(false)}/></>}
    <View style={{flex:1}}/>
-   <Pressable accessibilityRole="button" disabled={!enabled} onPress={()=>{if(preview)void save();else{reset();show(true);}}} style={ui.export}>
+   <Press accessibilityRole="button" disabled={!enabled} onPress={()=>{if(preview)void save();else{reset();show(true);}}} style={ui.export}>
     <Title size={23} color={enabled?C.amber:C.muted}>{t('Exportar')} ↗</Title>
-   </Pressable>
+   </Press>
   </View>
   <View style={ui.stage} onLayout={e=>measure(e.nativeEvent.layout)}>
    {width>0&&<ScrollView horizontal ref={list} key={width}

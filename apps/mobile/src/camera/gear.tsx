@@ -1,4 +1,5 @@
-import {View,StyleSheet,Pressable} from 'react-native';
+import {View,StyleSheet} from 'react-native';
+import {Press} from '../components/ui/press';
 import Animated,{SensorType,useAnimatedSensor,useAnimatedStyle} from 'react-native-reanimated';
 import {Minus,Plus} from 'lucide-react-native';
 import {Chips,Txt,Button} from '../components/ui/ui';
@@ -38,14 +39,14 @@ export function CameraBody({gear,change,id}:Controls&{id:CameraId}){
  const shell=digital?styles.digital:instant?styles.instant:styles.leather;
  const dial=(step:number)=>{
   const Icon=step===1?Plus:Minus;
-  return <Pressable accessibilityRole="button" accessibilityLabel={step===1?t('Película siguiente'):t('Película anterior')}
-   style={({pressed})=>[styles.dial,digital&&styles.keys,pressed&&styles.pressed]}
+  return <Press accessibilityRole="button" accessibilityLabel={step===1?t('Película siguiente'):t('Película anterior')}
+   haptic="tick" scale={.93} dim={.72} style={[styles.dial,digital&&styles.keys]}
    onPress={()=>change({film:stocks[(index+step+stocks.length)%stocks.length]})}>
    <View style={[styles.pointer,{transform:[{rotate:(index*40-100)+'deg'}]}]}>
     <View style={[styles.tick,{backgroundColor:accent}]}/>
    </View>
    <Icon size={17} color={accent}/>
-  </Pressable>;
+  </Press>;
  };
  return <View style={[styles.body,shell,{borderRadius:radius/2}]}>
   {dial(-1)}
@@ -98,7 +99,6 @@ const styles=StyleSheet.create({
  stripe:{flexDirection:'row'},
  plate:{flex:1,marginHorizontal:12,backgroundColor:C.panel,alignItems:'center',gap:2,paddingVertical:4,borderRadius:5},
  lcd:{backgroundColor:'#0C1919',borderWidth:2,borderColor:'#282B2C'},
- pressed:{opacity:.72,transform:[{scale:.93}]},
  pointer:{position:'absolute',height:36,width:3},
  tick:{width:3,height:6,borderRadius:2},
  keys:{borderStyle:'solid',borderRadius:8,borderWidth:1},

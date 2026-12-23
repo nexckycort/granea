@@ -1,5 +1,6 @@
 import {useState} from 'react';
-import {ActivityIndicator,FlatList,Pressable,View,useWindowDimensions} from 'react-native';
+import {ActivityIndicator,FlatList,View,useWindowDimensions} from 'react-native';
+import {Press} from '../components/ui/press';
 import {Button,Segments,Sheet,Txt} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 import {useCatalog} from '../library/catalog-provider';
@@ -56,12 +57,12 @@ function Picker({request,track,close}:{request:Request;track:(uri:string)=>void;
     <FlatList style={{height:height*.45}} data={db.photos} numColumns={3} keyExtractor={p=>p.id}
      initialNumToRender={9} windowSize={4} columnWrapperStyle={{gap:4}} renderItem={({item:p})=>{
       const order=ids.indexOf(p.id);
-      return <Pressable accessibilityRole="button" accessibilityLabel={p.name} accessibilityState={{selected:order>=0}}
+      return <Press accessibilityRole="button" accessibilityLabel={p.name} accessibilityState={{selected:order>=0}}
        style={{marginBottom:4,width:size,height:size,backgroundColor:C.surface}}
        onPress={()=>request.multiple?select(old=>old.includes(p.id)?old.filter(id=>id!==p.id):[...old,p.id]):void accept([p])}>
        <PhotoRender uri={p.thumb??p.preview} fallback={p.preview} edit={p.edit} face={p.face} width={size} height={size} sourceW={p.width} sourceH={p.height}/>
        {order>=0&&<View style={{position:'absolute',right:5,top:5,borderRadius:14,minWidth:26,height:26,alignItems:'center',justifyContent:'center',backgroundColor:C.amber}}><Txt color={C.black}>{order+1}</Txt></View>}
-      </Pressable>;
+      </Press>;
      }}/>
     {request.multiple&&<Button disabled={!ids.length} onPress={()=>void accept(selectedPhotos(db.photos,ids))}>{t('Agregar fotos')} ({ids.length})</Button>}
    </>}

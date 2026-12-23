@@ -5,7 +5,8 @@ import {Booth} from './booth';
 import {router,useFocusEffect} from 'expo-router';
 import {Eye,Images,Plus} from 'lucide-react-native';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import { ActivityIndicator, BackHandler, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, FlatList, StyleSheet, View } from 'react-native';
+import {Press} from '../components/ui/press';
 import { showDialog } from '../components/ui/dialog';
 import {File} from 'expo-file-system';
 import {Button,Chips,Control,Header,IconButton,Segments,Txt,s} from '../components/ui/ui';
@@ -138,11 +139,11 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
   </View>
   {multiple?<View style={styles.counter}>
    <Txt color={C.muted}>{t('{current} de {total}',{current:page+1,total})}</Txt>
-   {!preview?<Pressable accessibilityRole="button" style={styles.action} onPress={()=>{
+   {!preview?<Press accessibilityRole="button" style={styles.action} onPress={()=>{
     setProject({...project,pages:total+1});setPage(total);select(undefined);setTab('Fotos');
-   }}><Plus color={C.amber} size={17}/><Txt color={C.amber}>{t('Página')}</Txt></Pressable>:null}
+   }}><Plus color={C.amber} size={17}/><Txt color={C.amber}>{t('Página')}</Txt></Press>:null}
    {!preview&&total>1&&page===total-1&&isEmpty(page)&&(project.format==='Historia'||total>2)?
-    <Pressable onPress={()=>{setProject({...project,pages:total-1});setPage(total-2);}}><Txt>{t('Quitar página')}</Txt></Pressable>:null}
+    <Press onPress={()=>{setProject({...project,pages:total-1});setPage(total-2);}}><Txt>{t('Quitar página')}</Txt></Press>:null}
   </View>:null}
   <View style={styles.footer}>
    {preview?<Button disabled={busy} onPress={()=>void save()}>{pending?t('Reintentar pendientes'):t('Exportar')}</Button>:<>

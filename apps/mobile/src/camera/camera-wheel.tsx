@@ -5,7 +5,8 @@ import {matchesCamera} from './catalog-search';
 import {finders} from './finder';
 import {allDecades,decadeOf,decades} from './collections';
 import {memo,useMemo,useRef,useState} from 'react';
-import {FlatList,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
+import {FlatList,StyleSheet,Text,TextInput,View} from 'react-native';
+import {Press} from '../components/ui/press';
 import {useTranslation} from '../i18n/language-provider';
 import {assetFile} from '../lib/asset-file';
 import {images} from '../lib/images';
@@ -56,27 +57,27 @@ export function CameraWheel({items,look,select,favorites}:{favorites:Profile['id
    }}
    renderItem={({item,index})=>{
     const selected=index===current;
-    return <Pressable style={styles.item} accessibilityRole="button" accessibilityState={{selected}}
+    return <Press style={styles.item} accessibilityRole="button" accessibilityState={{selected}}
      onPress={()=>{select(item);ref.current?.scrollToIndex({index,animated:true});}}>
      <View style={[styles.frame,selected&&{borderColor:finders[item.id].accent}]}>
       <View style={styles.photo}>{sample?<Thumbnail sample={sample} edit={edits[index]}/>:null}</View>
      </View>
      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name,selected&&{color:finders[item.id].accent}]}>{t(item.name)}</Text>
-    </Pressable>;
+    </Press>;
    }}/> :null}
  </View>
- <Pressable accessibilityRole="button" onPress={()=>{setMode('Todas');setDecade(allDecades);setQuery('');setOpen(true);}} style={styles.browse}>
+ <Press accessibilityRole="button" onPress={()=>{setMode('Todas');setDecade(allDecades);setQuery('');setOpen(true);}} style={styles.browse}>
   <LayoutGrid size={16} color={C.sand}/><Txt size={14} color={C.sand}>{t('Explorar cámaras')}</Txt>
- </Pressable>
+ </Press>
  {open&&<Sheet visible title={t('Explorar cámaras')} onClose={()=>setOpen(false)}>
-  <TextInput style={s.textInput} accessibilityLabel={t('Buscar cámara')} placeholder={t('Nombre, formato o escena')} placeholderTextColor={C.muted}
+  <TextInput cursorColor={C.amber} selectionColor={C.amber} style={s.textInput} accessibilityLabel={t('Buscar cámara')} placeholder={t('Nombre, formato o escena')} placeholderTextColor={C.muted}
    autoCorrect={false} value={query} onChangeText={setQuery} returnKeyType="search"/>
   <Segments items={['Todas','Favoritas']} value={mode} onChange={setMode} underline/>
   <Chips items={[allDecades,...decades]} value={decade} onChange={setDecade}/>
   <FlatList data={results} numColumns={2} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
    initialNumToRender={3} windowSize={3} keyExtractor={row=>row.item.id}
    ListEmptyComponent={<Txt style={{padding:16}}>{mode==='Favoritas'&&!favorites.length?t('Marca una cámara con el corazón para verla aquí.'):t('No se encontraron cámaras.')}</Txt>}
-   renderItem={({item:{item,index,favorite}})=><Pressable accessibilityRole="button" accessibilityState={{selected:index===current}}
+   renderItem={({item:{item,index,favorite}})=><Press accessibilityRole="button" accessibilityState={{selected:index===current}}
     accessibilityLabel={t(item.name)} style={[styles.card,index===current&&{borderColor:finders[item.id].accent}]}
     onPress={()=>{select(item);ref.current?.scrollToIndex({index,animated:false});setOpen(false);}}>
     <View style={styles.photo}>{sample?<Thumbnail sample={sample} edit={edits[index]}/>:null}</View>
@@ -84,7 +85,7 @@ export function CameraWheel({items,look,select,favorites}:{favorites:Profile['id
     <Txt size={12} color={C.muted}>{t(item.format)}</Txt>
     <Txt size={12} color={C.muted}>{t(decadeOf[item.id])}</Txt>
     {favorite&&<Heart size={14} fill={C.amber} color={C.amber} style={{position:'absolute',top:8,right:8}}/>}
-   </Pressable>}/>
+   </Press>}/>
  </Sheet>}
  </>;
 }

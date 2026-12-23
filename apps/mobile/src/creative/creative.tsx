@@ -1,5 +1,6 @@
 import {useState} from 'react';
-import { FlatList, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
+import { FlatList, Image, KeyboardAvoidingView, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
+import {Press} from '../components/ui/press';
 import { showDialog, Modal } from '../components/ui/dialog';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Button,Chips,Control,Header,IconButton,Txt,s} from '../components/ui/ui';
@@ -54,7 +55,7 @@ export function Creative({photo,photos,close,save}:Props){
     right={<IconButton icon={FolderOpen} label={t('Proyectos')} disabled={busy} onPress={()=>show(true)}/>}/>
    {showProjects&&<Projects project={project} active={active} photos={photos} close={()=>show(false)} deleted={()=>setActive(undefined)}
     opened={(entry,next)=>{setActive(entry);set(next);select(-1);setTool('Lienzo');show(false);}}/>}
-   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
+   <KeyboardAvoidingView style={{flex:1}} behavior="padding">
     <ScrollView contentContainerStyle={{paddingHorizontal:15,gap:8,paddingBottom:26}} keyboardShouldPersistTaps="handled" pointerEvents={busy?'none':'auto'}>
      <Preview project={project} w={width-30} h={height*.39}/>
      <Chips items={tools} value={tool} onChange={value=>{setTool(value);select(-1);}}/>
@@ -68,15 +69,15 @@ export function Creative({photo,photos,close,save}:Props){
      {(tool==='Pegatina'||tool==='Díptico')&&<>
       <Txt size={13} color={C.muted}>{tool==='Díptico'?t('Elige la segunda foto'):t('Elige una foto para añadirla como capa')}</Txt>
       <FlatList horizontal data={photos} initialNumToRender={6} windowSize={3} keyExtractor={item=>item.id} renderItem={({item})=>
-       <Pressable accessibilityRole="button" accessibilityLabel={item.name} onPress={()=>tool==='Díptico'?update({pair:item}):add({kind:'sticker',photo:item,x:50,y:50,size:35,rotation:0,round:true})}>
+       <Press accessibilityRole="button" accessibilityLabel={item.name} onPress={()=>tool==='Díptico'?update({pair:item}):add({kind:'sticker',photo:item,x:50,y:50,size:35,rotation:0,round:true})}>
         <Image source={{uri:item.thumb??item.preview}} style={{width:66,height:66,borderRadius:8,marginRight:8}}/>
-       </Pressable>}/>
+       </Press>}/>
       {tool==='Díptico'&&project.pair&&<Button secondary onPress={()=>update({pair:undefined})}>{t('Quitar segunda foto')}</Button>}
      </>}
      {layers.length>0&&<Chips items={names} value={names[current]??''} onChange={name=>{const i=names.indexOf(name);select(i);setTool(layers[i].kind==='text'?'Texto':'Pegatina');}}/>}
      {layer&&<>
       {layer.kind==='text'?<>
-       <TextInput style={s.textInput} accessibilityLabel={t('Texto')} maxLength={96} value={layer.text} onChangeText={text=>replace({...layer,text})}/>
+       <TextInput cursorColor={C.amber} selectionColor={C.amber} style={s.textInput} accessibilityLabel={t('Texto')} maxLength={96} value={layer.text} onChangeText={text=>replace({...layer,text})}/>
        <Chips items={fonts} value={layer.font} onChange={font=>replace({...layer,font})}/>
        <Chips items={effects} value={layer.effect} onChange={effect=>replace({...layer,effect})}/>
        <Palette value={layer.ink} change={ink=>replace({...layer,ink})}/>

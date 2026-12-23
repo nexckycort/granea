@@ -40,7 +40,7 @@ export function PresetQrShare({recipe,author,onAuthor}:{recipe:Recipe;author:str
  });
 
  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:10}}>
-  <TextInput accessibilityLabel={t('Autor del preset')} placeholder={t('Autor (opcional)')} placeholderTextColor={C.muted}
+  <TextInput cursorColor={C.amber} selectionColor={C.amber} accessibilityLabel={t('Autor del preset')} placeholder={t('Autor (opcional)')} placeholderTextColor={C.muted}
    value={author} maxLength={authorLimit} onChangeText={onAuthor} style={s.textInput}/>
   {error!==undefined?<Txt color={C.danger}>{t(error)}</Txt>:<View style={{aspectRatio:cardSize.width/cardSize.height,borderRadius:12,overflow:'hidden',backgroundColor:C.surface,justifyContent:'center'}}>
    {preview?<Image source={{uri:preview}} accessibilityLabel={t('Tarjeta QR de {name}',{name:recipe.name})} style={{width:'100%',height:'100%'}}/>:<ActivityIndicator color={C.sand}/>}

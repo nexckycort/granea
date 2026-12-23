@@ -7,6 +7,7 @@ import {useIsFocused} from 'expo-router';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import { AppState, Image, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
+import { Press } from '../components/ui/press';
 import {SwitchCamera,Zap,ZapOff} from 'lucide-react-native';
 import {File} from 'expo-file-system';
 import type {ImagePickerAsset} from 'expo-image-picker';
@@ -175,12 +176,12 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
   {deck&&<ScrollView style={styles.deck} contentContainerStyle={{width:'100%'}} bounces={false} pointerEvents={busy?'none':'auto'}>{deck}</ScrollView>}
   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',width:'82%'}}>
    <View style={styles.side} pointerEvents={busy?'none':'auto'}>{leading}</View>
-   <Pressable accessibilityRole="button" accessibilityLabel={t('Capturar foto')} disabled={!started||busy||adjusting||!foreground} onPress={()=>void capture()}
-    style={({pressed})=>({padding:4,borderWidth:2,borderRadius:shutter.radius+6,borderColor:shutter.accent,opacity:(pressed||!started||!foreground) ? .5 : 1})}>
+   <Press accessibilityRole="button" accessibilityLabel={t('Capturar foto')} disabled={!started||busy||adjusting||!foreground} onPress={()=>void capture()}
+    haptic="tap" scale={.9} faded={started&&foreground?1:.5} style={{padding:4,borderWidth:2,borderRadius:shutter.radius+6,borderColor:shutter.accent}}>
     <View style={{height:60,width:60,borderRadius:shutter.radius,justifyContent:'center',alignItems:'center',backgroundColor:busy?C.paper:shutter.accent}}>
      {remaining>0?<Txt color={C.black}>{remaining} s</Txt>:shot>0&&count>1?<Txt color={C.black}>{shot}/{count}</Txt>:null}
     </View>
-   </Pressable>
+   </Press>
    <View style={[styles.side,{alignItems:'flex-end'}]} pointerEvents={busy?'none':'auto'}>{trailing}</View>
   </View>
   {renderSettings?renderSettings(controls):controls}
