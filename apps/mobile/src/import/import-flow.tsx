@@ -8,7 +8,7 @@ import { showToast } from '../components/ui/toast';
 import { type Photo } from '../editor/model';
 import { hasTranslation } from '../i18n/copy';
 import { useTranslation } from '../i18n/language-provider';
-import { ImportProgress } from '../import/import-screens';
+import { ImportProgress, shownPhotos } from '../import/import-screens';
 import { useImports } from '../import/imports-provider';
 import { discardReceived } from './incoming-files';
 import { developReceived } from './develop-raw';
@@ -16,6 +16,7 @@ import { useEditing } from '../editor/editing-provider';
 import { useBrowser } from '../library/browser-provider';
 import { useCatalog } from '../library/catalog-provider';
 import { importOne } from '../library/storage';
+import { discardPicked } from '../lib/picked-files';
 import { useLatest } from '../lib/use-latest';
 import { discardDeveloped, keepNegative } from '../raw/raw-files';
 export function ImportFlow() {
@@ -57,7 +58,7 @@ export function ImportFlow() {
     const failures: string[] = [];
     const sources: string[] = [];
     let withoutNegative = 0;
-    for (const item of items) {
+    for (const [index, item] of items.entries()) {
       if (controller.signal.aborted) break;
       try {
         const source = item.received === 'raw' ? await developReceived(item, controller.signal) : item;
@@ -67,6 +68,8 @@ export function ImportFlow() {
         results.push(album ? { ...p, albumId: album } : p);
         // The photo is already safe, so losing the negative must not count as a failed import.
         await keepNegative(source.uri, p).catch(() => withoutNegative++);
+        // Freed one by one, so a long import never needs room for every photo twice. The screen shows the first ones.
+        if (index >= shownPhotos) discardPicked(item.uri);
       } catch (e) {
         // A damaged file sent by another app fails with the technical text of the decoder.
         const known = !item.received || (e instanceof Error && hasTranslation(e.message));
@@ -80,6 +83,7 @@ export function ImportFlow() {
       photos: [...results, ...d.photos],
     }));
     for (const uri of [...items.map((item) => item.uri), ...sources]) discardDeveloped(uri);
+    discardPicked(...items.map((item) => item.uri));
     if (received) for (const item of items) discardReceived(item.uri);
     job.current = null;
     setPending([]);

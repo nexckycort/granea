@@ -121,7 +121,10 @@ function validSize({width,height}:Size):Size{
  return {width,height};
 }
 
-async function renderJpeg(uri:string,destination:File,resize?:{width:number}|{height:number},compress=1){
+/** For photos stored again as JPEG. At 100 the file grows by more than half without a visible gain. */
+const originalQuality=.95;
+
+async function renderJpeg(uri:string,destination:File,resize:{width:number}|{height:number}|undefined,compress:number){
  const context=ImageManipulator.manipulate(uri);
  try{
   if(resize)context.resize(resize);
@@ -172,7 +175,7 @@ export async function importOne(item:ImportItem,t:Translate,parentId?:string):Pr
   // Checked before any decoding, which a photo above the limit could not survive on a small phone.
   let dim=item.width&&item.height?validSize({width:item.width,height:item.height}):undefined;
   const reencode=async(name:string)=>{
-   const rendered=await renderJpeg(item.uri,new File(d,id+name+'.jpg'));
+   const rendered=await renderJpeg(item.uri,new File(d,id+name+'.jpg'),undefined,originalQuality);
    // Re-encoding applies the EXIF rotation, so the size the picker reported may be swapped.
    dim=validSize(rendered);
    return track(rendered.file);
@@ -246,15 +249,6 @@ export function removeOrphanFiles(library:Library){
   try{files.get(orphan.path)?.delete();removed++;}catch{}
  }
  return removed;
-}
-
-/** Removes exports and shared files that the system share sheet may have kept open, once they are a day old. */
-export function clearStaleCache(){
- const cutoff=Date.now()-24*60*60*1000;
- for(const entry of Paths.cache.list()){
-  if(!(entry instanceof File)||!entry.name.startsWith('granea-'))continue;
-  if((entry.lastModified??Date.now())<cutoff){try{entry.delete();}catch{}}
- }
 }
 
 const cameraKey='granea.analog-camera.1';

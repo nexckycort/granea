@@ -1,4 +1,5 @@
 import {failureActions,requireCamera} from '../lib/permissions';
+import {discardPicked} from '../lib/picked-files';
 import {LivePhotoCamera} from '../camera/live-photo-camera';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {defaultMotion,type PhotoMotion} from './photo-motion';
@@ -45,7 +46,7 @@ export function CompositionPanel({photoId,alignment,value,onChange,painting,onPa
    const options={mediaTypes:['images'] as ['images'],quality:1};
    const result=source==='camera'?await ImagePicker.launchCameraAsync(options):await ImagePicker.launchImageLibraryAsync(options);
    if(result.canceled)return;
-   await attach(result.assets[0]);
+   try{await attach(result.assets[0]);}finally{discardPicked(result.assets[0].uri);}
   }catch(error){
    showDialog(t('Segunda foto'),t(error instanceof Error?error.message:String(error)),failureActions(error,t));
   }finally{

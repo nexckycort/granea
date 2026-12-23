@@ -35,6 +35,8 @@ export async function pickPictures(limit:number,track:(uri:string)=>void){
   mediaTypes:['images'],allowsMultipleSelection:limit!==1,orderedSelection:true,selectionLimit:limit,quality:1,
  });
  const photos:Picture[]=[];
+ // A layout moves its photo into the project. Anything still here goes when the screen closes.
+ for(const {uri} of result.assets??[])track(uri);
  for(const asset of result.assets??[]){
   const preview=await jpeg(asset.uri,960,asset.width,asset.height);
   track(preview.uri);

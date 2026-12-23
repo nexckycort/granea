@@ -1,4 +1,5 @@
 import {useResource} from '../lib/use-resource';
+import {discardPicked} from '../lib/picked-files';
 import {CameraBody,GearSettings} from './gear';
 import {shots,type Gear} from './film';
 import {dates,inks,fonts} from '../stamp/photo-stamp';
@@ -73,8 +74,10 @@ export function AnalogCameraScreen({back,onLock,onCapture,developing}:{developin
  async function acquire(){
   if(busy)return;
   setSource({kind:'picking'});
+  let copies:string[]=[];
   try{
    const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:1,allowsMultipleSelection:true,selectionLimit:12,orderedSelection:true});
+   copies=(result.assets??[]).map(asset=>asset.uri);
    if(!result.canceled&&active.current&&result.assets.length){
     if(result.assets.length>1)setSource({kind:'importing',count:result.assets.length});
     await onCapture(result.assets,{...captureOptions(prefs,seed),dateStamp:false},{});
@@ -82,6 +85,7 @@ export function AnalogCameraScreen({back,onLock,onCapture,developing}:{developin
   }catch(error){
    if(active.current)showDialog(t('Cámara analógica'),t(error instanceof Error?error.message:String(error)));
   }finally{
+   discardPicked(...copies);
    if(active.current)setSource({kind:'idle'});
   }
  }

@@ -1,4 +1,5 @@
 import {useRef,useState} from 'react';
+import {discardPicked} from '../lib/picked-files';
 import { showDialog } from '../components/ui/dialog';
 import * as DocumentPicker from 'expo-document-picker';
 import type {Recipe} from '../editor/model';
@@ -30,6 +31,7 @@ export function usePresetImport(recipes:Recipe[],onChange:(recipes:Recipe[])=>vo
      imported.push(recipe);
      if(report)reports.push(report);
     }catch(error){failures.push(asset.name+': '+t(error instanceof Error?error.message:String(error)));}
+    finally{discardPicked(asset.uri);}
    }
    // Importing awaits file reads, so merge into the newest list rather than the one captured at the start.
    if(imported.length){onChange([...imported,...latest.current]);onImported();}

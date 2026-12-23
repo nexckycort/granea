@@ -11,7 +11,8 @@ import {onImageFailure} from '../lib/image-cache';
 import {useLatest} from '../lib/use-latest';
 import { AppState } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
-import {blank,clearStaleCache,store,refreshDerivedFiles,load,starterLibrary,removeOrphanFiles,type Library} from './storage';
+import {clearStaleCache} from '../lib/picked-files';
+import {blank,store,refreshDerivedFiles,load,starterLibrary,removeOrphanFiles,type Library} from './storage';
 import type {Translate} from '../i18n/copy';
 
 

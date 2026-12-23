@@ -41,7 +41,7 @@ mock.module('../../src/components/ui/dialog',()=>({showDialog:(title,message,act
 mock.module('../../src/components/ui/toast',()=>({showToast:()=>{}}));
 mock.module('../../src/components/ui/haptics',()=>({haptic:()=>{}}));
 mock.module('../../src/components/ui/motion',()=>({dur:{sheet:0}}));
-mock.module('../../src/import/import-screens',()=>({ImportProgress:'progress'}));
+mock.module('../../src/import/import-screens',()=>({ImportProgress:'progress',shownPhotos:3}));
 mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>(text,values={})=>text.replace(/\{(\w+)\}/g,(_,key)=>values[key])}));
 let db={photos:[]},readOnly=false;
 mock.module('../../src/library/catalog-provider',()=>({useCatalog:()=>({
@@ -129,6 +129,18 @@ assert.equal(dialogs.shift().message,'Se importará al cerrar esta ventana.');
 assert.equal(path,'/');
 modal=false;await settle();
 assert.equal(opened.at(-1),'cinco.jpg');
+
+// Photos chosen in the picker leave no copies, whether they were imported or not.
+const chosen=['p1.jpg','p2.jpg','p3.jpg','p4.jpg','p5.jpg','rota.jpg'].map(name=>({uri:cache+'ImagePicker/'+name,name}));
+for(const {uri} of chosen)put(uri,'photo');
+const kept='file:///sdcard/DCIM/mine.jpg';
+put(kept,'photo');
+pending=[...chosen,{uri:kept,name:'mine.jpg'}];
+path='/import';await settle();
+assert.match(dialogs.shift().message,/No se pudo abrir 1 foto/);
+assert.ok(names().includes('p5.jpg')&&names().includes('mine.jpg'));
+assert.deepEqual([...disk.keys()],[kept],'only copies made by the picker are deleted');
+disk.delete(kept);
 
 // Unsupported and damaged files explain themselves and leave nothing behind.
 path='/';
