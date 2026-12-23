@@ -1,5 +1,6 @@
 // Run on an unlocked, onboarded Spanish QA device with camera permission.
 // AGENT_DEVICE must point to the CLI already bound to that device.
+// Set GRANEA_PACKAGE to run against an isolated copy of the app.
 import {execFileSync} from 'node:child_process';
 import {setTimeout as wait} from 'node:timers/promises';
 import assert from 'node:assert/strict';
@@ -20,7 +21,7 @@ async function find(label,selected=false){
  throw new Error('Expected enabled control: '+label);
 }
 async function tap(label){run('press','@'+(await find(label)).ref);}
-run('open','cc.evuo.granea');
+run('open',process.env.GRANEA_PACKAGE??'cc.evuo.granea');
 export {run,find,tap,snapshot,wait};
 
 export async function openPhoto(label){
