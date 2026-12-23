@@ -13,6 +13,7 @@ node scripts/e2e/android-makeup.mjs
 node scripts/e2e/android-collage-projects.mjs
 # Import the two dated photos described in the script first. Saves several pages to the gallery.
 node scripts/e2e/android-year-review.mjs
+node scripts/e2e/android-cleanup.mjs
 # Import a 12 MP photo and stack several effects on it first. Saves several copies to the gallery.
 GRANEA_PHOTO=photo.jpg ANDROID_SERIAL=serial node scripts/e2e/android-export-memory.mjs
 # Any JPEG. Adds it to the gallery of the phone and leaves three copies in the test library.
@@ -50,6 +51,7 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | Name sheet hidden behind the Android keyboard | Missing. Bun cannot measure the keyboard | Checked by hand on an Android 37 emulator with Gboard: the keyboard opens on its own and the sheet stays above it | iOS, and a scripted flow |
 | Tool tiles with the label against the bottom edge | Missing for layout | Checked by hand on an Android 37 emulator | iOS and large text |
 | Photos shared from other apps or opened with Granea | incoming.test.ts checks formats, names, the iOS Inbox, the queue and the whole path from delivery to editor or selection with native modules mocked. receivePhotos.test.ts checks the manifest settings and that native and JavaScript limits match | android-receive.mjs is written but has not been run | See below |
+| Dehaze and noise reduction (new) | cleanup.test.ts renders the app's own stages with CanvasKit: identity, noise and edge, sharpening order, halo, neutral greys, crops, and preview against a 3× export. cleanup-data.test.ts covers the library, presets, QR, paste and Lightroom. detail-panel.test.ts drives the panel | android-cleanup.mjs is written but has not been run | Every device check: shader compilation and slider speed on Adreno and Mali, the preview while its haze map is built, a 12 MP export and its memory, iOS, and the panel with large text |
 
 Received photos, not verified yet:
 

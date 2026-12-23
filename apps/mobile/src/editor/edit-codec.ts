@@ -2,6 +2,7 @@ import {readPoints} from '../selective/points';
 import {validateComposition} from '../composition/composition';
 import {validateLayers} from '../layers/layers';
 import {validateDevelop} from './develop';
+import {decodeCleanup} from './cleanup';
 import {bands,freshEdit,line,presets,recipeNumericKeys,type Channel,type Edit,type Mask} from './model';
 import {validateStamp} from '../stamp/photo-stamp';
 import {decodeEyes} from '../makeup/eye-tools';
@@ -57,6 +58,8 @@ export function decodeEdit(value:unknown):Edit|undefined{
  if(value.layers!==undefined)edit.layers=validateLayers(value.layers);
  const develop=validateDevelop(value.develop);
  if(develop)edit.develop=develop;
+ const cleanup=decodeCleanup(value.cleanup);
+ if(cleanup)edit.cleanup=cleanup;
  const composition=validateComposition(value.composition);
  if(composition)edit.composition=composition;
  const stamp=validateStamp(value.stamp);
