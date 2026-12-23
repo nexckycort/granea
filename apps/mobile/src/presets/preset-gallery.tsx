@@ -1,7 +1,6 @@
 import {loadPresetFavorites,savePresetFavorites} from '../library/storage';
-import {useCatalog} from '../library/catalog-provider';
 import React,{memo,useEffect,useCallback,useMemo,useState} from 'react';
-import {FlatList,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {FlatList,ScrollView,StyleSheet,View} from 'react-native';
 import {PhotoRender} from '../render/engine';
 import {Dial} from '../editor/darkroom';
 import {builtInRecipes,categories,freshEdit,presets,scaleRecipe,type Edit,type Photo,type Recipe} from '../editor/model';
@@ -10,17 +9,17 @@ import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
 import {Heart,Plus} from 'lucide-react-native';
 import {usePresetImport} from './use-preset-import';
+import {haptic} from '../components/ui/haptics';
+import {Indicator,useIndicator} from '../components/ui/indicator';
+import {Press} from '../components/ui/press';
 import {IconButton,Title,Txt} from '../components/ui/ui';
 
 type Item={id:string;name:string;category:string;edit:Edit;recipe?:Recipe};
 const stock:Item[]=presets.map(preset=>({...preset,edit:{...freshEdit(),filter:preset.id,intensity:100}}));
-const tileWidth=80;
-const size=64;
 const keyFor=(item:Item)=>item.id;
-const layout=(_:unknown,index:number)=>({length:tileWidth,offset:index*tileWidth,index});
 const styles=StyleSheet.create({
  list:{flexGrow:0},
- tile:{width:tileWidth,alignItems:'center',gap:2,paddingBottom:5},
+ tile:{alignItems:'center',gap:2,paddingBottom:5},
  frame:{padding:2,borderWidth:1.5,borderRadius:8,borderColor:'transparent'},
  selected:{borderColor:C.amber},
  heart:{position:'absolute',right:3,top:3,width:19,height:19,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:'#14110dcc'},
@@ -28,14 +27,14 @@ const styles=StyleSheet.create({
  name:{lineHeight:23,letterSpacing:0,paddingHorizontal:3},
 });
 
-const PresetThumbnail=memo(function PresetThumbnail({item,uri,fallback,face,width,height,selected,onSelect,favorite,toggle}:{
- item:Item;uri:string;fallback:string;face?:Face|null;width:number;height:number;selected:boolean;favorite:boolean;toggle:(item:Item)=>void;onSelect:(item:Item)=>void;
+const PresetThumbnail=memo(function PresetThumbnail({item,size,uri,fallback,face,width,height,selected,onSelect,favorite,toggle}:{
+ item:Item;size:number;uri:string;fallback:string;face?:Face|null;width:number;height:number;selected:boolean;favorite:boolean;toggle:(item:Item)=>void;onSelect:(item:Item)=>void;
 }){
  const t=useTranslation();
  const name=item.recipe?item.name:t(item.name);
- return <Pressable accessibilityRole="button" accessibilityLabel={favorite?name+', '+t('Favoritos'):name}
+ return <Press accessibilityRole="button" accessibilityLabel={favorite?name+', '+t('Favoritos'):name}
   accessibilityHint={item.id==='Original'?undefined:t(favorite?'Quitar de favoritos':'Añadir a favoritos')}
-  onLongPress={item.id==='Original'?undefined:()=>toggle(item)} accessibilityState={{selected}} onPress={()=>onSelect(item)} style={styles.tile}>
+  onLongPress={item.id==='Original'?undefined:()=>toggle(item)} accessibilityState={{selected}} onPress={()=>onSelect(item)} style={[styles.tile,{width:size+16}]}>
   <View style={[styles.frame,selected&&styles.selected]}>
    <View style={styles.image}>
     <PhotoRender uri={uri} fallback={fallback} face={face} edit={item.edit} sourceW={width} sourceH={height} width={size} height={size}/>
@@ -43,16 +42,15 @@ const PresetThumbnail=memo(function PresetThumbnail({item,uri,fallback,face,widt
    </View>
   </View>
   <Title size={19} color={selected?C.paper:C.muted} style={styles.name}>{name}</Title>
- </Pressable>;
+ </Press>;
 });
 
-export function PresetGallery({photo,edit,recipes,onRecipes,onFilter,onRecipe,onIntensity}:{
- photo:Photo;edit:Edit;recipes:Recipe[];onRecipes:(recipes:Recipe[])=>void;onFilter:(id:string)=>void;onRecipe:(recipe:Recipe)=>void;onIntensity:(value:number)=>void;
+export function PresetGallery({size,photo,edit,recipes,onRecipes,onFilter,onRecipe,onIntensity}:{
+ size:number;photo:Photo;edit:Edit;recipes:Recipe[];onRecipes:(recipes:Recipe[])=>void;onFilter:(id:string)=>void;onRecipe:(recipe:Recipe)=>void;onIntensity:(value:number)=>void;
 }){
  const t=useTranslation();
  const [category,setCategory]=useState('Todos');
  const {busy,importRecipe}=usePresetImport(recipes,onRecipes,()=>setCategory('Mis presets'));
- const {buzz}=useCatalog();
  const [ids,setIds]=useState<string[]>();
  useEffect(()=>{
   let live=true;
@@ -69,8 +67,8 @@ export function PresetGallery({photo,edit,recipes,onRecipes,onFilter,onRecipe,on
    setIds(next);
    savePresetFavorites(next).catch(error=>console.warn(error));
   }
-  buzz();
- },[ids,recipes,onRecipes,buzz]);
+  haptic('hold');
+ },[ids,recipes,onRecipes]);
  type Choice={id:string;recipe:Recipe;strength:number};
  const [choice,choose]=useState<{kind:'filter'}|{kind:'recipe';value:Choice}>({kind:'filter'});
  const selection=choice.kind==='recipe'?choice.value:undefined;
@@ -80,20 +78,24 @@ export function PresetGallery({photo,edit,recipes,onRecipes,onFilter,onRecipe,on
  }))],[recipes]);
  const visible=useMemo(()=>available.filter(item=>category==='Favoritos'?favorite(item):category==='Todos'||item.category===category||item.id==='Original'),[available,category,favorite]);
  const select=useCallback((item:Item)=>{
+  haptic('tick');
   if(item.recipe){setSelection({id:item.id,recipe:item.recipe,strength:item.recipe.strength??100});onRecipe(item.recipe);}
   else{setSelection(undefined);onFilter(item.id);}
  },[onFilter,onRecipe,setSelection]);
  const current=selection?.id??edit.filter;
  const uri=photo.thumb??photo.preview;
- const renderItem=useCallback(({item}:{item:Item})=><PresetThumbnail item={item} uri={uri} fallback={photo.preview} face={photo.face} width={photo.width} height={photo.height}
-  selected={item.id===current} onSelect={select} favorite={favorite(item)} toggle={toggle}/>,[uri,photo.preview,photo.face,photo.width,photo.height,current,select,favorite,toggle]);
+ const renderItem=useCallback(({item}:{item:Item})=><PresetThumbnail item={item} size={size} uri={uri} fallback={photo.preview} face={photo.face} width={photo.width} height={photo.height}
+  selected={item.id===current} onSelect={select} favorite={favorite(item)} toggle={toggle}/>,[size,uri,photo.preview,photo.face,photo.width,photo.height,current,select,favorite,toggle]);
+ const layout=(_:unknown,index:number)=>({length:size+16,offset:index*(size+16),index});
+ const line=useIndicator(category,9);
  return <>
   <View style={{flexDirection:'row',alignItems:'center'}}>
    <ScrollView horizontal key={recipes.length} showsHorizontalScrollIndicator={false} style={{flex:1}}>
     {['Todos','Favoritos',...(recipes.length?['Mis presets']:[]),...categories.slice(1),'Granea'].map(label=>
-     <Pressable accessibilityRole="tab" accessibilityState={{selected:category===label}} key={label} style={{minHeight:44,justifyContent:'center',paddingHorizontal:7}} onPress={()=>setCategory(label)}>
+     <Press accessibilityRole="tab" accessibilityState={{selected:category===label}} key={label} onLayout={line.measure(label)} style={{minHeight:44,justifyContent:'center',paddingHorizontal:9}} onPress={()=>{haptic('tick');setCategory(label);}}>
       <Txt weight="600" size={11} color={label===category?C.amber:C.muted} style={{letterSpacing:1}}>{t(label).toUpperCase()}</Txt>
-     </Pressable>)}
+     </Press>)}
+    <Indicator style={line.style} bottom={6}/>
    </ScrollView>
    <IconButton icon={Plus} label={t('Importar preset')} disabled={busy} onPress={()=>void importRecipe()} color={C.amber}/>
   </View>
@@ -102,7 +104,7 @@ export function PresetGallery({photo,edit,recipes,onRecipes,onFilter,onRecipe,on
    initialScrollIndex={visible.length?Math.max(0,visible.findIndex(item=>item.id===current)):undefined}
    initialNumToRender={6} maxToRenderPerBatch={4} windowSize={3} showsHorizontalScrollIndicator={false}
    getItemLayout={layout} renderItem={renderItem}/>
-  <Dial value={selection?.strength??edit.intensity} onChange={strength=>{
+  <Dial disabled={current==='Original'} value={selection?.strength??edit.intensity} onChange={strength=>{
    if(selection){setSelection({...selection,strength});onRecipe({...selection.recipe,strength});}
    else onIntensity(strength);
   }}/>

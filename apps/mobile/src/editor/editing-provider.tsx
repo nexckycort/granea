@@ -11,7 +11,7 @@ import { type Edit } from '../editor/model';
 import { useCatalog } from '../library/catalog-provider';
 import { useFaceScans } from '../makeup/use-face-scans';
 function useEditingState() {
-  const { db, setDB, buzz } = useCatalog();
+  const { db, setDB } = useCatalog();
   const [session, change] = useState<{current:string|null;initialPanel?:Panel;editorVersion:number}>({current:null,editorVersion:0});
   const {current,initialPanel,editorVersion}=session;
   const setCurrent=(current:string|null)=>change(s=>({...s,current,initialPanel:undefined}));
@@ -35,7 +35,6 @@ function useEditingState() {
   const openPhoto = (id: string, panel?: Panel) => {
     change(s=>({current:id,initialPanel:panel,editorVersion:s.editorVersion+1}));
     router.navigate('/editor');
-    buzz();
   };
   return {
     active,

@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,type ReactNode} from 'react';
 import {StyleSheet,View,type GestureResponderEvent} from 'react-native';
 import Animated,{useAnimatedStyle,useSharedValue} from 'react-native-reanimated';
+import {haptic} from '../components/ui/haptics';
 import {clamp} from './model';
 import {useTranslation} from '../i18n/language-provider';
 import {useLatest} from '../lib/use-latest';
@@ -51,7 +52,7 @@ export function PreviewGestures({overlay,children,width,height,enabled,zoomable=
     const gesture=touchGeometry(event);
     if(!gesture)return;
     start.current={gesture,transform:current.current};
-    if(gesture.distance===0)hold.current={kind:'waiting',timer:setTimeout(()=>{hold.current={kind:'comparing'};onCompare(true);},220)};
+    if(gesture.distance===0)hold.current={kind:'waiting',timer:setTimeout(()=>{hold.current={kind:'comparing'};haptic('tap');onCompare(true);},220)};
    }}
    onResponderMove={event=>{
     const next=touchGeometry(event);
