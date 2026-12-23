@@ -17,7 +17,7 @@ import {cameraEdit,cameras,type CameraId,type CameraLook} from './analog-camera'
 import {freshEdit} from '../editor/model';
 import {createLiveFrameRenderer} from './live-camera-renderer';
 import {C} from '../theme/theme';
-import {showCameraDenied} from '../lib/permissions';
+import {CameraPermission} from './camera-permission';
 import {Button,Chips,Control,IconButton,Txt} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 
@@ -109,9 +109,7 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
  }
 
  const fallback=(message:React.ReactNode)=><View style={{gap:12}}>{message}{deck}<View style={{flexDirection:"row",justifyContent:"space-around"}}>{leading}{trailing}</View>{renderSettings?.(null)}</View>;
- if(!permission.hasPermission)return fallback(<Button onPress={()=>void permission.requestPermission().then(granted=>{
-  if(!granted)showCameraDenied(t);
- })}>{t('Permitir acceso a la cámara')}</Button>);
+ if(!permission.hasPermission)return fallback(<CameraPermission reason={t('Granea usa la cámara para tomar fotos, que se guardan en este dispositivo.')} request={permission.requestPermission}/>);
  if(!device)return fallback(<Txt>{t('Cámara no disponible en este dispositivo.')}</Txt>);
  if(error)return fallback(<View style={{gap:6}}><Txt>{t('No se pudo iniciar la cámara.')}</Txt><Button onPress={()=>{setSessionState('stopped');}}>{t('Reintentar cámara')}</Button></View>);
 
