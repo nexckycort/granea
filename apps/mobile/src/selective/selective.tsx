@@ -33,7 +33,7 @@ export function Selective({photo,close,apply}:Props){
  }
  const labels=points.map((_,i)=>t('Punto {n}',{n:i+1}));
  const diameter=current?2*current.radius*Math.min(pw,ph):0;
- return <Modal visible onRequestClose={close}><SafeAreaView style={s.screen}>
+ return <Modal visible animationType="slide" onRequestClose={close}><SafeAreaView style={s.screen}>
   <Header title={t('Puntos de control')} back={close} right={<IconButton icon={Plus} label={t('Añadir punto')} disabled={points.length>=pointLimit||!current} onPress={()=>select(-1)}/>}/>
   <ScrollView contentContainerStyle={styles.body}>
    <Pressable accessibilityRole="button" accessibilityLabel={t('Colocar punto en la foto')} style={[styles.frame,{width:pw,height:ph}]}

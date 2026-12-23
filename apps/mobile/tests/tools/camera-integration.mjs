@@ -37,6 +37,7 @@ mock.module('../../src/signature/signature-ui',()=>({SignatureGuide:'signature'}
 mock.module('../../src/camera/live-camera-renderer',()=>({createLiveFrameRenderer:()=>()=>{}}));
 mock.module('../../src/components/ui/ui',()=>({Button:'button',Chips:'chips',Control:'control',IconButton:'icon',Txt:'txt'}));
 mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>s=>s}));
+mock.module('../../src/lib/permissions',()=>({showCameraDenied:()=>{}}));
 const {LivePhotoCamera}=await import('../../src/camera/live-photo-camera.tsx');
 function render(extra={}){
  cursor=0;

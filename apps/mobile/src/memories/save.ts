@@ -3,6 +3,7 @@ import {File,Paths} from 'expo-file-system';
 import * as MediaLibrary from 'expo-media-library';
 import {uid,type Photo} from '../editor/model';
 import {renderFile} from '../render/engine';
+import {requireGallery} from '../lib/permissions';
 import {C} from '../theme/theme';
 import {layout,pageHeight,type Template} from './groups';
 
@@ -11,8 +12,7 @@ export function background(template:Template){
 }
 
 export async function saveMemory(photos:Photo[],template:Template,progress:(done:number)=>void){
- const permission=await MediaLibrary.requestPermissionsAsync(true,['photo']);
- if(!permission.granted)return false;
+ await requireGallery();
  const surface=Skia.Surface.Make(1080,pageHeight(template));
  if(!surface)throw new Error('No se pudo crear el collage.');
  try{

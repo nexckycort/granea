@@ -8,6 +8,7 @@ import {File,Paths} from 'expo-file-system';
 import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
+import {requireGallery} from '../lib/permissions';
 import {C} from '../theme/theme';
 import {aperture,crop,filename,pageCount,pageHeight,visibleSlots,type Picture,type Project,type Slot} from './layout';
 
@@ -110,8 +111,7 @@ async function renderPage(project:Project|Board,page:number){
 
 /** `start` skips pages that an earlier attempt already saved. */
 export async function saveCollage(project:Project|Board,onPage:(page:number)=>void,start=0){
- const permission=await MediaLibrary.requestPermissionsAsync(true,['photo']);
- if(!permission.granted)throw new Error('Permite que Granea guarde fotos en los ajustes del dispositivo.');
+ await requireGallery();
  const id=Date.now().toString(),total="items" in project?project.pages:pageCount(project);
  for(let page=start;page<total;page++){
   const file=new File(Paths.cache,filename(id,page,total));

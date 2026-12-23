@@ -131,7 +131,7 @@ export function AnalogCameraScreen({back,onCapture,developing}:{developing:boole
      <Txt color={finders[profile.id].accent} size={11} style={{letterSpacing:1}}>{prefs.format??t(profile.format)}</Txt>
     </View>}/>}
   </View>
-  <Modal transparent visible={importCount>0} onRequestClose={()=>{}}>
+  <Modal transparent animationType="fade" visible={importCount>0} onRequestClose={()=>{}}>
    <View style={{flex:1,backgroundColor:'#000b',justifyContent:'center',alignItems:'center',gap:14}}>
     <ActivityIndicator color={C.amber}/><Txt>{t('Importando {count} fotos…',{count:importCount})}</Txt>
    </View>

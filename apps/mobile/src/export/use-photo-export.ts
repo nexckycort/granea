@@ -1,6 +1,7 @@
 import { useReducer, useRef } from 'react';
 import type { Photo } from '../editor/model';
 import { useTranslation } from '../i18n/language-provider';
+import { PermissionError } from '../lib/permission-error';
 import { useEditing } from '../editor/editing-provider';
 import { useCatalog } from '../library/catalog-provider';
 import { exportState, pendingPhotos, savedResult, type ExportResult } from './export-state';
@@ -59,9 +60,10 @@ export function usePhotoExport() {
         const names = confirmed.map(photo => photo.name).join(', ');
         outcome = {
           error: `${err(error)}\n${t('Fotos guardadas: {names}', { names })}`,
+          denied: error instanceof PermissionError,
           retry: pending.length ? () => void exportPhotos(pending, false, false, confirmed) : undefined,
         };
-      } else if (!job.signal.aborted) outcome = { error: err(error) };
+      } else if (!job.signal.aborted) outcome = { error: err(error), denied: error instanceof PermissionError };
     } finally {
       exportJob.current = null;
       dispatch({ type: 'finish', result: outcome });

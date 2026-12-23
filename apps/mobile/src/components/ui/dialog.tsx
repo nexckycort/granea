@@ -1,11 +1,13 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
-import { Keyboard, Modal as NativeModal, type ModalProps, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Modal as NativeModal, Platform, type ModalProps, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from '../../i18n/language-provider';
 import { C, R } from '../../theme/theme';
 import { createDialogs } from './dialog-store';
+import { createModalGate } from './modal-gate';
 
 const dialogs = createDialogs();
 export const showDialog = dialogs.show;
+const gate = createModalGate();
 type Dialog = NonNullable<ReturnType<typeof dialogs.current>>;
 
 function Card({dialog}: {dialog: Dialog}) {
@@ -35,21 +37,35 @@ function Card({dialog}: {dialog: Dialog}) {
   </View>;
 }
 
+/** Whether a modal can be on screen now. Only iOS has to wait for the previous one to leave. */
+function usePresentation(visible: boolean) {
+  const [id] = useState(() => Symbol());
+  const presented = useSyncExternalStore(gate.subscribe, () => gate.presented(id));
+  useLayoutEffect(() => visible && Platform.OS === 'ios' ? gate.open(id) : undefined, [visible, id]);
+  return {shown: visible && (presented || Platform.OS !== 'ios'), closed: () => gate.closed(id)};
+}
+
 export function DialogRoot() {
   const dialog = useSyncExternalStore(dialogs.subscribe, () => dialogs.current());
-  if (!dialog) return null;
-  return <NativeModal transparent animationType="fade" onRequestClose={() => dialogs.cancel(dialog)}>
+  return dialog ? <DialogWindow dialog={dialog}/> : null;
+}
+
+function DialogWindow({dialog}: {dialog: Dialog}) {
+  const {shown} = usePresentation(true);
+  return <NativeModal visible={shown} transparent animationType="fade" onRequestClose={() => dialogs.cancel(dialog)}>
     <Card dialog={dialog}/>
   </NativeModal>;
 }
 
 // A native sheet sits above the entire React root. Render inside the top sheet
 // so iOS never has to present a second controller from the same parent.
-export function Modal({visible = true, children, onRequestClose, ...props}: ModalProps) {
+export function Modal({visible = true, children, onRequestClose, onDismiss, ...props}: ModalProps) {
+  const {shown, closed} = usePresentation(visible);
   const [host] = useState(() => Symbol());
-  useLayoutEffect(() => visible ? dialogs.mount(host) : undefined, [visible, host]);
+  useLayoutEffect(() => shown ? dialogs.mount(host) : undefined, [shown, host]);
   const dialog = useSyncExternalStore(dialogs.subscribe, () => dialogs.current(host));
-  return <NativeModal {...props} visible={visible}
+  return <NativeModal {...props} visible={shown}
+    onDismiss={() => { closed(); onDismiss?.(); }}
     onRequestClose={event => dialog ? dialogs.cancel(dialog) : onRequestClose?.(event)}>
     <View style={styles.fill} importantForAccessibility={dialog ? 'no-hide-descendants' : 'auto'}
       accessibilityElementsHidden={!!dialog}>{children}</View>

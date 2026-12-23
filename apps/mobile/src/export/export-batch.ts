@@ -2,6 +2,7 @@ import {temporaryOutput} from './temporary-output';
 import {File} from 'expo-file-system';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
+import {requireGallery} from '../lib/permissions';
 import {renderFile} from '../render/engine';
 import {checkExportSignal,type ExportSettings} from './export-plan';
 import type {Photo} from '../editor/model';
@@ -18,8 +19,7 @@ export async function exportBatch({photos,settings,share,shareTitle,signal,onPro
  if(share){
   if(!await Sharing.isAvailableAsync())throw new Error('Compartir no está disponible en este dispositivo.');
  }else{
-  const permission=await MediaLibrary.requestPermissionsAsync(true,['photo']);
-  if(!permission.granted)throw new Error('Permite que Granea guarde fotos en los ajustes del dispositivo.');
+  await requireGallery();
  }
  let complete=0;
  for(const photo of photos){

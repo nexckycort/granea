@@ -6,24 +6,25 @@ import { useTranslation } from '../i18n/language-provider';
 import { useImports } from '../import/imports-provider';
 export function ImportSheet() {
   const t = useTranslation();
-  const { importMenu, setImportMenu, pick } = useImports();
+  const { importMenu, setImportMenu, choose, menuDismissed } = useImports();
   return (
     <Sheet
       visible={importMenu}
       title={t('Importar fotos')}
       onClose={() => setImportMenu(false)}
+      onDismiss={menuDismissed}
     >
       <ScrollView contentContainerStyle={{gap:12}}>
       <Group>
         <Row
           title={t('Desde el dispositivo')}
           icon={ImageIcon}
-          onPress={() => pick('device')}
+          onPress={() => choose('device')}
         />
         <Row
           title={t('Hacer una foto')}
           icon={Camera}
-          onPress={() => pick('camera')}
+          onPress={() => choose('camera')}
           divider={false}
         />
       </Group>

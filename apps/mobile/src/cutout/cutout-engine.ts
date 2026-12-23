@@ -148,10 +148,6 @@ function tileWorkspace(){
  return tileSurface;
 }
 
-export async function allowGallery(){
- const permission=await MediaLibrary.requestPermissionsAsync(true,['photo']);
- if(!permission.granted)throw new Error('Permite que Granea guarde fotos en los ajustes del dispositivo.');
-}
 /** Hands the PNG to the photo library untouched, which is the only way its transparency leaves Granea. */
 export async function moveToGallery(uri:string){
  try{await MediaLibrary.Asset.create(uri);}finally{new File(uri).delete();}

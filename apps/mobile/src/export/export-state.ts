@@ -1,6 +1,6 @@
 import type { Photo } from '../editor/model';
 
-export type ExportResult = { count: number } | { error: string; retry?: () => void };
+export type ExportResult = { count: number } | { error: string; retry?: () => void; denied?: boolean };
 
 export type ExportState =
   | { kind: 'idle' }
