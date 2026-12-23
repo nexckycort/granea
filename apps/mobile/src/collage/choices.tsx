@@ -1,15 +1,10 @@
-import {useEffect,useState} from 'react';
-import {ScrollView,StyleSheet,View,useWindowDimensions} from 'react-native';
+import {ScrollView,StyleSheet,View} from 'react-native';
 import {Press} from '../components/ui/press';
-import {router} from 'expo-router';
-import {Button,Header,Sheet,Title,Txt,s} from '../components/ui/ui';
+import {Sheet,Txt} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
-import {assetFile} from '../lib/asset-file';
-import {images} from '../lib/images';
 import {C} from '../theme/theme';
-import {BoardView,PrintArt} from './board-view';
-import {dimensions,grids,ratios,reframe,styles,template,templates,type Board,type Ratio} from './composition';
-import type {Picture} from './layout';
+import {PrintArt} from './board-view';
+import {dimensions,grids,ratios,reframe,styles,type Board,type Ratio} from './composition';
 
 export function Ratios({value,pick}:{value?:Ratio;pick:(ratio:Ratio)=>void}){
  const t=useTranslation();
@@ -44,35 +39,6 @@ export function Frames({selected,pick,close}:{selected:number;pick:(id:number)=>
    </Press>;
   })}
  </ScrollView></Sheet>;
-}
-export function Templates({begin}:{begin:(board:Board)=>void}){
- const t=useTranslation();
- const [selected,set]=useState<number>();
- const [examples,setExamples]=useState<Picture[]>([]);
- const size=Math.min(200,(useWindowDimensions().width-52)/2);
- useEffect(()=>{
-  let active=true;
-  Promise.all([images.coast,images.flowers,images.mountain,images.portrait].map(assetFile)).then(files=>{
-   if(active)setExamples(files.map(({uri})=>({uri,preview:uri,zoom:1,horizontal:0,vertical:0})));
-  }).catch(()=>{});
-  return ()=>{active=false;};
- },[]);
- function make(design:number,ratio:Ratio):Board{return {design,ratio,pages:1,items:template(design,ratio),gap:0,margin:0};}
- return <View style={s.screen}><Header title={t('Collages')} back={()=>router.back()}/>
-  <ScrollView contentContainerStyle={{padding:16,gap:18}}>
-   <View style={ui.wrap}>{templates.map((label,i)=>{
-    const board=make(i,'4:5');
-    board.items=board.items.map((item,j)=>({...item,photo:examples[(i+j)%4]}));
-    return <Press key={label} accessibilityRole="button" onPress={()=>set(i)} style={ui.center}>
-     <BoardView board={board} width={size}/><Title size={21}>{t(label)}</Title>
-    </Press>;
-   })}</View>
-   <Button secondary onPress={()=>router.push('/booth')}>{t('Fotomatón')}</Button>
-  </ScrollView>
-  {selected!==undefined&&<Sheet visible title={t('Tamaño del lienzo')} onClose={()=>set(undefined)}>
-   <Ratios pick={ratio=>begin(make(selected,ratio))}/>
-  </Sheet>}
- </View>;
 }
 const ui=StyleSheet.create({
  center:{alignItems:'center',gap:6},row:{flexDirection:'row',alignItems:'flex-end',gap:12,paddingVertical:7},

@@ -9,6 +9,8 @@ node scripts/e2e/android-guides.mjs
 # Single-shot mode, non-private scene. Leaves a new photo in the test library.
 node scripts/e2e/android-capture.mjs
 node scripts/e2e/android-makeup.mjs
+# No earlier collage made from the Protagonista template. Saves one JPG to the gallery.
+node scripts/e2e/android-collage-projects.mjs
 # Import a 12 MP photo and stack several effects on it first. Saves several copies to the gallery.
 GRANEA_PHOTO=photo.jpg ANDROID_SERIAL=serial node scripts/e2e/android-export-memory.mjs
 ```
@@ -36,6 +38,9 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | Landing #41, #43, #44, #45 | Missing. Type checks cannot detect stale copy or images | Missing | Browser content and image checks |
 | Missing Expo modules #54, Play auth #57, independent delivery #68 | Partial. workflows.test.ts checks wiring and release validates artifacts | Live delivery only | Expired credentials and simultaneous Play edits |
 | CI setup 9f0450b, 9c7e533, ff0048e, 70401b6 | Partial. Existing workflow runs exercise installation and build | No isolated reproduction | Cold caches and constrained runners |
+| Collage or layout lost on leaving, on a crash or when Android closes the app | collage-projects.test.ts runs the real storage: it reopens a project after its library photo and the cache are gone, and covers a full disk, a cut write, a newer format, duplicates and cleanup. collage-autosave.test.ts covers timing. collage-project-codec.test.ts covers a moved container and damaged data. The screen itself is not rendered in tests | android-collage-projects.mjs is written but has not been run on a device | Run the scenario. Layout projects, photos picked from the device, a full disk and iOS have no scenario. Edits inside the open photo editor are saved only after Listo |
+| Blurry collage export, fixed at 1080 px wide | collage-projects.test.ts renders pages with CanvasKit at 1x and 2x and compares borders, seams and size, and forces a failed surface. collage-resolution.test.ts covers limits. The photo renderer is replaced | android-collage-projects.mjs exports at 3x. Not run on a device | Sharpness, time and peak memory at 2x and 3x on a phone with 4 GB or less. Android can close the app instead of refusing the memory, and the fallback cannot catch that |
+| Collage template list with 16 templates | collage-templates.test.ts checks bounds, cuts and saved positions | Missing | Scrolling and memory on a low-end phone, large text and small screens |
 | Name sheet hidden behind the Android keyboard | Missing. Bun cannot measure the keyboard | Checked by hand on an Android 37 emulator with Gboard: the keyboard opens on its own and the sheet stays above it | iOS, and a scripted flow |
 | Tool tiles with the label against the bottom edge | Missing for layout | Checked by hand on an Android 37 emulator | iOS and large text |
 

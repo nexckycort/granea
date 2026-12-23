@@ -14,6 +14,7 @@ import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
 import {capacity,changeDesign,designs,frames,insert,pageCount,pageHeight,slots,start,type Picture,type Project} from './layout';
 import {Paper} from './paper';
+import {defaultScale,type Scale} from './resolution';
 import {pickPictures,saveCollage} from './save';
 
 
@@ -33,8 +34,9 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
  const booth=mode.kind==='booth'?mode.plan:undefined;
  const setBooth=(plan?:BoothPlan)=>transition(plan?{kind:'booth',plan}:{kind:'edit'});
  const setPreview=(show:boolean)=>transition({kind:show?'preview':'edit'});
- const [resume,setResume]=useState<{project:Project;saved:number}>();
- const pending=resume?.project===project?resume.saved:0;
+ const [resume,setResume]=useState<{project:Project;saved:number;scale:Scale}>();
+ const started=resume?.project===project?resume:undefined;
+ const pending=started?.saved??0;
  const [job,setJob]=useState<'idle'|'adding'|'saving'>('idle');
  const busy=job!=='idle';
  const [page,go]=useState(0);
@@ -94,13 +96,13 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
  async function save(){
   if(busy)return;
   setJob('saving');
-  let saved=pending;
+  let saved=pending,scale=started?.scale??defaultScale;
   try{
-   await saveCollage(project,n=>{saved=n;},pending);
+   await saveCollage(project,{resume:started,onPage:(pages,used)=>{saved=pages;scale=used;}});
    setResume(undefined);
    showDialog(t('Collage guardado'),t('Páginas guardadas en tu galería: {count}',{count:saved}));
   }catch(error){
-   if(saved)setResume({project,saved});
+   if(saved)setResume({project,saved,scale});
    showDialog(t('No se pudo crear el collage.'),saved?t('Páginas guardadas en tu galería: {count}',{count:saved}):error instanceof PermissionError?t(error.message):t('Vuelve a intentarlo con otras fotos.'),failureActions(error,t));
   }finally{setJob('idle');}
  }
