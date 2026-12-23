@@ -3,7 +3,7 @@ import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
 import {useIsFocused} from 'expo-router';
 import {File} from 'expo-file-system';
-import {showCameraDenied} from '../lib/permissions';
+import {CameraPermission} from '../camera/camera-permission';
 import {Camera,useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-vision-camera';
 import {Button,Header,Segments,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
@@ -71,9 +71,7 @@ export function Booth({project,plan,close,finish}:{project:Project;plan:BoothPla
  return <View style={s.screen}>
   <Header title={t('Fotomatón')} back={close}/>
   <ScrollView contentContainerStyle={styles.body}>
-   {!permission.hasPermission?<Button onPress={()=>void permission.requestPermission().then(ok=>{
-    if(!ok)showCameraDenied(t);
-   })}>{t('Permitir acceso a la cámara')}</Button>:!device?<Txt>{t('Cámara no disponible en este dispositivo.')}</Txt>:<>
+   {!permission.hasPermission?<CameraPermission reason={t('Granea usa la cámara para tomar fotos, que se guardan en este dispositivo.')} request={permission.requestPermission}/>:!device?<Txt>{t('Cámara no disponible en este dispositivo.')}</Txt>:<>
     <View style={{aspectRatio:box.width/box.height,width:'100%',backgroundColor:C.black}}>
      <Camera device={device} outputs={outputs} isActive={active&&focused} style={StyleSheet.absoluteFill}
       onStarted={()=>setReady(true)} onStopped={()=>{generation.current++;setReady(false);setProgress(undefined);}}
