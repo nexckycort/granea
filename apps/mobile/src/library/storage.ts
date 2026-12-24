@@ -12,6 +12,7 @@ import {freshEdit,uid,type Photo} from '../editor/model';
 import {decodeCameraPreferences,defaultCameraPreferences,type CameraPreferences} from '../camera/analog-camera';
 import {decodeReview,type ReviewState} from '../review/review-policy';
 import {type Translate} from '../i18n/copy';
+import {decodeLanguageChoice,languageChoice,type LanguageChoice} from '../i18n/language-choice';
 import {isObject} from '../lib/validate';
 
 export {blank,type Library} from './library-codec';
@@ -292,10 +293,22 @@ export function savePresetFavorites(ids:string[]){
  return AsyncStorage.setItem(presetKey,JSON.stringify(ids));
 }
 
+const languageKey='granea.language';
+/** Never fails, because the app waits for the language to draw anything. */
+export async function loadLanguageChoice(){
+ const saved=await AsyncStorage.getItem(languageKey).catch(()=>null);
+ languageChoice.set(decodeLanguageChoice(saved));
+}
+/** The language changes at once, even when it cannot be saved. */
+export function saveLanguageChoice(value:LanguageChoice){
+ languageChoice.set(value);
+ return AsyncStorage.setItem(languageKey,value);
+}
+
 /** The preferences kept outside the library, for a backup. Add new ones here and in `applyPreferences`. */
 export async function readPreferences(){
- const camera=await AsyncStorage.getItem(cameraKey);
- return JSON.stringify({version:1,...(camera?{camera:await loadCameraPreferences()}:{}),presetFavorites:await loadPresetFavorites()});
+ const camera=await AsyncStorage.getItem(cameraKey),language=await AsyncStorage.getItem(languageKey);
+ return JSON.stringify({version:1,...(camera?{camera:await loadCameraPreferences()}:{}),...(language?{language:decodeLanguageChoice(language)}:{}),presetFavorites:await loadPresetFavorites()});
 }
 /** Without `replace`, the choices already made on this device win. */
 export async function applyPreferences(raw:string,replace:boolean){
@@ -303,6 +316,7 @@ export async function applyPreferences(raw:string,replace:boolean){
  try{saved=JSON.parse(raw);}catch{return;}
  if(!isObject(saved))return;
  if(saved.camera!==undefined&&(replace||!await AsyncStorage.getItem(cameraKey)))await saveCameraPreferences(decodeCameraPreferences(saved.camera));
+ if(saved.language!==undefined&&(replace||!await AsyncStorage.getItem(languageKey)))await saveLanguageChoice(decodeLanguageChoice(saved.language));
  const ids:unknown[]=Array.isArray(saved.presetFavorites)?saved.presetFavorites:[];
  const favorites=ids.filter(id=>typeof id==='string').filter(id=>id.length<=200).slice(0,1000);
  await savePresetFavorites([...new Set(replace?favorites:[...await loadPresetFavorites(),...favorites])]);

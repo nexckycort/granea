@@ -218,6 +218,7 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Código abierto": "Open source",
   "Ajustes generales": "General settings",
   "Idioma": "Language",
+  "Sistema": "System",
   "Mostrar información de la foto": "Show photo information",
   "Las fotos y los presets se guardan en este dispositivo.": "Photos and presets are saved on this device.",
   "Perfil de color": "Color profile",
