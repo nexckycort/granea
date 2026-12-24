@@ -53,22 +53,25 @@ const sections = [
 
         <h2 id='rostro'>Datos del rostro</h2>
         <p>
-          Las herramientas de maquillaje y de ojos necesitan saber dónde está el rostro en la foto.
-          Granea lo analiza cuando abres una de esas herramientas o cuando aplicas a una foto una
-          edición que las usa. El análisis se hace en tu dispositivo: con Vision, de Apple, en iOS y
-          con MediaPipe en Android.
+          Las herramientas de maquillaje y de ojos, y la selección automática del cabello, necesitan
+          saber dónde está el rostro en la foto. Granea lo analiza cuando abres las herramientas de
+          maquillaje u ojos, cuando pides seleccionar el cabello o cuando aplicas a una foto una
+          edición con maquillaje o ajustes de ojos. El análisis se hace en tu dispositivo: con
+          Vision, de Apple, en iOS y con MediaPipe en Android.
         </p>
         <p>
           El resultado son coordenadas que marcan el contorno de la cara, los labios, los ojos, las
           pupilas o los iris, las cejas y la nariz. Granea las usa para colocar el maquillaje y los
-          ajustes de ojos, y para que elijas a quién retocar cuando hay varias personas. No las usa
-          para identificar a nadie, para verificar identidades ni para publicidad.
+          ajustes de ojos, para encontrar el cabello, para ayudar a recortar a la persona si el rostro
+          ya se había analizado y para que elijas a quién retocar cuando hay varias personas. No las
+          usa para identificar a nadie, para verificar identidades ni para publicidad.
         </p>
         <p>
           Las coordenadas se guardan junto a la foto en el almacenamiento privado de Granea mientras
           la foto siga en tu biblioteca. Granea no las envía a evuo, no las comparte con terceros ni
           las incluye en los presets. Si usas la copia de seguridad del sistema, esta puede incluir
-          los datos de la app.
+          los datos de la app. El archivo de copia de seguridad que creas desde Granea también las
+          incluye.
         </p>
         <p>
           Las herramientas de recorte y retoque también pueden separar a las personas o el pelo del
