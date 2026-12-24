@@ -121,6 +121,31 @@ answer();
 await new Promise(resolve=>setTimeout(resolve));
 assert.equal(render({gear:undefined}).chips.value,'ISO Auto');
 
+// iOS swaps the camera of a running session and never reports a new start. The shutter must come back.
+state.length=0;
+device.position='back';
+const switchCamera=()=>{const buttons=[];const visit=item=>{
+ if(Array.isArray(item))item.forEach(visit);
+ else if(item?.props){if(item.props.label==='Cambiar cámara')buttons.push(item.props);visit(item.props.children);}
+};cursor=0;visit(LivePhotoCamera({gear:{},look:{profile:'field',seed:1,temperature:0,exposure:0},timer:0}));buttons[0].onPress();};
+render().skia.onConfigured();
+assert.equal(shutter().disabled,true);
+startSession();
+switchCamera();
+assert.equal(shutter().disabled,true);
+render().skia.onConfigured();
+assert.equal(shutter().disabled,false);
+// A stopped session, or Android, still waits for the start event.
+render().skia.onStopped();
+render().skia.onConfigured();
+assert.equal(shutter().disabled,true);
+platform.OS='android';
+startSession();
+switchCamera();
+render().skia.onConfigured();
+assert.equal(shutter().disabled,true);
+platform.OS='ios';
+
 // Without permission the notice explains the camera, asks once, and then leads to the settings.
 state.length=0;
 let requests=0;

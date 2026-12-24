@@ -1,17 +1,72 @@
+diff --git a/src/OrientationUtils.ts b/src/OrientationUtils.ts
+index 5c3cd84d98fd3baed9b894ba97f2c0ceeda3f3d1..6622b17eb49923dd6113023f8a83fa099a5d43e5 100644
+--- a/src/OrientationUtils.ts
++++ b/src/OrientationUtils.ts
+@@ -1,4 +1,27 @@
+-import type { CameraOrientation } from 'react-native-vision-camera'
++import { Platform } from 'react-native'
++import type { CameraOrientation, Frame } from 'react-native-vision-camera'
++
++const isIOS = Platform.OS === 'ios'
++
++/**
++ * AVFoundation names the orientation of the front camera after its mirrored
++ * image, but delivers buffers that are not mirrored. Their quarter turns are
++ * inverted, and without this the preview is upside down. Android is correct.
++ * See https://github.com/margelo/react-native-vision-camera/pull/4245
++ *
++ * @internal
++ * @worklet
++ */
++export function bufferOrientation(
++  frame: Pick<Frame, 'orientation' | 'isMirrored'>,
++): CameraOrientation {
++  'worklet'
++  const { orientation, isMirrored } = frame
++  if (!isIOS || !isMirrored) return orientation
++  if (orientation === 'left') return 'right'
++  if (orientation === 'right') return 'left'
++  return orientation
++}
+ 
+ /**
+  * Converts a {@linkcode CameraOrientation} to its equivalent clockwise
+diff --git a/src/render.ts b/src/render.ts
+index 199031807e42e630eb3633503755c05461bca8f3..42182da681158890e38ee124bff38e554492593a 100644
+--- a/src/render.ts
++++ b/src/render.ts
+@@ -1,6 +1,7 @@
+ import { type SkCanvas, type SkImage, Skia } from '@shopify/react-native-skia'
+ import type { Frame, NativeBuffer } from 'react-native-vision-camera'
+ import {
++  bufferOrientation,
+   normalizeRotationDegrees,
+   orientationToDegrees,
+ } from './OrientationUtils'
+@@ -78,7 +79,7 @@ export function renderToTexture(
+     // 5. Apply any transforms to cancel Frame orientation/mirrored
+     canvas.save()
+     {
+-      const rotation = orientationToDegrees(frame.orientation)
++      const rotation = orientationToDegrees(bufferOrientation(frame))
+       const counterRotation = normalizeRotationDegrees(rotation * -1)
+       // 5.1. Move it to the center so we rotate around center origin
+       canvas.translate(outWidth / 2, outHeight / 2)
 diff --git a/src/views/SkiaCamera.tsx b/src/views/SkiaCamera.tsx
-index 10b6101875d1c5dfbbc5ae88ffbf6bece27ffb8b..5d5c91435124f26a8ae889d0e08fe72dc4aea662 100644
+index 10b6101875d1c5dfbbc5ae88ffbf6bece27ffb8b..3ecbff6d201c1bce89194b25b9ef636ff0f618d7 100644
 --- a/src/views/SkiaCamera.tsx
 +++ b/src/views/SkiaCamera.tsx
-@@ -38,7 +38,7 @@ import {
+@@ -38,7 +38,8 @@ import {
    type VideoPixelFormat,
    VisionCamera,
  } from 'react-native-vision-camera'
 -import { createSynchronizable, scheduleOnRN } from 'react-native-worklets'
 +import { createSynchronizable, scheduleOnRN, scheduleOnUI } from 'react-native-worklets'
++import { bufferOrientation } from '../OrientationUtils'
  import { renderToTexture, type SkiaOnFrameState } from '../render'
  import { clearSurfacesCache } from '../SurfacesCache'
  import { transformPoint } from '../transformPoint'
-@@ -277,11 +277,14 @@ function SkiaCameraImpl({
+@@ -277,11 +278,14 @@ function SkiaCameraImpl({
  
    const updatePreviewTexture = useCallback(
      (newTexture: SkImage) => {
@@ -31,3 +86,12 @@ index 10b6101875d1c5dfbbc5ae88ffbf6bece27ffb8b..5d5c91435124f26a8ae889d0e08fe72d
      },
      [texture],
    )
+@@ -316,7 +320,7 @@ function SkiaCameraImpl({
+           }
+           // 3. Update our Preview with the currently rendered result (and info)
+           scheduleOnRN(updatePreviewTexture, snapshotCpuCopy)
+-          lastFrameOrientation.setBlocking(frame.orientation)
++          lastFrameOrientation.setBlocking(bufferOrientation(frame))
+           lastFrameIsMirrored.setBlocking(frame.isMirrored)
+         } catch (e) {
+           console.error(`Failed to render! ${e}`)

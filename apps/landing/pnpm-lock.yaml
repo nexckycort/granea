@@ -13,7 +13,7 @@ catalogs:
 patchedDependencies:
   '@react-native-community/slider@5.2.1': 6a311fd0ccff259906a1662f743d640e5fd276f4c89a1f601c81af428a2f48dc
   '@shopify/react-native-skia@2.14.0': 9c0c631cb1207a1d5cd5faa5965e62f0dae517d8eef8448302241b597ced2576
-  react-native-vision-camera-skia@5.2.5: 43a3521a647284966c1b7b523df52e80659c2e8067a51900dd75e3f4ca5d8bf0
+  react-native-vision-camera-skia@5.2.5: 1aeaebb4d657619c95d7dea80178e29f560aace8abdb522eafb38959282030f9
 
 importers:
 

@@ -45,6 +45,8 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | Incident | Integration coverage | E2E coverage | Remaining gap |
 | --- | --- | --- | --- |
 | Inactive camera on open, build 17 | LivePhotoCamera with mocked native outputs, zoom and exposure | android-camera.mjs passed after local fix, failed before | EV on a physical camera |
+| iPhone front preview upside down | tools/frame-orientation-integration.mjs, orientations of each system | Missing. Simulators have no camera | iPhone preview, saved photo and tap to focus |
+| iPhone shutter disabled after switching cameras | camera-integration.mjs, no start event. Photo booth untested | Missing. Needs an iPhone | Several shots after switching, also in the booth |
 | Hermes OOM when switching on the level | GearSettings and Guides with mocked gravity, plus 3,000 frames through the installed SkiaCamera with simulated texture disposal | android-guides.mjs failed before the texture patch and passed after it on Xiaomi 2107113SG | Native allocation growth and long sessions |
 | Photo kept its small size after a panel closed, last frame of a drag lost | skia-redraw.test.ts compiles the redraw methods of the installed Skia and fails without the patch | android-panel-resize.mjs passed 40 rounds on Xiaomi 2107113SG with the patch. An instrumented release build on Xiaomi 2107113SG with a forced delay kept the old size 8 of 8 times without the patch and 0 of 8 with it | Too rare to reproduce reliably at natural timing. Last frame of a drag has no scenario. Repeat on iOS |
 | First makeup look or lipstick #58 | CanvasKit pixel rendering in image-quality.test.ts | android-makeup.mjs passed on Xiaomi 2107113SG | Repeat on 14T Pro GPU |

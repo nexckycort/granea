@@ -45,6 +45,7 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
  const [sessionState,setSessionState]=useState<'stopped'|'started'|'failed'>('stopped');
  const started=sessionState==='started';
  const error=sessionState==='failed';
+ const running=useRef(false);
  const setStarted=(ready:boolean)=>setSessionState(previous=>previous==='failed'?previous:ready?'started':'stopped');
  const [capturePhase,setCapture]=useState<{kind:'idle'}|{kind:'countdown';seconds:number}|{kind:'shooting';index:number}>({kind:'idle'});
  const busy=capturePhase.kind!=='idle';
@@ -80,6 +81,12 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
   });
   return ()=>{active.current=false;generation.current++;subscription.remove();};
  },[]);
+
+ // iOS swaps the camera of a running session without stopping it, so no start event follows.
+ // Android reopens the camera and reports the start itself.
+ const configured=()=>{if(Platform.OS==='ios'&&running.current)setStarted(true);};
+ // The new controller arrives in the same render as `started`.
+ useEffect(()=>{if(started)setSession(camera.current?.controller);},[started]);
 
  async function capture(){
   if(!started||busy||capturing.current)return;
@@ -179,8 +186,8 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
     style={StyleSheet.absoluteFill} onStarted={()=>setStarted(true)} onStopped={()=>setStarted(false)}
     onError={()=>{generation.current++;setSessionState('failed');setZoom(undefined);setEv(undefined);}}/>
    :<SkiaCamera zoom={gear&&interactive&&zoom!==undefined?Math.max(minimum,Math.min(maximum,zoom)):undefined} ref={camera} exposure={bias} device={device} isActive={foreground} outputs={outputs} constraints={constraints} targetResolution={nativePreview}
-    style={StyleSheet.absoluteFill} onFrame={onFrame} onStarted={()=>{setStarted(true);setSession(camera.current?.controller);}} onStopped={()=>{setStarted(false);setSession(undefined);setIso(undefined);}}
-    onError={()=>{generation.current++;setSessionState('failed');setSession(undefined);setIso(undefined);setZoom(undefined);setEv(undefined);}}/>}
+    style={StyleSheet.absoluteFill} onFrame={onFrame} onConfigured={configured} onStarted={()=>{running.current=true;setStarted(true);setSession(camera.current?.controller);}} onStopped={()=>{running.current=false;setStarted(false);setSession(undefined);setIso(undefined);}}
+    onError={()=>{running.current=false;generation.current++;setSessionState('failed');setSession(undefined);setIso(undefined);setZoom(undefined);setEv(undefined);}}/>}
    {!compatibility&&started&&!busy&&!adjusting?<ViewfinderTouch
     focus={iso===undefined&&device.supportsFocusMetering?point=>{camera.current?.focusTo(point).catch(()=>{});}:undefined}
     zoom={gear?{value:Math.max(minimum,Math.min(maximum,zoom??1)),range:{min:minimum,max:Math.min(maximum,8)},change:setZoom}:undefined}/>:null}
@@ -196,7 +203,7 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
    {look.signature?<SignatureGuide width={previewWidth} height={previewWidth/aspect}/>:null}
    <View style={styles.overlay}>
     {device.hasFlash?<View style={styles.round}><IconButton icon={flash?Zap:ZapOff} label={t(flash?'Desactivar flash':'Activar flash')} disabled={busy} onPress={()=>setFlash(value=>!value)}/></View>:<View/>}
-    {other?<View style={styles.round}><IconButton icon={SwitchCamera} label={t('Cambiar cámara')} disabled={busy||adjusting} onPress={()=>{setStarted(false);setZoom(undefined);setEv(undefined);setFlash(false);setIso(undefined);setFacing(facing==='back'?'front':'back');}}/></View>:null}
+    {other?<View style={styles.round}><IconButton icon={SwitchCamera} label={t('Cambiar cámara')} disabled={busy||adjusting} onPress={()=>{setStarted(false);setSession(undefined);setZoom(undefined);setEv(undefined);setFlash(false);setIso(undefined);setFacing(facing==='back'?'front':'back');}}/></View>:null}
    </View>
   </View>)}
   </View>
