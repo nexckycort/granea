@@ -106,6 +106,14 @@ jobs:
           mkdir -p "$GRADLE_USER_HOME" "$CCACHE_DIR"
           echo 'org.gradle.caching=true' > "$GRADLE_USER_HOME/gradle.properties"
           ccache --zero-stats
+      # The key is public but stays out of the repository, so other people's builds do not report to Granea's Nexo.
+      - name: Add the Nexo key
+        env:
+          NEXO_KEY: ${{ vars.NEXO_KEY }}
+        run: |
+          [[ "$NEXO_KEY" == pk_prod_* ]]
+          jq --arg key "$NEXO_KEY" '.build.production.env.EXPO_PUBLIC_NEXO_KEY = $key' eas.json > "$RUNNER_TEMP/eas.json"
+          mv "$RUNNER_TEMP/eas.json" eas.json
       - name: Build signed app on the GitHub runner
         run: eas build --local --platform "$PLATFORM" --profile production --non-interactive --output "$RUNNER_TEMP/granea.$EXT"
       - name: Report Android compiler cache hits
@@ -116,6 +124,8 @@ jobs:
         run: |
           bundle="$RUNNER_TEMP/granea.aab"
           bun ../../scripts/release/check-android-artifact.ts "$bundle"
+          unzip -p "$bundle" base/assets/index.android.bundle > "$RUNNER_TEMP/index.android.bundle"
+          grep -aq pk_prod_ "$RUNNER_TEMP/index.android.bundle"
           abis=$(unzip -Z1 "$bundle" | cut -d/ -f1-3 | grep '^base/lib/' | cut -d/ -f3 | LC_ALL=C sort -u | paste -sd, -)
           echo "Android ABIs: $abis" | tee -a "$GITHUB_STEP_SUMMARY"
           [[ "$abis" == "arm64-v8a,armeabi-v7a" ]]
@@ -127,6 +137,8 @@ jobs:
           unzip -p "$RUNNER_TEMP/granea.ipa" Payload/Granea.app/Granea > "$RUNNER_TEMP/Granea"
           grep -aq GraneaFaceLandmarksModule "$RUNNER_TEMP/Granea"
           grep -aq GraneaPhotoGifModule "$RUNNER_TEMP/Granea"
+          unzip -p "$RUNNER_TEMP/granea.ipa" Payload/Granea.app/main.jsbundle > "$RUNNER_TEMP/main.jsbundle"
+          grep -aq pk_prod_ "$RUNNER_TEMP/main.jsbundle"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: granea-${{ inputs.platform }}

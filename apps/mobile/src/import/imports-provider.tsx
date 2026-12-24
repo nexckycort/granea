@@ -9,6 +9,7 @@ import { useCatalog } from '../library/catalog-provider';
 import { failureActions, requireCamera } from '../lib/permissions';
 import type { ImportItem } from '../library/storage';
 import type { ReceivedPhoto } from './incoming';
+import {reportError} from '../lib/report-error';
 type Source = 'device' | 'camera';
 /** `received` marks photos sent by another app, which open on their own once imported. */
 export type PendingItem = ImportItem & Partial<Pick<ReceivedPhoto, 'received'>>;
@@ -75,6 +76,7 @@ function useImportsState() {
           );
       }
     } catch (e) {
+      reportError('import', e);
       showDialog(t('No se pudieron importar fotos'), err(e), failureActions(e, t));
     } finally {
       picking.current = false;

@@ -31,6 +31,8 @@ GRANEA_PHOTO=photo.jpg ANDROID_SERIAL=serial node scripts/e2e/android-export-mem
 GRANEA_JPEG=photo.jpg ANDROID_SERIAL=serial node scripts/e2e/android-receive.mjs
 # Deletes all data of the app. Only for a QA phone or an isolated QA build (GRANEA_PACKAGE).
 GRANEA_CLEAR_DATA=yes ANDROID_SERIAL=serial node scripts/e2e/android-backup.mjs
+# A build with a Nexo development key (EXPO_PUBLIC_NEXO_KEY). Sends one message to that environment.
+node scripts/e2e/android-feedback.mjs
 # Only an emulator that allows adb root. Leaves the library as it was.
 ANDROID_SERIAL=serial node scripts/e2e/android-stale-cache.mjs
 # Android 14 or later. Import the Ultra HDR photo that make-ultra-hdr.mjs writes, without edits or signature. Saves three copies to the gallery.
@@ -52,6 +54,7 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | First makeup look or lipstick #58 | CanvasKit pixel rendering in image-quality.test.ts | android-makeup.mjs passed on Xiaomi 2107113SG | Repeat on 14T Pro GPU |
 | Release landmark detection with R8 | releaseFaceCheck.test.ts checks wiring | test:release-face on release emulator | Separate from routine CI |
 | Camera return #71 | Partial. CameraScreen passes the captured photo to editing with routing mocked | android-capture.mjs passed on Xiaomi 2107113SG | Repeat on iOS |
+| Failures on other phones were invisible, and there was no way to ask for a feature | diagnostics.test.ts runs the installed Nexo SDK and checks what leaves the phone: areas, removed file names, no identifier, and the limit per failure. androidTelemetry.test.ts checks the network configuration and the artifact check | android-feedback.mjs passed on an Android 37 emulator with a release build. A temporary probe in that build reached Nexo and was refused by play.googleapis.com, another HTTPS host and a cleartext one | iOS, a render failure on a device, and MediaPipe's own reporter against the blocked network |
 | App Review 5.1.1(iv): the button before the camera request said “Allow camera access” | camera-permission-integration.mjs renders the step in Spanish and English, answers yes and no, and checks that every camera screen uses it | Missing. device.mjs needs the camera permission granted | Fresh install on iPhone and iPad: camera, photo booth and QR scanner |
 | Android native buffers and portable shaders #17 | Partial. CanvasKit shader tests | Partial. Camera preview opens on device | Buffer stability and pixel fidelity |
 | Library upgrade #26 | Partial. library-codec.test.ts validates migrations | Missing | Upgrade a populated installation |
@@ -91,12 +94,6 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | Storage grew with temporary copies of every picked photo, HEIC photos converted at quality 100 and full-size PNG copies | picked-files.test.ts checks which files are deleted and which never are. tools/incoming-integration.mjs runs an import from the picker, with one damaged photo. tools/capture-date-integration.mjs checks the quality of a converted HEIC | android-stale-cache.mjs passed on an Android 36 emulator with a release build. By hand there: importing four 12 MP photos freed the 10.5 MB of copies and kept the originals byte for byte, and a flattened copy took 0.44 MB instead of 2.05 MB as PNG | iOS, a real HEIC, and the camera, collage, preset, LUT and QR pickers on a device |
 | Store rating dialog and the Valorar Granea row | review.test.ts covers the policy and stored state, and runs the export hook with a fake store: no request on the first day, after an error, while the result is open, or twice for one version | android-store-page.mjs opens the store page from About. Passed on an Android 37 emulator with a release build | The dialogs themselves. Google Play shows one only to builds installed from Play, and Apple shows none in TestFlight. Neither reports whether it appeared. Not run on iOS |
 
-Received photos:
-
-- On the emulator, cold and warm starts, coming back to the app, and two photos shared from the file manager worked with a release build. Relaunch from recents and an activity restored after its process died have not been checked. `am` cannot send a list of URIs, so share several photos by hand.
-- Cloud providers that download while the photo is copied, a full disk, and photos of 100 MP or more.
-- DNG and CR2 files. Granea is offered only when the other app reports an image type. Some file managers report `application/octet-stream` for CR2, and those have to be imported from Granea.
-- Android 9 has no callback with the saved state of the activity. A photo could be imported again if the system restores the activity there without going through recents.
-- iOS has not been built or run: which apps offer to copy photos to Granea, the cold and warm links, and the Inbox cleanup. There is no share extension, see [release.md](release.md#ios-share-extension).
+[Received photos](received-photos-coverage.md) lists what was checked when other apps share photos with Granea.
 
 For every new user-visible regression, reproduce the failure in a device flow and add a focused integration test. Record which checks were actually run. Never run a live store submission as a routine test.

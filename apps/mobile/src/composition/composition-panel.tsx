@@ -14,6 +14,7 @@ import {blendModes,defaultFraming,type Composition,type Framing} from './composi
 import {importOne} from '../library/storage';
 import {Button,Chips,Control,Header,Segments,Txt} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
+import {reportError} from '../lib/report-error';
 
 const guideLook:CameraLook={profile:'field',seed:0,exposure:0,temperature:0};
 const modes={'Half Frame':'half-frame','Doble exposición':'double-exposure',Wiggle:'wiggle',Parallax:'parallax'} as const;
@@ -48,6 +49,7 @@ export function CompositionPanel({photoId,alignment,value,onChange,painting,onPa
    if(result.canceled)return;
    try{await attach(result.assets[0]);}finally{discardPicked(result.assets[0].uri);}
   }catch(error){
+   reportError('composition',error);
    showDialog(t('Segunda foto'),t(error instanceof Error?error.message:String(error)),failureActions(error,t));
   }finally{
    inFlight.current=false;

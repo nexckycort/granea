@@ -19,6 +19,7 @@ import { importOne } from '../library/storage';
 import { discardPicked } from '../lib/picked-files';
 import { useLatest } from '../lib/use-latest';
 import { discardDeveloped, keepNegative } from '../raw/raw-files';
+import {reportError} from '../lib/report-error';
 export function ImportFlow() {
   const { pending, setPending } = useImports();
   const { setDB, update, importBlocked } = useCatalog();
@@ -71,6 +72,7 @@ export function ImportFlow() {
         // Freed one by one, so a long import never needs room for every photo twice. The screen shows the first ones.
         if (index >= shownPhotos) discardPicked(item.uri);
       } catch (e) {
+        reportError('import', e);
         // A damaged file sent by another app fails with the technical text of the decoder.
         const known = !item.received || (e instanceof Error && hasTranslation(e.message));
         failures.push(known ? err(e) : t('No se pudo abrir la imagen.'));

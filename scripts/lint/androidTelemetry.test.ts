@@ -11,11 +11,10 @@ const faceModule='apps/mobile/modules/granea-face-landmarks/android';
 const standIns=faceModule+'/src/main/java/com/google/android/datatransport';
 const require=createRequire(import.meta.url);
 
-test('release builds remove network permissions and the metrics scheduler from the manifest',()=>{
+test('release builds remove unused permissions and the metrics scheduler from the manifest',()=>{
  const plugin=require(join(mobile,'plugins/with-release-permissions.cjs')) as {releaseManifest:string};
  const removed=[...plugin.releaseManifest.matchAll(/<([\w-]+) android:name="([^"]+)" tools:node="remove"\/>/g)].map(match=>match[1]+' '+match[2]);
  expect(removed).toEqual([
-  'uses-permission android.permission.INTERNET',
   'uses-permission android.permission.SYSTEM_ALERT_WINDOW',
   'uses-permission android.permission.ACCESS_NETWORK_STATE',
   'service com.google.android.datatransport.runtime.backends.TransportBackendDiscovery',
@@ -24,6 +23,17 @@ test('release builds remove network permissions and the metrics scheduler from t
  ]);
  const config=JSON.parse(readFileSync(join(mobile,'app.json'),'utf8')) as {expo:{plugins:unknown[]}};
  expect(config.expo.plugins).toContain('./plugins/with-release-permissions.cjs');
+ expect(plugin.releaseManifest).toContain('android:networkSecurityConfig="@xml/granea_network"');
+});
+
+test('release builds trust one host, the one the app reports to',()=>{
+ const {host,networkConfig}=require(join(mobile,'plugins/with-release-network.cjs')) as {host:string;networkConfig:string};
+ expect(readFileSync(join(mobile,'src/diagnostics/nexo.ts'),'utf8')).toContain("endpoint='https://"+host+"'");
+ expect([...networkConfig.matchAll(/<domain [^>]*>([^<]+)</g)].map(match=>match[1])).toEqual([host]);
+ expect(networkConfig).toMatch(/<base-config cleartextTrafficPermitted="false">\s*<trust-anchors\/>\s*<\/base-config>/);
+ expect(networkConfig).not.toContain('src="user"');
+ const config=JSON.parse(readFileSync(join(mobile,'app.json'),'utf8')) as {expo:{plugins:unknown[]}};
+ expect(config.expo.plugins).toContain('./plugins/with-release-network.cjs');
 });
 
 test('the store rating library keeps the dependencies checked for telemetry',()=>{
@@ -100,15 +110,22 @@ test('the artifact check reads the classes a dex file defines, not the ones it m
  expect(()=>definedClasses(new Uint8Array(200))).toThrow();
 });
 
-test('the artifact check accepts an offline build with face detection',()=>{
- expect(artifactProblems({manifest:bytes('android.permission.CAMERA'),dex:[dex([face,stand])],files,libraries:library('mediapipe')})).toEqual([]);
+const secured=bytes('android.permission.INTERNET','networkSecurityConfig');
+const networkConfigs=[bytes('network-security-config','base-config','trust-anchors','domain','nexo.evuo.cc')];
+
+test('the artifact check accepts a build that only reaches Nexo and has face detection',()=>{
+ expect(artifactProblems({networkConfigs,manifest:secured,dex:[dex([face,stand])],files,libraries:library('mediapipe')})).toEqual([]);
 });
 
-test('the artifact check rejects network permissions, an uploader, and a missing detector',()=>{
- const clean={manifest:bytes(),dex:[dex([face])],files,libraries:library()};
- const utf16=new Uint8Array(Buffer.from('android.permission.INTERNET','utf16le'));
- expect(artifactProblems({...clean,manifest:utf16})).toEqual(['The manifest contains android.permission.INTERNET.']);
- expect(artifactProblems({...clean,manifest:bytes('android.permission.ACCESS_NETWORK_STATE','com.google.android.datatransport.runtime.backends.TransportBackendDiscovery')}).length).toBe(2);
+test('the artifact check rejects an open network, an uploader, and a missing detector',()=>{
+ const clean={networkConfigs,manifest:secured,dex:[dex([face])],files,libraries:library()};
+ const utf16=(...texts:string[])=>new Uint8Array(Buffer.from(texts.join('\0'),'utf16le'));
+ expect(artifactProblems({...clean,manifest:utf16('networkSecurityConfig'),networkConfigs:[utf16('network-security-config','base-config','trust-anchors','nexo.evuo.cc')]})).toEqual([]);
+ expect(artifactProblems({...clean,manifest:bytes('android.permission.INTERNET')})).toEqual(['The manifest has no network security configuration.']);
+ expect(artifactProblems({...clean,networkConfigs:[]})).toHaveLength(1);
+ expect(artifactProblems({...clean,networkConfigs:[bytes('base-config','trust-anchors','nexo.evuo.cc','play.googleapis.com')]})).toHaveLength(1);
+ expect(artifactProblems({...clean,networkConfigs:[bytes('nexo.evuo.cc')]})).toHaveLength(1);
+ expect(artifactProblems({...clean,manifest:bytes('networkSecurityConfig','android.permission.ACCESS_NETWORK_STATE','com.google.android.datatransport.runtime.backends.TransportBackendDiscovery')}).length).toBe(2);
  const uploader='Lcom/google/android/datatransport/cct/internal/LogRequest;';
  expect(artifactProblems({...clean,dex:[dex([face]),dex([uploader])]})).toEqual(['The metrics uploader class '+uploader+' is in the app.']);
  // R8 can rename the uploader's classes, but not the endpoint it posts to.
@@ -121,8 +138,8 @@ test('the artifact check rejects network permissions, an uploader, and a missing
  expect(artifactProblems({...clean,libraries:[{name:'lib/arm64-v8a/libLiteRt.so',bytes:bytes(...clearcut)}]}).length).toBe(2);
  expect(artifactProblems({...clean,libraries:[{name:'lib/arm64-v8a/libnot_mediapipe_tasks_jni.so',bytes:bytes(...clearcut)}]}).length).toBe(2);
  expect(artifactProblems({...clean,dex:[dex([face],['https://play.googleapis.com/log'])]}).length).toBe(1);
- // The permission is what keeps that client offline, so it fails whatever the libraries hold.
- expect(artifactProblems({...clean,manifest:utf16,libraries:library(...clearcut)})).toEqual(['The manifest contains android.permission.INTERNET.']);
+ // The network configuration is what stops that client, so its absence fails whatever the libraries hold.
+ expect(artifactProblems({...clean,networkConfigs:[],libraries:library(...clearcut)})).toHaveLength(1);
  expect(artifactProblems({...clean,files:[...files,'lib/x86_64/libmediapipe_tasks_jni.so']})).toHaveLength(1);
  expect(artifactProblems({...clean,dex:[dex(['La/b;'])],files:[]}).length).toBe(4);
 });

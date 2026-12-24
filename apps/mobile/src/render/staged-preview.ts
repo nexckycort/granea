@@ -2,6 +2,7 @@ import {BlendMode,Skia,createPicture,type SkImage,type SkPicture,type SkShader} 
 import {useEffect,useMemo,useState} from 'react';
 import {offscreen} from './offscreen';
 import {photoStages,type Own,type PhotoInput} from './compose';
+import {reportError} from '../lib/report-error';
 
 function rasterize(shader:SkShader,width:number,height:number){
  const target=offscreen(width,height);
@@ -66,6 +67,7 @@ export function useStagedPicture(input:PhotoInput|null){
   try{return cache.render(input);}
   catch(error){
    // A shader that a graphics driver rejects must not take the whole library or editor down.
+   reportError('render',error);
    console.warn('Granea: staged effects unavailable',error instanceof Error?error.message:error);
    return null;
   }

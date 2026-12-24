@@ -1,3 +1,4 @@
+import {reportError} from '../lib/report-error';
 /**
  * Keeps the last version of a draft on disk. Changes are written once the user pauses and at least every
  * `maxWait` during a long gesture. Writes never overlap, and a failed one stays pending for the next try.
@@ -23,6 +24,7 @@ export function createAutosave<T>(write:(value:T)=>Promise<void>,onError:(error:
    catch(error){
     pending??=next;
     saved=false;
+    reportError('collage-autosave',error);
     onError(error);
     break;
    }

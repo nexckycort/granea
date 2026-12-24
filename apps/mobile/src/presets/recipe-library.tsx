@@ -14,6 +14,7 @@ import {portableRecipe} from './recipe-file';
 import {C} from '../theme/theme';
 import {Button,Chips,Control,Group,IconButton,Row,Segments,Sheet,Title,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
+import {reportError} from '../lib/report-error';
 
 const PresetQrShare=lazy(()=>import('./preset-qr-share').then(module=>({default:module.PresetQrShare})));
 const PresetQrImport=lazy(()=>import('./preset-qr-import').then(module=>({default:module.PresetQrImport})));
@@ -37,7 +38,7 @@ export function RecipeLibrary({recipes,onChange,onRemove,onApply}:{recipes:Recip
  const items=displayed.filter(recipe=>category==='Todos'||recipe.category===category);
  const changes=(value:string)=>{setTab(value);setCategory('Todos');};
  const {busy,importRecipe}=usePresetImport(recipes,onChange,()=>changes('Mis presets'));
- const report=(error:unknown)=>showDialog(t('Archivo de preset'),t(error instanceof Error?error.message:String(error)));
+ const report=(error:unknown)=>{reportError('preset-file',error);showDialog(t('Archivo de preset'),t(error instanceof Error?error.message:String(error)));};
 
  async function shareRecipe(recipe:Recipe){
   try{

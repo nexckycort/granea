@@ -11,6 +11,7 @@ import {C} from '../theme/theme';
 import {rawModule} from '../raw/raw-module';
 import {developRawFiles} from './develop-raw';
 import {useImports} from './imports-provider';
+import {reportError} from '../lib/report-error';
 
 /** Picks RAW files, develops them on the device and continues with the regular import flow. */
 export function RawImport(){
@@ -45,7 +46,8 @@ export function RawImport(){
    setImportMenu(false);
    setPending(items);
    router.push('/import');
-  }catch{
+  }catch(error){
+   if(!controller.signal.aborted)reportError('raw-import',error);
    if(!controller.signal.aborted)showDialog(t('Importar RAW'),t('No se pudo revelar el archivo RAW.'));
   }finally{
    task.current=null;

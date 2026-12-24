@@ -6,6 +6,7 @@ import {photoExportPlan} from '../export/export-plan';
 import type {Photo,Settings} from '../editor/model';
 import type {Translate} from '../i18n/copy';
 import type {Gear} from './film';
+import {reportError} from '../lib/report-error';
 
 /** Photos too large for a full-size render are saved at 4K instead of failing after the shot. */
 function outputSize(photo:Photo,size:Settings['size']):Settings['size']{
@@ -20,7 +21,7 @@ function outputSize(photo:Photo,size:Settings['size']):Settings['size']{
 export async function saveToGallery(photos:Photo[],{keepOriginal,keepDeveloped}:Gear,settings:Settings,t:Translate){
  if(!photos.length||!keepOriginal&&!keepDeveloped)return;
  let failure:Error|undefined;
- const fail=(error:unknown)=>{failure??=error instanceof Error?error:new Error(String(error));};
+ const fail=(error:unknown)=>{reportError('camera-gallery',error);failure??=error instanceof Error?error:new Error(String(error));};
  const attempt=async(save:()=>Promise<unknown>)=>{try{await save();}catch(error){fail(error);}};
  try{
   await requireGallery();

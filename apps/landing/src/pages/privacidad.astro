@@ -7,6 +7,7 @@ import { CONTACT_EMAIL } from '../site'
 const sections = [
   { id: 'fotos', title: 'Fotos y ediciones' },
   { id: 'rostro', title: 'Datos del rostro' },
+  { id: 'errores', title: 'Errores y comentarios' },
   { id: 'eliminar', title: 'Eliminar datos' },
   { id: 'contacto', title: 'Contacto' },
 ]
@@ -20,11 +21,12 @@ const sections = [
     <section class='intro'>
       <SiteHeader home='/' />
       <div class='heading'>
-        <p class='updated'>Última actualización: 22 de diciembre de 2026</p>
+        <p class='updated'>Última actualización: 24 de diciembre de 2026</p>
         <h1>Política de<br /><em>privacidad.</em></h1>
         <p class='lead'>
           Granea es un editor de fotos de evuo. Puedes usar Granea sin cuenta. La app no tiene
-          publicidad, analítica ni almacenamiento en la nube operado por Granea.
+          publicidad, analítica de uso ni almacenamiento en la nube operado por Granea. Desde la
+          versión 0.3.1 envía los informes técnicos que se explican más abajo.
         </p>
       </div>
     </section>
@@ -71,6 +73,35 @@ const sections = [
         <p>
           Las herramientas de recorte y retoque también pueden separar a las personas o el pelo del
           fondo. Ese análisis se hace en tu dispositivo y tampoco sirve para identificar a nadie.
+        </p>
+
+        <h2 id='errores'>Errores y comentarios</h2>
+        <p>
+          Esta sección se aplica desde la versión 0.3.1. Granea funciona sin conexión. Cuando la hay,
+          solo se conecta con Nexo, el servicio de informes de errores de evuo, para esto:
+        </p>
+        <p>
+          <strong>Informes de errores.</strong> Si algo falla o la app se cierra por un error, Granea
+          envía el mensaje y la traza técnica, la parte de la app donde ocurrió, la versión de la app,
+          la plataforma, la versión del sistema y, en Android, el fabricante y el modelo del teléfono.
+          Antes de enviarlo quita las ubicaciones de los archivos. Los informes están activados por
+          defecto y puedes desactivarlos en Configuración, dentro de Ayuda y comentarios.
+        </p>
+        <p>
+          <strong>Comentarios.</strong> Si pides una función o reportas un error, evuo recibe el texto
+          que escribes, la versión de la app, la plataforma, los datos del dispositivo anteriores, un
+          resumen de los errores recientes y tu correo solo si lo añades para que te respondamos.
+        </p>
+        <p>
+          <strong>Consulta de configuración.</strong> Al abrirse, Granea consulta su configuración a
+          Nexo e incluye la versión de la app y la plataforma.
+        </p>
+        <p>
+          Granea nunca envía tus fotos, tus ediciones ni los datos del rostro, y no crea un
+          identificador tuyo ni de tu dispositivo. Como cualquier conexión, estas solicitudes llevan tu
+          dirección IP. evuo usa esta información solo para corregir errores, mejorar Granea y
+          responderte, y no la vende ni la comparte con terceros. Para que borremos un comentario que
+          enviaste, escribe a la dirección de contacto de abajo.
         </p>
 
         <h2 id='eliminar'>Eliminar datos</h2>

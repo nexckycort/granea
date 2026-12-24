@@ -10,6 +10,7 @@ import { exportState, pendingPhotos, savedResult, type ExportResult } from './ex
 import { exportBatch } from './export-batch';
 import { keepsHdr } from './photo-encoder';
 import { exportMotionGif } from './export-motion-gif';
+import {reportError} from '../lib/report-error';
 
 export function usePhotoExport() {
   const { faces } = useEditing();
@@ -61,6 +62,7 @@ export function usePhotoExport() {
       });
       outcome = savedResult(job.signal, share, done + saved.length, keepsHdr(opts) ? hdr : undefined);
     } catch (error) {
+      reportError('export', error);
       const pending = pendingPhotos(photos, confirmed);
       if (confirmed.length) {
         const names = confirmed.map(photo => photo.name).join(', ');

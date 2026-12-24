@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {FilterMode,ImageShader,MipmapMode,Shader,Skia,TileMode,type SkImage,type SkShader,processUniforms} from '@shopify/react-native-skia';
 import type {Develop} from './develop';
 import {detailTextures,developPostSource,developPostUniforms,developPreSource,developPreUniforms,estimateAirlight,hasPost,hasPre,postKey,preKey,type PostFeatures,type PreFeatures} from './develop-shader';
+import {reportError} from '../lib/report-error';
 
 type Runtime=NonNullable<ReturnType<typeof Skia.RuntimeEffect.Make>>;
 export type DetailTextures={soft:SkImage;wide:SkImage;airlight:[number,number,number]};
@@ -72,7 +73,8 @@ function loadDetailTextures(uri:string,image:SkImage){
    if(ready.length>=4)entries.delete(ready[0][0]);
    entries.set(uri,{kind:'ready',textures});
    resolve(textures);
-  }catch{
+  }catch(error){
+   reportError('render-detail',error);
    // Without the blurred copies the preview skips the detail settings; export builds its own.
    resolve(undefined);
    entries.delete(uri);

@@ -20,6 +20,7 @@ import {GroupStrip} from './group-strip';
 import {background,saveMemory} from './save';
 import {yearToReview,type Selection} from './year-review';
 import {YearReview} from './year-screen';
+import {reportError} from '../lib/report-error';
 
 type Props={photos:Photo[];close:()=>void;open:(p:Photo)=>void;/** Both leave this screen for the place that fills it. */add:()=>void;camera:()=>void};
 type Saving=(cancel:(()=>void)|undefined)=>void;
@@ -90,6 +91,7 @@ function ContactSheets({photos,page,setPage,open,onSaving,children}:{photos:Phot
    haptic('success');
    showToast(t('Página guardada'));
   }catch(error){
+   reportError('memories-save',error);
    showDialog(t('No se pudo guardar la página.'),error instanceof PermissionError?t(error.message):undefined,failureActions(error,t));
   }finally{saving.current=false;onSaving(undefined);setDone(null);}
  }

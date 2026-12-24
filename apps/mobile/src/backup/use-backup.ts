@@ -15,6 +15,7 @@ import {backupErrorMessage,Cancelled,formatBytes,isCancelled} from './errors';
 import {decodeManifest} from './manifest';
 import type {Mode} from './plan';
 import {restoreBackup,type RestoreResult} from './restore';
+import {reportError} from '../lib/report-error';
 
 /** Runs one backup or restore at a time. Leaving the screen cancels it. */
 export function useBackup(){
@@ -54,6 +55,7 @@ export function useBackup(){
   }catch(error){
    dispatch({type:'end'});
    if(!isCancelled(error)){
+    reportError('backup',error);
     console.warn('Granea: backup failed',error instanceof Error?error.message:error);
     haptic('warn');
     showDialog(title,backupErrorMessage(error,t,language));

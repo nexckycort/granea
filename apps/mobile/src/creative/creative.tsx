@@ -17,6 +17,7 @@ import {flatten} from './flatten';
 import {FolderOpen} from 'lucide-react-native';
 import {Projects} from './projects';
 import type {Entry} from './project-files';
+import {reportError} from '../lib/report-error';
 
 type Props={photo:Photo;photos:Photo[];close:()=>void;save:(uri:string)=>Promise<void>};
 const colors={'Marfil':C.paper,'Carbón':C.black,'Blanco':'#ffffff','Ámbar':C.amber,'Rosa':'#F59AB9','Azul':'#5884B5'};
@@ -49,7 +50,7 @@ export function Creative({photo,photos,close,save}:Props){
   if(busy)return;
   setBusy(true);
   try{await flatten(project,save);close();}
-  catch{setBusy(false);showDialog(t('No se pudo guardar la copia.'));}
+  catch(error){reportError('creative-save',error);setBusy(false);showDialog(t('No se pudo guardar la copia.'));}
  }
  return <Modal visible animationType="slide" onRequestClose={()=>{if(!busy)close();}}>
   <SafeAreaView style={s.screen}>

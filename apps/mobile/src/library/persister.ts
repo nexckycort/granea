@@ -1,4 +1,5 @@
 import type {Library} from './library-codec';
+import {reportError} from '../lib/report-error';
 
 /** Coalesces frequent library changes into sequential writes of the latest value. */
 export function createPersister(store:(value:Library,rotate:boolean)=>Promise<void>,onError:(error:unknown)=>void){
@@ -11,6 +12,7 @@ export function createPersister(store:(value:Library,rotate:boolean)=>Promise<vo
    const value=latest;latest=null;
    try{await store(value,rotate);rotate=true;committed=value;}
    catch(error){
+    reportError('library-save',error);
     onError(error);
     if(!latest){latest=value;committed=null;break;}
    }

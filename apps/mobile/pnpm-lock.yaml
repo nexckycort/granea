@@ -25,6 +25,9 @@ importers:
       '@expo-google-fonts/inter':
         specifier: ^0.4.3
         version: 0.4.3
+      '@nexckycort/nexo':
+        specifier: ^0.1.1
+        version: 0.1.1(react@19.3.0)
       '@react-native-async-storage/async-storage':
         specifier: 2.2.0
         version: 2.2.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))
@@ -782,6 +785,14 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@nexckycort/nexo@0.1.1':
+    resolution: {integrity: sha512-0a7COyj4Fu7oAak1/9YbcvePtxq8xh/wCvV7FdE6i+ZcGkkDsIhbuE3oJmHthnOyJg5Rlm/xXCGy0EZzxcNGsQ==}
+    peerDependencies:
+      react: '>=18'
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   '@noxcturnal/noxcturnal-darwin-arm64@0.2.3':
     resolution: {integrity: sha512-dgsKMmPAQ4NNmQm008jPRRQ5TB4s6s4CpQSJi9G2s+0DutGZLkpTqsmJIKZXWFzFnxZidkVkHwtKlMF3awXU0w==}
@@ -3774,6 +3785,10 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@nexckycort/nexo@0.1.1(react@19.3.0)':
+    optionalDependencies:
+      react: 19.3.0
 
   '@noxcturnal/noxcturnal-darwin-arm64@0.2.3':
     optional: true

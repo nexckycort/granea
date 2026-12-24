@@ -6,6 +6,7 @@ import {useTranslation} from '../i18n/language-provider';
 import {Row} from '../components/ui/ui';
 import {renderFile} from '../render/engine';
 import {defaults,type Photo} from './model';
+import {reportError} from '../lib/report-error';
 
 /** JPEG has no transparency, and a full-size PNG of a photo takes several times more space. */
 const keepsAlpha=(photo:Photo)=>/\.(png|webp)$/i.test(photo.uri);
@@ -20,7 +21,7 @@ export function FlattenCopy({photo,save,busy,setBusy}:{busy:boolean;setBusy:(bus
   try{
    const uri=await renderFile(photo,photo.edit,{...defaults,format:keepsAlpha(photo)?'PNG':'JPEG',size:'Original',signature:false});
    try{await save(uri);}finally{new File(uri).delete();}
-  }catch{showDialog(t('No se pudo guardar la copia.'));}
+  }catch(error){reportError('flatten',error);showDialog(t('No se pudo guardar la copia.'));}
   finally{lock.current=false;setBusy(false);}
  }
  return <Row icon={Users} title={busy?t('Guardando…'):t('Crear copia con ajustes')}

@@ -4,6 +4,7 @@ import type {Photo} from '../editor/model';
 import {brushImage,loadPreview,maskImage,openWorkspace,runSegmentation,type Backdrop,type Workspace} from './cutout-engine';
 import type {Base,Marks} from './cutout-model';
 import type {Segmentation} from './segment';
+import {reportError} from '../lib/report-error';
 
 type Found=Omit<Segmentation,'mask'>&{image:SkImage;points:Marks['points']};
 
@@ -20,7 +21,7 @@ export function useCutout(photo:Photo,base:Base,marks:Marks,onError:(error:unkno
    if(controller.signal.aborted){result.close();return;}
    opened=result;
    setWorkspace(result);
-  },(error:unknown)=>{if(!controller.signal.aborted)initial.onError(error);});
+  },(error:unknown)=>{if(controller.signal.aborted)return;reportError('cutout',error);initial.onError(error);});
   return()=>{controller.abort();opened?.close();};
  },[initial]);
  const {points,strokes}=marks;
@@ -34,7 +35,7 @@ export function useCutout(photo:Photo,base:Base,marks:Marks,onError:(error:unkno
    const {mask,...rest}=result;
    const image=maskImage(mask,workspace.raster);
    setFound(old=>({...old,[base]:{...rest,image,points}}));
-  }).catch((error:unknown)=>{if(!controller.signal.aborted)initial.onError(error);});
+  }).catch((error:unknown)=>{if(controller.signal.aborted)return;reportError('cutout',error);initial.onError(error);});
   return()=>controller.abort();
  },[workspace,ready,base,points,initial]);
  const brush=useMemo(()=>workspace?brushImage(strokes,{width:workspace.photo.width(),height:workspace.photo.height()}):null,[workspace,strokes]);

@@ -6,6 +6,7 @@ import {openPhoto,writeCopy} from './files';
 import type {HairSelector} from './hair-mask';
 import {defaults,emptyHistory,push,redo,retune,undo,type Settings,type Stroke,type Tool} from './model';
 import type {Renderer} from './raster';
+import {reportError} from '../lib/report-error';
 
 type Work='opening'|'applying'|'selecting'|'saving'|null;
 /** One frame for the busy indicator to appear before work that blocks JavaScript. */
@@ -37,7 +38,7 @@ export function useRetouch(photo:Photo,onError:(error:unknown)=>void){
   if(running.current)return;
   running.current=true;setWork(kind);
   try{await frame();await task();}
-  catch(error){if(mounted.current)onError(error);}
+  catch(error){reportError('retouch',error);if(mounted.current)onError(error);}
   finally{running.current=false;if(mounted.current)setWork(null);}
  }
  /** Drops a delayed preview of a slider change. The history already holds its value. */
@@ -83,7 +84,7 @@ export function useRetouch(photo:Photo,onError:(error:unknown)=>void){
   setHistory(adjusted);
   clearTimeout(adjusting.current);
   adjusting.current=setTimeout(()=>{
-   try{setImage(renderer.render(adjusted.current));}catch(error){onError(error);}
+   try{setImage(renderer.render(adjusted.current));}catch(error){reportError('retouch',error);onError(error);}
   },90);
  }
  const step=(change:typeof undo)=>run('applying',async()=>{

@@ -2,11 +2,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { withDangerousMod } = require('expo/config-plugins');
 
-// Debug builds need INTERNET and SYSTEM_ALERT_WINDOW for Metro and the dev overlay. Granea makes no
-// network requests, so release builds drop them, and ACCESS_NETWORK_STATE with them, to keep the app
-// provably offline.
+// Debug builds need SYSTEM_ALERT_WINDOW for the dev overlay. INTERNET stays for error reports and feedback,
+// limited to one server by `with-release-network.cjs`. Nothing reads the network state.
 const removedPermissions = [
-  'android.permission.INTERNET',
   'android.permission.SYSTEM_ALERT_WINDOW',
   'android.permission.ACCESS_NETWORK_STATE',
 ];
@@ -24,7 +22,7 @@ const removedComponents = [
 const releaseManifest = `<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
 ${removedPermissions.map(name => `  <uses-permission android:name="${name}" tools:node="remove"/>`).join('\n')}
-  <application>
+  <application android:networkSecurityConfig="@xml/granea_network" tools:replace="android:networkSecurityConfig">
 ${removedComponents.map(([tag, name]) => `    <${tag} android:name="${name}" tools:node="remove"/>`).join('\n')}
   </application>
 </manifest>
