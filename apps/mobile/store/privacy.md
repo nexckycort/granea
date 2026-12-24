@@ -10,6 +10,14 @@ You can use your camera to take a photo for editing. When you choose to save an 
 
 You can create a backup file with your photos, edits, and preferences and choose where to save it. Granea does not upload it or keep a copy. The file is not encrypted, so anyone who has it can open the photos inside. If you save it in another app or a cloud drive, that service handles it under its own privacy practices.
 
+## Face data
+
+The makeup and eye tools, and automatic hair selection, need to know where the face is in the photo. Granea analyzes it when you open the makeup or eye tools, ask to select hair, or apply an edit with makeup or eye adjustments. The analysis runs on your device, with Apple's Vision on iOS and MediaPipe on Android.
+
+The result is a set of coordinates for the outline of the face, lips, eyes, pupils or irises, eyebrows, and nose. Granea uses them to place makeup and eye adjustments, to find the hair, to help cut out the person when the face was already analyzed, and to let you choose whom to retouch when there are several people. It does not use them to identify anyone, verify identities, or advertise.
+
+The coordinates are stored with the photo in private storage while the photo stays in your library. Granea does not send them to evuo, share them with third parties, or include them in presets. System backups and the backup file you create in Granea can include them.
+
 ## Error reports and feedback
 
 This section applies from version 0.3.1. Granea works without a connection. When there is one, it contacts only Nexo, evuo's own error reporting service, for the following:
