@@ -1,4 +1,5 @@
 import type {FoundKind} from './mask-model';
+import {reportError} from '../lib/report-error';
 
 export type Found={raster:string;doubtful:boolean};
 export type Detection=
@@ -37,6 +38,7 @@ export function createDetector({run,discard,found,change}:{
    }catch(error){
     if(controller!==current)return;
     controller=undefined;
+    reportError('mask-detection',error);
     console.warn('Granea: mask detection failed',error instanceof Error?error.message:error);
     change({kind:'failed',target});
    }

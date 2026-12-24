@@ -20,6 +20,7 @@ import { exportCopy } from './export-copy'
 import { reviewCopy } from './review-copy'
 import { feedbackCopy } from './feedback-copy'
 import { cleanupCopy } from './cleanup-copy'
+import { helpCopy } from './help-copy'
 
 const baseTranslations: Readonly<Record<string, string>> = {
   "Por foto": "Per photo",
@@ -228,7 +229,6 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Licencia": "License",
   "Privacidad": "Privacy",
   "Política de privacidad": "Privacy policy",
-  "Granea no tiene backend, cuenta, anuncios ni telemetría. Tus fotos se guardan localmente.": "Granea has no account, ads, or analytics. Your photos are stored on your device.",
   "Licencia MIT": "MIT License",
   "El código fuente de Granea se entrega bajo la licencia MIT. Conserva el aviso de copyright y la licencia cuando redistribuyas el software. Las dependencias conservan sus propias licencias.": "Granea's source code is licensed under the MIT License. Keep the copyright and license notices when redistributing the software. Dependencies retain their own licenses.",
   "Desde el dispositivo": "From device",
@@ -335,7 +335,7 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Foto": "Photo"
 }
 
-const translations: Readonly<Record<string, string>> = { ...baseTranslations, ...photoTranslations, ...feedbackCopy, ...selectiveCopy, ...negativeCopy, ...retouchCopy, ...rawCopy, ...cutoutCopy, ...rollsCopy, ...qrCopy, ...studioCopy, ...peopleCopy, ...memoriesCopy, ...darkroomCopy, ...creativeCopy, ...collageCopy, ...analysisCopy, ...incomingCopy, ...cleanupCopy, ...masksCopy, ...backupCopy, ...exportCopy, ...reviewCopy };
+const translations: Readonly<Record<string, string>> = { ...baseTranslations, ...photoTranslations, ...feedbackCopy, ...selectiveCopy, ...negativeCopy, ...retouchCopy, ...rawCopy, ...cutoutCopy, ...rollsCopy, ...qrCopy, ...studioCopy, ...peopleCopy, ...memoriesCopy, ...darkroomCopy, ...creativeCopy, ...collageCopy, ...analysisCopy, ...incomingCopy, ...cleanupCopy, ...helpCopy, ...masksCopy, ...backupCopy, ...exportCopy, ...reviewCopy };
 
 /** Keys that were written in English in the source and need a Spanish label. */
 const spanish: Readonly<Record<string, string>> = {

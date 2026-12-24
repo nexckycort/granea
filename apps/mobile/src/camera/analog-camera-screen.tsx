@@ -20,6 +20,7 @@ import {loadCameraPreferences,saveCameraPreferences} from '../library/storage';
 import {C} from '../theme/theme';
 import {Chips,Control,Group,Header,IconButton,Segments,Sheet,ToggleRow,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
+import {reportError} from '../lib/report-error';
 
 const profileFormat='Del perfil';
 const formatLabels:Record<CaptureFormat,string>={'1:1':'1:1','4:5':'4:5 · Feed','9:16':'9:16 · Historia','3:4':'3:4','16:9':'16:9','3:2':'3:2','4:3':'4:3'};
@@ -83,6 +84,7 @@ export function AnalogCameraScreen({back,onLock,onCapture,developing}:{developin
     await onCapture(result.assets,{...captureOptions(prefs,seed),dateStamp:false},{});
    }
   }catch(error){
+   reportError('camera-import',error);
    if(active.current)showDialog(t('Cámara analógica'),t(error instanceof Error?error.message:String(error)));
   }finally{
    discardPicked(...copies);

@@ -107,7 +107,8 @@
       "./plugins/with-cmake-job-pools.cjs",
       "./plugins/with-android-min-sdk.cjs",
       "./plugins/with-camera-tile.cjs",
-      "./plugins/with-release-permissions.cjs"
+      "./plugins/with-release-permissions.cjs",
+      "./plugins/with-release-network.cjs"
     ],
     "icon": "./assets/icon.png",
     "locales": {

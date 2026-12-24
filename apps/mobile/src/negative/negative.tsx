@@ -10,6 +10,7 @@ import {layerLimit} from '../layers/layers';
 import {PhotoRender} from '../render/engine';
 import {C} from '../theme/theme';
 import {develop,sampleBase,scanFilm,type Base,type Film} from './film';
+import {reportError} from '../lib/report-error';
 
 type Props={photo:Photo;close:()=>void;apply:(edit:Edit)=>void};
 export function Negative({photo,close,apply}:Props){
@@ -30,7 +31,7 @@ export function Negative({photo,close,apply}:Props){
    if(controller.signal.aborted)return;
    const initial=scanFilm(frame);
    setData({frame,initial,film:initial});
-  }).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
+  }).catch((error:unknown)=>{if(controller.signal.aborted)return;reportError('negative',error);setFailed(true);});
   return ()=>controller.abort();
  },[photo,full]);
  const edit=data&&develop(photo.edit,data.film,id);

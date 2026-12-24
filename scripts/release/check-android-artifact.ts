@@ -1,16 +1,20 @@
 /**
- * Inspects a built Android release artifact (APK or AAB) and fails when it could send data:
+ * Inspects a built Android release artifact (APK or AAB) and fails when it could send data to anyone but Nexo:
  *
  *   bun scripts/release/check-android-artifact.ts apps/mobile/android/app/build/outputs/apk/release/app-release.apk
  *
- * Granea is offline. MediaPipe Tasks reports usage metrics to Google in two ways: its Java logger
+ * Granea connects only to Nexo, for error reports and feedback. MediaPipe Tasks reports usage metrics to Google in two ways: its Java logger
  * uploads through Google's datatransport libraries, and from 1.2.0 its native library carries a
  * Clearcut client of its own. The build leaves datatransport out. The native client cannot be
- * removed, so it is in the app, and what keeps it from sending anything is that the app has no
- * INTERNET permission. This check proves on the artifact that the permission is absent, that the
- * Java uploader is absent, and that the native client is nowhere but in the one library known to
- * carry it. The artifact is the only place where a dependency upgrade that changes this would show.
+ * removed, so it is in the app. It posts through HttpURLConnection, and what keeps it from sending
+ * anything is a network security configuration that trusts no certificate for any host but Nexo's.
+ * This check proves on the artifact that the configuration is there, that the Java uploader is absent,
+ * and that the native client is nowhere but in the one library known to carry it. The artifact is the only place where a dependency upgrade that changes this would show.
  */
+import {mkdtempSync,readdirSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
 const transportPackage='Lcom/google/android/datatransport/';
 /** Granea's own no-op stand-ins for the entry points MediaPipe links against. R8 usually removes them. */
 const standIns=new Set(['Encoding','Event','Transformer','Transport','TransportFactory','cct/CCTDestination','runtime/Destination','runtime/TransportRuntime'].map(name=>transportPackage+name+';'));
@@ -23,12 +27,14 @@ const uploaderStrings=['hts/frbslgiggolai.o/0clgbthfra=snpoo','tp:/ieaeogn.ogeps
 const nativeUploaderStrings=['play.googleapis.com/log','PortableClearcutUploader'];
 /**
  * The only files allowed to contain the strings above. MediaPipe 1.5.0 links the Clearcut client into
- * `libmediapipe_tasks_jni.so`, and it cannot be excluded or switched off. It stays unable to reach the
- * network because the manifest check below rejects the INTERNET permission. Do not add a library here
+ * `libmediapipe_tasks_jni.so`, and it cannot be excluded or switched off. It cannot complete a
+ * connection because of the network configuration checked below. Do not add a library here
  * without confirming where its uploader comes from and that nothing else in the app could carry it.
  */
 const nativeUploaderAllowed=['libmediapipe_tasks_jni.so'];
-const forbiddenManifestStrings=['android.permission.INTERNET','android.permission.ACCESS_NETWORK_STATE','com.google.android.datatransport'];
+const forbiddenManifestStrings=['android.permission.ACCESS_NETWORK_STATE','com.google.android.datatransport'];
+/** The only host release builds may reach. The same one as in plugins/with-release-network.cjs. */
+const allowedHost='nexo.evuo.cc';
 const requiredClasses=['Lcom/google/mediapipe/framework/Graph;'];
 // `libmediapipe_tasks_jni.so` links against `libLiteRt.so` since 1.5.0 and fails to load without it.
 const requiredFiles=['libmediapipe_tasks_jni.so','libLiteRt.so','assets/face_landmarker.task'];
@@ -58,12 +64,28 @@ const contains=(bytes:Uint8Array,text:string)=>{
  return buffer.includes(text)||buffer.includes(Buffer.from(text,'utf16le'));
 };
 
-export type Artifact={manifest:Uint8Array;dex:Uint8Array[];files:string[];libraries:{name:string;bytes:Uint8Array}[]};
+export type Artifact={manifest:Uint8Array;dex:Uint8Array[];files:string[];libraries:{name:string;bytes:Uint8Array}[];networkConfigs:Uint8Array[]};
 
-/** Reasons the artifact must not ship. Empty when it is offline and still has face detection. */
-export function artifactProblems({manifest,dex,files,libraries}:Artifact):string[]{
+/** Every host a compiled network configuration names. Compiled XML keeps its strings as UTF-8 or UTF-16. */
+function namedHosts(config:Uint8Array){
+ const bytes=Buffer.from(config);
+ // Two UTF-16 readings, because a string can start on an odd byte.
+ const texts=[bytes.toString('latin1'),bytes.toString('utf16le'),bytes.subarray(1).toString('utf16le')];
+ return [...new Set(texts.flatMap(text=>text.match(/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/g)??[]))];
+}
+
+/** Reasons the artifact must not ship. Empty when it can only reach Nexo and still has face detection. */
+export function artifactProblems({manifest,dex,files,libraries,networkConfigs}:Artifact):string[]{
  const problems:string[]=[];
  for(const text of forbiddenManifestStrings)if(contains(manifest,text))problems.push('The manifest contains '+text+'.');
+ if(!contains(manifest,'networkSecurityConfig'))problems.push('The manifest has no network security configuration.');
+ const [config,...others]=networkConfigs;
+ if(!config||others.length)problems.push('Expected one network security configuration and found '+networkConfigs.length+'.');
+ else{
+  const hosts=namedHosts(config);
+  if(hosts.join()!==allowedHost)problems.push('The network security configuration must name only '+allowedHost+', and it names '+(hosts.join(', ')||'nothing')+'.');
+  if(!contains(config,'base-config')||!contains(config,'trust-anchors'))problems.push('The network security configuration does not restrict other hosts.');
+ }
  const classes=new Set(dex.flatMap(definedClasses));
  for(const name of classes)if(name.startsWith(transportPackage)&&!standIns.has(name))problems.push('The metrics uploader class '+name+' is in the app.');
  for(const text of uploaderStrings)if(dex.some(file=>contains(file,text)))problems.push('The app code contains the metrics uploader string "'+text+'".');
@@ -88,6 +110,16 @@ function unzip(args:string[]){
  return new Uint8Array(result.stdout);
 }
 
+/** Release builds shorten resource names, so the configuration is found by its content. */
+function networkConfigsOf(path:string){
+ const folder=mkdtempSync(join(tmpdir(),'granea-artifact-'));
+ try{
+  unzip(['-q',path,'*.xml','-d',folder]);
+  return readdirSync(folder,{recursive:true,encoding:'utf8'}).filter(name=>name.endsWith('.xml')&&/(^|\/)res\//.test(name))
+   .map(name=>new Uint8Array(readFileSync(join(folder,name)))).filter(bytes=>contains(bytes,'network-security-config'));
+ }finally{rmSync(folder,{recursive:true,force:true});}
+}
+
 /** Reads an APK, or the base module of an AAB. Both are zip files with the same parts under different paths. */
 export function readArtifact(path:string):Artifact{
  const files=new TextDecoder().decode(unzip(['-Z1',path])).split('\n').filter(Boolean);
@@ -95,7 +127,7 @@ export function readArtifact(path:string):Artifact{
  const dexNames=files.filter(file=>/^(base\/dex\/)?classes\d*\.dex$/.test(file));
  if(!manifestName||!dexNames.length)throw new Error('No manifest or code found in '+path+'.');
  const libraries=files.filter(file=>/^(base\/)?lib\/.+\.so$/.test(file)).map(name=>({name,bytes:unzip(['-p',path,name])}));
- return {files,libraries,manifest:unzip(['-p',path,manifestName]),dex:dexNames.map(name=>unzip(['-p',path,name]))};
+ return {files,libraries,networkConfigs:networkConfigsOf(path),manifest:unzip(['-p',path,manifestName]),dex:dexNames.map(name=>unzip(['-p',path,name]))};
 }
 
 if(import.meta.main){
@@ -107,5 +139,5 @@ if(import.meta.main){
  const problems=artifactProblems(readArtifact(path));
  for(const problem of problems)console.error('✗ '+problem);
  if(problems.length)process.exit(1);
- console.log('✓ '+path+' has no network permissions, no Java metrics uploader, no Clearcut client outside '+nativeUploaderAllowed.join(', ')+', and includes MediaPipe face detection.');
+ console.log('✓ '+path+' can only reach '+allowedHost+', has no Java metrics uploader, no Clearcut client outside '+nativeUploaderAllowed.join(', ')+', and includes MediaPipe face detection.');
 }

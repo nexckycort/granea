@@ -23,6 +23,7 @@ import {EmptyState} from '../components/ui/empty-state';
 import {CameraPermission} from './camera-permission';
 import {Button,Chips,Control,IconButton,Txt} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
+import {reportError} from '../lib/report-error';
 
 const android=Platform.OS==="android";
 const nativePreview={width:640,height:480};
@@ -113,6 +114,7 @@ export function LivePhotoCamera({gear,count=1,look,finderId,timer,onCapture,alig
    }
    if(valid())await onCapture(frames[0],frames.slice(1));
   }catch(reason){
+   reportError('capture',reason);
    if(valid())showDialog(t('No se pudo capturar la foto'),reason instanceof Error?reason.message:String(reason));
   }finally{
    capturing.current=false;

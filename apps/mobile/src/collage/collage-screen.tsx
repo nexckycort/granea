@@ -18,6 +18,7 @@ import {capacity,changeDesign,designs,frames,insert,pageCount,pageHeight,slots,s
 import {Paper} from './paper';
 import {defaultScale,type Scale} from './resolution';
 import {pickPictures,saveCollage} from './save';
+import {reportError} from '../lib/report-error';
 
 
 const tabs=['Fotos','Diseño','Marco'] as const;
@@ -89,7 +90,7 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
     const first=next.photos.indexOf(items[0]);
     setPage(multiple?Math.floor(first/capacity(next.design)):0);
    }
-  }catch{showDialog(t('No se pudieron importar fotos'));}
+  }catch(error){reportError('collage-import',error);showDialog(t('No se pudieron importar fotos'));}
   finally{setJob('idle');}
  }
  function adjust(changes:Partial<Picture>){
@@ -104,6 +105,7 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
    setResume(undefined);
    haptic('success');showToast(t('Páginas guardadas en tu galería: {count}',{count:saved}));
   }catch(error){
+   reportError('collage-save',error);
    if(saved)setResume({project,saved,scale});
    showDialog(t('No se pudo crear el collage.'),saved?t('Páginas guardadas en tu galería: {count}',{count:saved}):error instanceof PermissionError?t(error.message):t('Vuelve a intentarlo con otras fotos.'),failureActions(error,t));
   }finally{setJob('idle');}

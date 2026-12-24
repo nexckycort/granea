@@ -20,6 +20,7 @@ import { usePresetDraft } from '../presets/preset-draft-provider';
 import { BatchSignatureControl } from '../signature/signature-ui';
 import { ExportConfig } from '../settings/export-config';
 import { C } from '../theme/theme';
+import {reportError} from '../lib/report-error';
 export function ExportScreen() {
   const { db, setDB } = useCatalog();
   const { exportIds } = useExportQueue();
@@ -57,6 +58,7 @@ export function ExportScreen() {
       );
       return `${width} × ${height} px`;
     } catch (error) {
+      reportError('export', error);
       return t(error instanceof Error ? error.message : String(error));
     }
   }

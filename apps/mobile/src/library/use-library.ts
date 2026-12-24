@@ -14,6 +14,7 @@ import { showDialog } from '../components/ui/dialog';
 import {clearStaleCache} from '../lib/picked-files';
 import {blank,store,refreshDerivedFiles,load,starterLibrary,removeOrphanFiles,type Library} from './storage';
 import type {Translate} from '../i18n/copy';
+import {reportError} from '../lib/report-error';
 
 
 
@@ -61,7 +62,7 @@ export function useLibrary(t:Translate){
    const session=librarySession(library,recovered,dropped);
    // A recovered library cannot tell whether the restore was saved, so its files wait for a clean launch.
    if(session.persistence==='checkpoint'&&!firstRun){
-    try{await settleInterruptedRestore(library);}catch(error){console.warn('Granea: could not settle a restore',error);}
+    try{await settleInterruptedRestore(library);}catch(error){reportError('restore',error);console.warn('Granea: could not settle a restore',error);}
     if(!active)return;
    }
    if(session.persistence==='protect-backup')persister.protectBackup();
@@ -71,7 +72,8 @@ export function useLibrary(t:Translate){
    try{clearStaleCache();}catch{}
    void backfillThumbnails(library,()=>active,(id,files)=>setDB(d=>({...d,photos:d.photos.map(p=>p.id===id?{...p,...files}:p)})));
    void backfillCaptureDates(library.photos,()=>active,dates=>setDB(d=>({...d,photos:withCaptureDates(d.photos,dates)})));
-  },()=>{
+  },(error:unknown)=>{
+   reportError('library-load',error);
    if(!active)return;
    setStatus('readOnly');
    showDialog(t('No se pudo leer la biblioteca'),t('Tus datos se conservan. Los cambios no se guardarán hasta que se pueda leer la biblioteca.'));

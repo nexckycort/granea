@@ -6,6 +6,7 @@ import {useTranslation} from '../i18n/language-provider';
 import type {Photo,Edit} from '../editor/model';
 import {applyBatch} from '../editor/versions';
 import {useCatalog} from './catalog-provider';
+import {reportError} from '../lib/report-error';
 
 export function AutoBatch({selected,done}:{selected:string[];done:()=>void}){
  const {db,setDB,importBlocked}=useCatalog();
@@ -33,8 +34,8 @@ export function AutoBatch({selected,done}:{selected:string[];done:()=>void}){
    if(task.signal.aborted)return;
    setDB(current=>({...current,photos:applyBatch(current.photos,results)}));
    done();
-  }catch{
-   if(!task.signal.aborted){setProgress(null);showDialog(t('No se pudo ajustar el lote'));}
+  }catch(error){
+   if(!task.signal.aborted){reportError('auto-batch',error);setProgress(null);showDialog(t('No se pudo ajustar el lote'));}
   }finally{if(job.current===task)job.current=null;}
  }
  return <Row icon={Sun} title={progress===null?t('Luz automática'):t('Cancelar')+' · '+progress+'/'+selected.length} onPress={()=>void start()}/>;

@@ -11,6 +11,7 @@ import {C} from '../theme/theme';
 import {aperture,slots,type Picture,type Project} from './layout';
 import {jpeg} from './save';
 import {delays,takeStrip,type BoothPlan,type Delay} from './sequence';
+import {reportError} from '../lib/report-error';
 
 export function Booth({project,plan,close,finish}:{project:Project;plan:BoothPlan;close:()=>void;finish:(photos:Picture[])=>void}){
  const t=useTranslation();
@@ -62,7 +63,8 @@ export function Booth({project,plan,close,finish}:{project:Project;plan:BoothPla
     discard:uri=>{try{new File(uri).delete();}catch{}},
     finish,
    });
-  }catch{
+  }catch(error){
+   if(token===generation.current)reportError('booth',error);
    if(token===generation.current)showDialog(t('No se pudo capturar la foto'));
   }finally{
    running.current=false;

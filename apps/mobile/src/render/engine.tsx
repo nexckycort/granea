@@ -36,6 +36,7 @@ import {offscreen} from './offscreen';
 import {useStagedPicture} from './staged-preview';
 import {cleanupActive} from '../editor/cleanup';
 import {exportHazeTexture,useHazeTexture} from './haze-texture';
+import {reportError} from '../lib/report-error';
 function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children:React.ReactNode}){
  const texture=useMemo(()=>makeLutTexture(lut),[lut]);
  if(!texture)return <>{children}</>;
@@ -106,6 +107,7 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
    : child,base);
  }catch(error){
   // A layer shader that a graphics driver rejects must not take the whole library or editor down.
+  reportError('render',error);
   console.warn('Granea: effect layers unavailable',error instanceof Error?error.message:error);
  }
  return finish(<Rect x={0} y={0} width={width} height={height}>{output}</Rect>);
@@ -186,6 +188,7 @@ async function renderGainMap(photo:Photo,edit:Edit,signal?:AbortSignal){
   out.create({overwrite:true});await out.write(encoded);return out;
  }catch(error){
   checkExportSignal(signal);
+  reportError('gain-map',error);
   console.warn('Granea: gain map unavailable',error instanceof Error?error.message:error);
  }finally{if(original.exists)original.delete();}
 }

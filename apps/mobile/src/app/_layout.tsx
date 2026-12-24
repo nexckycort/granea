@@ -1,4 +1,5 @@
 import { DialogRoot, Toasts } from '../components/ui/dialog';
+import { NexoErrorBoundary, NexoProvider } from '@nexckycort/nexo/react';
 import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif/400Regular';
 import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif/400Regular_Italic';
 import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
@@ -10,6 +11,8 @@ import { Platform, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { ToastAnnouncer } from '../components/ui/toast';
 import { Txt, s } from '../components/ui/ui';
+import { CrashScreen } from '../diagnostics/crash-screen';
+import { nexo } from '../diagnostics/nexo';
 import { EditingProvider, useEditing } from '../editor/editing-provider';
 import { ExportQueueProvider } from '../export/export-queue-provider';
 import { LanguageProvider, useTranslation } from '../i18n/language-provider';
@@ -69,6 +72,7 @@ function Navigation() {
     </SafeAreaView>
   );
 }
+const crash = ({ reset }: { reset: () => void }) => <CrashScreen retry={reset} />;
 export default function App() {
   const [fonts, error] = useFonts({
     InstrumentSerif_400Regular_Italic,
@@ -88,7 +92,12 @@ export default function App() {
               <ExportQueueProvider>
                 <PresetDraftProvider>
                   <BrowserProvider>
-                    <Navigation />
+                    <NexoProvider client={nexo}>
+                      {/* Below the library, so a screen that fails cannot interrupt a pending save. */}
+                      <NexoErrorBoundary fallback={crash}>
+                        <Navigation />
+                      </NexoErrorBoundary>
+                    </NexoProvider>
                   </BrowserProvider>
                 </PresetDraftProvider>
               </ExportQueueProvider>

@@ -5,6 +5,7 @@ import {isObject,finite} from '../lib/validate';
 import {rawErrorMessage} from '../import/raw-file';
 import {developCopy,developPreview,discardDeveloped} from './raw-files';
 import {latestOnly,type Balance,type Negative,type RawSettings} from './raw-model';
+import {reportError} from '../lib/report-error';
 
 const previewSide=1280;
 type Preview={image:SkImage;settings:RawSettings};
@@ -40,6 +41,7 @@ export function useRawStudio(negative:Negative){
     setPreview({image,settings:next});
     setRecorded(current=>current??light);
    }catch(error){
+    reportError('raw-develop',error);
     if(active)setFailure({settings:next,message:rawErrorMessage(error)});
    }
   });
@@ -52,7 +54,7 @@ export function useRawStudio(negative:Negative){
  async function save(deliver:(uri:string)=>Promise<void>){
   setSaving(true);
   try{
-   const uri=await developCopy(negative,settings).catch((error:unknown)=>{throw new Error(rawErrorMessage(error));});
+   const uri=await developCopy(negative,settings).catch((error:unknown)=>{reportError('raw-copy',error);throw new Error(rawErrorMessage(error));});
    try{await deliver(uri);}finally{discardDeveloped(uri);}
   }finally{setSaving(false);}
  }

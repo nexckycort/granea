@@ -19,6 +19,7 @@ import {paintPage,type Faces} from './year-paint';
 import {monthCounts,removePhoto,replacements,selectYear,swapPhoto,yearPages,type Selection,type Slot} from './year-review';
 import {saveYear} from './year-save';
 import {yearWords} from './year-words';
+import {reportError} from '../lib/report-error';
 
 type Target={slot:Slot;photo:Photo};
 type Props={
@@ -66,6 +67,7 @@ export function YearReview({year,photos,today,edited,change,onSaving,page:index,
    haptic('success');
    showDialog(t('{count} páginas guardadas',{count:saved}));
   }catch(error){
+   if(!controller.signal.aborted)reportError('year-save',error);
    const partial=saved?t('Se guardaron {saved} de {total} páginas.',{saved,total:pages.length}):undefined;
    if(!controller.signal.aborted)showDialog(t('No se pudieron guardar las páginas.'),error instanceof PermissionError?t(error.message):partial,failureActions(error,t));
    else if(partial)showDialog(t('Exportación cancelada.'),partial);

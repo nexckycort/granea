@@ -17,6 +17,7 @@ import {BackdropPanel,MaskPanel,RefinePanel,type OutputSize} from './cutout-pane
 import {defaultEdge} from './cutout-shader';
 import {canDetectHair} from './detect-masks';
 import {useBackdrop,useCutout} from './use-cutout';
+import {reportError} from '../lib/report-error';
 
 const emptyNotes:Record<Target,string>={
  Sujeto:'No se encontró un sujeto. Márcalo en Refinar con un punto o con el pincel.',
@@ -92,6 +93,7 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
    saving.current=null;
    close();
   }catch(error){
+   if(!controller.signal.aborted)reportError('cutout-save',error);
    if(!controller.signal.aborted)showDialog(t('No se pudo guardar el recorte.'),error instanceof Error?t(error.message):undefined,failureActions(error,t));
   }finally{
    saving.current=null;

@@ -5,6 +5,7 @@ import {pickPeople} from './people';
 import {faceQueue,needsFace} from './face-queue';
 import {useLatest} from '../lib/use-latest';
 import type {Photo} from '../editor/model';
+import {reportError} from '../lib/report-error';
 
 type FaceLandmarksModule={detect(uri:string):Promise<unknown>;detectPeople(uri:string):Promise<unknown>};
 
@@ -44,6 +45,7 @@ export function useFaceScans(photos:Photo[],apply:(id:string,face:Face|null)=>vo
   const {id}=next;
   scanning.current=id;
   scan(next).catch(error=>{
+   reportError('face-scan',error);
    console.warn('Granea: face scan failed',error instanceof Error?error.message:error);
    setFailed(previous=>new Set(previous).add(id));
   }).finally(()=>{scanning.current=null;setRequested(value=>value===id?null:value);setFinished(count=>count+1);});
@@ -55,6 +57,7 @@ export function useFaceScans(photos:Photo[],apply:(id:string,face:Face|null)=>vo
   const current=latest.current.find(item=>item.id===photo.id)??photo;
   try{return {...photo,face:await scan(current)};}
   catch(error){
+   reportError('face-scan',error);
    console.warn('Granea: face scan failed',error instanceof Error?error.message:error);
    throw new Error('No se pudo detectar el rostro.');
   }

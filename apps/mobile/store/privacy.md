@@ -1,6 +1,6 @@
 # Granea Privacy Policy
 
-Granea is a photo editor by evuo. You can use Granea without an account. The app has no advertising, analytics, or Granea-operated cloud storage.
+Granea is a photo editor by evuo. You can use Granea without an account. The app has no advertising, usage analytics, or Granea-operated cloud storage. From version 0.3.1, it sends the technical reports described below.
 
 ## Photos and edits
 
@@ -9,6 +9,16 @@ Granea imports only the photos you choose through the system photo picker, file 
 You can use your camera to take a photo for editing. When you choose to save an export, Granea writes the edited image to your device's photo library. When you choose to share, your device opens its share sheet so you can select the recipient or app. The recipient or app you choose handles that copy under its own privacy practices.
 
 You can create a backup file with your photos, edits, and preferences and choose where to save it. Granea does not upload it or keep a copy. The file is not encrypted, so anyone who has it can open the photos inside. If you save it in another app or a cloud drive, that service handles it under its own privacy practices.
+
+## Error reports and feedback
+
+This section applies from version 0.3.1. Granea works without a connection. When there is one, it contacts only Nexo, evuo's own error reporting service, for the following:
+
+- **Error reports.** If something fails or the app closes because of an error, Granea sends the technical message and trace, the part of the app where it happened, the app version, the platform, the system version, and, on Android, the phone's manufacturer and model. File locations are removed before sending. Reports are on by default and can be turned off in Settings, under Help and feedback.
+- **Feedback.** If you request a feature or report a problem, evuo receives the text you write, the app version, the platform, the device details above, a summary of recent errors, and your email address only if you add it to get a reply.
+- **Configuration check.** When it starts, Granea asks Nexo for its configuration and includes the app version and the platform.
+
+Granea never sends your photos, edits, or face data, and it does not create an identifier for you or your device. As with any connection, these requests carry your IP address. evuo uses this information only to fix errors, improve Granea, and reply to you, and does not sell it or share it with third parties. To have feedback you sent deleted, write to the address below.
 
 ## Deleting data
 

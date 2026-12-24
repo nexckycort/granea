@@ -13,6 +13,7 @@ import {captureOptions,type CameraPreferences} from './analog-camera';
 import type {Gear,Roll} from './film';
 import {addCapture,discardPhotos,importCapture} from './import-capture';
 import {keepNegative,markDeveloped,pendingRolls,sweepDeveloped,type PendingRoll} from './pending-rolls';
+import {reportError} from '../lib/report-error';
 
 /** The library is written shortly after it changes. A sweep that runs too early only leaves the work to the next visit. */
 const sweepDelay=2000;
@@ -49,6 +50,7 @@ export function useRollLab(gear:Gear,onDeveloped:(rollId:string)=>void){
      setDB(library=>addCapture(library,imported,roll,t,new Date(created)));
      developed.push(...imported);
     }catch(error){
+     reportError('develop-roll',error);
      console.warn('Granea: could not develop a photo',error instanceof Error?error.message:error);
      failed+=negative.frames.length;
     }

@@ -27,6 +27,7 @@ import {SavedCollages} from './saved-collages';
 import {TemplatesScreen} from './templates-screen';
 import {useCollageProject} from './use-collage-project';
 import type {Picture} from './layout';
+import {reportError} from '../lib/report-error';
 
 export function LayoutScreen(){return <Workspace structured/>;}
 export function FreeScreen(){return <Workspace structured={false}/>;}
@@ -122,7 +123,7 @@ function Workspace({structured}:{structured:boolean}){
   const listener=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true;});
   return ()=>listener.remove();
  },[back]));
- function fail(error:unknown){showDialog(t('No se pudo crear el collage.'),t(error instanceof Error?error.message:String(error)));}
+ function fail(error:unknown){reportError('layout',error);showDialog(t('No se pudo crear el collage.'),t(error instanceof Error?error.message:String(error)));}
  async function pick(target?:number,initial?:Photo[],onEdit?:()=>void){
   if(busy)return;
   wait(true);
