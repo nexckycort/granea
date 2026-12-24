@@ -1,5 +1,5 @@
 import {useLayoutEffect,useMemo,useRef,useState} from 'react';
-import { AppState, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
 import {useIsFocused} from 'expo-router';
 import {File} from 'expo-file-system';
@@ -26,6 +26,7 @@ export function Booth({project,plan,close,finish}:{project:Project;plan:BoothPla
  const [progress,setProgress]=useState<{shot:number;seconds:number}>();
  const generation=useRef(0);
  const running=useRef(false);
+ const live=useRef(false);
  const focused=useIsFocused();
  const [active,setActive]=useState(AppState.currentState==='active');
  const position=project.format==='Post'?plan.index:plan.index%4;
@@ -74,8 +75,10 @@ export function Booth({project,plan,close,finish}:{project:Project;plan:BoothPla
    {!permission.hasPermission?<CameraPermission reason={t('Granea usa la cámara para tomar fotos, que se guardan en este dispositivo.')} request={permission.requestPermission}/>:!device?<Txt>{t('Cámara no disponible en este dispositivo.')}</Txt>:<>
     <View style={{aspectRatio:box.width/box.height,width:'100%',backgroundColor:C.black}}>
      <Camera device={device} outputs={outputs} isActive={active&&focused} style={StyleSheet.absoluteFill}
-      onStarted={()=>setReady(true)} onStopped={()=>{generation.current++;setReady(false);setProgress(undefined);}}
-      onError={()=>{generation.current++;setReady(false);setProgress(undefined);showDialog(t('No se pudo capturar la foto'));}}/>
+      // iOS swaps the camera of a running session without stopping it, so no start event follows.
+      onConfigured={()=>{if(Platform.OS==='ios'&&live.current)setReady(true);}}
+      onStarted={()=>{live.current=true;setReady(true);}} onStopped={()=>{live.current=false;generation.current++;setReady(false);setProgress(undefined);}}
+      onError={()=>{live.current=false;generation.current++;setReady(false);setProgress(undefined);showDialog(t('No se pudo capturar la foto'));}}/>
     </View>
     <Txt color={C.amber} size={22}>{progress?t('{current} de {total}',{current:progress.shot,total:plan.shots}):plan.shots===1?t('Repetir foto {count}',{count:position+1}):t('Tomar cuatro fotos')}</Txt>
     {progress?<Txt size={42}>{progress.seconds||'●'}</Txt>:<>

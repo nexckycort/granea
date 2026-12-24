@@ -1,8 +1,8 @@
 import {test,expect} from 'bun:test';
 
 // Each harness mocks different native modules and needs its own module registry.
-function integration(name:string){
- const result=Bun.spawnSync([process.execPath,import.meta.dir+'/tools/'+name+'-integration.mjs']);
+function integration(name:string,...args:string[]){
+ const result=Bun.spawnSync([process.execPath,import.meta.dir+'/tools/'+name+'-integration.mjs',...args]);
  if(result.exitCode!==0)throw new Error(result.stderr.toString());
  expect(result.exitCode).toBe(0);
 }
@@ -13,4 +13,5 @@ test('captures open the editor from the camera with the correct roll and composi
 test('imports, captures, copies and older photos get their real capture date',()=>integration('capture-date'));
 test('a year in review saves every page once and cleans up when it stops',()=>integration('year-save'),60_000);
 test('the camera permission step explains why and never tells people to allow it',()=>integration('camera-permission'));
+test('the front camera preview is upright on iOS and Android',()=>{integration('frame-orientation','ios');integration('frame-orientation','android');});
 test('Skia preview releases replaced images in the UI runtime',()=>integration('texture'));
