@@ -1,5 +1,5 @@
 import {Platform,View} from 'react-native';
-import {Button,Chips,Control,Txt} from '../components/ui/ui';
+import {Button,Chips,Control,Group,ToggleRow,Txt} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 import type {CameraSession} from './use-camera-session';
 
@@ -7,9 +7,11 @@ export function exposureBias({device,ev}:CameraSession){
  return device?Math.max(device.minExposureBias,Math.min(device.maxExposureBias,ev??0)):0;
 }
 
-/** The settings of the native camera. They belong to the session and are not stored. */
-export function SessionControls({session,busy,manual,compatibility,switchCompatibility}:{
- session:CameraSession;busy:boolean;/** Leaves the exposure to the camera while two photos are aligned. */manual:boolean;compatibility:boolean;switchCompatibility:()=>void;
+export type QuickShutter={on:boolean;change:(on:boolean)=>void};
+
+/** The settings of the native camera. They belong to the session and are not stored, except the quick shutter. */
+export function SessionControls({session,busy,manual,compatibility,switchCompatibility,quick}:{
+ session:CameraSession;busy:boolean;/** Leaves the exposure to the camera while two photos are aligned. */manual:boolean;compatibility:boolean;switchCompatibility:()=>void;quick?:QuickShutter;
 }){
  const t=useTranslation();
  const {device,iso,adjusting,started}=session;
@@ -23,6 +25,9 @@ export function SessionControls({session,busy,manual,compatibility,switchCompati
   {iso===undefined&&device.supportsExposureBias&&device.maxExposureBias>device.minExposureBias&&manual?<View style={{width:'88%'}} pointerEvents={busy?'none':'auto'}>
    <Control name={t('Exposición de cámara')} min={device.minExposureBias} max={device.maxExposureBias} step={0.1} value={exposureBias(session)} format={v=>v.toFixed(1)+' EV'} onChange={session.setEv}/>
   </View>:null}
+  {quick&&device.supportsSpeedQualityPrioritization?<Group>
+   <ToggleRow title={t('Disparo rápido')} subtitle={t('Reduce la espera al disparar. Las fotos pueden perder algo de detalle y con flash no se aplica.')} value={quick.on} onChange={quick.change} divider={false}/>
+  </Group>:null}
   {compatibility&&<Txt size={12}>{t('El perfil elegido se aplica después de capturar.')}</Txt>}
   {Platform.OS==='android'&&<Button secondary disabled={busy} onPress={switchCompatibility}>
    {t(compatibility?'Activar filtros en vivo':'Usar visor sin filtro')}

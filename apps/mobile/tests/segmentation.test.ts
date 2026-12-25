@@ -107,7 +107,7 @@ test('the native module bundles its models and offers what JavaScript asks for',
  expect(android).toContain('listOf("person", "hair", "sky")');
  expect(ios).toContain('["person"]');
  const models=[...read('android/src/main/java/cc/evuo/granea/face/PhotoSegmenter.kt').matchAll(/"(\w+\.tflite)"/g)].map(match=>match[1]!);
- expect(models).toEqual(['selfie_multiclass.tflite','sky.tflite']);
+ expect(models).toEqual(['selfie_multiclass.tflite','sky.tflite','depth.tflite']);
  for(const model of models){
   expect(existsSync(path.join(module,'android/src/main/assets',model))).toBe(true);
   expect(read('models/README.md')).toContain(model);

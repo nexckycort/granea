@@ -1,6 +1,8 @@
 import {storedPath,contentKey,mapEdit} from '../library/library-codec';
 import type {Photo} from '../editor/model';
 import type {Language} from '../i18n/copy';
+import {depthOf,fromPreview} from '../lens/depth';
+import {lensActive} from '../lens/lens';
 import {isObject} from '../lib/validate';
 
 export const widgetLimit=12;
@@ -19,9 +21,9 @@ const files=new WeakMap<Photo,string>();
 export function widgetFile(photo:Photo){
  const known=files.get(photo);
  if(known)return known;
- const {id,preview,edit,face}=photo;
+ const {id,preview,edit,face}=photo,map=lensActive(edit)&&depthOf(photo)?.map;
  const retouched=edit.makeup||edit.eyes||edit.people?.length;
- const file=contentKey(JSON.stringify([renderVersion,id,storedPath(preview),mapEdit(edit,storedPath,contentKey),retouched?face:null]))+'.jpg';
+ const file=contentKey(JSON.stringify([renderVersion,id,storedPath(preview),mapEdit(edit,storedPath,contentKey),retouched?face:null,...(map?[storedPath(map)]:[])]))+'.jpg';
  files.set(photo,file);
  return file;
 }
@@ -33,7 +35,11 @@ export const newestPhotos=(photos:readonly Photo[])=>
 /** Renders with the edit but from the 1280 px previews, because decoding originals would slow down the app. */
 export function widgetSource(photo:Photo):Photo{
  const {composition}=photo.edit;
- if(!composition)return {...photo,uri:photo.preview};
+ if(!composition){
+  const small=fromPreview(photo);
+  // Until the depth is measured the copy goes without the blur. The map then gives the copy a new name.
+  return small.depth?small:{...small,edit:{...photo.edit,lens:undefined}};
+ }
  const {source}=composition;
  return {...photo,uri:photo.preview,edit:{...photo.edit,composition:{...composition,source:{...source,uri:source.preview}}}};
 }

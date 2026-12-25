@@ -1,3 +1,4 @@
+import {depthOf} from '../lens/depth';
 import {Thumbnail} from './thumbnail';
 import {PhotoTile} from './photo-tile';
 import {PhotoRender} from '../render/engine';
@@ -13,6 +14,6 @@ export function LibraryPhoto({photo:p,index,width,selecting,checked,press,select
  const height=width*1.18;
  return <PhotoTile name={p.name} selecting={selecting} checked={checked} style={{width,height}} press={press} select={select}
   footer={<Txt size={10} color={C.black} style={{paddingVertical:5,fontVariant:['tabular-nums']}}>{String(index+1).padStart(2,'0')}{p.favorite?'  ♥':''}</Txt>}>
-  {p.history.length>1?<PhotoRender uri={p.thumb??p.preview} fallback={p.preview} face={p.face} edit={p.edit} width={width} height={height} sourceW={p.width} sourceH={p.height}/>:<Thumbnail photo={p} style={{width,height}}/>}
+  {p.history.length>1?<PhotoRender uri={p.thumb??p.preview} fallback={p.preview} face={p.face} depth={depthOf(p)} edit={p.edit} width={width} height={height} sourceW={p.width} sourceH={p.height}/>:<Thumbnail photo={p} style={{width,height}}/>}
  </PhotoTile>;
 }

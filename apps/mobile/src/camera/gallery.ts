@@ -7,24 +7,44 @@ import type {Translate} from '../i18n/copy';
 import type {Gear} from './film';
 import {reportError} from '../lib/report-error';
 
+/** Copies that reached the gallery, by photo id. */
+export type Copies={original:string[];developed:string[]};
+
 /**
- * Copies captures that are already in the library to the system gallery. A failure is reported here and
- * never thrown, because the capture itself succeeded.
+ * Copies captures that are already in the library to the system gallery, except those in `done`, which `note` keeps up
+ * to date. Returns the first failure and never throws, because the capture itself succeeded.
  */
-export async function saveToGallery(photos:Photo[],{keepOriginal,keepDeveloped}:Gear,settings:Settings,t:Translate){
+export async function copyToGallery(photos:Photo[],{keepOriginal,keepDeveloped}:Gear,settings:Settings,done:Copies={original:[],developed:[]},note?:(done:Copies)=>Promise<void>){
  if(!photos.length||!keepOriginal&&!keepDeveloped)return;
  let failure:Error|undefined;
+ let copies=done;
  const fail=(error:unknown)=>{reportError('camera-gallery',error);failure??=error instanceof Error?error:new Error(String(error));};
- const attempt=async(save:()=>Promise<unknown>)=>{try{await save();}catch(error){fail(error);}};
+ async function attempt(kind:keyof Copies,{id}:Photo,save:()=>Promise<unknown>){
+  if(copies[kind].includes(id))return;
+  try{
+   await save();
+   copies={...copies,[kind]:[...copies[kind],id]};
+   await note?.(copies);
+  }catch(error){fail(error);}
+ }
  try{
   await requireGallery();
   const {signal}=new AbortController();
   for(const photo of photos){
-   if(keepOriginal)await attempt(()=>addToGallery(photo.uri));
-   if(keepDeveloped)await attempt(()=>exportBatch({
+   if(keepOriginal)await attempt('original',photo,()=>addToGallery(photo.uri));
+   if(keepDeveloped)await attempt('developed',photo,()=>exportBatch({
     photos:[photo],settings,share:false,shareTitle:'',signal,onProgress:()=>{},
    }));
   }
  }catch(error){fail(error);}
- if(failure)showDialog(t('Guardar en la galería'),t('Las fotos siguen en Granea, pero falta alguna copia en la galería. {error}',{error:t(failure.message)}),failureActions(failure,t));
+ return failure;
+}
+
+export function showGalleryFailure(failure:Error,t:Translate){
+ showDialog(t('Guardar en la galería'),t('Las fotos siguen en Granea, pero falta alguna copia en la galería. {error}',{error:t(failure.message)}),failureActions(failure,t));
+}
+
+export async function saveToGallery(photos:Photo[],gear:Gear,settings:Settings,t:Translate){
+ const failure=await copyToGallery(photos,gear,settings);
+ if(failure)showGalleryFailure(failure,t);
 }

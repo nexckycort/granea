@@ -8,11 +8,12 @@ import {decodeStoredFace} from '../makeup/face';
 import {shareableEdit} from '../makeup/person-edit';
 import {defaults,freshEdit,type Album,type Edit,type Photo,type Recipe,type Settings,type Step} from '../editor/model';
 import {rasterOf} from '../masks/mask-model';
+import {decodeDepth,depthOf,mapDepth} from '../lens/depth';
 import {bounded,finite,isObject,oneOf,text} from '../lib/validate';
 
 export type Library={photos:Photo[];albums:Album[];recipes:Recipe[];settings:Settings;onboarded:boolean};
 export const blank:Library={photos:[],albums:[],recipes:[],settings:defaults,onboarded:false};
-export const libraryVersion=15;
+export const libraryVersion=16;
 export const maxHistory=80;
 /** Every photo file lives below this folder of the app's document directory. */
 export const photoFolder='granea-photos';
@@ -78,6 +79,7 @@ export function encodeLibrary(library:Library){
  const edit=(value:Edit)=>mapEdit(value,storedPath,lut);
  const photos=library.photos.map(photo=>({
   ...photo,uri:storedPath(photo.uri),preview:storedPath(photo.preview),...(photo.thumb?{thumb:storedPath(photo.thumb)}:{}),edit:edit(photo.edit),
+  depth:photo.depth&&mapDepth(photo.depth,storedPath),
   history:photo.history.map(step=>({...step,edit:edit(step.edit)})),
  }));
  const recipes=library.recipes.map(recipe=>({
@@ -163,8 +165,11 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
   const look=cameraLook(value.cameraLook);
   const face=decodeStoredFace(value.face);
   const takenAt=storedCaptureDate(value.takenAt);
+  const uri=path(value.uri),measured=decodeDepth(value.depth);
+  // Only a map of these pixels is kept. A lost one is measured again.
+  const depth=depthOf({uri,depth:measured&&mapDepth(measured,path)});
   return {
-   id:value.id,uri:path(value.uri),preview:path(value.preview),name:text(value.name,200,'Foto'),
+   id:value.id,uri,preview:path(value.preview),name:text(value.name,200,'Foto'),
    width:value.width,height:value.height,created:bounded(value.created,0,Number.MAX_SAFE_INTEGER,0),
    favorite:value.favorite===true,edit:current,
    history:[history[0]!,...history.slice(1).slice(-(maxHistory-1))],
@@ -174,6 +179,7 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
    ...(look?{cameraLook:look}:{}),
    ...(face!==undefined?{face}:{}),
    ...(takenAt!==undefined?{takenAt}:{}),
+   ...(depth?{depth}:{}),
   };
  });
  const albumIds=new Set<string>();
@@ -218,7 +224,7 @@ export function referencedFiles(library:Library){
  const add=(uri:string|undefined)=>{if(uri)files.add(storedPath(uri));};
  const edit=(value:Edit)=>{add(value.composition?.source.uri);add(value.composition?.source.preview);for(const {area} of value.masks??[])add(rasterOf(area));};
  for(const photo of library.photos){
-  add(photo.uri);add(photo.preview);add(photo.thumb);edit(photo.edit);
+  add(photo.uri);add(photo.preview);add(photo.thumb);add(depthOf(photo)?.map);edit(photo.edit);
   for(const step of photo.history)edit(step.edit);
  }
  for(const recipe of library.recipes){add(recipe.image);edit(recipe.edit);}

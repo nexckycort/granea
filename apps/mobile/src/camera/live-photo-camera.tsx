@@ -8,6 +8,7 @@ import {haptic} from '../components/ui/haptics';
 import {Press} from '../components/ui/press';
 import {Button,Txt} from '../components/ui/ui';
 import {freshEdit} from '../editor/model';
+import {filmShare} from '../frames/film-geometry';
 import {useTranslation} from '../i18n/language-provider';
 import {openSettings} from '../lib/permissions';
 import {SignatureGuide} from '../signature/signature-ui';
@@ -18,6 +19,7 @@ import {CameraPermission} from './camera-permission';
 import {formatRatio,isScreenFormat} from './capture-format';
 import type {Gear} from './film';
 import {finders} from './finder';
+import {pacedFrames} from './paced-frames';
 import {FinderGuide} from './finder-guide';
 import {FlashButton,SwitchButton,ZoomSteps} from './finder-tools';
 import {Guides} from './gear';
@@ -25,19 +27,25 @@ import {createLiveFrameRenderer} from './live-camera-renderer';
 import {jump,menu,nextTimer,visibleLight,type OpenControl} from './look-controls';
 import type {LookPatch} from './look-draft';
 import {flashKind} from './screen-flash';
-import {SessionControls,exposureBias} from './session-controls';
-import {useCameraSession} from './use-camera-session';
+import {SessionControls,exposureBias,type QuickShutter} from './session-controls';
+import {useCameraSession,type CameraSession} from './use-camera-session';
 import {useLookDraft} from './use-look-draft';
 import {useShutter,type Capture} from './use-shutter';
 import {useVolumeShutter} from './use-volume-shutter';
+import {steadyRate} from './viewfinder-rate';
 import {ShutterBlink,ViewfinderTouch,type FormatChoice} from './viewfinder-touch';
 
 const nativePreview={width:640,height:480};
-const constraints=[{fps:30}];
 const longestZoom=8;
 
 type Props={
  look:CameraLook;timer:number;count?:number;gear?:Gear;finderId?:CameraId;onCapture:Capture;
+ /** Called when the shutter is pressed, before the countdown. */
+ onShoot?:()=>void;
+ /** `onCapture` works without this screen, so photos already taken reach it whatever happens. */
+ durable?:boolean;
+ /** Offers the quick shutter on the cameras that have it. */
+ quick?:QuickShutter;
  alignment?:{uri:string;aspect:number};
  deck?:React.ReactNode;leading?:React.ReactNode;trailing?:React.ReactNode;
  renderSettings?:(controls:React.ReactNode)=>React.ReactNode;
@@ -51,27 +59,28 @@ type Props={
 };
 
 /** Rebuilds the live filter only when something it draws changes. Lights and frames are placed on the framed photo. */
-function useLiveFilter({profile,crop,film,flashTone,fish,seed,exposure,temperature,grain,light:chosen}:CameraLook,neutral:boolean){
+function useLiveFilter({profile,crop,film,push,halation,flashTone,fish,seed,exposure,temperature,grain,light:chosen}:CameraLook,neutral:boolean,{rate,mode,slowDown}:CameraSession){
  const light=visibleLight(chosen);
- return useMemo(()=>createLiveFrameRenderer(neutral?freshEdit():cameraEdit({
-  profile,crop,film,flashTone,fish,seed,exposure,temperature,...(grain===undefined?{}:{grain}),...(light?{light}:{}),
- })),[neutral,profile,crop,film,flashTone,fish,seed,exposure,temperature,grain,light]);
+ const draw=useMemo(()=>createLiveFrameRenderer(neutral?freshEdit():cameraEdit({
+  profile,crop,film,push,halation,flashTone,fish,seed,exposure,temperature,...(grain===undefined?{}:{grain}),...(light?{light}:{}),
+ })),[neutral,profile,crop,film,push,halation,flashTone,fish,seed,exposure,temperature,grain,light]);
+ return useMemo(()=>rate>steadyRate?pacedFrames(draw,mode,slowDown):draw,[draw,rate,mode,slowDown]);
 }
 
-export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCapture,alignment,deck,leading,trailing,renderSettings,onAdjust,formats,minimal=false,top=0}:Props){
+export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCapture,onShoot,durable,quick,alignment,deck,leading,trailing,renderSettings,onAdjust,formats,minimal=false,top=0}:Props){
  const t=useTranslation();
- const session=useCameraSession();
+ const [flash,setFlash]=useState(false);
+ const session=useCameraSession({fast:quick?.on,flash});
  const {device,permission,started,foreground,adjusting,iso,zoom,setZoom}=session;
  const [compatibility,setCompatibility]=useState(false);
  const [showGuide,setShowGuide]=useState(true);
- const [flash,setFlash]=useState(false);
  const [control,setControl]=useState<OpenControl>(menu);
  const {look,adjust,flush}=useLookDraft(stored,onAdjust);
- const {phase,busy,blink,capture}=useShutter({session,timer,count,flash,prepare:flush,onCapture});
+ const {phase,busy,blink,capture}=useShutter({session,timer,count,flash,durable,onShoot,prepare:flush,onCapture});
  const ready=started&&foreground&&!busy&&!adjusting;
  // The buttons stay with the camera while it is busy, so an extra press does not change the volume.
  useVolumeShutter(foreground&&permission.hasPermission&&!!device&&!session.failed,()=>{if(!ready)return;haptic('tap');void capture();});
- const onFrame=useLiveFilter(look,!!alignment);
+ const onFrame=useLiveFilter(look,!!alignment,session);
  const profile=cameras.find(camera=>camera.id===look.profile)??cameras[0];
  const shutter=alignment?{accent:C.paper,radius:30}:finders[profile.id];
  const {width:screenWidth}=useWindowDimensions();
@@ -126,15 +135,15 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
  const floating=ruler==='light'?<LightKinds look={look} place={place}/>
   :gear&&!compatibility&&!minimal?<ZoomSteps value={zoom??1} min={minimum} max={maximum} change={setZoom}/>:null;
  const strip=floating?<View style={[styles.strip,full?null:styles.floating]} pointerEvents={busy?'none':'auto'}>{floating}</View>:null;
- const controls=<SessionControls session={session} busy={busy} manual={!alignment} compatibility={compatibility}
+ const controls=<SessionControls session={session} busy={busy} manual={!alignment} compatibility={compatibility} quick={quick}
   switchCompatibility={()=>{session.stop();setCompatibility(value=>!value);}}/>;
- const shared={exposure:bias,device,isActive:foreground,outputs:session.outputs,constraints,style:StyleSheet.absoluteFill};
+ const shared={exposure:bias,device,isActive:foreground,outputs:session.outputs,constraints:session.constraints,style:StyleSheet.absoluteFill};
  return <View style={[{gap:6,alignItems:'center'},deck?styles.camera:{flexShrink:1}]}>
   <View style={deck?full?styles.full:styles.slot:undefined} onLayout={deck?({nativeEvent:{layout:{width,height}}})=>setSlot({width,height}):undefined}>
    {previewWidth>0&&(
   <View style={{width:previewWidth,aspectRatio:aspect,overflow:'hidden',backgroundColor:'#111'}}>
-   {compatibility?<NativeCamera {...shared} {...session.native} enableNativeZoomGesture enableNativeTapToFocusGesture={device.supportsFocusMetering}/>
-   :<SkiaCamera {...shared} {...session.skia} zoom={gear&&interactive&&zoom!==undefined?zoomed(zoom):undefined} ref={session.camera} targetResolution={nativePreview} onFrame={onFrame}/>}
+   {compatibility?<NativeCamera key={session.mode} {...shared} {...session.native} enableNativeZoomGesture enableNativeTapToFocusGesture={device.supportsFocusMetering}/>
+   :<SkiaCamera key={session.mode} {...shared} {...session.skia} zoom={gear&&interactive&&zoom!==undefined?zoomed(zoom):undefined} ref={session.camera} targetResolution={nativePreview} onFrame={onFrame}/>}
    {!compatibility&&started&&!busy&&!adjusting?<ViewfinderTouch formats={formats}
     focus={iso===undefined&&device.supportsFocusMetering?point=>{session.camera.current?.focusTo(point).catch(()=>{});}:undefined}
     zoom={gear?{value:zoomed(zoom??1),range:{min:minimum,max:Math.min(maximum,longestZoom)},change:setZoom}:undefined}/>:null}
@@ -144,7 +153,7 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
    {gear&&foreground&&<Guides grid={gear.grid} level={gear.level}/>}
    <ShutterBlink ref={blink}/>
    {!ruler&&finderId&&!alignment?<FinderGuide id={finderId}/>:null}
-   {look.signature?<SignatureGuide width={previewWidth} height={previewWidth/aspect}/>:null}
+   {look.signature?<SignatureGuide width={previewWidth} height={previewWidth/aspect} share={alignment?1:filmShare(cameraEdit(look).layers)}/>:null}
   </View>)}
    {/* The tools span the screen, because a narrow photo has no room for them. */}
    {previewWidth>0&&<View pointerEvents="box-none" style={deck?[styles.tools,{height:previewWidth/aspect}]:StyleSheet.absoluteFill}>

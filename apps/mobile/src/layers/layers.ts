@@ -2,6 +2,11 @@ import {gradingEffects,validateGrading,type LayerGrading} from './layer-grading'
 import {validateCube,type CubeLut} from '../presets/cube-lut';
 import {spatialEffects,spatialSampleBudget,spatialSamples,type SpatialId} from '../render/spatial-effects';
 import {isObject} from '../lib/validate';
+import {labelLimit} from '../frames/edge-font';
+import type {EdgePrint} from '../frames/edge-print';
+import {filmKind} from '../frames/film-geometry';
+import {filmPush,isFilmId,pushLimits,stockOf,type FilmId} from '../film/stocks';
+import type {Lens} from '../lens/lens';
 import {decodeLight,lightKind,lightUniform,type LightSettings} from './layer-lights';
 
 export const pointEffects = [
@@ -50,12 +55,18 @@ export const pointEffects = [
  {id:'light-faceted-glass',name:'Cristal facetado',min:0,max:100,initial:45},
  {id:'light-prism',name:'Arcoíris de prisma',min:0,max:100,initial:45},
  {id:'light-edge-leak',name:'Fuga en el borde',min:0,max:100,initial:45},
+ // The amount of a film is its frame number, and its intensity the brightness of the text on the edge.
+ {id:'film-135',name:'Tira de 35 mm',min:0,max:99,initial:1},
+ {id:'film-120',name:'Tira de 120',min:0,max:99,initial:1},
+ {id:'film-4x5',name:'Placa 4×5',min:0,max:99,initial:1},
 ] as const;
 
-export const effects=[...pointEffects,...spatialEffects,...gradingEffects,{id:'cube-lut',name:'3D LUT',min:0,max:100,initial:100}] as const;
+export const effects=[...pointEffects,...spatialEffects,...gradingEffects,{id:'cube-lut',name:'3D LUT',min:0,max:100,initial:100},
+ // The amount is the push or pull in stops. The table of the film is never stored.
+ {id:'film-stock',name:'Película simulada',...pushLimits,initial:0}] as const;
 
 export type EffectId = typeof effects[number]['id'];
-export type EffectLayer = {id:string; type:EffectId; amount:number; intensity:number; enabled:boolean; radius?:number; threshold?:number; angle?:number; lut?:CubeLut; grading?:LayerGrading}&LightSettings;
+export type EffectLayer = {id:string; type:EffectId; amount:number; intensity:number; enabled:boolean; radius?:number; threshold?:number; angle?:number; lut?:CubeLut; film?:FilmId; grading?:LayerGrading; /** Text on the edge of a film. */ label?:string}&LightSettings;
 export const layerLimit = 24;
 
 /** Each spatial layer re-evaluates every layer below it, so the per-pixel cost is the product of their sample counts. */
@@ -67,8 +78,8 @@ export function spatialCost(layers:EffectLayer[]){
  },0);
 }
 /** Keeps preview and export within what low-end GPUs render without stalling. */
-export const fitsSpatialBudget=(layers:EffectLayer[],eyeSharpness=0,noise=0)=>spatialCost(layers)
- +(eyeSharpness>0?spatialSamples('eye-sharpen'):0)+(noise>0?spatialSamples('denoise'):0)<=spatialSampleBudget;
+export const fitsSpatialBudget=(layers:EffectLayer[],eyeSharpness=0,noise=0,lens?:Lens)=>spatialCost(layers)
+ +(eyeSharpness>0?spatialSamples('eye-sharpen'):0)+(noise>0?spatialSamples('denoise'):0)+(lens?spatialSamples('lens'):0)<=spatialSampleBudget;
 
 export function validateLayers(value:unknown):EffectLayer[] {
  if (!Array.isArray(value)) return [];
@@ -84,15 +95,20 @@ export function validateLayers(value:unknown):EffectLayer[] {
    ? Math.max(0,Math.min(100,item.intensity)) : 100;
   const lut=effect.id==='cube-lut'?validateCube(item.lut):undefined;
   if(effect.id==='cube-lut'&&!lut)continue;
+  // A film from a newer version is dropped, because no other film is a fair replacement.
+  const film=effect.id==='film-stock'&&isFilmId(item.film)?item.film:undefined;
+  if(effect.id==='film-stock'&&!film)continue;
   ids.add(item.id);
   const bounded=(value:unknown,min:number,max:number)=>typeof value==='number'&&Number.isFinite(value)
    ? Math.min(max,Math.max(min,value)):undefined;
-  layers.push({id:item.id,type:effect.id,amount,intensity,enabled:item.enabled!==false,
+  layers.push({id:item.id,type:effect.id,amount:film?filmPush(film,amount):amount,intensity,enabled:item.enabled!==false,
    ...('radius' in item?{radius:bounded(item.radius,1,100)}:{}),
    ...('threshold' in item?{threshold:bounded(item.threshold,0,100)}:{}),
    ...('angle' in item?{angle:bounded(item.angle,-180,180)}:{}),
    ...(lut?{lut}:{}),
+   ...(film?{film}:{}),
    ...(lightKind(effect.id)?decodeLight(item):{}),
+   ...(filmKind(effect.id)&&typeof item.label==='string'?{label:item.label.slice(0,labelLimit)}:{}),
    ...(gradingEffects.some(grading=>grading.id===effect.id)&&item.grading!==undefined?{grading:validateGrading(item.grading)}:{}),
   });
  }
@@ -116,12 +132,20 @@ export function layerUniforms(layers:readonly EffectLayer[],width:number,height:
  return {operations,lights,count,layerSize:[width,height]};
 }
 
+export const defaultLabel='Granea';
+function edgePrint({type,amount,label=defaultLabel}:EffectLayer,width:number,height:number):EdgePrint|undefined{
+ const film=filmKind(type);
+ return film&&{film,number:Math.round(amount),label,width,height};
+}
+
 export function layerPasses(layers:readonly EffectLayer[],width:number,height:number){
- const passes:({kind:'point';uniforms:ReturnType<typeof layerUniforms>}|{kind:'spatial';layer:EffectLayer;effect:SpatialId}|{kind:'grading';layer:EffectLayer}|{kind:'lut';lut:CubeLut;strength:number})[]=[];
+ const passes:({kind:'point';layers:readonly EffectLayer[];uniforms:ReturnType<typeof layerUniforms>;/** Text of the film that ends the pass. */print?:EdgePrint}|{kind:'spatial';layer:EffectLayer;effect:SpatialId;/** The photo below has no color left. */neutral:boolean}|{kind:'grading';layer:EffectLayer}|{kind:'lut';lut:CubeLut;strength:number}|{kind:'film';film:FilmId;push:number;strength:number})[]=[];
+ let neutral=false;
  let pending:EffectLayer[]=[];
  function flush(){
   if(!pending.length)return;
-  passes.push({kind:'point',uniforms:layerUniforms(pending,width,height)});
+  const print=edgePrint(pending[pending.length-1]!,width,height);
+  passes.push({kind:'point',layers:pending,uniforms:layerUniforms(pending,width,height),...(print?{print}:{})});
   pending=[];
  }
  for(const layer of layers){
@@ -130,6 +154,11 @@ export function layerPasses(layers:readonly EffectLayer[],width:number,height:nu
    if(!layer.lut||layer.amount===0)continue;
    flush();
    passes.push({kind:'lut',lut:layer.lut,strength:layer.intensity*layer.amount/100});
+  }else if(layer.type==='film-stock'){
+   if(!layer.film)continue;
+   flush();
+   neutral=layer.intensity===100&&stockOf(layer.film).kind==='mono';
+   passes.push({kind:'film',film:layer.film,push:layer.amount,strength:layer.intensity});
   }else if(gradingEffects.some(effect=>effect.id===layer.type)){
    flush();
    passes.push({kind:'grading',layer});
@@ -137,8 +166,12 @@ export function layerPasses(layers:readonly EffectLayer[],width:number,height:nu
    const spatial=spatialEffects.find(effect=>effect.id===layer.type);
    if(spatial){
     flush();
-    passes.push({kind:'spatial',layer,effect:spatial.id});
-   }else pending.push(layer);
+    passes.push({kind:'spatial',layer,effect:spatial.id,neutral});
+   }else{
+    if(layer.type==='monochrome'&&layer.amount===100&&layer.intensity===100)neutral=true;
+    pending.push(layer);
+    if(filmKind(layer.type))flush();
+   }
   }
  }
  flush();

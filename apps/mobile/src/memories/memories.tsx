@@ -1,3 +1,4 @@
+import {depthOf} from '../lens/depth';
 import {useMemo,useRef,useState,type ReactNode} from 'react';
 import {StyleSheet,View} from 'react-native';
 import {Press} from '../components/ui/press';
@@ -108,7 +109,7 @@ function ContactSheets({photos,page,setPage,open,onSaving,children}:{photos:Phot
    {scale>0&&<View style={{width:1080*scale,height:pageHeight(template)*scale,backgroundColor:background(template),outlineWidth:1,outlineColor:C.line}}>
     {layout(items,template).map(({photo,x,y,width:w,height:h})=><Press key={photo.id} accessibilityRole="button" accessibilityLabel={photo.name}
      onPress={()=>{if(!saving.current)open(photo);}} style={{position:'absolute',left:x*scale,top:y*scale}}>
-     <PhotoRender uri={photo.thumb??photo.preview} fallback={photo.preview} edit={photo.edit} face={photo.face} width={w*scale} height={h*scale} sourceW={photo.width} sourceH={photo.height}/>
+     <PhotoRender uri={photo.thumb??photo.preview} fallback={photo.preview} edit={photo.edit} face={photo.face} depth={depthOf(photo)} width={w*scale} height={h*scale} sourceW={photo.width} sourceH={photo.height}/>
     </Press>)}
    </View>}
   </View>

@@ -1,5 +1,6 @@
 import type {Photo} from '../editor/model';
 import {blank,decodeLibrary,encodeLibrary,mapEdit} from '../library/library-codec';
+import {depthOf,mapDepth} from '../lens/depth';
 import {finite,isObject} from '../lib/validate';
 import {grids,ratios,styles,templates,type Background,type Board,type Print} from './composition';
 import type {Picture} from './layout';
@@ -30,7 +31,8 @@ function storedFile(uri:string){
 /** Rewrites every file a photo needs, including the second photo of a composition. */
 export function mapPhotoFiles(photo:Photo,path:(uri:string)=>string):Photo{
  const edit=(value:Photo['edit'])=>mapEdit(value,path,lut=>lut);
- return {...photo,uri:path(photo.uri),preview:path(photo.preview),edit:edit(photo.edit),history:photo.history.map(step=>({...step,edit:edit(step.edit)}))};
+ const depth=depthOf(photo);
+ return {...photo,uri:path(photo.uri),preview:path(photo.preview),depth:depth&&mapDepth(depth,path),edit:edit(photo.edit),history:photo.history.map(step=>({...step,edit:edit(step.edit)}))};
 }
 export function photoFiles(photo:Photo){
  const files=new Set<string>();

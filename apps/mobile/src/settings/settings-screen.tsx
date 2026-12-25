@@ -1,3 +1,4 @@
+import {FilmCredits} from '../film/film-credits';
 import Constants from 'expo-constants';
 import { useState } from 'react';
 import { Linking, ScrollView, View } from 'react-native';
@@ -65,6 +66,6 @@ export function SettingsScreen(props: {
       {text:t('Política de privacidad'),onPress:()=>{void Linking.openURL('https://github.com/nexckycort/granea/blob/main/apps/mobile/store/privacy.md');}},
     ],
   )}/></Group></>}
-  {screen==='license'&&<><Brand size={33}/><Txt weight="600">{t('Licencia MIT')}</Txt><Txt color={C.muted}>{t('El código fuente de Granea se entrega bajo la licencia MIT. Conserva el aviso de copyright y la licencia cuando redistribuyas el software. Las dependencias conservan sus propias licencias.')}</Txt><Group><Row title="Expo + React Native"/><Row title="React Native Skia"/><Row title="Lucide Icons"/><Row title="React Native SVG"/></Group></>}
+  {screen==='license'&&<><Brand size={33}/><Txt weight="600">{t('Licencia MIT')}</Txt><Txt color={C.muted}>{t('El código fuente de Granea se entrega bajo la licencia MIT. Conserva el aviso de copyright y la licencia cuando redistribuyas el software. Las dependencias conservan sus propias licencias.')}</Txt><Group><Row title="Expo + React Native"/><Row title="React Native Skia"/><Row title="Lucide Icons"/><Row title="React Native SVG"/></Group><FilmCredits/></>}
   </ScrollView></View>;
  }

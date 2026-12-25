@@ -2,6 +2,7 @@ import {librarySession} from './library-session';
 import {settleInterruptedRestore} from '../backup/device';
 import {commitLibrary} from './commit';
 import {createPersister} from './persister';
+import {savedPhotos} from './saved-photos';
 import {useEffect,useRef,useState} from 'react';
 import type {Commit} from '../backup/restore';
 import {watchCheckpoints} from './checkpoints';
@@ -44,6 +45,7 @@ export function useLibrary(t:Translate){
  const [persister]=useState(()=>createPersister(async(library,rotate)=>{
   await store(library,rotate);
   photoWidget?.saved(library.photos);
+  savedPhotos.publish(library.photos);
  },setWriteError));
 
  /** Keeps automatic saves out while a restored library takes the place of this one. */

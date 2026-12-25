@@ -1,3 +1,5 @@
+import {filmKind,photoShare} from '../frames/film-geometry';
+import {filmCode,filmDeclarations,printDeclaration} from '../frames/film-shader';
 import {lightKind} from './layer-lights';
 import {layerLimit,pointEffects} from './layers';
 import {lightCode,lightDeclarations,organicGrain,organicNoise} from './light-shader';
@@ -100,10 +102,24 @@ function codeOf(kind:number,index:number){
 const framedPosition=`float2 fromCentre=p/frameSize-.5;
   float2 uv=float2(dot(fromCentre,frameAxes.xy),dot(fromCentre,frameAxes.zw))+.5;`;
 
-export function specializeLayerShader(operations:readonly number[],framed=false) {
+const filmOf=(kind:number)=>filmKind(pointEffects[kind-1]?.id??'');
+
+/**
+ * `printed` adds the text of the film edge, which arrives as a second child. The viewfinder leaves it out, because its
+ * shaders run on another thread and take only the camera frame.
+ */
+export function specializeLayerShader(operations:readonly number[],framed=false,printed=false) {
  const lights=[...new Set(operations)].flatMap(kind=>lightKind(pointEffects[kind-1]?.id??'')??[]);
  const added=operations.includes(organicGrainKind);
- const steps=operations.map((kind,index)=>`
+ const films=operations.flatMap(kind=>filmOf(kind)??[]);
+ // Film makes room by shrinking what is below it around the centre, which no turn, mirror or crop of a frame moves.
+ const total=films.reduce((scale,film)=>scale/photoShare(film),1);
+ let grow=total;
+ const position=()=>`uv=(framed-.5)*${grow.toFixed(6)}+.5;`;
+ const start=films.length?`float2 framed=uv;\n  ${position()}\n  float alpha=inputColor.a;`:'';
+ const steps=operations.map((kind,index)=>{
+  const film=filmOf(kind);
+  if(!film)return `
   {
    float4 op=operations[${index}];
    float amount=op.y;
@@ -112,15 +128,26 @@ export function specializeLayerShader(operations:readonly number[],framed=false)
    ${codeOf(kind,index)}
    c=clamp(mix(c,next,op.z),0.,1.);
   }
- `).join('');
+ `;
+  grow*=photoShare(film);
+  return `
+  ${position()}
+  {
+   float4 op=operations[${index}];
+   ${filmCode(film,printed)}
+  }
+ `;
+ }).join('');
+ const centre=framed?'frameSize*.5':'layerSize*.5';
  return `${declarations}${lights.length?`uniform float4 lights[${layerLimit}];\n`:''}${framed?'uniform float2 frameSize;\nuniform float4 frameAxes;\n':''}
-${lights.length||added?organicNoise:''}${added?organicGrain:''}${lightDeclarations(lights)}
+${films.length?filmDeclarations+(printed?printDeclaration:''):''}${lights.length||added?organicNoise:''}${added?organicGrain:''}${lightDeclarations(lights)}
  half4 main(float2 p){
-  float4 inputColor=composed.eval(p);
+  float4 inputColor=composed.eval(${films.length?`(p-${centre})*${total.toFixed(6)}+${centre}`:'p'});
   float3 c=inputColor.rgb/max(inputColor.a,0.0001);
   ${framed?framedPosition:'float2 uv=p/layerSize;'}
+  ${start}
   ${steps}
-  return half4(c*inputColor.a,inputColor.a);
+  return ${films.length?'half4(c*alpha,alpha)':'half4(c*inputColor.a,inputColor.a)'};
  }
  `;
 }

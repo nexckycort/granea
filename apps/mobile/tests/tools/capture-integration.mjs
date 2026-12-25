@@ -1,57 +1,149 @@
 import {mock} from 'bun:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {freshEdit} from '../../src/editor/model';
+import {folders,home,pixels,realFileSystem,shoot,until} from '../fixtures/real-files.mjs';
 const jsx=(type,props)=>({type,props});
 mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
 mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
-let print;
-mock.module('react',()=>({useState:()=>[print,value=>{print=value;}]}));
-mock.module('expo-file-system',()=>({File:class{}}));
+// A small hook host. Changing its state is seen by the next render.
+let slots=[],cursor=0,cleanups=[];
+mock.module('react',()=>({
+ useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;return [slots[i],value=>{slots[i]=value;}];},
+ useRef:initial=>{const i=cursor++;return slots[i]??={current:initial};},
+ useEffect:fn=>{const i=cursor++;if(!slots[i]){slots[i]=true;cleanups.push(fn());}},
+}));
+let focused=true,modal=false;
+mock.module('expo-router',()=>({useIsFocused:()=>focused}));
+mock.module('../../src/components/ui/dialog',()=>({useModalOpen:()=>modal,showDialog(){}}));
+mock.module('../../src/lib/use-latest',()=>({useLatest:value=>{const i=cursor++;const ref=slots[i]??={};ref.current=value;return ref;}}));
+mock.module('expo-file-system',()=>realFileSystem);
 mock.module('../../src/camera/analog-camera-screen',()=>({AnalogCameraScreen:'analog'}));
 mock.module('../../src/camera/develop-print',()=>({DevelopPrint:'print'}));
 mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>s=>s}));
-let db={photos:[],albums:[]};
-let opened;
-mock.module('../../src/library/catalog-provider',()=>({useCatalog:()=>({
- setDB:update=>{db=update(db);},importBlocked:()=>false,
-})}));
-mock.module('../../src/editor/editing-provider',()=>({useEditing:()=>({
- openPhoto:(...args)=>{opened=args;},
-})}));
-mock.module('../../src/library/storage',()=>({importOne:async asset=>({
- ...asset,id:asset.uri,preview:asset.uri+'.jpg',created:1000,edit:freshEdit(),history:[],
-})}));
+let db={photos:[],albums:[],settings:{}};
+let blocked=false,opened=[],developer;
+const setDB=update=>{db=update(db);};
+mock.module('../../src/library/catalog-provider',()=>({useCatalog:()=>({db,setDB,importBlocked:()=>blocked})}));
+mock.module('../../src/editor/editing-provider',()=>({useEditing:()=>({openPhoto:(...args)=>{opened.push(args);}})}));
+mock.module('../../src/camera/develop-provider',()=>({useDeveloper:()=>developer}));
+let gate;
+mock.module('../../src/library/storage',()=>({importOne:async asset=>{
+ await gate;
+ const id=pixels(asset.uri),uri=path.join(home,'library-'+id+'.jpg');
+ fs.copyFileSync(asset.uri,uri);
+ return {...asset,id,uri,preview:uri,created:1000,edit:freshEdit(),history:[]};
+}}));
+const {createDeveloper}=await import('../../src/camera/develop-runner.ts');
+const {createDarkroom}=await import('../../src/camera/darkroom-queue.ts');
+const {decodeCameraPreferences}=await import('../../src/camera/analog-camera.ts');
+const {developing}=await import('../../src/camera/develop-queue.ts');
 const {CameraScreen}=await import('../../src/camera/camera-screen.tsx');
-const capture=CameraScreen({back:()=>assert.fail('capture must keep the camera open')}).props.children[0].props.onCapture;
-const look={profile:'field',exposure:0,temperature:0,dateStamp:true};
-const asset=uri=>({uri,width:800,height:600});
-const roll={id:'test',size:24,used:0};
-assert.equal(await capture(['a','b','c'].map(asset),look,{roll,drive:'Ráfaga ×3'}),3);
-assert.deepEqual(opened,['a',undefined]);
+developer=createDeveloper(createDarkroom(()=>({db,setDB,t:s=>s})));
+developer.wake();
+
+function render(){
+ cursor=0;
+ const [camera,print]=CameraScreen({back:()=>assert.fail('capture must keep the camera open')}).props.children;
+ return {...camera.props,print:print?.props};
+}
+let clock=5000;
+/** What the camera does for one press: it announces it, and hands over the frames. */
+async function press(names,prefs={}){
+ render().onUse();
+ return await render().onCapture(names.map(name=>shoot(name,800,600)),{prefs:decodeCameraPreferences(prefs),seed:1,created:clock++});
+}
+async function developed(){await until(()=>!developing(developer.queue()));const seen=opened;opened=[];return seen;}
+const roll={id:'roll-1',size:24,used:0};
+
+// Ordinary photos and bursts leave the viewfinder alone and offer the last one.
+assert.equal(render().openLast,undefined);
+assert.equal(await press(['a','b','c'],{roll,drive:'Ráfaga ×3',dateStamp:true}),true);
+assert.deepEqual(await developed(),[]);
 assert.ok(db.photos.every(photo=>photo.albumId===roll.id&&photo.edit.stamp));
-assert.equal(await capture(['d','e'].map(asset),look,{roll,drive:'Movimiento ×2'}),2);
+render().openLast();
+assert.deepEqual(await developed(),[['a']]);
+
+// A pair opens where its halves are placed.
+await press(['d','e'],{roll,drive:'Movimiento ×2'});
+assert.deepEqual(await developed(),[['d','Composición']]);
 assert.equal(db.albums.length,1);
-assert.equal(db.photos[0].edit.composition.source.uri,'e');
-assert.deepEqual(opened,['d','Composición']);
-opened=undefined;
-await capture([asset('f')],{...look,profile:'instant'},{});
-assert.equal(opened,undefined);
-CameraScreen({back:()=>assert.fail('capture must keep the camera open')}).props.children[1].props.done();
-assert.deepEqual(opened,['f']);
-assert.equal(db.photos.length,6);
-assert.equal(await capture(['g','h'].map(asset),look,{roll,drive:'Medio fotograma ×2'}),2);
+assert.equal(pixels(db.photos[0].edit.composition.source.uri),'e');
+await press(['g','h'],{roll,drive:'Medio fotograma ×2'});
+assert.deepEqual(await developed(),[['g','Composición']]);
 assert.equal(db.photos[0].edit.composition.kind,'half-frame');
-assert.equal(db.photos[0].edit.composition.source.uri,'h');
-assert.deepEqual(opened,['g','Composición']);
+
+// Nobody is thrown out of the viewfinder: not by the next press, a change of settings, an open sheet or another screen.
+const pair={drive:'Medio fotograma ×2'};
+await press(['i','j'],pair);
+await press(['k']);
+assert.deepEqual(await developed(),[]);
+let open=()=>{};
+const pause=()=>{gate=new Promise(resolve=>{open=resolve;});};
+pause();
+await press(['l','m'],pair);
+render().onUse();
+open();
+assert.deepEqual(await developed(),[]);
+for(const [name,leave,back] of [['n',()=>{modal=true;},()=>{modal=false;}],['o',()=>{focused=false;},()=>{focused=true;}]]){
+ pause();
+ await press([name,name+'2'],pair);
+ leave();render();
+ open();
+ assert.deepEqual(await developed(),[]);
+ back();render();
+}
+
+// Instant film comes out of the camera, unless another photo is taken first.
+await press(['p'],{profile:'instant'});
+assert.deepEqual(await developed(),[]);
+assert.equal(render().print.photo.id,'p');
+assert.equal(render().developing,true);
+render().print.done();
+assert.deepEqual(await developed(),[['p']]);
+assert.equal(render().print,undefined);
+pause();
+await press(['q'],{profile:'instant'});
+await press(['r'],{profile:'field'});
+open();
+await developed();
+assert.equal(render().print,undefined);
+
+// A library that cannot be read takes no photos and does not advance the roll.
+blocked=true;
+const before=folders().length;
+assert.equal(await press(['s']),false);
+assert.equal(folders().length,before);
+blocked=false;
+
+// Photos picked from the gallery still open, and wait for the camera to finish with its own.
+const look={profile:'field',exposure:0,temperature:0};
+await render().onPick([{uri:shoot('t').uri,width:800,height:600}],look);
+assert.deepEqual(await developed(),[['t']]);
+assert.equal(db.photos[0].created,1000);
+
 // Each photo gets the light where it was found in it. A photo that cannot be read keeps the fixed place.
 const light={kind:'prism',amount:40,variant:1};
 mock.module('../../src/camera/capture-light',()=>({placeLight:async(photo,_look,value)=>{
  if(photo.id==='broken')throw new Error('cannot decode');
- return {...value,x:photo.id==='i'?.2:.7,y:.5};
+ return {...value,x:photo.id==='u'?.2:.7,y:.5};
 }}));
-await capture(['i','j','broken'].map(asset),{...look,light},{drive:'Ráfaga ×3'});
-assert.deepEqual(db.photos.slice(0,3).map(photo=>photo.cameraLook.light.x),[.2,.7,undefined]);
-assert.deepEqual(db.photos.slice(0,3).map(photo=>photo.edit.layers[0].x),[.2,.7,undefined]);
-await capture(['k','l'].map(asset),{...look,light},{drive:'Medio fotograma ×2'});
-assert.equal(db.photos[0].edit.layers[0].type,'light-prism');
-assert.equal(db.photos[0].edit.layers[0].x,undefined);
+const shown=name=>db.photos.find(photo=>photo.id===name);
+await press(['u','v','broken'],{light,drive:'Ráfaga ×3'});
+await developed();
+assert.deepEqual(['u','v','broken'].map(name=>shown(name).cameraLook.light.x),[.2,.7,undefined]);
+assert.deepEqual(['u','v','broken'].map(name=>shown(name).edit.layers[0].x),[.2,.7,undefined]);
+await press(['w','x'],{light,drive:'Medio fotograma ×2'});
+await developed();
+assert.equal(shown('w').edit.layers[0].type,'light-prism');
+assert.equal(shown('w').edit.layers[0].x,undefined);
+
+// Closing the camera does not stop the queue.
+pause();
+await press(['y']);
+cleanups.forEach(clean=>clean());
+open();
+await developed();
+assert.ok(shown('y'));
+process.exit(0);

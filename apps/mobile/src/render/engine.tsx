@@ -1,15 +1,19 @@
 import {drawSignature} from '../signature/draw';
 import {SignedPreview} from '../signature/signature-ui';
 import {gradingEdit} from '../layers/layer-grading';
-import {checkExportSignal,type ExportSettings,exportTiles,photoExportPlan,readTile} from '../export/export-plan';
+import {checkExportSignal,type ExportSettings,photoExportPlan} from '../export/export-plan';
 import {fileType,formatSize} from '../export/export-format';
 import {gainMapEdit,sameShape} from '../export/gain-map-edit';
 import {exportPixelLimit,extractGainMap,writeHdrJpeg,writeHeif} from '../export/photo-encoder';
 import {preparePhotoStamp,PhotoStampRender} from '../stamp/photo-stamp-render';
 import type {CubeLut} from '../presets/cube-lut';
+import {filmTexture,filmUniforms} from '../film/film-texture';
+import type {FilmId} from '../film/stocks';
 import {lutUniforms,makeLutTexture} from './lut-texture';
 import {createQueue} from '../lib/serial';
 import {compositionUniforms} from '../composition/composition';
+import {filmShare} from '../frames/film-geometry';
+import {printTexture} from '../frames/print-texture';
 import {layerPasses} from '../layers/layers';
 import {developStages} from '../editor/develop-shader';
 import {retouchPlan} from '../makeup/makeup-shader';
@@ -18,7 +22,7 @@ import type {PhotoFace} from '../makeup/face';
 import {DevelopPost,DevelopPre,useDetailTextures} from '../editor/develop-render';
 import React, {useMemo} from 'react';
 import {ActivityIndicator, AppState, Image, PixelRatio, View} from 'react-native';
-import {BlendMode, Canvas, Fill, Group, Picture, Rect, Shader, ImageShader, Skia, FilterMode, MipmapMode, ImageFormat, ColorType, AlphaType, type SkImage, type SkShader} from '@shopify/react-native-skia';
+import {Canvas, Fill, Group, Picture, Rect, Shader, ImageShader, Skia, FilterMode, MipmapMode, ImageFormat, type SkImage} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
 import {freshEdit,clamp,uid,type Edit,type Photo} from '../editor/model';
 import {useImageResult} from '../lib/image-cache';
@@ -32,24 +36,44 @@ import {uniforms} from './shader';
 import {photoStages} from './compose';
 import {compositionEffect,editEffect,layerEffect,lutEffect} from './effects';
 import {createExportBuffer} from './export-buffer';
-import {offscreen} from './offscreen';
-import {useStagedPicture} from './staged-preview';
+import {assemble,renderTiles} from './tiles';
+import {rasterize,useStagedPicture} from './staged-preview';
+import {lensActive} from '../lens/lens';
+import {depthOf,type PhotoDepth} from '../lens/depth';
+import {makeDepthTexture} from '../lens/depth-image';
+import {measureDepth} from '../lens/depth-scan';
+import {loadDepthTexture,useDepthTexture} from '../lens/depth-texture';
 import {cleanupActive} from '../editor/cleanup';
 import {exportHazeTexture,useHazeTexture} from './haze-texture';
 import {reportError} from '../lib/report-error';
+function TableShader({texture,uniforms:values,children}:{texture:SkImage|null;uniforms:ReturnType<typeof lutUniforms>;children:React.ReactNode}){
+ if(!texture)return <>{children}</>;
+ return <Shader source={lutEffect()} uniforms={values}>
+  {children}
+  <ImageShader image={texture} tx="clamp" ty="clamp" fit="fill" x={0} y={0} width={values.edge} height={values.edge**2} sampling={{filter:FilterMode.Linear,mipmap:MipmapMode.None}}/>
+ </Shader>;
+}
 function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children:React.ReactNode}){
  const texture=useMemo(()=>makeLutTexture(lut),[lut]);
- if(!texture)return <>{children}</>;
- return <Shader source={lutEffect()} uniforms={lutUniforms(lut,strength)}>
-  {children}
-  <ImageShader image={texture} tx="clamp" ty="clamp" fit="fill" x={0} y={0} width={lut.edge} height={lut.edge**2} sampling={{filter:FilterMode.Linear,mipmap:MipmapMode.None}}/>
+ return <TableShader texture={texture} uniforms={lutUniforms(lut,strength)}>{children}</TableShader>;
+}
+function FilmShader({film,push,strength,children}:{film:FilmId;push:number;strength:number;children:React.ReactNode}){
+ const texture=useMemo(()=>filmTexture(film,push),[film,push]);
+ return <TableShader texture={texture} uniforms={filmUniforms(strength)}>{children}</TableShader>;
+}
+/** Not a component, so a program that the driver rejects throws where the caller can leave the layers out. */
+function pointShader({uniforms:values,print}:Extract<ReturnType<typeof layerPasses>[number],{kind:'point'}>,child:React.ReactNode){
+ const texture=print&&printTexture(print);
+ return <Shader source={layerEffect(values,!!texture)} uniforms={values}>
+  {child}
+  {texture?<ImageShader image={texture} tx="clamp" ty="clamp" fit="fill" x={0} y={0} width={texture.width()} height={texture.height()} sampling={{filter:FilterMode.Linear,mipmap:MipmapMode.None}}/>:null}
  </Shader>;
 }
 /**
  * `direct` gives the canvas its own Android surface, so edits reach the compositor without waiting for the
  * next app window frame. It suits one large live photo. Lists and fading views need the default texture.
  */
-export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallback,edit,face,width,height,sourceW,sourceH,signature,maskOverlay,direct=false,shrink=1}:{/** Scale the view is shown at, so staged effects render no more pixels than the screen shows. */shrink?:number;signature?:boolean;/** Mask whose area is tinted. Never part of an export. */maskOverlay?:string;direct?:boolean;uri:string;placeholder?:string;fallback?:string;edit:Edit;face?:PhotoFace|null;width:number;height:number;sourceW:number;sourceH:number}){
+export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallback,edit,face,depth,width,height,sourceW,sourceH,signature,maskOverlay,direct=false,shrink=1}:{/** Scale the view is shown at, so staged effects render no more pixels than the screen shows. */shrink?:number;signature?:boolean;/** Mask whose area is tinted. Never part of an export. */maskOverlay?:string;direct?:boolean;uri:string;placeholder?:string;fallback?:string;edit:Edit;face?:PhotoFace|null;/** See `depthOf`. */depth?:PhotoDepth;width:number;height:number;sourceW:number;sourceH:number}){
  const t=useTranslation();
  const primary=useImageResult(uri);
  const alternate=useImageResult(primary===null?fallback:undefined);
@@ -69,20 +93,22 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
  const detail=useDetailTextures(failedOver?fallback:uri,img??null,stages.pre.detail&&!early,Math.max(width,height));
  const dehazed=!!edit.cleanup?.dehaze&&!composition;
  const haze=useHazeTexture((failedOver?fallback:primary===undefined?placeholder:uri)??uri,img,dehazed);
+ const distances=useDepthTexture(depth,lensActive(edit));
  const staged=useMemo(()=>{
   if(!img||(composition&&!second))return null;
   // Stages are images, so they are rendered at screen density rather than in layout units.
   const density=PixelRatio.get()*shrink;
-  const input={image:img,second:second??undefined,haze,areas,edit,face,width:Math.max(1,Math.round(width*density)),height:Math.max(1,Math.round(height*density)),sourceW,sourceH,preview:{detail,maskOverlay}};
+  const input={image:img,second:second??undefined,haze,areas,depth:distances,edit,face,width:Math.max(1,Math.round(width*density)),height:Math.max(1,Math.round(height*density)),sourceW,sourceH,preview:{detail,maskOverlay}};
   // Cleanup exists only in the shared stages, not in the tree of shaders below.
   return cleanupActive(edit.cleanup)||photoStages(input).stages.length>1?input:null;
- },[img,composition,second,haze,areas,edit,face,width,height,sourceW,sourceH,detail,maskOverlay,shrink]);
+ },[img,composition,second,haze,areas,distances,edit,face,width,height,sourceW,sourceH,detail,maskOverlay,shrink]);
  const picture=useStagedPicture(staged);
  if(img===null||(composition&&second===null))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',overflow:'hidden'}}><Txt size={12} color={C.sand}>{t('No se pudo abrir la imagen.')}</Txt></View>;
  if(!img||(composition&&!second))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',alignItems:'center'}}>{width>160&&<ActivityIndicator color={C.sand}/>}</View>;
+ const share=filmShare(edit.layers);
  const finish=(photo:React.ReactNode)=>{
-  const content=<>{photo}{edit.stamp&&<PhotoStampRender stamp={edit.stamp} width={width} height={height}/>}</>;
-  return signature?<SignedPreview width={width} height={height}>{content}</SignedPreview>:<Canvas opaque={direct} style={{width,height}}>{direct&&<Fill color={C.surface}/>}{content}</Canvas>;
+  const content=<>{photo}{edit.stamp&&<PhotoStampRender stamp={edit.stamp} width={width} height={height} share={share}/>}</>;
+  return signature?<SignedPreview width={width} height={height} share={share}>{content}</SignedPreview>:<Canvas opaque={direct} style={{width,height}}>{direct&&<Fill color={C.surface}/>}{content}</Canvas>;
  };
  if(staged&&picture)return finish(<Group transform={[{scaleX:width/staged.width},{scaleY:height/staged.height}]}><Picture picture={picture}/></Group>);
  // Never nest what could not be staged: compiling it would freeze the app.
@@ -100,8 +126,10 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
  try{
   output=passes.reduce((child,pass)=>pass.kind==='lut'
    ? <LutShader lut={pass.lut} strength={pass.strength}>{child}</LutShader>
+   : pass.kind==='film'
+   ? <FilmShader film={pass.film} push={pass.push} strength={pass.strength}>{child}</FilmShader>
    : pass.kind==='point'
-   ? <Shader source={layerEffect(pass.uniforms)} uniforms={pass.uniforms}>{child}</Shader>
+   ? pointShader(pass,child)
    : 'values' in pass
    ? <Shader source={editEffect(pass.values)??fx} uniforms={pass.values}>{child}</Shader>
    : child,base);
@@ -193,6 +221,15 @@ async function renderGainMap(photo:Photo,edit:Edit,signal?:AbortSignal){
  }finally{if(original.exists)original.delete();}
 }
 
+/** An export fails rather than leave the blur out. */
+/** Measures the photo when the editor or the background scans have not done it yet, so no copy goes without its blur. */
+async function exportDepth(photo:Photo,signal?:AbortSignal){
+ const depth=depthOf(photo);
+ if(depth)return loadDepthTexture(depth);
+ const {map,focus}=await measureDepth(photo,signal);
+ return makeDepthTexture(map,focus);
+}
+
 /** The image belongs to the renderer and is valid only during the synchronous callback. */
 export function withRenderedImage<T>(photo:Photo,maxEdge:number,consume:(image:SkImage)=>T,signal?:AbortSignal){
  return enqueue(()=>render(photo,photo.edit,{format:'PNG',size:'Original',quality:100,info:false,haptics:false},signal,maxEdge,undefined,{image:consume}));
@@ -212,7 +249,7 @@ async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:Ab
  }
  function release(){for(const resource of resources.splice(0).reverse())resource.dispose();}
  const sources:SkImage[]=[];
- let previous:SkImage|undefined;
+ const finished=new Map<number,SkImage>();
  try{
   checkExportSignal(signal);
   const decode=async(uri:string,error:string)=>{
@@ -230,74 +267,39 @@ async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:Ab
   const haze=edit.cleanup?.dehaze&&!edit.composition
    ?await exportHazeTexture(photo.preview,()=>decode(photo.preview,'No se pudo analizar la neblina de la foto.'),image):undefined;
   const areas=await loadMaskTexture(edit.masks,image.width(),image.height());
+  const depth=lensActive(edit)?await exportDepth(photo,signal):undefined;
   checkExportSignal(signal);
-  const {stages,sourceStages}=photoStages({image,second,haze,areas,edit,face:photo.face,width,height,sourceW:image.width(),sourceH:image.height()});
-  let rgba:Uint8Array|undefined;
+  const {stages,sourceStages}=photoStages({image,second,haze,areas,depth,edit,face:photo.face,width,height,sourceW:image.width(),sourceH:image.height()});
   for(const [index,stage] of stages.entries()){
    const last=index===stages.length-1;
-   const shader=stage.build(own,previous);
-   const stamp=last&&edit.stamp?await preparePhotoStamp(edit.stamp,width,height):undefined;
+   const shader=stage.build(own,index=>finished.get(index));
+   if(stage.small){
+    await new Promise<void>(resolve=>setTimeout(resolve,0));
+    checkExportSignal(signal);
+    finished.set(index,rasterize(shader,stage.width,stage.height));
+    release();
+    continue;
+   }
+   const stamp=last&&edit.stamp?await preparePhotoStamp(edit.stamp,width,height,filmShare(edit.layers)):undefined;
    if(stamp)own(stamp);
-   rgba=await renderTiles(shader,stage.width,stage.height,output.buffer??(size=>exportBuffer.take(size)),signal,stamp);
+   const rgba=await renderTiles(shader,stage.width,stage.height,output.buffer??(size=>exportBuffer.take(size)),signal,stamp);
    // Release the finished sources and shaders before the image is copied into native memory.
    release();
-   previous?.dispose();
-   previous=undefined;
+   for(const [done,image] of finished)if(!stages.slice(index+1).some(later=>later.needs.includes(done))){image.dispose();finished.delete(done);}
    if(index===sourceStages-1)for(const source of sources.splice(0))source.dispose();
-   if(last&&settings.signature)drawSignature(rgba,width,height);
+   if(last&&settings.signature)drawSignature(rgba,width,height,filmShare(edit.layers));
    if(last&&'pixels' in output)return await output.pixels(rgba,width,height);
-   previous=assemble(rgba,stage.width,stage.height);
+   const picture=assemble(rgba,stage.width,stage.height);
+   finished.set(index,picture);
+   if(last&&'image' in output)return output.image(picture);
   }
-  if(!previous||!('image' in output))throw new Error('No se pudo codificar la foto.');
-  return output.image(previous);
+  throw new Error('No se pudo codificar la foto.');
  }finally{
   exportBuffer.release();
   release();
-  previous?.dispose();
+  for(const image of finished.values())image.dispose();
   for(const source of sources)source.dispose();
  }
 }
 
-const imageInfo=(width:number,height:number)=>({width,height,colorType:ColorType.RGBA_8888,alphaType:AlphaType.Premul});
-
-function assemble(rgba:Uint8Array,width:number,height:number){
- const data=Skia.Data.fromBytes(rgba);
- try{
-  const image=Skia.Image.MakeImage(imageInfo(width,height),data,width*4);
-  if(!image)throw new Error('Memoria insuficiente. Usa una resolución menor.');
-  return image;
- }finally{data.dispose();}
-}
-
-/** Fills the shared export buffer with the shader, one GPU tile at a time. */
-async function renderTiles(shader:SkShader,width:number,height:number,take:(size:number)=>Uint8Array,signal?:AbortSignal,stamp?:Awaited<ReturnType<typeof preparePhotoStamp>>){
- const paint=Skia.Paint();
- try{
-  paint.setShader(shader);
-  // The shared surface still holds older pixels, which a transparent photo must not blend with.
-  paint.setBlendMode(BlendMode.Src);
-  // Tiles cover every pixel, so a reused buffer needs no clearing.
-  const rgba=take(width*height*4);
-  const info=imageInfo(width,height);
-  // Shaders sample in full-image coordinates, so neighborhoods work across tile edges.
-  for(const tile of exportTiles(width,height)){
-   await new Promise<void>(resolve=>setTimeout(resolve,0));
-   checkExportSignal(signal);
-   // A preview may have replaced the shared surface since the last tile.
-   const target=offscreen(tile.width,tile.height);
-   if(!target)throw new Error('Memoria insuficiente para un bloque de exportación. Usa una resolución menor.');
-   const {surface,canvas}=target;
-   canvas.save();
-   try{
-    canvas.translate(-tile.x,-tile.y);
-    canvas.drawRect(Skia.XYWHRect(tile.x,tile.y,tile.width,tile.height),paint);
-    stamp?.draw(canvas);
-   }finally{canvas.restore();}
-   surface.flush();
-   if(!readTile(canvas,rgba,info,tile))throw new Error('Memoria insuficiente para un bloque de exportación. Usa una resolución menor.');
-  }
-  checkExportSignal(signal);
-  return rgba;
- }finally{paint.dispose();}
-}
 export const original=freshEdit();

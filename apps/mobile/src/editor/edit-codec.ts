@@ -3,6 +3,7 @@ import {validateComposition} from '../composition/composition';
 import {validateLayers} from '../layers/layers';
 import {validateDevelop} from './develop';
 import {decodeCleanup} from './cleanup';
+import {decodeLens} from '../lens/lens';
 import {decodeMasks} from '../masks/mask-codec';
 import {bands,freshEdit,line,presets,recipeNumericKeys,type Channel,type Edit} from './model';
 import {validateStamp} from '../stamp/photo-stamp';
@@ -51,6 +52,8 @@ export function decodeEdit(value:unknown):Edit|undefined{
  if(develop)edit.develop=develop;
  const cleanup=decodeCleanup(value.cleanup);
  if(cleanup)edit.cleanup=cleanup;
+ const lens=decodeLens(value.lens);
+ if(lens)edit.lens=lens;
  const composition=validateComposition(value.composition);
  if(composition)edit.composition=composition;
  const stamp=validateStamp(value.stamp);
