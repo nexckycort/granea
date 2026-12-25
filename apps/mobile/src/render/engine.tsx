@@ -36,6 +36,7 @@ import {uniforms} from './shader';
 import {photoStages} from './compose';
 import {compositionEffect,editEffect,layerEffect,lutEffect} from './effects';
 import {createExportBuffer} from './export-buffer';
+import {createRowEncoder} from './row-encoder';
 import {assemble,renderTiles} from './tiles';
 import {rasterize,useStagedPicture} from './staged-preview';
 import {lensActive} from '../lens/lens';
@@ -140,12 +141,10 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
  }
  return finish(<Rect x={0} y={0} width={width} height={height}>{output}</Rect>);
 });
+/** File and pixel buffers of finished exports live outside the Hermes heap, so it sees no reason to collect them. */
+const collect=()=>(globalThis as {gc?:()=>void}).gc?.();
 /** Skia keeps the last decoded photo and up to 256 MB of finished textures until it is asked to purge them. */
-const exportBuffer=createExportBuffer(()=>{
- // File and pixel buffers of finished exports live outside the Hermes heap, so it sees no reason to collect them.
- (globalThis as {gc?:()=>void}).gc?.();
- Skia.Surface.purgeCaches();
-});
+const exportBuffer=createExportBuffer(()=>{collect();Skia.Surface.purgeCaches();},collect);
 AppState.addEventListener('change',state=>{if(state!=='active')exportBuffer.drop();});
 
 /** Decoded sources shared by several renders of one photo. The owner disposes them with disposeImages. */
@@ -181,16 +180,12 @@ async function encodeFile(photo:Photo,edit:Edit,settings:ExportSettings,signal?:
  }
  const gainMap=settings.keepHdr&&format==='JPEG'&&!settings.signature?await renderGainMap(photo,edit,signal):undefined;
  try{
-  const encode=(image:SkImage)=>{
-   const bytes=image.encodeToBytes(format==='PNG'?ImageFormat.PNG:ImageFormat.JPEG,quality);
-   if(!bytes?.length)throw new Error('No se pudo codificar la foto.');
-   return bytes;
-  };
+  const encoder=(width:number,height:number)=>createRowEncoder(width,height,format,quality);
   // Without a gain map the photo is written by the usual path, never as an HDR file.
-  const encoded=await render(photo,edit,settings,signal,maxEdge,images,!gainMap?{image:encode}:{pixels:async(rgba,width,height)=>{
+  const encoded=await render(photo,edit,settings,signal,maxEdge,images,!gainMap?{encoder}:{pixels:async(rgba,width,height)=>{
    if(await writeHdrJpeg(out.uri,quality,gainMap.uri,rgba,width,height))return null;
-   const image=assemble(rgba,width,height);
-   try{return encode(image);}finally{image.dispose();}
+   const rows=encoder(width,height);
+   try{rows.encodeRows(rgba,height);return rows.finish();}finally{rows.dispose();}
   }});
   if(encoded){out.create({overwrite:true});await out.write(encoded);}
   return {uri:out.uri,hdr:!encoded};
@@ -235,8 +230,13 @@ export function withRenderedImage<T>(photo:Photo,maxEdge:number,consume:(image:S
  return enqueue(()=>render(photo,photo.edit,{format:'PNG',size:'Original',quality:100,info:false,haptics:false},signal,maxEdge,undefined,{image:consume}));
 }
 
-/** `pixels` receives the shared export buffer, before the copy an image needs, and keeps it until it resolves. */
-type Output<T>=({image:(image:SkImage)=>T}|{pixels:(rgba:Uint8Array,width:number,height:number)=>Promise<T>})&{
+/** Takes the photo from top to bottom, and is disposed even when the export fails or is cancelled. */
+type RowEncoder<T>={encodeRows(rgba:Uint8Array,count:number):void;finish():T;dispose():void};
+/**
+ * `encoder` needs the least memory, because the finished photo never exists as a whole. `pixels` receives the
+ * shared export buffer, before the copy an image needs, and keeps it until it resolves.
+ */
+type Output<T>=({encoder:(width:number,height:number)=>RowEncoder<T>}|{image:(image:SkImage)=>T}|{pixels:(rgba:Uint8Array,width:number,height:number)=>Promise<T>})&{
  accepts?:(source:{width:number;height:number})=>boolean;
  buffer?:(size:number)=>Uint8Array;
 };
@@ -282,7 +282,18 @@ async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:Ab
    }
    const stamp=last&&edit.stamp?await preparePhotoStamp(edit.stamp,width,height,filmShare(edit.layers)):undefined;
    if(stamp)own(stamp);
-   const rgba=await renderTiles(shader,stage.width,stage.height,output.buffer??(size=>exportBuffer.take(size)),signal,stamp);
+   const take=output.buffer??((size:number)=>exportBuffer.take(size));
+   if(last&&'encoder' in output){
+    const encoder=own(output.encoder(width,height));
+    // The signature reads and covers pixels of several tiles, so it needs the whole photo.
+    if(settings.signature){
+     const rgba=await renderTiles(shader,width,height,take,signal,stamp);
+     drawSignature(rgba,width,height,filmShare(edit.layers));
+     encoder.encodeRows(rgba,height);
+    }else await renderTiles(shader,width,height,take,signal,stamp,(rgba,count)=>encoder.encodeRows(rgba,count));
+    return encoder.finish();
+   }
+   const rgba=await renderTiles(shader,stage.width,stage.height,take,signal,stamp);
    // Release the finished sources and shaders before the image is copied into native memory.
    release();
    for(const [done,image] of finished)if(!stages.slice(index+1).some(later=>later.needs.includes(done))){image.dispose();finished.delete(done);}

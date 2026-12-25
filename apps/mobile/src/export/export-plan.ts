@@ -3,7 +3,10 @@ import {cropSize,type Edit,type Settings} from '../editor/model';
 
 export type ExportSettings=Settings & {signature?:boolean};
 
-/** What every supported phone can hold. An export needs about 8 bytes per pixel, plus a texture of the photo. */
+/**
+ * What every supported phone can hold. An export needs a texture of the photo, plus 3 bytes per pixel for a JPEG.
+ * Effects that render in steps, the signature, HEIF, and HDR hold the whole photo, which takes 8 bytes per pixel.
+ */
 const basePixels=36_000_000;
 /** Covers the 48, 50 and 64 MP sensors, whose photos reach 64.4 MP, for phones sold with 6 GB or more. They report a little less than that. */
 const largePixels=65_000_000;

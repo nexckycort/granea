@@ -33,12 +33,30 @@ Skia.Surface.Make=Skia.Surface.MakeOffscreen=(width,height)=>{
  surface.getCanvas=()=>canvas;
  return surface;
 };
-// The web build has no JPEG encoder. These tests only need to tell that this path was taken.
-const makeImage=Skia.Image.MakeImage.bind(Skia.Image);
-Skia.Image.MakeImage=(...args)=>{
- const image=makeImage(...args),encode=image.encodeToBytes.bind(image);
- image.encodeToBytes=(format,quality)=>format===types.ImageFormat.JPEG?new Uint8Array([0xff,0xd8]):encode(format,quality);
- return image;
+/**
+ * Stands in for the encoder of the Skia patch, which takes rows as they arrive. The web build has no JPEG encoder
+ * either, and these tests only need to tell that this path was taken.
+ */
+const encoders=[];
+let failsAfter=Infinity;
+Skia.Image.MakeRowEncoder=(width,height,format,quality)=>{
+ const pixels=new Uint8Array(width*height*4),state={calls:[],disposed:false,held:0};
+ let next=0;
+ encoders.push(state);
+ return {
+  encodeRows(rows,count){
+   assert.ok(count>0&&next+count<=height&&rows.length>=count*width*4);
+   if(next>=failsAfter)throw new Error('memory');
+   pixels.set(rows.subarray(0,count*width*4),next*width*4);next+=count;
+   state.calls.push(count);state.held=Math.max(state.held,rows.length/width/4);
+  },
+  finish(){
+   assert.equal(next,height);
+   if(format===types.ImageFormat.JPEG)return new Uint8Array([0xff,0xd8]);
+   return Skia.Image.MakeImage({width,height,colorType:4,alphaType:2},Skia.Data.fromBytes(pixels),width*4).encodeToBytes(format,quality);
+  },
+  dispose(){state.disposed=true;},
+ };
 };
 Skia.Surface.purgeCaches=()=>{};
 const stub=()=>null;
@@ -57,10 +75,12 @@ class File{
 mock.module('expo-file-system',()=>({File,Paths:{cache:{uri:'file:///cache'}}}));
 mock.module('react-native',()=>({ActivityIndicator:stub,AppState:{addEventListener(){}},Image:stub,PixelRatio:{get:()=>1},View:stub}));
 for(const [file,names] of Object.entries({
- 'signature/signature-ui':['SignedPreview'],'signature/draw':['drawSignature'],
+ 'signature/signature-ui':['SignedPreview'],
  'stamp/photo-stamp-render':['preparePhotoStamp','PhotoStampRender'],'lib/image-cache':['useImageResult'],
  'i18n/language-provider':['useTranslation'],'components/ui/ui':['Txt'],'theme/theme':['C'],'render/staged-preview':['useStagedPicture'],
 }))mock.module(import.meta.dir+'/../../src/'+file,()=>Object.fromEntries(names.map(name=>[name,stub])));
+const signed=[];
+mock.module(import.meta.dir+'/../../src/signature/draw',()=>({drawSignature:(rgba,width,height)=>{signed.push([rgba.length,width,height]);rgba[(width*height-1)*4]=7;}}));
 mock.module(import.meta.dir+'/../../src/lib/permissions',()=>({requireGallery:async()=>{}}));
 
 const gallery=[],shared=[];
@@ -142,6 +162,44 @@ assert.deepEqual(leftovers(),[]);
 await run({format:'PNG'},photo.edit,true);
 assert.equal(shared[1].mimeType,'image/png');
 assert.equal(decode(disk.get(shared[1].uri)).width,81);
+
+// A photo taller than two rows of tiles, whose pixels tell their own row, is encoded in strips without a full copy.
+const tallUri='file:///photos/tall.png',tall={width:60,height:4500};
+const rowColor=y=>[y%256,Math.floor(y/256)*10,90];
+disk.set(tallUri,picture(tall.width,tall.height,(_,v)=>rowColor(Math.floor(v*tall.height))));
+const exportTall=(settings,signal=new AbortController().signal)=>exportBatch({photos:[{...photo,...tall,uri:tallUri,preview:tallUri}],
+ settings:{...defaults,format:'PNG',size:'Original',...settings},share:false,shareTitle:'',signal,onProgress(){},onSaved(){}});
+await exportTall({});
+assert.deepEqual(encoders.at(-1),{calls:[2048,2048,404],disposed:true,held:2048});
+const checkRows=(bytes,last)=>{
+ const {width,height,pixels}=decode(bytes);
+ assert.deepEqual([width,height],[tall.width,tall.height]);
+ for(let y=0;y<height;y++)for(const x of [0,width-1]){
+  if(y===height-1&&x===width-1){assert.equal(pixels.at(-4),last);continue;}
+  const color=rowColor(y),at=(y*width+x)*4;
+  assert.ok(color.every((value,i)=>Math.abs(value-pixels[at+i])<=1),`row ${y} moved`);
+ }
+};
+checkRows(gallery.at(-1).bytes,rowColor(tall.height-1)[0]);
+// The signature reads the photo it covers, so it receives all of it.
+await exportTall({signature:true});
+assert.deepEqual(signed.at(-1),[60*4500*4,60,4500]);
+checkRows(gallery.at(-1).bytes,7);
+failsAfter=2048;
+await assert.rejects(exportTall({}),/No se pudo codificar la foto/);
+failsAfter=Infinity;
+assert.equal(encoders.at(-1).disposed,true);
+const stop=new AbortController(),finishRow=Skia.Image.MakeRowEncoder;
+Skia.Image.MakeRowEncoder=(...args)=>{
+ const encoder=finishRow(...args),encode=encoder.encodeRows;
+ encoder.encodeRows=(...rows)=>{encode(...rows);stop.abort();};
+ return encoder;
+};
+await exportTall({},stop.signal).catch(error=>assert.match(error.message,/cancelada/));
+Skia.Image.MakeRowEncoder=finishRow;
+assert.deepEqual(encoders.at(-1),{calls:[2048],disposed:true,held:2048});
+disk.delete(tallUri);
+assert.deepEqual(leftovers(),[]);
 
 // The photo itself carries the pattern of its gain map, so both have to match wherever the edit moves them.
 const settings={format:'JPEG',keepHdr:true};

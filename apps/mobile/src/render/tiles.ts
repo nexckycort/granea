@@ -1,5 +1,5 @@
 import {AlphaType,BlendMode,ColorType,Skia,type SkShader} from '@shopify/react-native-skia';
-import {checkExportSignal,exportTiles,readTile} from '../export/export-plan';
+import {checkExportSignal,exportTiles,readTile,tileEdge} from '../export/export-plan';
 import type {preparePhotoStamp} from '../stamp/photo-stamp-render';
 import {offscreen} from './offscreen';
 
@@ -14,16 +14,18 @@ export function assemble(rgba:Uint8Array,width:number,height:number){
  }finally{data.dispose();}
 }
 
-/** Fills the shared export buffer with the shader, one GPU tile at a time. */
-export async function renderTiles(shader:SkShader,width:number,height:number,take:(size:number)=>Uint8Array,signal?:AbortSignal,stamp?:Awaited<ReturnType<typeof preparePhotoStamp>>){
+/**
+ * Fills the shared export buffer with the shader, one GPU tile at a time. With `onRows` the buffer holds only one
+ * row of tiles, which is handed over before the next one replaces it.
+ */
+export async function renderTiles(shader:SkShader,width:number,height:number,take:(size:number)=>Uint8Array,signal?:AbortSignal,stamp?:Awaited<ReturnType<typeof preparePhotoStamp>>,onRows?:(rgba:Uint8Array,count:number)=>void){
  const paint=Skia.Paint();
  try{
   paint.setShader(shader);
   // The shared surface still holds older pixels, which a transparent photo must not blend with.
   paint.setBlendMode(BlendMode.Src);
   // Tiles cover every pixel, so a reused buffer needs no clearing.
-  const rgba=take(width*height*4);
-  const info=imageInfo(width,height);
+  const rgba=take(width*(onRows?Math.min(tileEdge,height):height)*4);
   // Shaders sample in full-image coordinates, so neighborhoods work across tile edges.
   for(const tile of exportTiles(width,height)){
    await new Promise<void>(resolve=>setTimeout(resolve,0));
@@ -39,7 +41,9 @@ export async function renderTiles(shader:SkShader,width:number,height:number,tak
     stamp?.draw(canvas);
    }finally{canvas.restore();}
    surface.flush();
-   if(!readTile(canvas,rgba,info,tile))throw new Error('Memoria insuficiente para un bloque de exportación. Usa una resolución menor.');
+   const place=onRows?{...tile,y:0}:tile;
+   if(!readTile(canvas,rgba,imageInfo(width,onRows?tile.height:height),place))throw new Error('Memoria insuficiente para un bloque de exportación. Usa una resolución menor.');
+   if(tile.x+tile.width===width)onRows?.(rgba,tile.height);
   }
   checkExportSignal(signal);
   return rgba;
