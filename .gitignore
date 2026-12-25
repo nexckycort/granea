@@ -17,3 +17,7 @@ credentials.json
 *.p8
 *.p12
 *.mobileprovision
+
+# Local videos and their production files
+/reel/
+/demo-granea/

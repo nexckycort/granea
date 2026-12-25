@@ -1,0 +1,5 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Demo</title>
+<style>body{margin:0;background:#1a1816;display:grid;place-content:center;height:100vh;gap:12px}canvas{max-width:96vw;max-height:86vh}input{width:100%}</style>
+<canvas></canvas><input type="range" min="0" step=".0333" value="0" oninput="draw(+value)">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">import './scene.ts';await window.ready;document.querySelector('input').max=window.duration</script></html>
