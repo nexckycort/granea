@@ -26,13 +26,15 @@ function touchOf(event:GestureResponderEvent,center:{x:number;y:number},shrink:n
  return {x:(x-center.x)/shrink,y:(y-center.y)/shrink,distance:b?Math.hypot(a.pageX-b.pageX,a.pageY-b.pageY):0,time};
 }
 
-export function PreviewGestures({overlay,children,width,height,shrink,enabled,zoomable=true,onCompare}:{
+export function PreviewGestures({overlay,children,width,height,shrink,enabled,zoomable=true,onCompare,onTap}:{
+ /** One tap that no second one follows, as a place of the frame from 0 to 1. */onTap?:(x:number,y:number)=>void;
  overlay?:ReactNode;children:ReactNode;width:number;height:number;shrink:number;enabled:boolean;zoomable?:boolean;onCompare:(active:boolean)=>void;
 }){
  const t=useTranslation();
  const scale=useSharedValue(1),x=useSharedValue(0),y=useSharedValue(0);
  const gesture=useRef<Gesture|undefined>(undefined);
  const lastTap=useRef<Touch|undefined>(undefined);
+ const single=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const hold=useRef<{kind:'idle'|'comparing'}|{kind:'waiting';timer:ReturnType<typeof setTimeout>}>({kind:'idle'});
  const animated=useAnimatedStyle(()=>({transform:[{translateX:x.get()},{translateY:y.get()},{scale:scale.get()}]}));
  const frame={width,height};
@@ -49,8 +51,9 @@ export function PreviewGestures({overlay,children,width,height,shrink,enabled,zo
  }
  useEffect(()=>()=>{
   if(hold.current.kind==='waiting')clearTimeout(hold.current.timer);
+  clearTimeout(single.current);
  },[]);
- const latest=useLatest({endHold,spread});
+ const latest=useLatest({endHold,spread,onTap});
  useEffect(()=>{
   if(!enabled)latest.current.endHold();
  },[enabled,latest]);
@@ -105,6 +108,7 @@ export function PreviewGestures({overlay,children,width,height,shrink,enabled,zo
   endHold();
   const current=gesture.current;
   gesture.current=undefined;
+  clearTimeout(single.current);
   if(!current||!zoomable)return;
   if(current.tap&&!comparing){tap(current,event.nativeEvent.timestamp);return;}
   lastTap.current=undefined;
@@ -119,6 +123,10 @@ export function PreviewGestures({overlay,children,width,height,shrink,enabled,zo
    return;
   }
   lastTap.current={...at,time};
+  if(onTap){
+   const u=(at.x-current.now.x)/current.now.scale/width+.5,v=(at.y-current.now.y)/current.now.scale/height+.5;
+   single.current=setTimeout(()=>latest.current.onTap?.(u,v),doubleTap.time);
+  }
   // The touch may have caught the photo on its way back to the frame.
   settle(current);
  }

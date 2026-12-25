@@ -16,5 +16,9 @@ public class GraneaFaceLandmarksModule: Module {
     AsyncFunction("segmentPeople") { (uri: String, width: Int, height: Int) -> Data in
       try segmentGraneaPeople(uri, width: width, height: height)
     }
+    Constant("depth") { () -> Bool in true }
+    AsyncFunction("estimateDepth") { (uri: String, original: String, width: Int, height: Int) -> Data in
+      try estimateGraneaDepth(uri, original: original, width: width, height: height)
+    }
   }
 }

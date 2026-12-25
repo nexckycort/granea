@@ -1,3 +1,4 @@
+import {depthOf} from '../lens/depth';
 import {Canvas,Group,Text,useFont} from '@shopify/react-native-skia';
 import {View} from 'react-native';
 import {PhotoRender} from '../render/engine';
@@ -6,7 +7,7 @@ import {captionBox,layout,stickerBox,type Caption,type Project} from './layout';
 import {faces} from './font';
 
 function Picture({photo,width,height}:{photo:Photo;width:number;height:number}){
- return <PhotoRender uri={photo.preview} face={photo.face} width={width} height={height} sourceW={photo.width} sourceH={photo.height} edit={photo.edit}/>;
+ return <PhotoRender uri={photo.preview} face={photo.face} depth={depthOf(photo)} width={width} height={height} sourceW={photo.width} sourceH={photo.height} edit={photo.edit}/>;
 }
 
 function Label({layer,width,height}:{layer:Caption;width:number;height:number}){

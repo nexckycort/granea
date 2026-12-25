@@ -1,4 +1,5 @@
 import type {EffectLayer} from '../layers/layers';
+import {joinSamples} from '../lens/lens-shader';
 import {denoiseSamples} from './cleanup-shader';
 import {halationSamples,halationSource} from '../film/halation';
 
@@ -21,9 +22,9 @@ export const spatialEffects=[
 
 export type SpatialId=typeof spatialEffects[number]['id'];
 /** Reads of the previous stage per output pixel. Each spatial layer reads a finished image, so costs add up. */
-type SampledStep=SpatialId|'eye-sharpen'|'denoise';
+type SampledStep=SpatialId|'eye-sharpen'|'denoise'|'lens';
 const sampleCounts:Record<SampledStep,number>={
- 'eye-sharpen':5,denoise:denoiseSamples,'gaussian-blur':9,'directional-blur':5,bloom:5,halation:5,'detail-sharpen':5,mirror:2,pixelate:2,
+ 'eye-sharpen':5,denoise:denoiseSamples,lens:joinSamples,'gaussian-blur':9,'directional-blur':5,bloom:5,halation:5,'detail-sharpen':5,mirror:2,pixelate:2,
  aberration:3,fisheye:2,'radial-distortion':2,prism:3,'star-filter':7,'film-halation':halationSamples,
 };
 export const spatialSampleBudget=55;

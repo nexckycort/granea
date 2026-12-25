@@ -138,8 +138,8 @@ test('an export refuses to drop dehazing, and a preview waits for its map',()=>{
  const image=paint(320,240,()=>[120,120,120]);
  const input={image,edit:{...freshEdit(),...cleanup(50,0)},width:320,height:240,sourceW:320,sourceH:240};
  const own=<T,>(value:T)=>value;
- expect(()=>photoStages(input).stages[0]!.build(own)).toThrow('neblina');
- expect(()=>photoStages({...input,preview:{}}).stages[0]!.build(own)).not.toThrow();
+ expect(()=>photoStages(input).stages[0]!.build(own,()=>undefined)).toThrow('neblina');
+ expect(()=>photoStages({...input,preview:{}}).stages[0]!.build(own,()=>undefined)).not.toThrow();
 });
 
 test('the haze map follows edges and bounds the brightness of the veil',()=>{

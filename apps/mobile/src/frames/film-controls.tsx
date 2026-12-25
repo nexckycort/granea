@@ -6,6 +6,7 @@ import {Control,Txt,s} from '../components/ui/ui';
 import {cropSize,uid,type Edit,type Photo} from '../editor/model';
 import {useTranslation} from '../i18n/language-provider';
 import {defaultLabel,effects,type EffectLayer} from '../layers/layers';
+import {depthOf} from '../lens/depth';
 import {PhotoRender} from '../render/engine';
 import {C} from '../theme/theme';
 import {labelLimit} from './edge-font';
@@ -40,7 +41,7 @@ export function FilmPicker({photo,edit,label,onChange}:{photo:Photo;edit:Edit;/*
     return <Press key={film??'none'} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{selected}} style={styles.choice}
      onPress={()=>{haptic('tick');if(!selected)onChange(shown.layers??[],layer?.id);}}>
      <View style={[styles.frame,selected&&styles.selected]}>
-      <PhotoRender uri={photo.thumb??photo.preview} fallback={photo.preview} face={photo.face} edit={shown}
+      <PhotoRender uri={photo.thumb??photo.preview} fallback={photo.preview} face={photo.face} depth={depthOf(photo)} edit={shown}
        sourceW={photo.width} sourceH={photo.height} width={w*scale} height={h*scale}/>
      </View>
      <Txt size={12} lines={1} color={selected?C.paper:C.muted}>{name}</Txt>

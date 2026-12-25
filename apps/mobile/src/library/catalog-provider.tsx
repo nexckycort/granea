@@ -23,7 +23,7 @@ function useCatalogState() {
       ...d,
       photos: d.photos.map((p) =>
         p.id === photo.id
-          ? { ...photo, preview: p.preview, thumb: p.thumb, favorite: p.favorite, albumId: p.albumId, face: p.face, takenAt: p.takenAt }
+          ? { ...photo, preview: p.preview, thumb: p.thumb, favorite: p.favorite, albumId: p.albumId, face: p.face, depth: p.depth, takenAt: p.takenAt }
           : p,
       ),
     }));

@@ -13,6 +13,7 @@ import { ScrollView, View } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
 import {Copy,Eye,EyeOff,Plus,RotateCcw,Trash2} from 'lucide-react-native';
 import {ReorderRow,Reorderable} from './reorder';
+import type {Lens} from '../lens/lens';
 import {effects,fitsSpatialBudget,layerLimit,spatialCost,type EffectLayer} from './layers';
 import {uid} from '../editor/model';
 import {changeFilm,filmForPhoto} from '../film/stock-layers';
@@ -24,10 +25,10 @@ import {useTranslation} from '../i18n/language-provider';
 
 let clipboard:EffectLayer[]=[];
 
-export function LayerPanel({layers,onChange,eyeSharpness,noise,films}:{/** Previews of the films that can surround the photo. */films?:(select:(id?:string)=>void)=>React.ReactNode;eyeSharpness?:number;noise?:number;layers:EffectLayer[];onChange:(layers:EffectLayer[])=>void}){
+export function LayerPanel({layers,onChange,eyeSharpness,noise,lens,films}:{lens?:Lens;/** Previews of the films that can surround the photo. */films?:(select:(id?:string)=>void)=>React.ReactNode;eyeSharpness?:number;noise?:number;layers:EffectLayer[];onChange:(layers:EffectLayer[])=>void}){
  const t=useTranslation();
  const commit=(next:EffectLayer[])=>{
-  if(!fitsSpatialBudget(next,eyeSharpness,noise)&&spatialCost(next)>spatialCost(layers)){
+  if(!fitsSpatialBudget(next,eyeSharpness,noise,lens)&&spatialCost(next)>spatialCost(layers)){
    showDialog(t('Demasiados efectos espaciales'),t('Los desenfoques, brillos y distorsiones suman demasiado trabajo para el teléfono. Desactiva uno antes de añadir otro.'));
    return;
   }

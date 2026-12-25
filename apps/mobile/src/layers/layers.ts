@@ -6,6 +6,7 @@ import {labelLimit} from '../frames/edge-font';
 import type {EdgePrint} from '../frames/edge-print';
 import {filmKind} from '../frames/film-geometry';
 import {filmPush,isFilmId,pushLimits,stockOf,type FilmId} from '../film/stocks';
+import type {Lens} from '../lens/lens';
 import {decodeLight,lightKind,lightUniform,type LightSettings} from './layer-lights';
 
 export const pointEffects = [
@@ -77,8 +78,8 @@ export function spatialCost(layers:EffectLayer[]){
  },0);
 }
 /** Keeps preview and export within what low-end GPUs render without stalling. */
-export const fitsSpatialBudget=(layers:EffectLayer[],eyeSharpness=0,noise=0)=>spatialCost(layers)
- +(eyeSharpness>0?spatialSamples('eye-sharpen'):0)+(noise>0?spatialSamples('denoise'):0)<=spatialSampleBudget;
+export const fitsSpatialBudget=(layers:EffectLayer[],eyeSharpness=0,noise=0,lens?:Lens)=>spatialCost(layers)
+ +(eyeSharpness>0?spatialSamples('eye-sharpen'):0)+(noise>0?spatialSamples('denoise'):0)+(lens?spatialSamples('lens'):0)<=spatialSampleBudget;
 
 export function validateLayers(value:unknown):EffectLayer[] {
  if (!Array.isArray(value)) return [];

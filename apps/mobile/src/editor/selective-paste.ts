@@ -1,3 +1,4 @@
+import {lensOnto} from '../lens/lens';
 import {addStep,type Edit,type Photo} from './model';
 
 export const pasteGroups={
@@ -6,6 +7,7 @@ export const pasteGroups={
  'Color y HSL':['temperature','tint','vibrance','saturation','hsl'],
  'Curvas':['curves','luminanceCurve'],
  'Detalle y textura':['clarity','sharpness','fade','grain','vignette','blur','cleanup'],
+ 'Desenfoque de lente':['lens'],
  'Capas de efectos':['layers'],
  'Revelado importado':['develop'],
  'Maquillaje':['makeup'],
@@ -22,5 +24,7 @@ export function pasteSelected(photo:Photo,source:Edit,groups:readonly PasteGroup
   else edit[key]=source[key];
  }
  for(const group of groups)for(const key of pasteGroups[group])copy(key);
+ // The place in focus belongs to each photo.
+ if(edit.lens)edit.lens=lensOnto(edit.lens,photo.edit.lens);
  return addStep(photo,edit,'Pegar ajustes');
 }

@@ -16,7 +16,7 @@ export function DetailPanel({edit,change}:{edit:Edit;change:(delta:Partial<Edit>
   {edit.composition?<Txt size={12} color={C.muted}>{t('Quitar neblina no está disponible con composiciones de dos fotos.')}</Txt>:
    <Control name={t('Quitar neblina')} value={dehaze} resetValue={0} onChange={value=>change({cleanup:setCleanup(edit.cleanup,{dehaze:value})})}/>}
   <AdjustmentSlider field="sharpness" name={t('Nitidez')} value={edit.sharpness} change={change} min={0} max={100}/>
-  {!noise&&!fitsSpatialBudget(edit.layers??[],eyeSharpness(edit),1)?<Txt size={12} color={C.muted}>{t('Desactiva un efecto espacial para reducir el ruido.')}</Txt>:
+  {!noise&&!fitsSpatialBudget(edit.layers??[],eyeSharpness(edit),1,edit.lens)?<Txt size={12} color={C.muted}>{t('Desactiva un efecto espacial para reducir el ruido.')}</Txt>:
    <Control name={t('Reducir ruido')} value={noise} min={0} resetValue={0} onChange={value=>change({cleanup:setCleanup(edit.cleanup,{noise:value})})}/>}
   <AdjustmentSlider field="blur" name={t('Desenfoque')} value={edit.blur} change={change} min={0} max={100}/>
  </ScrollView>;

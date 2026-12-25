@@ -4,6 +4,7 @@ import {Press} from '../components/ui/press';
 import {Ban} from 'lucide-react-native';
 import {EyePanel} from './eye-panel';
 import {eyesActive} from './eye-tools';
+import type {Lens} from '../lens/lens';
 import {fitsSpatialBudget,type EffectLayer} from '../layers/layers';
 import type {Retouch} from './person-edit';
 import type {Face} from './face';
@@ -76,14 +77,14 @@ function Part({part,value,onChange}:{part:MakeupPart;value?:Makeup;onChange:(mak
  * `'failed'` when the scan did not run. Without a face the makeup has nowhere to go, so the
  * panel explains that instead of offering controls.
  */
-export function RetouchPanel({face,value,layers=[],noise,change,panel,select}:{noise?:number;select:(face:Face)=>void;face:Face|null|undefined|'failed';value:Retouch;layers?:EffectLayer[];change:(patch:Retouch)=>void;panel:'Ojos'|'Maquillaje'}){
+export function RetouchPanel({face,value,layers=[],noise,lens,change,panel,select}:{noise?:number;lens?:Lens;select:(face:Face)=>void;face:Face|null|undefined|'failed';value:Retouch;layers?:EffectLayer[];change:(patch:Retouch)=>void;panel:'Ojos'|'Maquillaje'}){
  const t=useTranslation();
  const [tab,setTab]=useState(fullFace);
  if(!face||face==='failed')return <View style={styles.notice}>
   {face===undefined&&<ActivityIndicator color={C.sand}/>}
   <Txt size={13} color={C.muted} style={styles.message}>{t(notices[face??(face===null?'none':'scanning')])}</Txt>
  </View>;
- if(panel==='Ojos')return <><PersonPicker face={face} select={select}/><EyePanel value={value.eyes} canSharpen={fitsSpatialBudget(layers,100,noise)}
+ if(panel==='Ojos')return <><PersonPicker face={face} select={select}/><EyePanel value={value.eyes} canSharpen={fitsSpatialBudget(layers,100,noise,lens)}
   onChange={eyes=>change({eyes:eyesActive(eyes)?eyes:undefined})}/></>;
  const onChange=(makeup?:Makeup)=>change({makeup});
  const part=makeupParts.find(item=>makeupPartNames[item]===tab);
