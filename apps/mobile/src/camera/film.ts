@@ -1,20 +1,27 @@
-import {oneOf} from '../lib/validate';
+import {filmIds,filmPush,isFilmId,type FilmId} from '../film/stocks';
+import type {LoadedFilm} from '../film/stock-layers';
 import type {EffectId} from '../layers/layers';
+import {bounded,finite,oneOf} from '../lib/validate';
 
-export const stocks=['Original','Sol 100','Cine 800','Plata 320','Digi 2003','Digi 2007'] as const;
+/** The first stocks are recipes of simple layers, which saved photos and preferences still name. */
+const classicStocks=['Original','Sol 100','Cine 800','Plata 320','Digi 2003','Digi 2007'] as const;
+export type Stock=typeof classicStocks[number]|FilmId;
+export const stocks:readonly Stock[]=[...classicStocks,...filmIds];
 export const flashes=['Natural','Flash cálido','Flash vintage'] as const;
 export const drives=['Una foto','Ráfaga ×3','Ráfaga ×6','Movimiento ×2','Medio fotograma ×2'] as const;
-export type Optics={film?:typeof stocks[number];flashTone?:typeof flashes[number];fish?:boolean};
+/** `push` and `halation` belong to the simulated films. Without `halation`, the film keeps its own glow. */
+export type Optics={film?:Stock;push?:number;halation?:number;flashTone?:typeof flashes[number];fish?:boolean};
 /** Photos on a deferred roll stay out of the library until the roll is developed. */
 export type Roll={id:string;size:24|36;used:number;deferred?:boolean};
 export type Gear=Optics&{grid?:boolean;level?:boolean;drive?:typeof drives[number];roll?:Roll;keepOriginal?:boolean;keepDeveloped?:boolean};
 export function optics(v:Record<string,unknown>):Optics{
  const film=oneOf(stocks,v.film,'Original');
  const flashTone=oneOf(flashes,v.flashTone,'Natural');
- return {...(film!=='Original'?{film}:{}),...(flashTone!=='Natural'?{flashTone}:{}),...(v.fish===true?{fish:true}:{})};
+ const push=isFilmId(film)?filmPush(film,v.push):0;
+ return {...(film!=='Original'?{film}:{}),...(push?{push}:{}),...(isFilmId(film)&&finite(v.halation)?{halation:bounded(v.halation,0,100,0)}:{}),...(flashTone!=='Natural'?{flashTone}:{}),...(v.fish===true?{fish:true}:{})};
 }
 export type Recipe=readonly (readonly [EffectId,number])[];
-const emulsions:Record<typeof stocks[number],Recipe>={
+const emulsions:Record<typeof classicStocks[number],Recipe>={
  Original:[],
  'Sol 100':[['temperature',12],['vibrance',16],['grain',10]],
  'Cine 800':[['temperature',-18],['tint',12],['fade',9],['grain',38]],
@@ -28,7 +35,17 @@ const tones:Record<typeof flashes[number],Recipe>={
  'Flash vintage':[['exposure',15],['contrast',20],['vignette',45],['fade',8]],
 };
 export function filmLayers(look:Optics):Recipe{
- return [...emulsions[look.film??'Original'],...tones[look.flashTone??'Natural'],...(look.fish?[['fisheye',65] as const]:[])];
+ const film=look.film??'Original';
+ return [...(isFilmId(film)?[]:emulsions[film]),...tones[look.flashTone??'Natural'],...(look.fish?[['fisheye',65] as const]:[])];
+}
+/** Another film starts with its normal development and its own glow. */
+export const loadFilm=(film:Stock):Pick<Optics,'film'|'push'|'halation'>=>({film,push:undefined,halation:undefined});
+export function filmName({film='Original',push}:Optics,t:(name:string)=>string){
+ return t(film)+(isFilmId(film)&&push?` ${push>0?'+':'−'}${Math.abs(push)}`:'');
+}
+/** The film a camera holds, when it is one of the simulated ones. */
+export function loadedFilm({film,push,halation}:Optics):LoadedFilm|undefined{
+ return isFilmId(film)?{film,push,...(halation===undefined?{}:{halation})}:undefined;
 }
 export function shots(gear:Gear){
  const count=gear.drive==='Ráfaga ×6'?6:gear.drive==='Ráfaga ×3'?3:(gear.drive==='Movimiento ×2'||gear.drive==='Medio fotograma ×2')?2:1;

@@ -48,11 +48,11 @@ type Props={
 };
 
 /** Rebuilds the live filter only when something it draws changes. Lights and frames are placed on the framed photo. */
-function useLiveFilter({profile,crop,film,flashTone,fish,seed,exposure,temperature,grain,light:chosen}:CameraLook,neutral:boolean){
+function useLiveFilter({profile,crop,film,push,halation,flashTone,fish,seed,exposure,temperature,grain,light:chosen}:CameraLook,neutral:boolean){
  const light=visibleLight(chosen);
  return useMemo(()=>createLiveFrameRenderer(neutral?freshEdit():cameraEdit({
-  profile,crop,film,flashTone,fish,seed,exposure,temperature,...(grain===undefined?{}:{grain}),...(light?{light}:{}),
- })),[neutral,profile,crop,film,flashTone,fish,seed,exposure,temperature,grain,light]);
+  profile,crop,film,push,halation,flashTone,fish,seed,exposure,temperature,...(grain===undefined?{}:{grain}),...(light?{light}:{}),
+ })),[neutral,profile,crop,film,push,halation,flashTone,fish,seed,exposure,temperature,grain,light]);
 }
 
 export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCapture,alignment,deck,leading,trailing,renderSettings,onAdjust,formats,minimal=false,top=0}:Props){

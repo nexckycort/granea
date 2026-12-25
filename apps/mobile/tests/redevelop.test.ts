@@ -28,7 +28,7 @@ test('every camera and film gives a distinct edit that survives saving',()=>{
   expect(decodeEdit(JSON.parse(JSON.stringify(edit)))?.layers).toEqual(edit.layers);
   looks.add(JSON.stringify(edit));
  }
- expect(looks.size).toBe(14*6);
+ expect(looks.size).toBe(cameras.length*stocks.length);
 });
 
 test('developing replaces the look and keeps framing, masks and captions',()=>{

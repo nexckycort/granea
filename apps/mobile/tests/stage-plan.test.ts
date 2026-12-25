@@ -22,7 +22,9 @@ test('each spatial program compiles only its own samples',()=>{
  for(const {id} of spatialEffects){
   const source=spatialShaderSource(id);
   const compiled=source.split('sourceImage.eval(').length-1;
-  assert.equal(compiled,spatialSamples(id),id+' declares the wrong sample count');
+  // The film glow also reads its map four times, and declares two more for the work of drawing that map.
+  const maps=source.split('glowMap.eval(').length-1;
+  assert.equal(compiled+(maps?maps+2:0),spatialSamples(id),id+' declares the wrong sample count');
   assert.ok(compiled<=9);
   const effect=CK.RuntimeEffect.Make(source,error=>{throw new Error(id+': '+error);});
   assert.ok(effect);

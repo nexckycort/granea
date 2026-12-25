@@ -9,6 +9,8 @@ import type {PhotoFace} from '../makeup/face';
 import {retouchPlan} from '../makeup/makeup-shader';
 import {retouchShader} from '../makeup/retouch-render';
 import {cleanupSteps} from './cleanup-render';
+import {filmTexture,filmUniforms} from '../film/film-texture';
+import {halationShader} from '../film/glow-map';
 import type {HazeTexture} from './haze-texture';
 import {compositionEffect,editEffect,layerEffect,lutEffect,spatialEffect} from './effects';
 import {maskKind} from '../masks/mask-shader';
@@ -29,7 +31,8 @@ export type PhotoInput={
  /** A preview leaves out what is not ready or what the device rejects; an export fails instead. */
  preview?:{detail?:DetailTextures;maskOverlay?:string};
 };
-type Step=Link&{apply(own:Own,child:SkShader):SkShader};
+/** `image` is what the stage reads. A step that samples more than once is the first of its stage, so `child` draws just that. */
+type Step=Link&{apply(own:Own,child:SkShader,image:SkImage):SkShader};
 
 const maxStagePixels=36_000_000;
 
@@ -81,7 +84,7 @@ function outputSteps({edit,areas,preview,width,height,sourceW,sourceH}:PhotoInpu
  steps.push({samples:1,apply:(own,child)=>developPostShader(edit.develop,post,child,width,height,own)});
  for(const pass of layerPasses(edit.layers??[],width,height))steps.push({
   samples:pass.kind==='spatial'?spatialSamples(pass.effect):1,
-  apply(own,child){
+  apply(own,child,image){
    switch(pass.kind){
     case 'lut':{
      const texture=makeLutTexture(pass.lut);
@@ -92,8 +95,13 @@ function outputSteps({edit,areas,preview,width,height,sourceW,sourceH}:PhotoInpu
      const sampler=own(texture.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None));
      return run(own,lutEffect(),lutUniforms(pass.lut,pass.strength),[child,sampler]);
     }
+    case 'film':{
+     const texture=filmTexture(pass.film,pass.push);
+     if(!texture)throw new Error('No se pudo crear la textura del LUT 3D.');
+     return run(own,lutEffect(),filmUniforms(pass.strength),[child,own(texture.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None))]);
+    }
     case 'point':return run(own,layerEffect(pass.uniforms),pass.uniforms,[child]);
-    case 'spatial':return run(own,spatialEffect(pass.effect),spatialUniforms(pass.layer,width,height),[child]);
+    case 'spatial':return pass.effect==='film-halation'?halationShader(own,image,pass.layer,pass.neutral):run(own,spatialEffect(pass.effect),spatialUniforms(pass.layer,width,height),[child]);
     case 'grading':{
      const graded=uniforms(gradingEdit(pass.layer),width,height,width,height);
      const effect=editEffect(graded);
@@ -131,7 +139,7 @@ export function photoStages(input:PhotoInput){
   const dimensions=early?size:{width,height};
   return {...dimensions,
    inputs:[...photo,index,dimensions.width,dimensions.height,...(early?[makeup,eyes,people,composition,develop,cleanup]:[...Object.values(settings),input.areas,input.preview?.maskOverlay,...consumed(groups,index,layers)])],
-   build:(own,previous)=>steps.reduce((child,step)=>step.apply(own,child),imageShader(own,previous??image,dimensions.width,dimensions.height)),
+   build:(own,previous)=>steps.reduce((child,step)=>step.apply(own,child,previous??image),imageShader(own,previous??image,dimensions.width,dimensions.height)),
   };
  });
  return {stages,sourceStages};
