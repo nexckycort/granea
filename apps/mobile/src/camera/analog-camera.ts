@@ -3,7 +3,10 @@ import {blankStamp,dates,inks,fonts,type PhotoStamp} from '../stamp/photo-stamp'
 import type {EffectId} from '../layers/layers';
 import {addStep,clamp,freshEdit,type Edit,type Photo} from '../editor/model';
 import {filmLayers,optics,drives,type Gear,type Optics} from './film';
+import type {ViewfinderLook} from './viewfinder-look';
 import {bounded,isObject,oneOf} from '../lib/validate';
+import {decodeViewfinderLook,timers,visibleLight} from './look-controls';
+import {framedFormats,isScreenFormat,type FramedFormat,type ScreenFormat} from './capture-format';
 
 type CameraProfile = {
  id:string;
@@ -34,11 +37,12 @@ export const cameras = [
 ] as const satisfies readonly CameraProfile[];
 
 export type CameraId = typeof cameras[number]['id'];
-export const captureFormats = ['1:1','4:5','9:16','3:4','16:9','3:2','4:3'] as const;
+/** The screen format is missing here because its proportions come from the phone. */
+export const captureFormats:readonly (FramedFormat|ScreenFormat)[] = framedFormats;
 export type CaptureFormat = typeof captureFormats[number];
-export type CameraLook = Optics & {profile:CameraId;signature?:boolean;seed:number;exposure:number;temperature:number;crop?:CaptureFormat};
+export type CameraLook = Optics & ViewfinderLook & {profile:CameraId;signature?:boolean;seed:number;exposure:number;temperature:number;crop?:CaptureFormat};
 
-export const isCaptureFormat = (value:unknown):value is CaptureFormat => captureFormats.some(format=>format===value);
+export const isCaptureFormat = (value:unknown):value is CaptureFormat => captureFormats.some(format=>format===value)||isScreenFormat(value);
 
 export function cameraSeed(value:string){
  let hash=2166136261;
@@ -100,21 +104,21 @@ export function makeNegative(photo:Photo,{dateStamp,stampStyle,surprise,vary,...
  return {...addStep(photo,edit,camera?.name??'Cámara analógica'),cameraLook};
 }
 
-export type CameraPreferences=Gear&{stampStyle?:StampStyle;hideGuide?:boolean;dateStamp?:boolean;surprise?:boolean;vary?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
+export type CameraPreferences=Gear&ViewfinderLook&{/** Leaves only the essential controls around the viewfinder. */minimal?:boolean;stampStyle?:StampStyle;hideGuide?:boolean;dateStamp?:boolean;surprise?:boolean;vary?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
 export const defaultCameraPreferences:CameraPreferences={profile:'field',favorites:[],exposure:0,temperature:0,timer:0};
-const timers=[0,3,10];
 
 /** With per-shot variation the seed comes from each photo, otherwise every shot matches the viewfinder. */
 export function captureOptions(prefs:CameraPreferences,seed:number):CaptureOptions{
- const {film,fish,flashTone,profile,signature,exposure,temperature,format,stampStyle,dateStamp,surprise,vary}=prefs;
- return {film,fish,flashTone,profile,signature,exposure,temperature,crop:format,seed:vary?undefined:seed,stampStyle,dateStamp,surprise,vary};
+ const {film,fish,flashTone,profile,signature,exposure,temperature,format,stampStyle,dateStamp,surprise,vary,grain}=prefs;
+ const light=visibleLight(prefs.light);
+ return {...(grain===undefined?{}:{grain}),...(light?{light}:{}),film,fish,flashTone,profile,signature,exposure,temperature,crop:format,seed:vary?undefined:seed,stampStyle,dateStamp,surprise,vary};
 }
 
 export function decodeCameraPreferences(value:unknown):CameraPreferences{
  if(!isObject(value))return defaultCameraPreferences;
  const id=(item:unknown)=>cameras.find(camera=>camera.id===item)?.id;
  return {
-  ...optics(value),grid:value.grid===true,level:value.level===true,drive:oneOf(drives,value.drive,'Una foto'),
+  ...optics(value),...decodeViewfinderLook(value),minimal:value.minimal===true,grid:value.grid===true,level:value.level===true,drive:oneOf(drives,value.drive,'Una foto'),
   roll:isObject(value.roll)&&typeof value.roll.id==='string'&&value.roll.id.startsWith('roll-')&&(value.roll.size===24||value.roll.size===36)
    ?{id:value.roll.id,size:value.roll.size,used:Math.floor(bounded(value.roll.used,0,value.roll.size,0)),deferred:value.roll.deferred===true}:undefined,
   stampStyle:isObject(value.stampStyle)?{

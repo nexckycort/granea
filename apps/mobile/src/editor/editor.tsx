@@ -42,6 +42,7 @@ import {useDiscard} from './use-discard';
 import Animated,{LayoutAnimationConfig} from 'react-native-reanimated';
 import {dur,enterPanel,exitPanel} from '../components/ui/motion';
 import {C} from '../theme/theme';
+import {cropChoices} from '../camera/capture-format';
 import {Edit,Photo,ColorBand,bands,bandColors,addStep,photoRecipeEdit,pastePhotoEdit,cropSize,freshEdit,type Recipe} from './model';
 import {PhotoRender,original} from '../render/engine';
 import {IconButton,Button,Chips,Control,Group,Row,Sheet} from '../components/ui/ui';
@@ -112,7 +113,7 @@ export function Editor({flight,arrived=true,focused,photo,onSave,onBack,onExport
  };
  const undo=()=>{if(panel){draft.undo();hud.show(t('Deshacer'));}else move('undo');};
  const redoIt=()=>{if(panel){draft.redo();hud.show(t('Rehacer'));}else move('redo');};
- const geometry=cropSize(photo.width,photo.height,edit);const ratio=geometry.w/geometry.h;
+ const crops=cropChoices(edit.crop,photo.cameraLook?.crop),geometry=cropSize(photo.width,photo.height,edit);const ratio=geometry.w/geometry.h;
  const {width:pw,height:ph}=fit(box,ratio);
  const room=previewBox(size,navHeight,panelH);
  const shrink=panel?fit(room,ratio).width/pw:1,lift=panel?(box.h-room.h)/2:0;
@@ -132,7 +133,7 @@ export function Editor({flight,arrived=true,focused,photo,onSave,onBack,onExport
   if(panel==='Curvas')return <Curves edit={edit} set={change}/>;
   if(panel==='Detalles')return <DetailPanel edit={edit} change={change}/>;
   if(panel==='Película'||panel==='Grano'||panel==='Viñeta')return sliderBody(<>{control('grain','Grano',0)}{control('fade','Desvanecer',0)}{control('vignette','Viñeta',0)}</>);
-  if(panel==='Recortar'||panel==='Perspectiva')return sliderBody(<><Chips items={['Libre','1:1','4:5','3:4','9:16','16:9','3:2']} value={edit.crop} onChange={crop=>change({crop})}/>{control('straighten','Enderezar',-45,45,v=>v.toFixed(0)+'°')}{control('perspective','Perspectiva',-45,45)}<View style={{flexDirection:'row',justifyContent:'space-around'}}><IconButton icon={RotateCcw} label={t('Rotar 90 grados')} onPress={()=>change({rotation:(edit.rotation+90)%360})}/><IconButton icon={FlipHorizontal2} label={t('Voltear')} onPress={()=>change({flip:!edit.flip})}/><IconButton icon={Undo2} label={t('Restablecer recorte')} onPress={()=>change({rotation:0,flip:false,crop:'Libre',straighten:0,perspective:0})}/></View></>);
+  if(panel==='Recortar'||panel==='Perspectiva')return sliderBody(<><Chips items={crops.items} value={crops.value} onChange={label=>change({crop:crops.crop(label)})}/>{control('straighten','Enderezar',-45,45,v=>v.toFixed(0)+'°')}{control('perspective','Perspectiva',-45,45)}<View style={{flexDirection:'row',justifyContent:'space-around'}}><IconButton icon={RotateCcw} label={t('Rotar 90 grados')} onPress={()=>change({rotation:(edit.rotation+90)%360})}/><IconButton icon={FlipHorizontal2} label={t('Voltear')} onPress={()=>change({flip:!edit.flip})}/><IconButton icon={Undo2} label={t('Restablecer recorte')} onPress={()=>change({rotation:0,flip:false,crop:'Libre',straighten:0,perspective:0})}/></View></>);
   if(panel==='Máscaras')return <MaskPanel masks={masks}/>;
   return null;
  }

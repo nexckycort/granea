@@ -1,0 +1,16 @@
+export const viewfinderCopy: Readonly<Record<string, string>> = {
+  "Pantalla completa": "Full screen",
+  "Modo mínimo": "Minimal mode",
+  "Deja solo el visor, el disparador, la cámara actual, la galería y los ajustes.": "Keep only the viewfinder, shutter, current camera, photo library and settings.",
+  "Mostrar todos los controles": "Show all controls",
+  "Cámara actual: {name}": "Current camera: {name}",
+  "Volver a los ajustes": "Back to adjustments",
+  "De la película": "From the film",
+  "Sin luz": "No light",
+  "Variar la luz": "Vary the light",
+  "Velo cálido": "Warm veil",
+  "Quemado suave": "Soft burn",
+  "Resplandor naranja": "Orange glow",
+  "Cristal facetado": "Faceted glass",
+  "Fuga en el borde": "Edge leak",
+}

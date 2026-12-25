@@ -1,0 +1,81 @@
+import {useIsFocused} from 'expo-router';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {AppState,Platform} from 'react-native';
+import {useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-vision-camera';
+import type {SkiaCameraRef} from 'react-native-vision-camera-skia';
+import {showDialog} from '../components/ui/dialog';
+import {useTranslation} from '../i18n/language-provider';
+
+export type CameraSession=ReturnType<typeof useCameraSession>;
+
+/** The native camera: which one is open, whether it runs, and the zoom and exposure it was asked for. */
+export function useCameraSession(){
+ const t=useTranslation();
+ const [facing,setFacing]=useState<'back'|'front'>('back');
+ const camera=useRef<SkiaCameraRef>(null);
+ const [controller,setController]=useState<SkiaCameraRef['controller']>();
+ const [isoState,setExposure]=useState<{iso?:number;phase:'ready'|'adjusting'}>({phase:'ready'});
+ const {iso}=isoState;
+ const setIso=(value?:number)=>setExposure({phase:'ready',iso:value});
+ const [ev,setEv]=useState<number>();
+ const [zoom,setZoom]=useState<number>();
+ const [state,setState]=useState<'stopped'|'started'|'failed'>('stopped');
+ const started=state==='started';
+ const running=useRef(false);
+ const setStarted=(ready:boolean)=>setState(previous=>previous==='failed'?previous:ready?'started':'stopped');
+ const focused=useIsFocused();
+ const [appActive,setAppActive]=useState(AppState.currentState!=='background'&&AppState.currentState!=='inactive');
+ const active=useRef(false);
+ const generation=useRef(0);
+ const device=useCameraDevice(facing);
+ const other=useCameraDevice(facing==='back'?'front':'back');
+ const permission=useCameraPermission();
+ const photoOutput=usePhotoOutput({containerFormat:'jpeg',quality:1});
+ const outputs=useMemo(()=>[photoOutput],[photoOutput]);
+
+ useEffect(()=>{
+  active.current=true;
+  const subscription=AppState.addEventListener('change',next=>{
+   setAppActive(next==='active');
+   if(next!=='active'){generation.current++;setStarted(false);}
+  });
+  return ()=>{active.current=false;generation.current++;subscription.remove();};
+ },[]);
+ // The new controller arrives in the same render as `started`.
+ useEffect(()=>{if(started)setController(camera.current?.controller);},[started]);
+
+ function fail(){
+  generation.current++;setState('failed');setZoom(undefined);setEv(undefined);
+ }
+ function changeIso(target:NonNullable<SkiaCameraRef['controller']>,next:number|undefined){
+  const duration=Math.min(target.maxExposureDuration,Math.max(target.minExposureDuration,target.exposureDuration||1/125));
+  const request={phase:'adjusting' as const,iso};
+  // A failed or restarted session replaces the request, so its late answer must not change the new one.
+  const settle=(value?:number)=>setExposure(current=>current===request?{phase:'ready',iso:value}:current);
+  setExposure(request);
+  const update=next===undefined?target.resetFocus():target.setExposureLocked(duration,next);
+  void update.then(()=>settle(next),()=>{settle(iso);showDialog(t('No se pudo ajustar el ISO'));});
+ }
+ return {
+  camera,controller,device,other,permission,photoOutput,outputs,started,failed:state==='failed',
+  foreground:focused&&appActive,iso,adjusting:isoState.phase==='adjusting',changeIso,ev,setEv,zoom,setZoom,
+  /** Starts a shot. The answer turns false once the session is interrupted or the screen closes. */
+  begin(){const token=++generation.current;return ()=>active.current&&generation.current===token;},
+  mounted:()=>active.current,
+  stop:()=>setStarted(false),
+  retry:()=>setState('stopped'),
+  switchCamera(){
+   setStarted(false);setController(undefined);setZoom(undefined);setEv(undefined);setIso(undefined);
+   setFacing(facing==='back'?'front':'back');
+  },
+  native:{onStarted:()=>setStarted(true),onStopped:()=>setStarted(false),onError:fail},
+  skia:{
+   // iOS swaps the camera of a running session without stopping it, so no start event follows.
+   // Android reopens the camera and reports the start itself.
+   onConfigured:()=>{if(Platform.OS==='ios'&&running.current)setStarted(true);},
+   onStarted:()=>{running.current=true;setStarted(true);setController(camera.current?.controller);},
+   onStopped:()=>{running.current=false;setStarted(false);setController(undefined);setIso(undefined);},
+   onError:()=>{running.current=false;fail();setController(undefined);setIso(undefined);},
+  },
+ };
+}

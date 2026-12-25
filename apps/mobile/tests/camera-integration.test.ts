@@ -8,6 +8,7 @@ function integration(name:string,...args:string[]){
 }
 
 test('camera only forwards user controls to a started foreground session',()=>integration('camera'));
+test('holding the viewfinder changes the format without disturbing focus and zoom',()=>integration('viewfinder-touch'));
 test('camera settings toggle the horizon and forward only shared gravity readings',()=>integration('level'));
 test('captures open the editor from the camera with the correct roll and composition',()=>integration('capture'));
 test('imports, captures, copies and older photos get their real capture date',()=>integration('capture-date'));
