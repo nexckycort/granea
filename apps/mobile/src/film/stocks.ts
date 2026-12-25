@@ -26,7 +26,7 @@ export const filmStocks=[
  {id:'Selva 400',kind:'negative',mixer:[1,0,0,0,.99,.01,0,.01,.99],curves:[[5,65,129,194,249],[5,68,132,197,250],[6,67,131,196,250]],saturation:.1,contrast:.2,toe:.025,shoulder:.08,slope:1,pull:1,push:1,grain:.25},
  {id:'Carnaval 100',kind:'negative',curves:[[3,65,129,194,250]],saturation:.22,contrast:.17,toe:.02,shoulder:.07,slope:1.05,pull:1,push:1,grain:.08},
  {id:'Ocaso 400',kind:'negative',mixer:[.99,.01,0,0,1,0,0,0,1],curves:[[11,71,131,193,245],[10,69,129,191,244],[11,67,126,189,243]],saturation:0,contrast:.15,toe:.03,shoulder:.09,slope:.95,pull:1,push:3,grain:.25,halation:35},
- {id:'Guacamaya 50',kind:'slide',curves:[[0,61,129,197,253]],saturation:.3,contrast:.24,toe:0,shoulder:.02,slope:1.15,pull:0,push:1,grain:.06},
+ {id:'Guacamaya 50',kind:'slide',curves:[[0,61,129,197,253]],saturation:.2,contrast:.2,toe:0,shoulder:.02,slope:1.1,pull:0,push:1,grain:.06},
  {id:'Rocío 100',kind:'slide',curves:[[2,62,128,195,252],[2,62,128,195,252],[3,63,128,194,251]],saturation:.12,contrast:.22,toe:.008,shoulder:.035,slope:1.05,pull:0,push:2,grain:.05},
  {id:'Neón 800',kind:'tungsten',mixer:[.96,.03,.01,0,1,.02,0,.02,1.02],curves:[[18,64,120,184,238],[16,71,131,194,246],[20,80,142,201,250]],saturation:-.05,contrast:.18,toe:.035,shoulder:.1,slope:.9,pull:1,push:2,grain:.3,halation:60},
  {id:'Carbón 400',kind:'mono',mixer:[.22,.37,.41],knots:[0,48,128,208,255],curves:[[0,40,134,212,250]],contrast:.21,toe:.015,shoulder:.005,slope:1,pull:1,push:3,grain:.24},

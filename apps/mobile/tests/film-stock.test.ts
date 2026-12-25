@@ -22,11 +22,14 @@ const reference=<T>(films:Record<string,T>,id:FilmId)=>films[id]!;
 const linear=(v:number)=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
 const stock=(film:unknown,amount=0):Record<string,unknown>=>({id:'f',type:'film-stock',amount,intensity:100,enabled:true,film});
 const photo=(id='a'):Photo=>({id,uri:id+'.jpg',preview:'p.jpg',name:id,width:40,height:30,created:0,favorite:false,edit:freshEdit(),history:[]});
+/** Films whose published values were changed on purpose, so the published numbers no longer describe them. */
+const adapted:readonly FilmId[]=['Guacamaya 50'];
+const published=filmStocks.filter(film=>!adapted.includes(film.id));
 let count=0;
 const id=()=>'n'+count++;
 
 test('the math agrees with the published vectors at normal, pushed and pulled development',()=>{
- for(const {id:film,kind} of filmStocks)for(const [index,stops] of vectors.stops.entries()){
+ for(const {id:film,kind} of published)for(const [index,stops] of vectors.stops.entries()){
   const expected=reference<number[][]>(vectors.films,film)[index]!;
   const {develop,grey,weights}=filmDeveloper(film,stops);
   const rgb=Float32Array.from(vectors.inputs);
@@ -38,7 +41,7 @@ test('the math agrees with the published vectors at normal, pushed and pulled de
 });
 
 test('the sRGB tables agree with the published cubes',()=>{
- for(const film of filmIds){
+ for(const {id:film} of published){
   const table=filmTable(film,0,33),expected=reference<number[]>(cubes.films,film);
   const differences=cubes.cells.flatMap((cell,i)=>[0,1,2].map(c=>Math.abs(table[cell*4+c]!-expected[i*3+c]!)));
   const mean=differences.reduce((a,b)=>a+b,0)/differences.length;
@@ -59,6 +62,20 @@ test('the smaller table of the app keeps every film smooth and close to the larg
   const greys=Array.from({length:25},(_,i)=>small[(i*25+i)*100+i*4+1]!);
   assert.ok(greys.every((value,i)=>i===0||value>=greys[i-1]!-1),film+' reverses a grey ramp');
  }
+});
+
+test('Guacamaya 50 stays vivid without turning skin orange',()=>{
+ const develop=(film:FilmId,color:readonly number[])=>{
+  const rgb=Float32Array.from(color,value=>value/255);
+  filmDeveloper(film).develop(rgb);
+  return [...rgb].map(value=>value*255);
+ };
+ const saturation=(color:readonly number[])=>1-Math.min(...color)/Math.max(...color);
+ // With the published values these tones reached .76, .92 and 1.
+ for(const [skin,limit] of [[[180,128,98],.72],[[130,86,62],.89],[[82,54,42],.97]] as const)
+  assert.ok(saturation(develop('Guacamaya 50',skin))<limit,`${skin.join()} has ${saturation(develop('Guacamaya 50',skin))}`);
+ for(const color of [[70,120,50],[90,140,200]])for(const film of ['Rocío 100','Carnaval 100'] as const)
+  assert.ok(saturation(develop('Guacamaya 50',color))>saturation(develop(film,color)),film);
 });
 
 test('films are clearly different, and black and white ones have no color',()=>{
