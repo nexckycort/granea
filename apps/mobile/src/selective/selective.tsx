@@ -8,6 +8,7 @@ import {Plus,Trash2} from 'lucide-react-native';
 import {Button,Chips,Control,Header,IconButton,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 import {cropSize,clamp,type Edit,type Photo} from '../editor/model';
+import {withoutFilm} from '../frames/film-geometry';
 import {PhotoRender} from '../render/engine';
 import {C} from '../theme/theme';
 import {newPoint,pointLimit,type Point} from './points';
@@ -25,6 +26,8 @@ export function Selective({photo,close,apply}:Props){
  const pw=w*scale,ph=h*scale;
  const current=points[index];
  const edit={...photo.edit,points:points.length?points:undefined};
+ // A pin marks a place on the photo, which film around it would move.
+ const bare=withoutFilm(edit);
  function update(patch:Partial<Point>){
   setPoints(list=>list.map((p,i)=>i===index?{...p,...patch}:p));
  }
@@ -75,7 +78,7 @@ export function Selective({photo,close,apply}:Props){
     onStartShouldSetResponder={()=>true} onMoveShouldSetResponder={()=>true} onResponderTerminationRequest={()=>false}
     onResponderGrant={start} onResponderMove={drag} onResponderRelease={drop} onResponderTerminate={drop}>
     <View pointerEvents="none">
-     <PhotoRender uri={photo.preview} face={photo.face} edit={before?{...photo.edit,points:undefined}:edit}
+     <PhotoRender uri={photo.preview} face={photo.face} edit={before?{...bare,points:undefined}:bare}
       sourceW={photo.width} sourceH={photo.height} width={pw} height={ph}/>
      {!before&&current&&<View style={[styles.ring,{width:diameter,height:diameter,borderRadius:diameter/2,left:current.x*pw-diameter/2,top:current.y*ph-diameter/2}]}/>}
      {!before&&points.map((p,i)=><View key={i} style={[styles.pin,{left:p.x*pw-11,top:p.y*ph-11,backgroundColor:i===index?C.amber:C.paper}]}>

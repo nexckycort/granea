@@ -4,6 +4,8 @@ import {cropSize,type Edit} from '../editor/model';
 import {developPostShader,developPreShader,type DetailTextures} from '../editor/develop-render';
 import {developStages} from '../editor/develop-shader';
 import {gradingEdit} from '../layers/layer-grading';
+import {filmShare} from '../frames/film-geometry';
+import {printTexture} from '../frames/print-texture';
 import {layerPasses} from '../layers/layers';
 import type {PhotoFace} from '../makeup/face';
 import {retouchPlan} from '../makeup/makeup-shader';
@@ -36,12 +38,13 @@ const maxStagePixels=36_000_000;
 const run=(own:Own,effect:SkRuntimeEffect,values:Parameters<typeof processUniforms>[1],children:SkShader[])=>
  own(effect.makeShaderWithChildren(processUniforms(effect,values),children));
 
-function imageShader(own:Own,image:SkImage,width:number,height:number){
+/** `share` is the part of the output that shows the image, when film around it shrinks it further. */
+function imageShader(own:Own,image:SkImage,width:number,height:number,share=1){
  const x=width/image.width(),y=height/image.height();
  const matrix=own(Skia.Matrix());
  matrix.scale(x,y);
  // Strong downscales, such as 1080 px exports or GIF frames from 48 MP photos, alias without mipmaps.
- const mipmap=Math.min(x,y)<.5?MipmapMode.Linear:MipmapMode.None;
+ const mipmap=Math.min(x,y)*share<.5?MipmapMode.Linear:MipmapMode.None;
  return own(image.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,mipmap,matrix));
 }
 
@@ -92,7 +95,12 @@ function outputSteps({edit,areas,preview,width,height,sourceW,sourceH}:PhotoInpu
      const sampler=own(texture.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None));
      return run(own,lutEffect(),lutUniforms(pass.lut,pass.strength),[child,sampler]);
     }
-    case 'point':return run(own,layerEffect(pass.uniforms),pass.uniforms,[child]);
+    case 'point':{
+     const texture=pass.print&&printTexture(pass.print);
+     if(texture===null&&!preview)throw new Error('No se pudo dibujar el texto de la película.');
+     const text=texture?[own(texture.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None))]:[];
+     return run(own,layerEffect(pass.uniforms,!!texture),pass.uniforms,[child,...text]);
+    }
     case 'spatial':return run(own,spatialEffect(pass.effect),spatialUniforms(pass.layer,width,height),[child]);
     case 'grading':{
      const graded=uniforms(gradingEdit(pass.layer),width,height,width,height);
@@ -124,6 +132,8 @@ export function photoStages(input:PhotoInput){
  const {layers,...settings}=edit;
  const groups=separate?[...source,...planStages(output)]:planStages([...source.flat(),...output]);
  const sourceStages=separate?source.length:1;
+ // Only the last stage draws the film and reads every layer, so finished stages never depend on it.
+ const share=filmShare(layers);
  const photo=[image,input.second,input.haze,input.face,input.preview?.detail,input.sourceW,input.sourceH];
  const {makeup,eyes,people,composition,develop,cleanup}=edit;
  const stages=groups.map((steps,index):Stage=>{
@@ -131,7 +141,7 @@ export function photoStages(input:PhotoInput){
   const dimensions=early?size:{width,height};
   return {...dimensions,
    inputs:[...photo,index,dimensions.width,dimensions.height,...(early?[makeup,eyes,people,composition,develop,cleanup]:[...Object.values(settings),input.areas,input.preview?.maskOverlay,...consumed(groups,index,layers)])],
-   build:(own,previous)=>steps.reduce((child,step)=>step.apply(own,child),imageShader(own,previous??image,dimensions.width,dimensions.height)),
+   build:(own,previous)=>steps.reduce((child,step)=>step.apply(own,child),imageShader(own,previous??image,dimensions.width,dimensions.height,index===groups.length-1?share:1)),
   };
  });
  return {stages,sourceStages};

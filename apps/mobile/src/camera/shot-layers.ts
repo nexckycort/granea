@@ -1,18 +1,28 @@
 import {decodeLight,lightId,type LightSettings} from '../layers/layer-lights';
 import type {EffectId} from '../layers/layers';
+import {filmKind} from '../frames/film-geometry';
 import {bounded,finite,isObject} from '../lib/validate';
 import type {Recipe} from './film';
 import {lightKinds,type ViewfinderLook} from './viewfinder-look';
 
-const framing=new Set<EffectId>(['film-frame','instant-frame','frame-35','frame-120','frame-slide','frame-ccd','fisheye']);
+const framing=new Set<EffectId>(['film-frame','instant-frame','frame-35','frame-120','frame-slide','frame-ccd','film-135','film-120','film-4x5','fisheye']);
 type ShotLayer={type:EffectId;amount:number}&LightSettings;
+
+/** Color, dust and fading happen to the photo. The film around it stays clean, and only the lens bends it. */
+function withFilmLast(recipe:Recipe):Recipe{
+ const holders=recipe.filter(([type])=>filmKind(type));
+ if(!holders.length)return recipe;
+ const rest=recipe.filter(([type])=>!filmKind(type));
+ const lens=rest.findIndex(([type])=>type==='fisheye');
+ return lens<0?[...rest,...holders]:[...rest.slice(0,lens),...holders,...rest.slice(lens)];
+}
 
 /**
  * The film recipes say `grain`, which saved edits still draw with the old noise. New photos get the organic one.
  * A light enters through the lens, before the film gives it its color and grain.
  */
 export function shotLayers(recipe:Recipe,{grain,light}:ViewfinderLook,uneven:number):ShotLayer[]{
- const film=recipe.flatMap(([type,amount]):ShotLayer[]=>{
+ const film=withFilmLast(recipe).flatMap(([type,amount]):ShotLayer[]=>{
   if(type!=='grain')return [{type,amount}];
   return grain===undefined?[{type:'organic-grain',amount:amount+uneven}]:[];
  });

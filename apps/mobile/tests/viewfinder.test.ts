@@ -60,7 +60,7 @@ test('sliding steps one format per stride, resists a shaking hand and turns back
 test('the gesture goes from the tallest format to the widest and visits every one',()=>{
  const screen=screenFormat({width:393,height:852})!;
  const steps=formatSteps([...captureFormats,screen]);
- expect(steps).toEqual([screen,'9:16','2:3','3:4','4:5','1:1','4:3','3:2','16:9']);
+ expect(steps).toEqual(['24:65',screen,'9:16','2:3','3:4','4:5','1:1','4:3','3:2','16:9','65:24']);
  for(const {crop} of cameras)expect(steps).toContain(crop);
 });
 

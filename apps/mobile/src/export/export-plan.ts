@@ -1,3 +1,4 @@
+import {filmShare} from '../frames/film-geometry';
 import {cropSize,type Edit,type Settings} from '../editor/model';
 
 export type ExportSettings=Settings & {signature?:boolean};
@@ -22,9 +23,14 @@ export function photoExportPlan(width:number,height:number,edit:Edit,size:Settin
  const ratio=Math.min(1,max/Math.max(crop.w,crop.h));
  const w=Math.max(1,Math.round(crop.w*ratio));
  const h=Math.max(1,Math.round(crop.h*ratio));
- if(w*h<=limit)return {width:w,height:h,reduced:false};
- const fit=Math.sqrt(limit/(w*h));
- return {width:Math.max(1,Math.floor(w*fit)),height:Math.max(1,Math.floor(h*fit)),reduced:true};
+ if(w*h>limit){
+  const fit=Math.sqrt(limit/(w*h));
+  return {width:Math.max(1,Math.floor(w*fit)),height:Math.max(1,Math.floor(h*fit)),reduced:true};
+ }
+ if(size!=='Original'||maxEdge!==Infinity)return {width:w,height:h,reduced:false};
+ // Film takes its room outside the photo, so the photo keeps the pixels it had as far as memory allows.
+ const grow=Math.max(1,Math.min(1/filmShare(edit.layers),Math.sqrt(limit/(w*h))));
+ return grow===1?{width:w,height:h,reduced:false}:{width:Math.floor(w*grow),height:Math.floor(h*grow),reduced:false};
 }
 
 export function* exportTiles(width:number,height:number){

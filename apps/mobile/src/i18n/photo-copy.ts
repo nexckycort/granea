@@ -118,7 +118,7 @@ export const photoTranslations: Readonly<Record<string, string>> = {
   "Busca sombras marcadas y líneas en la calle.": "Look for bold shadows and lines in the street.",
   "Deja espacio en los bordes para la fuga de luz.": "Leave room at the edges for the light leak.",
   "Prueba letreros de neón para destacar las líneas de barrido.": "Try neon signs to bring out the scan lines.",
-  "Aleja los detalles importantes del marco perforado.": "Keep key details clear of the sprocket holes.",
+  "Compón hasta el borde: la película rodea la foto sin taparla.": "Compose to the very edge: the film surrounds the photo without covering it.",
   "Usa luz suave de mañana para un retrato en tonos pastel.": "Use soft morning light for a pastel portrait.",
   "Cámaras analógicas": "Analog cameras",
   "Fotomatón": "Photo strip",

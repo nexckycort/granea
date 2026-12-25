@@ -6,6 +6,7 @@ import {Button,Segments,Sheet,Title,Txt} from '../components/ui/ui';
 import {Dial} from '../editor/darkroom';
 import {clamp,cropSize,type Edit,type Photo} from '../editor/model';
 import {useTranslation} from '../i18n/language-provider';
+import {sameFilm} from '../frames/film-geometry';
 import {PhotoRender} from '../render/engine';
 import {C} from '../theme/theme';
 import {cameras,type CameraId} from './analog-camera';
@@ -44,7 +45,7 @@ function Preview({photo,edit,view}:{photo:Photo;edit:Edit;view:typeof views[numb
  const t=useTranslation();
  const window=useWindowDimensions();
  const [divider,setDivider]=useState(.5);
- const before=useMemo(()=>undevelopedEdit(photo.edit),[photo.edit]);
+ const before=useMemo(()=>sameFilm(undevelopedEdit(photo.edit),edit),[photo.edit,edit]);
  const {w,h}=cropSize(photo.width,photo.height,edit);
  const width=Math.max(1,Math.min(window.width-40,window.height*.34*w/h));
  const height=width*h/w;
