@@ -2,6 +2,7 @@ import {useLatest} from '../lib/use-latest';
 import {useResource} from '../lib/use-resource';
 import {discardPicked} from '../lib/picked-files';
 import {CameraBody,GearSettings} from './gear';
+import {DevelopStatus} from './develop-status';
 import {shots,type Gear} from './film';
 import {dates,inks,fonts} from '../stamp/photo-stamp';
 import {finders} from './finder';
@@ -10,13 +11,13 @@ import {CameraWheel} from './camera-wheel';
 import {LivePhotoCamera} from './live-photo-camera';
 import {CameraBusy,PendingRolls,useRollLab} from './roll-lab';
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import {useFocusEffect} from 'expo-router';
 import { showDialog, Modal } from '../components/ui/dialog';
 import * as ImagePicker from 'expo-image-picker';
 import {TabHeader} from '../components/ui/tab-header';
 import {ImageIcon,Maximize2,Minimize2,SlidersHorizontal} from 'lucide-react-native';
-import {cameras,captureFormats,captureOptions,defaultCameraPreferences as defaults,type CameraLook,type CaptureOptions} from './analog-camera';
+import {cameras,captureFormats,captureOptions,defaultCameraPreferences as defaults,type CameraLook,type CameraPreferences,type CaptureOptions} from './analog-camera';
 import {formatLabel,formatSteps,isScreenFormat,screenFormat} from './capture-format';
 import {loadCameraPreferences,saveCameraPreferences} from '../library/storage';
 import {C} from '../theme/theme';
@@ -25,8 +26,16 @@ import {useTranslation} from '../i18n/language-provider';
 import {reportError} from '../lib/report-error';
 
 const profileFormat='Del perfil';
+type Asset=ImagePicker.ImagePickerAsset;
 
-export function AnalogCameraScreen({back,onLock,onCapture,developing}:{developing:boolean;back?:()=>void;onLock?:(locked:boolean)=>void;onCapture:(assets:ImagePicker.ImagePickerAsset[],look:CaptureOptions,gear:Gear,shotAt?:number)=>Promise<number>}){
+export function AnalogCameraScreen({back,onLock,onUse,onCapture,onPick,openLast,developing}:{
+ developing:boolean;back?:()=>void;onLock?:(locked:boolean)=>void;
+ /** Called when the user goes on using the camera. */onUse:()=>void;
+ /** Stores one press of the shutter, to be developed later. Resolves to false if it was not accepted. */
+ onCapture:(assets:Asset[],shot:{prefs:CameraPreferences;seed:number;created:number})=>Promise<boolean>;
+ onPick:(assets:Asset[],look:CaptureOptions)=>Promise<void>;
+ openLast?:()=>void;
+}){
  const t=useTranslation();
  const [override,overridePrefs]=useState<typeof defaults>();
  const loaded=useResource(loadCameraPreferences);
@@ -38,19 +47,18 @@ export function AnalogCameraScreen({back,onLock,onCapture,developing}:{developin
  const full=isScreenFormat(stored.format);
  // Full screen follows the area of this phone, which changes with a rotation or a restored backup.
  const prefs=useMemo(()=>full&&screen&&stored.format!==screen?{...stored,format:screen}:stored,[stored,full,screen]);
- const setPrefs=(update:(prefs:typeof defaults)=>typeof defaults)=>overridePrefs(value=>update(value??stored));
+ const setPrefs=(update:(prefs:typeof defaults)=>typeof defaults)=>{onUse();overridePrefs(value=>update(value??stored));};
  const [source,setSource]=useState<{kind:'idle'|'picking'}|{kind:'importing';count:number}>({kind:'idle'});
  const busy=source.kind!=='idle';
  const importCount=source.kind==='importing'?source.count:0;
  const [settings,setSettings]=useState(false);
- const [saving,setSaving]=useState<'developing'|'gallery'|null>(null);
  const [seed]=useState(()=>Math.floor(Math.random()*0x100000000));
  const change=(patch:Gear)=>setPrefs(p=>({...p,...patch}));
  const look=useMemo<CameraLook>(()=>({film:prefs.film,fish:prefs.fish,flashTone:prefs.flashTone,profile:prefs.profile,signature:prefs.signature,seed,exposure:prefs.exposure,temperature:prefs.temperature,grain:prefs.grain,light:prefs.light,crop:prefs.format}),[prefs.film,prefs.fish,prefs.flashTone,prefs.signature,prefs.profile,prefs.exposure,prefs.temperature,prefs.grain,prefs.light,prefs.format,seed]);
  const formats=useMemo(()=>[...captureFormats,...(screen?[screen]:[])],[screen]);
  const steps=useMemo(()=>formatSteps(formats),[formats]);
  const lab=useRollLab(prefs,rollId=>setPrefs(p=>p.roll?.id===rollId?{...p,roll:{...p.roll,id:'roll-'+Date.now(),used:0}}:p));
- const locked=saving!==null||busy||!!lab.progress;
+ const locked=busy||!!lab.progress;
  useEffect(()=>{
   if(!locked)return undefined;
   onLock?.(true);
@@ -70,8 +78,16 @@ export function AnalogCameraScreen({back,onLock,onCapture,developing}:{developin
   const timer=setTimeout(()=>{unsaved.current=null;saveCameraPreferences(prefs).catch(()=>{});},500);
   return()=>clearTimeout(timer);
  },[prefs,ready]);
- // Leaving the screen cancels the pending timer, so the last change is written immediately instead.
- useEffect(()=>()=>{if(unsaved.current)saveCameraPreferences(unsaved.current).catch(()=>{});},[]);
+ // Leaving the screen or the app writes the last change immediately, or the roll could forget photos it already holds.
+ useEffect(()=>{
+  const save=()=>{
+   const value=unsaved.current;
+   unsaved.current=null;
+   if(value)saveCameraPreferences(value).catch(()=>{});
+  };
+  const subscription=AppState.addEventListener('change',state=>{if(state!=='active')save();});
+  return ()=>{subscription.remove();save();};
+ },[]);
  const profile=cameras.find(item=>item.id===prefs.profile)??cameras[0];
  // Favorites go first, but only from the next visit, so a camera does not jump away from the finger that marks it.
  const [leading,setLeading]=useState<typeof prefs.favorites>();
@@ -86,6 +102,7 @@ export function AnalogCameraScreen({back,onLock,onCapture,developing}:{developin
 
  async function acquire(){
   if(busy)return;
+  onUse();
   setSource({kind:'picking'});
   let copies:string[]=[];
   try{
@@ -93,7 +110,7 @@ export function AnalogCameraScreen({back,onLock,onCapture,developing}:{developin
    copies=(result.assets??[]).map(asset=>asset.uri);
    if(!result.canceled&&active.current&&result.assets.length){
     if(result.assets.length>1)setSource({kind:'importing',count:result.assets.length});
-    await onCapture(result.assets,{...captureOptions(prefs,seed),dateStamp:false},{});
+    await onPick(result.assets,{...captureOptions(prefs,seed),dateStamp:false});
    }
   }catch(error){
    reportError('camera-import',error);
@@ -103,18 +120,16 @@ export function AnalogCameraScreen({back,onLock,onCapture,developing}:{developin
    if(active.current)setSource({kind:'idle'});
   }
  }
- async function capture(assets:ImagePicker.ImagePickerAsset[]){
+ /** The shutter is free again when this ends, so it only stores the frames and moves the counter of the roll. */
+ async function capture(assets:Asset[],shotAt:number){
   const {roll}=prefs;
-  setSaving(!roll?.deferred&&(prefs.keepOriginal||prefs.keepDeveloped)?'gallery':'developing');
-  try{
-   if(roll?.deferred){
-    await lab.keep(assets,prefs,roll,seed);
-    change({roll:{...roll,used:roll.used+assets.length}});
-    return;
-   }
-   const used=await onCapture(assets,captureOptions(prefs,seed),prefs,Date.now());
-   if(roll&&used)change({roll:{...roll,used:roll.used+used}});
-  }finally{setSaving(null);}
+  if(roll?.deferred)await lab.keep(assets,prefs,roll,seed,shotAt);
+  else if(!await onCapture(assets,{prefs,seed,created:shotAt}))return;
+  if(!roll)return;
+  const count=(value:CameraPreferences)=>value.roll?.id===roll.id?{...value,roll:{...value.roll,used:Math.min(roll.size,value.roll.used+assets.length)}}:value;
+  if(active.current)overridePrefs(value=>count(value??stored));
+  // The photo arrived after the screen closed, which already wrote its preferences.
+  else await saveCameraPreferences(count(await loadCameraPreferences()));
  }
  const cameraSettings=(controls:React.ReactNode)=>(
   <Sheet visible={settings} title={t('Ajustes de cámara')} onClose={()=>setSettings(false)}>
@@ -164,11 +179,15 @@ export function AnalogCameraScreen({back,onLock,onCapture,developing}:{developin
   </View>;
  return <View style={s.screen} onLayout={({nativeEvent:{layout:{width,height}}})=>setArea({width,height})}>
   <View pointerEvents="box-none" style={full?styles.over:undefined} onLayout={event=>setHeaderHeight(event.nativeEvent.layout.height)}>
-   {back?<Header title={title} back={locked?undefined:back} right={minimalButton}/>:<TabHeader title={title}>{minimalButton}</TabHeader>}
+   <View pointerEvents="box-none">
+    {back?<Header title={title} back={locked?undefined:back} right={minimalButton}/>:<TabHeader title={title}>{minimalButton}</TabHeader>}
+    <View pointerEvents="box-none" style={styles.status}><DevelopStatus openLast={locked?undefined:openLast}/></View>
+   </View>
    {lab.rolls.length>0&&<ScrollView horizontal style={{flexGrow:0}}><PendingRolls rolls={lab.rolls} onPress={lab.ask}/></ScrollView>}
   </View>
   <View style={{flex:1,paddingBottom:full?0:8}}>
-   {ready&&!developing&&!lab.progress&&<LivePhotoCamera renderSettings={cameraSettings} look={look} timer={prefs.timer} gear={prefs} count={shots(prefs)} onCapture={(asset,rest=[])=>capture([asset,...rest])}
+   {ready&&!developing&&!lab.progress&&<LivePhotoCamera renderSettings={cameraSettings} look={look} timer={prefs.timer} gear={prefs} count={shots(prefs)} durable onShoot={onUse} onCapture={(asset,rest,shotAt)=>capture([asset,...rest],shotAt)}
+    quick={{on:!!prefs.fast,change:fast=>setPrefs(p=>({...p,fast}))}}
     minimal={prefs.minimal} top={full?headerHeight:0} onAdjust={patch=>setPrefs(p=>({...p,...patch}))}
     formats={{selected:prefs.format,shown:prefs.format??profile.crop,steps,change:format=>setPrefs(p=>({...p,format}))}}
     leading={<IconButton icon={ImageIcon} label={t('Elegir foto')} disabled={busy} onPress={()=>void acquire()}/>}
@@ -180,12 +199,14 @@ export function AnalogCameraScreen({back,onLock,onCapture,developing}:{developin
     <ActivityIndicator color={C.amber}/><Txt>{t('Importando {count} fotos…',{count:importCount})}</Txt>
    </View>
   </Modal>
-  {lab.progress?<CameraBusy>{t('Revelando {done} de {total}…',lab.progress)}</CameraBusy>:saving==='gallery'?<CameraBusy>{t('Guardando en la galería…')}</CameraBusy>:null}
+  {lab.progress?<CameraBusy>{t('Revelando {done} de {total}…',lab.progress)}</CameraBusy>:null}
  </View>;
 }
 
 const styles=StyleSheet.create({
  deck:{width:'100%',alignItems:'center'},
  format:{letterSpacing:1},
+ // Beside the button of the header, so nothing moves when it comes and goes.
+ status:{position:'absolute',right:54,top:0,bottom:0,justifyContent:'center'},
  over:{position:'absolute',top:0,left:0,right:0,zIndex:1},
 });

@@ -24,6 +24,7 @@ await tap('Cámara');
 await find('Capturar foto');
 await drive('Medio fotograma ×2',true);
 await tap('Capturar foto');
+// The pair opens on its own, because nothing else is touched while it develops.
 await find('Half Frame',true);
 await tap('Volver');
 await find('Capturar foto');

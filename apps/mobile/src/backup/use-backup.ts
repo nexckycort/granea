@@ -16,12 +16,14 @@ import {decodeManifest} from './manifest';
 import type {Mode} from './plan';
 import {restoreBackup,type RestoreResult} from './restore';
 import {reportError} from '../lib/report-error';
+import {useDeveloper} from '../camera/develop-provider';
 
 /** Runs one backup or restore at a time. Leaving the screen cancels it. */
 export function useBackup(){
  const t=useTranslation(),language=useLanguage();
  const {db,commit,importBlocked}=useCatalog();
  const library=useLatest(db);
+ const developer=useDeveloper();
  const [state,dispatch]=useReducer(backupState,{kind:'idle'});
  const [last,setLast]=useState<number|null>(null);
  const job=useRef<{cancelled:boolean}|null>(null);
@@ -50,6 +52,8 @@ export function useBackup(){
   job.current=task;
   module.begin();
   dispatch({type:'run'});
+  // The camera develops in the background and deletes its negatives, which would change the files being copied.
+  const resume=await developer.hold();
   try{
    await work(module,()=>{if(task.cancelled)throw new Cancelled();});
   }catch(error){
@@ -60,7 +64,7 @@ export function useBackup(){
     haptic('warn');
     showDialog(title,backupErrorMessage(error,t,language));
    }
-  }finally{job.current=null;}
+  }finally{job.current=null;resume();}
  }
 
  const create=()=>run(t('Copia de seguridad'),async(module,check)=>{

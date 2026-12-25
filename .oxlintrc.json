@@ -350,6 +350,7 @@
         "apps/mobile/src/export/export-plan.ts",
         "apps/mobile/src/camera/analog-camera.ts",
         "apps/mobile/src/camera/capture-format.ts",
+        "apps/mobile/src/camera/develop-queue.ts",
         "apps/mobile/src/camera/look-controls.ts",
         "apps/mobile/src/camera/look-draft.ts",
         "apps/mobile/src/camera/ruler-scale.ts",

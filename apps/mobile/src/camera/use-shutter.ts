@@ -9,11 +9,14 @@ import {flashKind,withScreenFlash} from './screen-flash';
 import type {CameraSession} from './use-camera-session';
 import type {Shutter} from './viewfinder-touch';
 
-export type Capture=(asset:ImagePickerAsset,remaining?:ImagePickerAsset[])=>Promise<void>;
+/** `shotAt` is when the first frame was taken, after the countdown. */
+export type Capture=(asset:ImagePickerAsset,remaining:ImagePickerAsset[],shotAt:number)=>Promise<void>;
 type Phase={kind:'idle'}|{kind:'countdown';seconds:number}|{kind:'shooting';index:number};
 
-export function useShutter({session,timer,count,flash,prepare,onCapture}:{
- session:CameraSession;timer:number;count:number;flash:boolean;/** Runs first, to store changes that are still settling. */prepare:()=>void;onCapture:Capture;
+export function useShutter({session,timer,count,flash,durable=false,onShoot,prepare,onCapture}:{
+ session:CameraSession;timer:number;count:number;flash:boolean;
+ /** Frames the sensor has delivered are kept even if the screen closes or the app is left before the end. */durable?:boolean;
+ onShoot?:()=>void;/** Runs first, to store changes that are still settling. */prepare:()=>void;onCapture:Capture;
 }){
  const t=useTranslation();
  const [phase,setPhase]=useState<Phase>({kind:'idle'});
@@ -29,6 +32,7 @@ export function useShutter({session,timer,count,flash,prepare,onCapture}:{
   capturing.current=true;
   const frames:ImagePickerAsset[]=[];
   const valid=session.begin();
+  onShoot?.();
   try{
    prepare();
    for(let seconds=timer;seconds>0;seconds--){
@@ -37,6 +41,7 @@ export function useShutter({session,timer,count,flash,prepare,onCapture}:{
     await new Promise(resolve=>setTimeout(resolve,1000));
    }
    if(!valid())return;
+   const shotAt=Date.now();
    const source=flash?flashKind(session.device):undefined;
    const shoot=async()=>{
     for(let i=0;i<count&&valid();i++){
@@ -51,11 +56,17 @@ export function useShutter({session,timer,count,flash,prepare,onCapture}:{
    };
    // Locks the controls while the screen lights up, before the first photo.
    setPhase({kind:'shooting',index:1});
-   await (source==='screen'?withScreenFlash(shoot):shoot());
-   if(valid())await deliver.current(frames[0],frames.slice(1));
+   let failure:{reason:unknown}|undefined;
+   try{await (source==='screen'?withScreenFlash(shoot):shoot());}
+   catch(reason){failure={reason};}
+   const [first,...rest]=frames;
+   if(first&&(durable||(valid()&&!failure)))await deliver.current(first,rest,shotAt);
+   if(failure)throw failure.reason;
   }catch(reason){
    reportError('capture',reason);
    if(valid())showDialog(t('No se pudo capturar la foto'),reason instanceof Error?reason.message:String(reason));
+   // Last, because it restarts the camera.
+   if(valid())session.fallBack();
   }finally{
    capturing.current=false;
    for(const frame of frames){try{new File(frame.uri).delete();}catch{}}

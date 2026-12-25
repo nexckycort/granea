@@ -10,7 +10,8 @@ function integration(name:string,...args:string[]){
 test('camera only forwards user controls to a started foreground session',()=>integration('camera'));
 test('holding the viewfinder changes the format without disturbing focus and zoom',()=>integration('viewfinder-touch'));
 test('camera settings toggle the horizon and forward only shared gravity readings',()=>integration('level'));
-test('captures open the editor from the camera with the correct roll and composition',()=>integration('capture'));
+test('captures reach the right roll without leaving the viewfinder, and pairs and instant film open on their own',()=>integration('capture'));
+test('photos develop in order in the background, and survive closing the app at any step',()=>integration('develop'));
 test('imports, captures, copies and older photos get their real capture date',()=>integration('capture-date'));
 test('a year in review saves every page once and cleans up when it stops',()=>integration('year-save'),60_000);
 test('the camera permission step explains why and never tells people to allow it',()=>integration('camera-permission'));
