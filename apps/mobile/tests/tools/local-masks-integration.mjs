@@ -61,14 +61,14 @@ async function previewed(edit,maskOverlay,areas){
  const {w,h}=cropSize(width,height,edit),scale=120/Math.max(w,h);
  const texture=areas===undefined?await loadMaskTexture(edit.masks,width,height):areas;
  const {stages}=photoStages({image:preview,areas:texture,edit,width:Math.round(w*scale),height:Math.round(h*scale),sourceW:width,sourceH:height,preview:{maskOverlay}});
- let previous;
+ const finished=[];
  for(const stage of stages){
   const surface=Skia.Surface.Make(stage.width,stage.height),paint=Skia.Paint();
-  paint.setShader(stage.build(resource=>resource,previous));
+  paint.setShader(stage.build(resource=>resource,at=>finished[at]));
   surface.getCanvas().drawRect(Skia.XYWHRect(0,0,stage.width,stage.height),paint);
-  previous=surface.makeImageSnapshot();
+  finished.push(surface.makeImageSnapshot());
  }
- return {...read(previous),stages:stages.length};
+ return {...read(finished.at(-1)),stages:stages.length};
 }
 const pixel=({width:w,height:h,pixels},u,v)=>{
  const at=(Math.min(h-1,Math.floor(v*h))*w+Math.min(w-1,Math.floor(u*w)))*4;

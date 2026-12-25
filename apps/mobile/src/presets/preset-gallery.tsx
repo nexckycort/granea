@@ -1,3 +1,4 @@
+import {depthOf,type PhotoDepth} from '../lens/depth';
 import {loadPresetFavorites,savePresetFavorites} from '../library/storage';
 import React,{memo,useEffect,useCallback,useMemo,useState} from 'react';
 import {FlatList,ScrollView,StyleSheet,View} from 'react-native';
@@ -28,8 +29,8 @@ const styles=StyleSheet.create({
  name:{lineHeight:23,letterSpacing:0,paddingHorizontal:3},
 });
 
-const PresetThumbnail=memo(function PresetThumbnail({item,size,uri,fallback,face,width,height,selected,onSelect,favorite,toggle}:{
- item:Item;size:number;uri:string;fallback:string;face?:Face|null;width:number;height:number;selected:boolean;favorite:boolean;toggle:(item:Item)=>void;onSelect:(item:Item)=>void;
+const PresetThumbnail=memo(function PresetThumbnail({item,size,uri,fallback,face,depth,width,height,selected,onSelect,favorite,toggle}:{
+ item:Item;size:number;uri:string;fallback:string;face?:Face|null;depth?:PhotoDepth;width:number;height:number;selected:boolean;favorite:boolean;toggle:(item:Item)=>void;onSelect:(item:Item)=>void;
 }){
  const t=useTranslation();
  const name=item.recipe?item.name:t(item.name);
@@ -38,7 +39,7 @@ const PresetThumbnail=memo(function PresetThumbnail({item,size,uri,fallback,face
   onLongPress={item.id==='Original'?undefined:()=>toggle(item)} accessibilityState={{selected}} onPress={()=>onSelect(item)} style={[styles.tile,{width:size+16}]}>
   <View style={[styles.frame,selected&&styles.selected]}>
    <View style={styles.image}>
-    <PhotoRender uri={uri} fallback={fallback} face={face} edit={item.edit} sourceW={width} sourceH={height} width={size} height={size}/>
+    <PhotoRender uri={uri} fallback={fallback} face={face} depth={depth} edit={item.edit} sourceW={width} sourceH={height} width={size} height={size}/>
     {favorite&&<View pointerEvents="none" style={styles.heart}><Heart size={12} color={C.amber} fill={C.amber}/></View>}
    </View>
   </View>
@@ -85,9 +86,9 @@ export function PresetGallery({ready,size,photo,edit,recipes,onRecipes,onFilter,
   else{setSelection(undefined);onFilter(item.id);}
  },[onFilter,onRecipe,setSelection]);
  const current=selection?.id??edit.filter;
- const uri=photo.thumb??photo.preview;
- const renderItem=useCallback(({item}:{item:Item})=><PresetThumbnail item={item} size={size} uri={uri} fallback={photo.preview} face={photo.face} width={photo.width} height={photo.height}
-  selected={item.id===current} onSelect={select} favorite={favorite(item)} toggle={toggle}/>,[size,uri,photo.preview,photo.face,photo.width,photo.height,current,select,favorite,toggle]);
+ const uri=photo.thumb??photo.preview,depth=depthOf(photo);
+ const renderItem=useCallback(({item}:{item:Item})=><PresetThumbnail item={item} size={size} uri={uri} fallback={photo.preview} face={photo.face} depth={depth} width={photo.width} height={photo.height}
+  selected={item.id===current} onSelect={select} favorite={favorite(item)} toggle={toggle}/>,[size,uri,photo.preview,photo.face,depth,photo.width,photo.height,current,select,favorite,toggle]);
  const layout=(_:unknown,index:number)=>({length:size+16,offset:index*(size+16),index});
  const line=useIndicator(category,9);
  return <>

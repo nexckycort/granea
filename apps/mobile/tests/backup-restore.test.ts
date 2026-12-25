@@ -3,6 +3,8 @@ import {rmSync} from 'node:fs';
 import {draft} from '../src/creative/project-codec.ts';
 import {freshEdit,type Photo} from '../src/editor/model.ts';
 import {blank,encodeLibrary,referencedFiles,type Library} from '../src/library/library-codec.ts';
+import {depthOf} from '../src/lens/depth.ts';
+import {newLens} from '../src/lens/lens.ts';
 import {foundArea,newMask} from '../src/masks/mask-model.ts';
 import {encodeNegative} from '../src/raw/raw-model.ts';
 import {Cancelled} from '../src/backup/errors.ts';
@@ -266,4 +268,25 @@ test('a detected mask keeps its area when another file already has its name',asy
  complete(phone,phone.load());
  // Reading it back goes through the codec, which drops masks whose file is somewhere unexpected.
  expect(phone.load().photos.find(photo=>photo.id==='a')?.edit.masks).toHaveLength(1);
+});
+
+test('a measured depth follows its photo to a new phone, even when its name is taken',async()=>{
+ const old=newPhone();
+ const a=old.photo('a',[{lens:newLens()}]),lost=old.photo('lost',[{lens:newLens()}]);
+ old.put('granea-photos/depth/map.png','depth of a');
+ const measured=(photo:Photo,name:string)=>({...photo,depth:{map:old.root+'granea-photos/depth/'+name,source:photo.uri,focus:.6}});
+ await old.save({...blank,onboarded:true,photos:[measured(a,'map.png'),measured(lost,'gone.png')]});
+ const archive=await old.backup();
+ const phone=newPhone();
+ phone.put('granea-photos/depth/map.png','another depth');
+ phone.put('granea-photos/a.jpg','another photo');
+ await phone.save({...blank,onboarded:true});
+ await phone.restore(archive);
+ const photos=phone.load().photos,found=photos.find(photo=>photo.id==='a')!;
+ expect(found.uri).toEndWith('granea-photos/a-1.jpg');
+ expect(depthOf(found)?.map).toEndWith('granea-photos/depth/map-1.png');
+ expect(depthOf(found)?.focus).toBe(.6);
+ // A map the backup lacks is measured again instead of pointing nowhere.
+ expect(photos.find(photo=>photo.id==='lost')?.depth).toBeUndefined();
+ expect(phone.has('granea-photos/depth/map-1.png')).toBe(true);
 });

@@ -4,7 +4,8 @@ import {offscreen} from './offscreen';
 import {photoStages,type Own,type PhotoInput} from './compose';
 import {reportError} from '../lib/report-error';
 
-function rasterize(shader:SkShader,width:number,height:number){
+/** Draws a stage at once on the shared surface. The result does not belong to the GPU, so any thread can use it. */
+export function rasterize(shader:SkShader,width:number,height:number){
  const target=offscreen(width,height);
  if(!target)throw new Error('Memoria insuficiente para la vista previa.');
  const paint=Skia.Paint();
@@ -35,24 +36,22 @@ class StageCache{
  private entries:{inputs:readonly unknown[];image:SkImage}[]=[];
  render(input:PhotoInput):SkPicture{
   const {stages}=photoStages(input);
-  let previous:SkImage|undefined;
   let fresh=true;
   for(const [index,stage] of stages.slice(0,-1).entries()){
    const cached=this.entries[index];
    fresh=fresh&&!!cached&&cached.inputs.length===stage.inputs.length&&cached.inputs.every((value,i)=>Object.is(value,stage.inputs[i]));
    if(!fresh||!cached){
-    const image=withResources(own=>rasterize(stage.build(own,previous),stage.width,stage.height));
+    const image=withResources(own=>rasterize(stage.build(own,index=>this.entries[index]?.image),stage.width,stage.height));
     // Pictures keep their own reference to the pixels they draw.
     cached?.image.dispose();
     this.entries[index]={inputs:stage.inputs,image};
    }
-   previous=this.entries[index].image;
   }
   for(const extra of this.entries.splice(stages.length-1))extra.image.dispose();
   const last=stages[stages.length-1];
   return withResources(own=>{
    const paint=own(Skia.Paint());
-   paint.setShader(last.build(own,previous));
+   paint.setShader(last.build(own,index=>this.entries[index]?.image));
    return createPicture(canvas=>canvas.drawRect(Skia.XYWHRect(0,0,input.width,input.height),paint),{width:input.width,height:input.height});
   });
  }

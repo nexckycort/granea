@@ -1,3 +1,4 @@
+import {depthOf} from '../lens/depth';
 import {memo,useCallback,useMemo,useState} from 'react';
 import { FlatList, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import {Press} from '../components/ui/press';
@@ -21,7 +22,7 @@ type Item<T extends string>={id:T;name:string;edit:Edit};
 type TileProps={photo:Photo;edit:Edit;name:string;selected:boolean;onPress:()=>void};
 
 const Thumbnail=memo(function Thumbnail({photo,edit}:{photo:Photo;edit:Edit}){
- return <PhotoRender uri={photo.thumb??photo.preview} fallback={photo.preview} face={photo.face} edit={edit} sourceW={photo.width} sourceH={photo.height} width={size} height={size}/>;
+ return <PhotoRender uri={photo.thumb??photo.preview} fallback={photo.preview} face={photo.face} depth={depthOf(photo)} edit={edit} sourceW={photo.width} sourceH={photo.height} width={size} height={size}/>;
 });
 
 function Tile({photo,edit,name,selected,onPress}:TileProps){
@@ -48,7 +49,7 @@ function Preview({photo,edit,view}:{photo:Photo;edit:Edit;view:typeof views[numb
  const {w,h}=cropSize(photo.width,photo.height,edit);
  const width=Math.max(1,Math.min(window.width-40,window.height*.34*w/h));
  const height=width*h/w;
- const render=(value:Edit)=><PhotoRender uri={photo.preview} face={photo.face} edit={value} sourceW={photo.width} sourceH={photo.height} width={width} height={height}/>;
+ const render=(value:Edit)=><PhotoRender uri={photo.preview} face={photo.face} depth={depthOf(photo)} edit={value} sourceW={photo.width} sourceH={photo.height} width={width} height={height}/>;
  const drag=(event:GestureResponderEvent)=>setDivider(clamp(event.nativeEvent.locationX/width,.05,.95));
  return <View style={[styles.preview,{width,height}]}>
   {render(view==='Original'?before:edit)}

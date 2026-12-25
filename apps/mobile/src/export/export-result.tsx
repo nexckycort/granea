@@ -1,3 +1,4 @@
+import {depthOf} from '../lens/depth';
 import { cropSize, type Photo } from '../editor/model';
 import { useCatalog } from '../library/catalog-provider';
 import { PhotoRender } from '../render/engine';
@@ -134,7 +135,7 @@ export function ExportPreview({ photo: p }: { photo: Photo }) {
     <PhotoRender
       uri={p.preview}
       placeholder={p.thumb}
-      face={p.face}
+      face={p.face} depth={depthOf(p)}
       edit={p.edit}
       signature={signed}
       width={r.w * scale}

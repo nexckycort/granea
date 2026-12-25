@@ -1,3 +1,4 @@
+import {depthOf} from '../lens/depth';
 import {useEffect,useState} from 'react';
 import {ActivityIndicator,ScrollView,View,useWindowDimensions} from 'react-native';
 import {Press} from '../components/ui/press';
@@ -45,7 +46,7 @@ export function Negative({photo,close,apply}:Props){
      setInvalid(!base);
      if(base){setData({...data,film:{...data.film,base}});setPicking(false);}
     }}>
-    <View pointerEvents="none"><PhotoRender uri={photo.preview} edit={picking?photo.edit:edit} face={photo.face}
+    <View pointerEvents="none"><PhotoRender uri={photo.preview} edit={picking?photo.edit:edit} face={photo.face} depth={depthOf(photo)}
      sourceW={photo.width} sourceH={photo.height} width={w*scale} height={h*scale}/></View>
    </Press>
    {picking&&<Txt size={13} color={invalid?C.amber:C.muted}>{invalid?t('Prueba con una zona más clara.'):t('Toca el borde sin exponer del negativo.')}</Txt>}

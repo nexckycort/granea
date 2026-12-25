@@ -18,7 +18,7 @@ export function applyBatch(photos:Photo[],results:ReadonlyMap<Photo,Edit>,name='
  });
 }
 
-// The brush works in original coordinates. Color and cropping stay editable on the new source.
+// The brush works in original coordinates, but its pixels are new, so the depth is measured again. Color and cropping stay editable on the new source.
 export function retouchedVersion(source:Photo,copy:Photo,step:'Revelado RAW'|'Retoque con pincel'='Retoque con pincel'){
  return addStep({...copy,face:source.face,albumId:source.albumId,cameraLook:source.cameraLook},source.edit,step);
 }

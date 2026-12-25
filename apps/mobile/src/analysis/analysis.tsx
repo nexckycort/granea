@@ -1,3 +1,4 @@
+import {depthOf} from '../lens/depth';
 import {useEffect,useMemo,useState} from 'react';
 import {ActivityIndicator,FlatList,ScrollView,View,useWindowDimensions} from 'react-native';
 import {Press} from '../components/ui/press';
@@ -86,7 +87,7 @@ export function Analysis({photo,photos,close,apply}:Props){
      const next=neutralize(edit,active.frame,e.locationX/(w*scale),e.locationY/(h*scale));
      if(next)adjust(next);else setBadPoint(true);
     }}>
-    <View pointerEvents="none"><PhotoRender uri={photo.preview} edit={edit} face={photo.face}
+    <View pointerEvents="none"><PhotoRender uri={photo.preview} edit={edit} face={photo.face} depth={depthOf(photo)}
      sourceW={photo.width} sourceH={photo.height} width={w*scale} height={h*scale}/></View>
    </Press>
    <Txt size={13} color={badPoint?C.amber:C.muted}>{badPoint?t('Elige un gris con más detalle.'):t('Toca un gris neutro para corregir el balance de blancos.')}</Txt>
@@ -103,7 +104,7 @@ export function Analysis({photo,photos,close,apply}:Props){
     <FlatList horizontal data={others} keyExtractor={item=>item.id} initialNumToRender={5} windowSize={3}
      renderItem={({item})=><Press accessibilityRole="button" accessibilityLabel={item.name} disabled={disabled}
       style={{marginRight:8,borderRadius:8,overflow:'hidden'}} onPress={()=>setReference(item)}>
-      <PhotoRender uri={item.thumb??item.preview} fallback={item.preview} face={item.face} width={74} height={74} edit={item.edit} sourceW={item.width} sourceH={item.height}/>
+      <PhotoRender uri={item.thumb??item.preview} fallback={item.preview} face={item.face} depth={depthOf(item)} width={74} height={74} edit={item.edit} sourceW={item.width} sourceH={item.height}/>
      </Press>}/>
     {match&&!reference&&<Control name={t('Intensidad')} min={0} max={100} value={strength} onChange={value=>{
      setStrength(value);setEdit(matchColor(match.base,match.source,match.target,value));

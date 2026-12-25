@@ -13,6 +13,7 @@ import { type Panel } from '../editor/editor';
 import { type Edit } from '../editor/model';
 import { useCatalog } from '../library/catalog-provider';
 import { useFaceScans } from '../makeup/use-face-scans';
+import { useDepthScans } from '../lens/use-depth-scans';
 function useEditingState() {
   const { db, setDB } = useCatalog();
   const [session, change] = useState<{current:string|null;origin?:Origin;initialPanel?:Panel;editorVersion:number}>({current:null,editorVersion:0});
@@ -37,6 +38,18 @@ function useEditingState() {
       [setDB],
     ),
   );
+  const depths = useDepthScans(
+    db.photos,
+    // Versions of a photo share its file, so they share the map too.
+    useCallback(
+      (uri, depth) =>
+        setDB((d) => ({
+          ...d,
+          photos: d.photos.map((p) => (p.uri === uri ? { ...p, depth } : p)),
+        })),
+      [setDB],
+    ),
+  );
   const active = current === null ? undefined : db.photos.find((p) => p.id === current);
   const openPhoto = (id: string, panel?: Panel, from?: Origin) => {
     change(s=>({current:id,origin:flies?from:undefined,initialPanel:panel,editorVersion:s.editorVersion+1}));
@@ -54,6 +67,7 @@ function useEditingState() {
     copiedEdit,
     setCopiedEdit,
     faces,
+    depths,
   };
 }
 const Context = createContext<ReturnType<typeof useEditingState> | null>(null);

@@ -1,4 +1,5 @@
 import type {Edit} from '../editor/model';
+import {looseLens} from '../lens/lens';
 import {isObject} from '../lib/validate';
 import {decodeEyes,eyesActive,type EyeEdit} from './eye-tools';
 import {maxOtherFaces,type Face,type PhotoFace} from './face';
@@ -45,11 +46,12 @@ export function eyeSharpness(edit:Edit){
 /**
  * An edit that can leave its photo, as a preset or a copied look. The people belong to the photo; when
  * only they were retouched, the first one lends their settings so the look is not lost. Local masks stay behind:
- * they mark places, and files, of one photo.
+ * they mark places, and files, of one photo. So does the place a lens was focused on.
  */
 export function shareableEdit(edit:Edit):Edit{
- if(!edit.people&&!edit.masks)return edit;
- const {people,masks:_masks,...rest}=edit;
+ if(!edit.people&&!edit.masks&&!edit.lens?.focus)return edit;
+ const {people,masks:_masks,...shared}=edit;
+ const rest=shared.lens?{...shared,lens:looseLens(shared.lens)}:shared;
  if(!people||rest.makeup||rest.eyes)return rest;
  const {id:_id,...look}=people[0]??{id:''};
  return {...rest,...look};

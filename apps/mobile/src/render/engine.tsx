@@ -33,7 +33,12 @@ import {photoStages} from './compose';
 import {compositionEffect,editEffect,layerEffect,lutEffect} from './effects';
 import {createExportBuffer} from './export-buffer';
 import {offscreen} from './offscreen';
-import {useStagedPicture} from './staged-preview';
+import {rasterize,useStagedPicture} from './staged-preview';
+import {lensActive} from '../lens/lens';
+import {depthOf,type PhotoDepth} from '../lens/depth';
+import {makeDepthTexture} from '../lens/depth-image';
+import {measureDepth} from '../lens/depth-scan';
+import {loadDepthTexture,useDepthTexture} from '../lens/depth-texture';
 import {cleanupActive} from '../editor/cleanup';
 import {exportHazeTexture,useHazeTexture} from './haze-texture';
 import {reportError} from '../lib/report-error';
@@ -49,7 +54,7 @@ function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children
  * `direct` gives the canvas its own Android surface, so edits reach the compositor without waiting for the
  * next app window frame. It suits one large live photo. Lists and fading views need the default texture.
  */
-export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallback,edit,face,width,height,sourceW,sourceH,signature,maskOverlay,direct=false,shrink=1}:{/** Scale the view is shown at, so staged effects render no more pixels than the screen shows. */shrink?:number;signature?:boolean;/** Mask whose area is tinted. Never part of an export. */maskOverlay?:string;direct?:boolean;uri:string;placeholder?:string;fallback?:string;edit:Edit;face?:PhotoFace|null;width:number;height:number;sourceW:number;sourceH:number}){
+export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallback,edit,face,depth,width,height,sourceW,sourceH,signature,maskOverlay,direct=false,shrink=1}:{/** Scale the view is shown at, so staged effects render no more pixels than the screen shows. */shrink?:number;signature?:boolean;/** Mask whose area is tinted. Never part of an export. */maskOverlay?:string;direct?:boolean;uri:string;placeholder?:string;fallback?:string;edit:Edit;face?:PhotoFace|null;/** See `depthOf`. */depth?:PhotoDepth;width:number;height:number;sourceW:number;sourceH:number}){
  const t=useTranslation();
  const primary=useImageResult(uri);
  const alternate=useImageResult(primary===null?fallback:undefined);
@@ -69,14 +74,15 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
  const detail=useDetailTextures(failedOver?fallback:uri,img??null,stages.pre.detail&&!early,Math.max(width,height));
  const dehazed=!!edit.cleanup?.dehaze&&!composition;
  const haze=useHazeTexture((failedOver?fallback:primary===undefined?placeholder:uri)??uri,img,dehazed);
+ const distances=useDepthTexture(depth,lensActive(edit));
  const staged=useMemo(()=>{
   if(!img||(composition&&!second))return null;
   // Stages are images, so they are rendered at screen density rather than in layout units.
   const density=PixelRatio.get()*shrink;
-  const input={image:img,second:second??undefined,haze,areas,edit,face,width:Math.max(1,Math.round(width*density)),height:Math.max(1,Math.round(height*density)),sourceW,sourceH,preview:{detail,maskOverlay}};
+  const input={image:img,second:second??undefined,haze,areas,depth:distances,edit,face,width:Math.max(1,Math.round(width*density)),height:Math.max(1,Math.round(height*density)),sourceW,sourceH,preview:{detail,maskOverlay}};
   // Cleanup exists only in the shared stages, not in the tree of shaders below.
   return cleanupActive(edit.cleanup)||photoStages(input).stages.length>1?input:null;
- },[img,composition,second,haze,areas,edit,face,width,height,sourceW,sourceH,detail,maskOverlay,shrink]);
+ },[img,composition,second,haze,areas,distances,edit,face,width,height,sourceW,sourceH,detail,maskOverlay,shrink]);
  const picture=useStagedPicture(staged);
  if(img===null||(composition&&second===null))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',overflow:'hidden'}}><Txt size={12} color={C.sand}>{t('No se pudo abrir la imagen.')}</Txt></View>;
  if(!img||(composition&&!second))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',alignItems:'center'}}>{width>160&&<ActivityIndicator color={C.sand}/>}</View>;
@@ -193,6 +199,15 @@ async function renderGainMap(photo:Photo,edit:Edit,signal?:AbortSignal){
  }finally{if(original.exists)original.delete();}
 }
 
+/** An export fails rather than leave the blur out. */
+/** Measures the photo when the editor or the background scans have not done it yet, so no copy goes without its blur. */
+async function exportDepth(photo:Photo,signal?:AbortSignal){
+ const depth=depthOf(photo);
+ if(depth)return loadDepthTexture(depth);
+ const {map,focus}=await measureDepth(photo,signal);
+ return makeDepthTexture(map,focus);
+}
+
 /** The image belongs to the renderer and is valid only during the synchronous callback. */
 export function withRenderedImage<T>(photo:Photo,maxEdge:number,consume:(image:SkImage)=>T,signal?:AbortSignal){
  return enqueue(()=>render(photo,photo.edit,{format:'PNG',size:'Original',quality:100,info:false,haptics:false},signal,maxEdge,undefined,{image:consume}));
@@ -212,7 +227,7 @@ async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:Ab
  }
  function release(){for(const resource of resources.splice(0).reverse())resource.dispose();}
  const sources:SkImage[]=[];
- let previous:SkImage|undefined;
+ const finished=new Map<number,SkImage>();
  try{
   checkExportSignal(signal);
   const decode=async(uri:string,error:string)=>{
@@ -230,30 +245,37 @@ async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:Ab
   const haze=edit.cleanup?.dehaze&&!edit.composition
    ?await exportHazeTexture(photo.preview,()=>decode(photo.preview,'No se pudo analizar la neblina de la foto.'),image):undefined;
   const areas=await loadMaskTexture(edit.masks,image.width(),image.height());
+  const depth=lensActive(edit)?await exportDepth(photo,signal):undefined;
   checkExportSignal(signal);
-  const {stages,sourceStages}=photoStages({image,second,haze,areas,edit,face:photo.face,width,height,sourceW:image.width(),sourceH:image.height()});
-  let rgba:Uint8Array|undefined;
+  const {stages,sourceStages}=photoStages({image,second,haze,areas,depth,edit,face:photo.face,width,height,sourceW:image.width(),sourceH:image.height()});
   for(const [index,stage] of stages.entries()){
    const last=index===stages.length-1;
-   const shader=stage.build(own,previous);
+   const shader=stage.build(own,index=>finished.get(index));
+   if(stage.small){
+    await new Promise<void>(resolve=>setTimeout(resolve,0));
+    checkExportSignal(signal);
+    finished.set(index,rasterize(shader,stage.width,stage.height));
+    release();
+    continue;
+   }
    const stamp=last&&edit.stamp?await preparePhotoStamp(edit.stamp,width,height):undefined;
    if(stamp)own(stamp);
-   rgba=await renderTiles(shader,stage.width,stage.height,output.buffer??(size=>exportBuffer.take(size)),signal,stamp);
+   const rgba=await renderTiles(shader,stage.width,stage.height,output.buffer??(size=>exportBuffer.take(size)),signal,stamp);
    // Release the finished sources and shaders before the image is copied into native memory.
    release();
-   previous?.dispose();
-   previous=undefined;
+   for(const [done,image] of finished)if(!stages.slice(index+1).some(later=>later.needs.includes(done))){image.dispose();finished.delete(done);}
    if(index===sourceStages-1)for(const source of sources.splice(0))source.dispose();
    if(last&&settings.signature)drawSignature(rgba,width,height);
    if(last&&'pixels' in output)return await output.pixels(rgba,width,height);
-   previous=assemble(rgba,stage.width,stage.height);
+   const picture=assemble(rgba,stage.width,stage.height);
+   finished.set(index,picture);
+   if(last&&'image' in output)return output.image(picture);
   }
-  if(!previous||!('image' in output))throw new Error('No se pudo codificar la foto.');
-  return output.image(previous);
+  throw new Error('No se pudo codificar la foto.');
  }finally{
   exportBuffer.release();
   release();
-  previous?.dispose();
+  for(const image of finished.values())image.dispose();
   for(const source of sources)source.dispose();
  }
 }

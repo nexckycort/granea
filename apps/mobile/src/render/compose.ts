@@ -12,24 +12,35 @@ import {cleanupSteps} from './cleanup-render';
 import type {HazeTexture} from './haze-texture';
 import {compositionEffect,editEffect,layerEffect,lutEffect,spatialEffect} from './effects';
 import {maskKind} from '../masks/mask-shader';
+import {lensActive} from '../lens/lens';
+import {lensStages} from '../lens/lens-render';
+import type {DepthTexture} from '../lens/depth-image';
 import {lutUniforms,makeLutTexture} from './lut-texture';
 import {needsNeighbors,uniforms} from './shader';
 import {spatialSamples,spatialUniforms} from './spatial-effects';
 import {planStages,sourceStageSize,type Link} from './stage-plan';
 
 export type Own=<T extends {dispose():void}>(resource:T)=>T;
-/** `build` receives the previous stage as an image, or undefined for the first stage. */
-export type Stage={width:number;height:number;inputs:readonly unknown[];build(own:Own,input?:SkImage):SkShader};
+/**
+ * `build` gets the finished stages by their index. `needs` lists the ones it reads, so a renderer can release the rest.
+ * An index that no stage has stands for the original photo and yields undefined.
+ */
+export type Stage={width:number;height:number;inputs:readonly unknown[];needs:readonly number[];
+ /** Fits in one tile, so an export draws it at once like a preview, without a buffer of its own. */
+ small?:true;
+ build(own:Own,image:(index:number)=>SkImage|undefined):SkShader};
 export type PhotoInput={
  image:SkImage;second?:SkImage;haze?:HazeTexture;
  /** Areas of the local masks, see `mask-texture.ts`. */
  areas?:SkImage|null;
+ /** How far each place is, for the lens blur, see `depth-image.ts`. */
+ depth?:DepthTexture|null;
  edit:Edit;face?:PhotoFace|null;
  width:number;height:number;sourceW:number;sourceH:number;
  /** A preview leaves out what is not ready or what the device rejects; an export fails instead. */
  preview?:{detail?:DetailTextures;maskOverlay?:string};
 };
-type Step=Link&{apply(own:Own,child:SkShader):SkShader};
+type Step=Link&{apply(own:Own,child:SkShader,image:(index:number)=>SkImage|undefined):SkShader};
 
 const maxStagePixels=36_000_000;
 
@@ -113,27 +124,46 @@ function outputSteps({edit,areas,preview,width,height,sourceW,sourceH}:PhotoInpu
 export function photoStages(input:PhotoInput){
  const {image,edit,width,height}=input;
  const output=outputSteps(input);
+ const lens=lensActive(edit)&&(input.depth||!input.preview)?edit.lens:undefined;
  let size={width,height};
  let source=planStages(sourceSteps(input,width,height));
- const separate=source.length>1||(source.length===1&&output[0].samples>1);
+ const separate=!!lens||source.length>1||(source.length===1&&output[0].samples>1);
  if(separate){
   // A crop enlarges part of the photo, so the intermediate image keeps the resolution that part needs.
   size=sourceStageSize(size,{width:image.width(),height:image.height()},cropSize(image.width(),image.height(),edit),maxStagePixels);
   source=planStages(sourceSteps(input,size.width,size.height));
  }
  const {layers,...settings}=edit;
- const groups=separate?[...source,...planStages(output)]:planStages([...source.flat(),...output]);
- const sourceStages=separate?source.length:1;
  const photo=[image,input.second,input.haze,input.face,input.preview?.detail,input.sourceW,input.sourceH];
  const {makeup,eyes,people,composition,develop,cleanup}=edit;
- const stages=groups.map((steps,index):Stage=>{
-  const early=separate&&index<sourceStages;
-  const dimensions=early?size:{width,height};
-  return {...dimensions,
-   inputs:[...photo,index,dimensions.width,dimensions.height,...(early?[makeup,eyes,people,composition,develop,cleanup]:[...Object.values(settings),input.areas,input.preview?.maskOverlay,...consumed(groups,index,layers)])],
-   build:(own,previous)=>steps.reduce((child,step)=>step.apply(own,child),imageShader(own,previous??image,dimensions.width,dimensions.height)),
-  };
- });
+ const early:unknown[]=[...photo,makeup,eyes,people,composition,develop,cleanup];
+ const stages:Stage[]=[];
+ const draw=(steps:readonly Step[],{width,height}:{width:number;height:number},from:number,inputs:readonly unknown[],needs:readonly number[]=[from])=>{
+  stages.push({width,height,needs:needs.filter(index=>index>=0),inputs:[stages.length,width,height,...inputs],
+   build:(own,finished)=>steps.reduce((child,step)=>step.apply(own,child,finished),imageShader(own,finished(from)??image,width,height))});
+ };
+ if(separate)for(const steps of source)draw(steps,size,stages.length-1,early);
+ let from=stages.length-1,groups=separate?planStages(output):planStages([...source.flat(),...output]);
+ let needs:readonly number[]|undefined;
+ if(lens){
+  if(!input.depth)throw new Error('No se pudo leer la profundidad de la foto.');
+  const {stages:passes,join}=lensStages(lens,input.depth,{sourceW:input.sourceW,sourceH:input.sourceH,...size},from,stages.length,image,early);
+  for(const pass of passes)stages.push({...pass,inputs:[stages.length,pass.width,pass.height,...pass.inputs]});
+  const frame=output[0].samples>1?size:{width,height};
+  const step:Step={samples:join.samples,apply:(own,child,finished)=>join.apply(own,child,finished,frame.width,frame.height)};
+  early.push(...join.inputs);
+  needs=join.needs;
+  if(output[0].samples>1){
+   draw([step],size,from,early,needs);
+   from=stages.length-1;needs=undefined;
+  }else groups=planStages([step,...output]);
+ }
+ // Without separate stages the first one still reads the photo.
+ const sourceStages=lens?stages.length+(needs?1:0):separate?source.length:1;
+ for(const [index,steps] of groups.entries()){
+  draw(steps,{width,height},from,[...early,...Object.values(settings),input.areas,input.preview?.maskOverlay,...consumed(groups,index,layers)],index?undefined:needs);
+  from=stages.length-1;
+ }
  return {stages,sourceStages};
 }
 

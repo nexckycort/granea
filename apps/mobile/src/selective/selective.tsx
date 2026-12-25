@@ -1,3 +1,4 @@
+import {depthOf} from '../lens/depth';
 import {useRef,useState} from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { haptic } from '../components/ui/haptics';
@@ -75,7 +76,7 @@ export function Selective({photo,close,apply}:Props){
     onStartShouldSetResponder={()=>true} onMoveShouldSetResponder={()=>true} onResponderTerminationRequest={()=>false}
     onResponderGrant={start} onResponderMove={drag} onResponderRelease={drop} onResponderTerminate={drop}>
     <View pointerEvents="none">
-     <PhotoRender uri={photo.preview} face={photo.face} edit={before?{...photo.edit,points:undefined}:edit}
+     <PhotoRender uri={photo.preview} face={photo.face} depth={depthOf(photo)} edit={before?{...photo.edit,points:undefined}:edit}
       sourceW={photo.width} sourceH={photo.height} width={pw} height={ph}/>
      {!before&&current&&<View style={[styles.ring,{width:diameter,height:diameter,borderRadius:diameter/2,left:current.x*pw-diameter/2,top:current.y*ph-diameter/2}]}/>}
      {!before&&points.map((p,i)=><View key={i} style={[styles.pin,{left:p.x*pw-11,top:p.y*ph-11,backgroundColor:i===index?C.amber:C.paper}]}>
