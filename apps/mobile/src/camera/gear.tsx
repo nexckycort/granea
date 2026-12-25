@@ -5,7 +5,8 @@ import {Minus,Plus} from 'lucide-react-native';
 import {Chips,Txt,Button,Group,ToggleRow} from '../components/ui/ui';
 import {C} from '../theme/theme';
 import {useTranslation} from '../i18n/language-provider';
-import {stocks,flashes,drives,type Gear} from './film';
+import {filmName,flashes,drives,loadedFilm,loadFilm,stocks,type Gear} from './film';
+import {FilmControls} from '../film/film-controls';
 import {finders} from './finder';
 import type {CameraId} from './analog-camera';
 
@@ -41,8 +42,8 @@ export function CameraBody({gear,change,id}:Controls&{id:CameraId}){
   const Icon=step===1?Plus:Minus;
   return <Press accessibilityRole="button" accessibilityLabel={step===1?t('Película siguiente'):t('Película anterior')}
    haptic="tick" scale={.93} dim={.72} style={styles.dial}
-   onPress={()=>change({film:stocks[(index+step+stocks.length)%stocks.length]})}>
-   <View style={[styles.pointer,{transform:[{rotate:(index*40-100)+'deg'}]}]}>
+   onPress={()=>change(loadFilm(stocks[(index+step+stocks.length)%stocks.length]))}>
+   <View style={[styles.pointer,{transform:[{rotate:(index*360/stocks.length-100)+'deg'}]}]}>
     <View style={[styles.tick,{backgroundColor:accent}]}/>
    </View>
    <Icon size={17} color={accent}/>
@@ -52,7 +53,7 @@ export function CameraBody({gear,change,id}:Controls&{id:CameraId}){
   {dial(-1)}
   <View style={[styles.plate,digital&&styles.lcd]}>
    <Txt color={accent} size={11} weight="700" style={{letterSpacing:1.4}}>{code} · {roll?roll.used+' / '+roll.size:'∞'}</Txt>
-   <Txt lines={1} size={15} color={digital?accent:C.paper}>{t(stocks[index])}</Txt>
+   <Txt lines={1} size={15} color={digital?accent:C.paper}>{filmName(gear,t)}</Txt>
    {instant&&<View style={styles.stripe}>{['#EC7663','#FCC760','#7BB696','#82B7E1'].map(color=><View key={color} style={{width:14,height:3,backgroundColor:color}}/>)}</View>}
   </View>
   {dial(1)}
@@ -61,9 +62,11 @@ export function CameraBody({gear,change,id}:Controls&{id:CameraId}){
 export function GearSettings({gear,change}:Controls){
  const t=useTranslation();
  const {roll}=gear;
+ const loaded=loadedFilm(gear);
  return <>
   <Txt color={C.muted}>{t('Película')}</Txt>
-  <Chips items={stocks} value={gear.film??stocks[0]} onChange={film=>change({film})}/>
+  <Chips items={stocks} value={gear.film??stocks[0]} onChange={film=>change(loadFilm(film))}/>
+  {loaded&&<FilmControls {...loaded} onChange={change}/>}
   <Txt color={C.muted}>{t('Simulación de flash')}</Txt>
   <Chips items={flashes} value={gear.flashTone??flashes[0]} onChange={flashTone=>change({flashTone})}/>
   <Txt color={C.muted}>{t('Modo de disparo')}</Txt>

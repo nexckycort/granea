@@ -1,9 +1,13 @@
 import {bufferOrientation,orientationToDegrees} from 'react-native-vision-camera-skia/src/OrientationUtils';
 import {getSurface} from 'react-native-vision-camera-skia/src/SurfacesCache';
-import {FilterMode,MipmapMode,Skia,TileMode,processUniforms,type SkShader} from '@shopify/react-native-skia';
+import {FilterMode,MipmapMode,Skia,TileMode,type SkShader} from '@shopify/react-native-skia';
 import type {SkiaCameraProps} from 'react-native-vision-camera-skia';
 import {spatialShaderSource,spatialUniforms} from '../render/spatial-effects';
-import {layerUniforms} from '../layers/layers';
+import {layerPasses} from '../layers/layers';
+import {filmTexture,filmUniforms} from '../film/film-texture';
+import {lutShaderSource} from '../presets/cube-lut';
+import {liveEffect,liveEffects,pack,programList} from './live-effects';
+import {liveGlow,prepareGlow} from './live-glow';
 import {pointKinds,specializeLayerShader} from '../layers/layer-shader';
 import {lightKind,lightPlacement} from '../layers/layer-lights';
 import {followedPlace,lightGrid,lightGridSource,moveLight,newLightTrack,noteRead,type FoundLight,type LightTrack} from './find-light';
@@ -12,35 +16,7 @@ import {readLight} from './light-reader';
 import {cropSize,type Edit} from '../editor/model';
 import {shaderSource,uniforms} from '../render/shader';
 
-type CameraRuntime = typeof globalThis & {fishEffect?:ReturnType<typeof Skia.RuntimeEffect.Make>;graneaLight?:{track:LightTrack;effect:ReturnType<typeof Skia.RuntimeEffect.Make>;bytes:Uint8Array};graneaLiveEffects?: {source:string;base: ReturnType<typeof Skia.RuntimeEffect.Make>;layers: ReturnType<typeof Skia.RuntimeEffect.Make>}};
-
-const layouts=new Map<string,{effect:NonNullable<ReturnType<typeof Skia.RuntimeEffect.Make>>;slots:Record<string,number>}>();
-
-/**
- * Compiling an effect only to read its uniform layout is expensive, and camera sliders rebuild the
- * renderer on every change. Layouts are compiled once per shader source and reused.
- */
-function layout(source:string){
- const cached=layouts.get(source);
- if(cached)return cached;
- const effect=Skia.RuntimeEffect.Make(source);
- if(!effect)throw new Error('No se pudieron preparar los filtros de cámara.');
- const slots:Record<string,number>={};
- // Packed SkSL uniforms use slot offsets, including array elements.
- for(let i=0;i<effect.getUniformCount();i++)slots[effect.getUniformName(i)]=effect.getUniform(i).slot;
- if(layouts.size>=16){
-  const oldest=layouts.keys().next().value;
-  if(oldest!==undefined)layouts.delete(oldest);
- }
- const entry={effect,slots};
- layouts.set(source,entry);
- return entry;
-}
-
-function pack(source:string,values:Parameters<typeof processUniforms>[1]){
- const {effect,slots}=layout(source);
- return {values:processUniforms(effect,values),slots};
-}
+type CameraRuntime = typeof globalThis & {graneaLight?:{track:LightTrack;effect:ReturnType<typeof Skia.RuntimeEffect.Make>;bytes:Uint8Array}};
 
 /**
  * Follows the brightest part of the scene. The pixels are read a few times per second from a tiny copy, because every
@@ -64,24 +40,47 @@ function followLight(photo:SkShader,width:number,height:number,turn:readonly num
  return track;
 }
 
+type Spot=ReturnType<typeof lightPlacement>&{slot:number};
+type Step={kind:'point';effect:number;values:number[];lights:Spot[];layerSize:number;frameSize:number;frameAxes:number}
+ |{kind:'film';effect:number;values:number[];table:SkShader}|{kind:'glow';glow:ReturnType<typeof prepareGlow>};
+
+/** The passes of a look. Each reads the picture below it once, except the glow, which needs it finished. */
+function prepareSteps(edit:Edit,list:ReturnType<typeof programList>){
+ return layerPasses(edit.layers?.filter(layer=>layer.type!=='fisheye')??[],1,1)
+ .flatMap((pass):Step[]=>{
+  switch(pass.kind){
+   case 'point':{
+    // Layers place grain, lights, frames and vignettes on the cropped photo, so they need the way there from the frame.
+    const source=specializeLayerShader(pointKinds(pass.uniforms),true);
+    const {values,slots}=pack(source,{...pass.uniforms,frameSize:[1,1],frameAxes:[1,0,0,1]});
+    const lights=pass.layers.flatMap((layer,index)=>{
+     const kind=lightKind(layer.type);
+     return kind&&layer.x===undefined?[{slot:slots.lights!+index*4,...lightPlacement(kind,layer.variant)}]:[];
+    });
+    return [{kind:'point',effect:list.add(source),values,lights,layerSize:slots.layerSize!,frameSize:slots.frameSize!,frameAxes:slots.frameAxes!}];
+   }
+   case 'film':{
+    // The table stays inside this image, so the camera thread receives a reference once per look and never the pixels.
+    const table=filmTexture(pass.film,pass.push)?.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None);
+    return table?[{kind:'film',effect:list.add(lutShaderSource),values:pack(lutShaderSource,filmUniforms(pass.strength)).values,table}]:[];
+   }
+   case 'spatial':return pass.effect==='film-halation'?[{kind:'glow',glow:prepareGlow(pass.layer,pass.neutral,list)}]:[];
+   // No camera uses these layers.
+   case 'lut':case 'grading':return [];
+  }
+ });
+}
+
 export function createLiveFrameRenderer(edit:Edit):SkiaCameraProps['onFrame']{
- const source=shaderSource;
+ const list=programList();
  // The native viewfinder crops to its aspect ratio. Frame coordinates remain uncropped here.
- const base=pack(source,uniforms({...edit,crop:'Libre'},1,1,1,1));
+ const base=pack(shaderSource,uniforms({...edit,crop:'Libre'},1,1,1,1));
+ const baseEffect=list.add(shaderSource),basePacked=base.values,baseSize=base.slots.size!;
+ const steps=prepareSteps(edit,list);
  const fish=edit.layers?.find(layer=>layer.type==='fisheye');
  const lensSource=spatialShaderSource('fisheye');
- const lens=fish?pack(lensSource,spatialUniforms(fish,1,1)).values:undefined;
- const pointLayers=edit.layers?.filter(layer=>layer.type!=='fisheye'&&layer.enabled&&layer.intensity>0)??[];
- const layerValues=layerUniforms(pointLayers,1,1);
- // Layers place grain, lights, frames and vignettes on the cropped photo, so they need the way there from the frame.
- const layersSource=specializeLayerShader(pointKinds(layerValues),true);
- const layers=pack(layersSource,{...layerValues,frameSize:[1,1],frameAxes:[1,0,0,1]});
- const slots={size:base.slots.size!,layerSize:layers.slots.layerSize!,frameSize:layers.slots.frameSize!,frameAxes:layers.slots.frameAxes!};
- const basePacked=base.values,layerPacked=layers.values;
- const lights=pointLayers.flatMap((layer,index)=>{
-  const kind=lightKind(layer.type);
-  return kind&&layer.x===undefined?[{slot:layers.slots.lights!+index*4,...lightPlacement(kind,layer.variant)}]:[];
- });
+ const lens=fish?{effect:list.add(lensSource),values:pack(lensSource,spatialUniforms(fish,1,1)).values}:undefined;
+ const {programs}=list,key=programs.join('\n');
  const {w,h}=cropSize(1,1,edit);
  const aspect=edit.crop==='Libre'?0:w/h;
 
@@ -91,59 +90,63 @@ export function createLiveFrameRenderer(edit:Edit):SkiaCameraProps['onFrame']{
    render(({frameTexture,canvas})=>{
     const width=frameTexture.width();
     const height=frameTexture.height();
-    const view=frameView(width,height,orientationToDegrees(bufferOrientation(frame)),frame.isMirrored,aspect);
-    const baseUniforms=basePacked.slice();
-    const layerUniforms=layerPacked.slice();
-    baseUniforms[slots.size]=width;
-    baseUniforms[slots.size+1]=height;
-    layerUniforms[slots.layerSize]=view.width;
-    layerUniforms[slots.layerSize+1]=view.height;
-    layerUniforms[slots.frameSize]=width;
-    layerUniforms[slots.frameSize+1]=height;
-    for(let i=0;i<4;i++)layerUniforms[slots.frameAxes+i]=view.axes[i]!;
-    const input=frameTexture.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Nearest,MipmapMode.None);
-    const runtime=globalThis as CameraRuntime;
-    const previous=runtime.graneaLiveEffects;
-    if(previous?.source!==layersSource){
-     previous?.layers?.dispose();
-     runtime.graneaLiveEffects={source:layersSource,base:previous?.base??Skia.RuntimeEffect.Make(source),layers:Skia.RuntimeEffect.Make(layersSource)};
-    }
-    const effects=runtime.graneaLiveEffects!;
-
-    const {base:effect,layers:layersEffect}=effects;
-    if(!effect||!layersEffect){
-     input.dispose();
+    const effects=liveEffects(programs,key);
+    const effect=liveEffect(effects,baseEffect);
+    if(!effect){
      canvas.drawImage(frameTexture,0,0);
      return;
     }
-    if(lights.length){
-     const found=followLight(input,width,height,view.turn);
-     for(const fixed of lights){
-      const {x,y}=followedPlace(fixed,found);
-      layerUniforms[fixed.slot]=x;
-      layerUniforms[fixed.slot+1]=y;
-     }
-    }
-    const base=effect.makeShaderWithChildren(baseUniforms,[input]);
-    const filtered=layersEffect.makeShaderWithChildren(layerUniforms,[base]);
-    const paint=Skia.Paint();
-    let warped:typeof filtered|undefined;
+    const view=frameView(width,height,orientationToDegrees(bufferOrientation(frame)),frame.isMirrored,aspect);
+    const owned:{dispose():void}[]=[];
     try{
-     if(lens){
-      runtime.fishEffect??=Skia.RuntimeEffect.Make(lensSource);
-      const values=lens.slice();
+     const input=frameTexture.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Nearest,MipmapMode.None);
+     owned.push(input);
+     const baseUniforms=basePacked.slice();
+     baseUniforms[baseSize]=width;
+     baseUniforms[baseSize+1]=height;
+     let shader=effect.makeShaderWithChildren(baseUniforms,[input]);
+     owned.push(shader);
+     for(const step of steps){
+      if(step.kind==='glow'){
+       shader=liveGlow(shader,width,height,Math.min(view.width,view.height),step.glow,effects,owned);
+       continue;
+      }
+      const pass=liveEffect(effects,step.effect);
+      if(!pass)continue;
+      if(step.kind==='film')shader=pass.makeShaderWithChildren(step.values,[shader,step.table]);
+      else{
+       const values=step.values.slice();
+       values[step.layerSize]=view.width;
+       values[step.layerSize+1]=view.height;
+       values[step.frameSize]=width;
+       values[step.frameSize+1]=height;
+       for(let i=0;i<4;i++)values[step.frameAxes+i]=view.axes[i]!;
+       if(step.lights.length){
+        const found=followLight(input,width,height,view.turn);
+        for(const fixed of step.lights){
+         const {x,y}=followedPlace(fixed,found);
+         values[fixed.slot]=x;
+         values[fixed.slot+1]=y;
+        }
+       }
+       shader=pass.makeShaderWithChildren(values,[shader]);
+      }
+      owned.push(shader);
+     }
+     const lensEffect=lens?liveEffect(effects,lens.effect):undefined;
+     if(lens&&lensEffect){
+      const values=lens.values.slice();
       values[0]=width;
       values[1]=height;
-      warped=runtime.fishEffect?.makeShaderWithChildren(values,[filtered]);
+      shader=lensEffect.makeShaderWithChildren(values,[shader]);
+      owned.push(shader);
      }
-     paint.setShader(warped??filtered);
+     const paint=Skia.Paint();
+     owned.push(paint);
+     paint.setShader(shader);
      canvas.drawRect(Skia.XYWHRect(0,0,width,height),paint);
     }finally{
-     paint.dispose();
-     warped?.dispose();
-     filtered.dispose();
-     base.dispose();
-     input.dispose();
+     for(let i=owned.length-1;i>=0;i--)owned[i]!.dispose();
     }
    });
   }finally{

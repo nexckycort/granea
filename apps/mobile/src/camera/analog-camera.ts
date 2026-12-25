@@ -4,7 +4,7 @@ import type {EffectId} from '../layers/layers';
 import {decodeViewfinderLook,shotLayers} from './shot-layers';
 import {filmKind} from '../frames/film-geometry';
 import {addStep,clamp,freshEdit,type Edit,type Photo} from '../editor/model';
-import {filmLayers,optics,drives,type Gear,type Optics} from './film';
+import {filmLayers,loadedFilm,optics,drives,type Gear,type Optics} from './film';
 import type {ViewfinderLook} from './viewfinder-look';
 import {bounded,isObject,oneOf} from '../lib/validate';
 import {timers,visibleLight} from './look-controls';
@@ -60,7 +60,7 @@ export function cameraEdit(look:CameraLook):Edit{
   crop:isCaptureFormat(look.crop)?look.crop:profile.crop,
   exposure:clamp(profile.exposure+look.exposure+variation*3,-100,100),
   temperature:clamp(profile.temperature+look.temperature+variation*4,-100,100),
-  layers:shotLayers([...profile.effects,...filmLayers(look)],look,variation*3).map(({amount,...layer},index)=>({
+  layers:shotLayers([...profile.effects,...filmLayers(look)],look,variation*3,loadedFilm(look)).map(({amount,...layer},index)=>({
    id:profile.id+'-'+index,...layer,amount,intensity:layer.type==='posterize'?25:100,enabled:true,
    // Each shot gets a number of a 36 exposure roll, and the edge names the camera.
    ...(filmKind(layer.type)?{amount:1+look.seed%36,label:profile.name}:{}),
@@ -118,9 +118,9 @@ export const defaultCameraPreferences:CameraPreferences={profile:'field',favorit
 
 /** With per-shot variation the seed comes from each photo, otherwise every shot matches the viewfinder. */
 export function captureOptions(prefs:CameraPreferences,seed:number):CaptureOptions{
- const {film,fish,flashTone,profile,signature,exposure,temperature,format,stampStyle,dateStamp,surprise,vary,grain}=prefs;
+ const {film,push,halation,fish,flashTone,profile,signature,exposure,temperature,format,stampStyle,dateStamp,surprise,vary,grain}=prefs;
  const light=visibleLight(prefs.light);
- return {...(grain===undefined?{}:{grain}),...(light?{light}:{}),film,fish,flashTone,profile,signature,exposure,temperature,crop:format,seed:vary?undefined:seed,stampStyle,dateStamp,surprise,vary};
+ return {...(grain===undefined?{}:{grain}),...(light?{light}:{}),...(push?{push}:{}),...(halation===undefined?{}:{halation}),film,fish,flashTone,profile,signature,exposure,temperature,crop:format,seed:vary?undefined:seed,stampStyle,dateStamp,surprise,vary};
 }
 
 export function decodeCameraPreferences(value:unknown):CameraPreferences{

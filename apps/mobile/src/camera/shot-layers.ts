@@ -2,11 +2,13 @@ import {decodeLight,lightId,type LightSettings} from '../layers/layer-lights';
 import type {EffectId} from '../layers/layers';
 import {filmKind} from '../frames/film-geometry';
 import {bounded,finite,isObject} from '../lib/validate';
+import {stockLayers,type LoadedFilm} from '../film/stock-layers';
+import {stockGrain,type FilmId} from '../film/stocks';
 import type {Recipe} from './film';
 import {lightKinds,type ViewfinderLook} from './viewfinder-look';
 
 const framing=new Set<EffectId>(['film-frame','instant-frame','frame-35','frame-120','frame-slide','frame-ccd','film-135','film-120','film-4x5','fisheye']);
-type ShotLayer={type:EffectId;amount:number}&LightSettings;
+type ShotLayer={type:EffectId;amount:number;film?:FilmId}&LightSettings;
 
 /** Color, dust and fading happen to the photo. The film around it stays clean, and only the lens bends it. */
 function withFilmLast(recipe:Recipe):Recipe{
@@ -20,9 +22,10 @@ function withFilmLast(recipe:Recipe):Recipe{
 /**
  * The film recipes say `grain`, which saved edits still draw with the old noise. New photos get the organic one.
  * A light enters through the lens, before the film gives it its color and grain.
+ * A simulated film brings its own grain, which takes the place of the grain of the camera, and leaves frames clean.
  */
-export function shotLayers(recipe:Recipe,{grain,light}:ViewfinderLook,uneven:number):ShotLayer[]{
- const film=withFilmLast(recipe).flatMap(([type,amount]):ShotLayer[]=>{
+export function shotLayers(recipe:Recipe,{grain,light}:ViewfinderLook,uneven:number,loaded?:LoadedFilm):ShotLayer[]{
+ const film=loaded?simulated(recipe,loaded,grain===undefined?uneven:undefined):withFilmLast(recipe).flatMap(([type,amount]):ShotLayer[]=>{
   if(type!=='grain')return [{type,amount}];
   return grain===undefined?[{type:'organic-grain',amount:amount+uneven}]:[];
  });
@@ -34,6 +37,14 @@ export function shotLayers(recipe:Recipe,{grain,light}:ViewfinderLook,uneven:num
  if(!light||light.amount<=0)return film;
  const {kind,variant,x,y}=light;
  return [{type:lightId(kind),amount:bounded(light.amount,0,100,0),variant,...(x===undefined||y===undefined?{}:{x,y})},...film];
+}
+
+/** The camera and the flash shape the light, the film records it, and frames and the lens go over the finished photo. */
+function simulated(recipe:Recipe,loaded:LoadedFilm,uneven:number|undefined):ShotLayer[]{
+ const layers=withFilmLast(recipe).flatMap(([type,amount])=>type==='grain'?[]:[{type,amount}]);
+ return [...layers.filter(layer=>!framing.has(layer.type)),...stockLayers(loaded),
+  ...(uneven===undefined?[]:[{type:'organic-grain' as const,amount:bounded(stockGrain(loaded.film,loaded.push)+uneven,0,100,0)}]),
+  ...layers.filter(layer=>framing.has(layer.type))];
 }
 
 /** Reads the grain and the light of a stored look. Photos from before they existed have neither. */

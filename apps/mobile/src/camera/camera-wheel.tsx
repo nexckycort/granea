@@ -41,8 +41,8 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
  const hint=(favorite:boolean)=>t(favorite?'Quitar de favoritas':'Añadir a favoritas');
  const resource=useResource(loadSample);
  const sample=resource.kind==='ready'?resource.value:undefined;
- const {seed,exposure,temperature,profile,film,flashTone,fish}=look;
- const edits=useMemo(()=>items.map(({id})=>cameraEdit({profile:id,seed,exposure,temperature,film,flashTone,fish,crop:'1:1'})),[items,seed,exposure,temperature,film,flashTone,fish]);
+ const {seed,exposure,temperature,profile,film,push,halation,flashTone,fish}=look;
+ const edits=useMemo(()=>items.map(({id})=>cameraEdit({profile:id,seed,exposure,temperature,film,push,halation,flashTone,fish,crop:'1:1'})),[items,seed,exposure,temperature,film,push,halation,flashTone,fish]);
  const current=items.findIndex(item=>item.id===profile);
  // The wheel clicks once for each camera it passes, but only while a finger moves it.
  const turning=useRef(false),passed=useRef(profile);

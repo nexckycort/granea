@@ -7,6 +7,8 @@ import {gainMapEdit,sameShape} from '../export/gain-map-edit';
 import {exportPixelLimit,extractGainMap,writeHdrJpeg,writeHeif} from '../export/photo-encoder';
 import {preparePhotoStamp,PhotoStampRender} from '../stamp/photo-stamp-render';
 import type {CubeLut} from '../presets/cube-lut';
+import {filmTexture,filmUniforms} from '../film/film-texture';
+import type {FilmId} from '../film/stocks';
 import {lutUniforms,makeLutTexture} from './lut-texture';
 import {createQueue} from '../lib/serial';
 import {compositionUniforms} from '../composition/composition';
@@ -39,13 +41,20 @@ import {useStagedPicture} from './staged-preview';
 import {cleanupActive} from '../editor/cleanup';
 import {exportHazeTexture,useHazeTexture} from './haze-texture';
 import {reportError} from '../lib/report-error';
+function TableShader({texture,uniforms:values,children}:{texture:SkImage|null;uniforms:ReturnType<typeof lutUniforms>;children:React.ReactNode}){
+ if(!texture)return <>{children}</>;
+ return <Shader source={lutEffect()} uniforms={values}>
+  {children}
+  <ImageShader image={texture} tx="clamp" ty="clamp" fit="fill" x={0} y={0} width={values.edge} height={values.edge**2} sampling={{filter:FilterMode.Linear,mipmap:MipmapMode.None}}/>
+ </Shader>;
+}
 function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children:React.ReactNode}){
  const texture=useMemo(()=>makeLutTexture(lut),[lut]);
- if(!texture)return <>{children}</>;
- return <Shader source={lutEffect()} uniforms={lutUniforms(lut,strength)}>
-  {children}
-  <ImageShader image={texture} tx="clamp" ty="clamp" fit="fill" x={0} y={0} width={lut.edge} height={lut.edge**2} sampling={{filter:FilterMode.Linear,mipmap:MipmapMode.None}}/>
- </Shader>;
+ return <TableShader texture={texture} uniforms={lutUniforms(lut,strength)}>{children}</TableShader>;
+}
+function FilmShader({film,push,strength,children}:{film:FilmId;push:number;strength:number;children:React.ReactNode}){
+ const texture=useMemo(()=>filmTexture(film,push),[film,push]);
+ return <TableShader texture={texture} uniforms={filmUniforms(strength)}>{children}</TableShader>;
 }
 /** Not a component, so a program that the driver rejects throws where the caller can leave the layers out. */
 function pointShader({uniforms:values,print}:Extract<ReturnType<typeof layerPasses>[number],{kind:'point'}>,child:React.ReactNode){
@@ -111,6 +120,8 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
  try{
   output=passes.reduce((child,pass)=>pass.kind==='lut'
    ? <LutShader lut={pass.lut} strength={pass.strength}>{child}</LutShader>
+   : pass.kind==='film'
+   ? <FilmShader film={pass.film} push={pass.push} strength={pass.strength}>{child}</FilmShader>
    : pass.kind==='point'
    ? pointShader(pass,child)
    : 'values' in pass

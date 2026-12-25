@@ -10,8 +10,10 @@ import {sameFilm} from '../frames/film-geometry';
 import {PhotoRender} from '../render/engine';
 import {C} from '../theme/theme';
 import {cameras,type CameraId} from './analog-camera';
-import {stocks} from './film';
-import {redevelopAlbum,redevelop,startingLook,undevelopedEdit,type Film} from './redevelop';
+import {isFilmId} from '../film/stocks';
+import {FilmControls} from '../film/film-controls';
+import {filmName,stocks} from './film';
+import {redevelopAlbum,redevelop,startingLook,undevelopedEdit,type Development,type Film} from './redevelop';
 
 const views=['Revelado','Dividido','Original'] as const;
 const tabs=['Cámara','Película'] as const;
@@ -73,24 +75,25 @@ export function Darkroom({photo,close,apply,album}:{photo:Photo;album?:Album;clo
  const look=useMemo(()=>startingLook(photo),[photo]);
  const [camera,setCamera]=useState<CameraId>(look.profile);
  const [film,setFilm]=useState<Film>(look.film??'Original');
+ const [development,setDevelopment]=useState<Development>({push:look.push,halation:look.halation});
  const [strength,setStrength]=useState(100);
  const [grid,setGrid]=useState(false);
  const {width}=useWindowDimensions();
  const [view,setView]=useState<typeof views[number]>('Revelado');
  const [tab,setTab]=useState<typeof tabs[number]>('Cámara');
- const edit=useMemo(()=>redevelop(photo.edit,look,camera,film,strength),[photo.edit,look,camera,film,strength]);
- // Thumbnails show full strength without captions, so moving the dial redraws only the preview.
- const sample=useCallback((profile:CameraId,stock:Film)=>({...redevelop(photo.edit,look,profile,stock,100),stamp:undefined}),[photo.edit,look]);
+ const edit=useMemo(()=>redevelop(photo.edit,look,camera,film,strength,development),[photo.edit,look,camera,film,strength,development]);
+ // Thumbnails show full strength and normal development without captions, so moving a control redraws only the preview.
+ const sample=useCallback((profile:CameraId,stock:Film)=>({...redevelop(photo.edit,look,profile,stock,100,{}),stamp:undefined}),[photo.edit,look]);
  const cameraItems=useMemo(()=>cameras.map(({id,name})=>({id,name,edit:sample(id,film)})),[sample,film]);
  const filmItems=useMemo(()=>stocks.map(id=>({id,name:id,edit:sample(camera,id)})),[sample,camera]);
  function confirmAlbum(target:Album){
   const profile=cameras.find(item=>item.id===camera)??cameras[0];
   showDialog(t('¿Revelar todo el álbum?'),
    t('Se reemplazarán el color y los efectos de {count} fotos de «{album}» con {camera} · {film} al {strength} %. Se conservarán los originales y el encuadre de cada foto.',
-    {count:target.photos.length,album:target.name,camera:t(profile.name),film:t(film),strength}),[
+    {count:target.photos.length,album:target.name,camera:t(profile.name),film:filmName({film,...development},t),strength}),[
     {text:t('Cancelar'),style:'cancel'},
     {text:t('Revelar álbum'),onPress:()=>{
-     target.apply(redevelopAlbum(target.photos,camera,film,strength));
+     target.apply(redevelopAlbum(target.photos,camera,film,strength,development));
      close();
     }},
    ]);
@@ -109,7 +112,8 @@ export function Darkroom({photo,close,apply,album}:{photo:Photo;album?:Album;clo
    <Segments items={tabs} value={tab} onChange={setTab} underline/>
    {tab==='Cámara'
     ?<Strip key="cameras" photo={photo} items={cameraItems} value={camera} onChange={setCamera}/>
-    :<Strip key="films" photo={photo} items={filmItems} value={film} onChange={setFilm}/>}
+    :<Strip key="films" photo={photo} items={filmItems} value={film} onChange={next=>{if(next===film)return;setFilm(next);setDevelopment({});}}/>}
+   {tab==='Película'&&isFilmId(film)&&<FilmControls {...development} film={film} onChange={patch=>setDevelopment(value=>({...value,...patch}))}/>}
    {tab==='Cámara'&&<Button secondary onPress={()=>setGrid(true)}>{t('Comparar cámaras')}</Button>}
    <Dial value={strength} onChange={setStrength}/>
    <Txt size={12} color={C.muted}>{t('El revelado reemplaza el color y los efectos actuales. Tu foto original se conserva.')}</Txt>

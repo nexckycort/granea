@@ -1,5 +1,6 @@
 import type {EffectLayer} from '../layers/layers';
 import {denoiseSamples} from './cleanup-shader';
+import {halationSamples,halationSource} from '../film/halation';
 
 export const spatialEffects=[
  {id:'gaussian-blur',name:'Desenfoque gaussiano',min:0,max:100,initial:25},
@@ -14,6 +15,8 @@ export const spatialEffects=[
  {id:'radial-distortion',name:'Distorsión radial',min:-100,max:100,initial:25},
  {id:'prism',name:'Prisma',min:0,max:100,initial:25},
  {id:'star-filter',name:'Destellos de estrella',min:0,max:100,initial:25},
+ // Its shader reads a map of the highlights. See `film/halation.ts`. `halation` stays as it was for saved photos.
+ {id:'film-halation',name:'Halación de película',min:0,max:100,initial:50},
 ] as const;
 
 export type SpatialId=typeof spatialEffects[number]['id'];
@@ -21,7 +24,7 @@ export type SpatialId=typeof spatialEffects[number]['id'];
 type SampledStep=SpatialId|'eye-sharpen'|'denoise';
 const sampleCounts:Record<SampledStep,number>={
  'eye-sharpen':5,denoise:denoiseSamples,'gaussian-blur':9,'directional-blur':5,bloom:5,halation:5,'detail-sharpen':5,mirror:2,pixelate:2,
- aberration:3,fisheye:2,'radial-distortion':2,prism:3,'star-filter':7,
+ aberration:3,fisheye:2,'radial-distortion':2,prism:3,'star-filter':7,'film-halation':halationSamples,
 };
 export const spatialSampleBudget=55;
 export const spatialSamples=(type:SampledStep)=>sampleCounts[type];
@@ -58,7 +61,7 @@ const warp=(factor:string)=>`float2 center=(p-size*.5)/min(size.x,size.y);
  float r2=dot(center,center);
  result=sourceImage.eval(center*(${factor})*min(size.x,size.y)+size*.5);`;
 
-const bodies:Record<SpatialId,string>={
+const bodies:Record<Exclude<SpatialId,'film-halation'>,string>={
  'gaussian-blur':`result=base*.25;
  result+=(sourceImage.eval(p+float2(d.x,0.))+sourceImage.eval(p-float2(d.x,0.))+
           sourceImage.eval(p+float2(0.,d.y))+sourceImage.eval(p-float2(0.,d.y)))*.125;
@@ -84,7 +87,7 @@ const bodies:Record<SpatialId,string>={
 };
 
 /** One effect per program: a driver compiles every branch, so unused effects would add their samples. */
-export const spatialShaderSource=(type:SpatialId)=>`${header}
+export const spatialShaderSource=(type:SpatialId)=>type==='film-halation'?halationSource:`${header}
 half4 main(float2 p){
  float amount=parameters.y;
  float strength=parameters.z;
