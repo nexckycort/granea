@@ -136,18 +136,21 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
     <Image source={{uri:alignment.uri}} resizeMode="cover" style={[StyleSheet.absoluteFill,{opacity:.4}]}/>
    </View>}
    {gear&&foreground&&<Guides grid={gear.grid} level={gear.level}/>}
-   {full?null:strip}
    <ShutterBlink ref={blink}/>
-   {/* The value takes the place of the camera code. */}
-   {ruler?<View pointerEvents="none" style={styles.value}><ValuePill control={ruler} look={look}/></View>
-    :finderId&&!alignment?<FinderGuide id={finderId}/>:null}
+   {!ruler&&finderId&&!alignment?<FinderGuide id={finderId}/>:null}
    {look.signature?<SignatureGuide width={previewWidth} height={previewWidth/aspect}/>:null}
-   <View pointerEvents="box-none" style={[styles.overlay,{top:top+8}]}>
-    {/* A flash that is on stays in sight, or the next photo would surprise. */}
-    {device.hasFlash&&(!minimal||flash)?<FlashButton on={flash} toggle={()=>setFlash(value=>!value)} disabled={busy}/>:<View/>}
-    {session.other&&!minimal?<SwitchButton disabled={busy||adjusting} onPress={()=>{setFlash(false);session.switchCamera();}}/>:null}
-   </View>
   </View>)}
+   {/* The tools span the screen, because a narrow photo has no room for them. */}
+   {previewWidth>0&&<View pointerEvents="box-none" style={deck?[styles.tools,{height:previewWidth/aspect}]:StyleSheet.absoluteFill}>
+    {full?null:strip}
+    {/* The value takes the place of the camera code. */}
+    {ruler?<View pointerEvents="none" style={styles.value}><ValuePill control={ruler} look={look}/></View>:null}
+    <View pointerEvents="box-none" style={[styles.overlay,{top:top+8}]}>
+     {/* A flash that is on stays in sight, or the next photo would surprise. */}
+     {device.hasFlash&&(!minimal||flash)?<FlashButton on={flash} toggle={()=>setFlash(value=>!value)} disabled={busy}/>:<View/>}
+     {session.other&&!minimal?<SwitchButton disabled={busy||adjusting} onPress={()=>{setFlash(false);session.switchCamera();}}/>:null}
+    </View>
+   </View>}
   </View>
   {panel(full?strip:null)}
   {renderSettings?renderSettings(controls):controls}
@@ -164,7 +167,9 @@ const styles=StyleSheet.create({
  scrim:{backgroundColor:'#0008',paddingVertical:8},
  deck:{flexGrow:0,width:'100%'},
  shutterRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',width:'82%'},
- strip:{maxWidth:'94%',backgroundColor:'#111c',paddingHorizontal:12,borderRadius:20},
+ tools:{position:'absolute',left:0,right:0},
+ // Without a height, the scroll view inside grows over the shutter.
+ strip:{height:48,maxWidth:'94%',backgroundColor:'#111c',paddingHorizontal:12,borderRadius:20},
  floating:{position:'absolute',bottom:6,alignSelf:'center'},
  value:{position:'absolute',top:14,left:52,right:52,alignItems:'center'},
  overlay:{position:'absolute',left:8,right:8,flexDirection:'row',justifyContent:'space-between'},

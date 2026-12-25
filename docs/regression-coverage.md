@@ -98,3 +98,5 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 [Received photos](received-photos-coverage.md) lists what was checked when other apps share photos with Granea.
 
 For every new user-visible regression, reproduce the failure in a device flow and add a focused integration test. Record which checks were actually run. Never run a live store submission as a routine test.
+
+The rows for the viewfinder, lights, looks, photo details, album and widget are in [Camera and widget coverage](regression-coverage-camera.md).

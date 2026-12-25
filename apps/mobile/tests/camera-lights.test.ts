@@ -134,7 +134,15 @@ test('the light is found where the scene is brightest and only when it stands ou
  assert.ok(two.x<.35,`stopped between two lights at ${two.x}`);
  const fixed={x:.1,y:.2};
  assert.deepEqual(followedPlace(fixed,{x:.9,y:.9,clarity:0}),fixed);
- assert.ok(Math.abs(followedPlace(fixed,{x:.9,y:.8,clarity:1}).x-.9)<1e-9);
+ assert.ok(followedPlace(fixed,{x:.9,y:.8,clarity:1}).x>.6);
+});
+
+test('varying a light moves it even when the scene has a clear light',()=>{
+ for(const kind of lightKinds)for(let variant=0;variant<4;variant++){
+  const [a,b]=[variant,variant+1].map(item=>followedPlace(lightPlacement(kind,item),{x:.5,y:.9,clarity:1}));
+  const moved=Math.hypot(a!.x-b!.x,a!.y-b!.y);
+  assert.ok(moved>.12,`${kind} ${variant} moved ${moved}`);
+ }
 });
 
 test('the shown light glides, waits longer after slow or failed reads, and returns to its place',()=>{

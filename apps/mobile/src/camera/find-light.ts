@@ -66,10 +66,13 @@ export function findLight(pixels:ArrayLike<number>,grid:number):FoundLight{
  return {x:cx,y:cy,clarity};
 }
 
-/** Moves a light from its fixed place to the one found, as far as the scene is clear about it. */
+/** The rest of the way keeps the placements of a light apart, or varying it would change nothing in a clear scene. */
+const pull=.65;
+/** Moves a light from its fixed place towards the one found, as far as the scene is clear about it. */
 export function followedPlace(fixed:{x:number;y:number},found:FoundLight){
  'worklet';
- return {x:fixed.x+(found.x-fixed.x)*found.clarity,y:fixed.y+(found.y-fixed.y)*found.clarity};
+ const part=found.clarity*pull;
+ return {x:fixed.x+(found.x-fixed.x)*part,y:fixed.y+(found.y-fixed.y)*part};
 }
 
 /** What the viewfinder shows (`x`, `y`, `clarity`) and what it is moving towards. Times are in milliseconds. */

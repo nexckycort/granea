@@ -6,6 +6,7 @@ import {photoFolder} from '../src/library/library-codec.ts';
 import {dataFolders} from '../src/backup/manifest.ts';
 import {redirectSystemPath} from '../src/app/+native-intent.ts';
 import {decodeWidgetLink,decodeWidgetState,newestPhotos,planWidget,widgetFile,widgetLimit,widgetSource,type WidgetState} from '../src/widget/widget-plan.ts';
+import {pinWidget} from '../src/widget/pin-widget.ts';
 import {createWidgetSync,type WidgetHost} from '../src/widget/widget-sync.ts';
 
 const photo=(id:string,created:number,more:Partial<Photo>={}):Photo=>({id,uri:'file:///docs/'+photoFolder+'/'+id+'.jpg',preview:'file:///docs/'+photoFolder+'/'+id+'-preview.jpg',
@@ -229,4 +230,35 @@ test('widget texts exist in both languages',async()=>{
  for(const [key,value] of Object.entries(widgetCopy))expect(translators.en(key)).toBe(value);
  const names=async(folder:string)=>[...(await Bun.file('modules/granea-widget/android/src/main/res/'+folder+'/strings.xml').text()).matchAll(/name="(\w+)"/g)].map(match=>match[1]);
  expect(await names('values-es')).toEqual(await names('values'));
+});
+
+function launcher(accepts:boolean,places=false){
+ const listeners=new Set<()=>void>();
+ const place=()=>{listeners.forEach(listener=>listener());};
+ return {listeners,place,
+  pin:()=>{if(places)place();return accepts;},
+  addListener:(_event:'onChange',listener:()=>void)=>{listeners.add(listener);return {remove:()=>{listeners.delete(listener);}};}};
+}
+
+test('adding the widget is confirmed once, when the launcher places it',()=>{
+ let added=0;
+ const home=launcher(true);
+ expect(pinWidget(home,()=>added++)).toBeDefined();
+ expect(added).toBe(0);
+ home.place();home.place();
+ expect(added).toBe(1);
+ const quick=launcher(true,true);
+ pinWidget(quick,()=>added++);
+ expect(added).toBe(2);
+ expect(quick.listeners.size).toBe(0);
+});
+
+test('a refused or abandoned request to add the widget confirms nothing',()=>{
+ let added=0;
+ const refusing=launcher(false);
+ expect(pinWidget(refusing,()=>added++)).toBeUndefined();
+ const left=launcher(true);
+ pinWidget(left,()=>added++)?.();
+ refusing.place();left.place();
+ expect(added).toBe(0);
 });
