@@ -143,3 +143,9 @@ test('the artifact check rejects an open network, an uploader, and a missing det
  expect(artifactProblems({...clean,files:[...files,'lib/x86_64/libmediapipe_tasks_jni.so']})).toHaveLength(1);
  expect(artifactProblems({...clean,dex:[dex(['La/b;'])],files:[]}).length).toBe(4);
 });
+
+test('the screen flash does not bring the permission to change system settings',()=>{
+ // The plugin of expo-brightness adds it, and lighting the window of the app does not need it.
+ const {expo}=JSON.parse(readFileSync(join(mobile,'app.json'),'utf8')) as {expo:{android:{blockedPermissions:string[]}}};
+ expect(expo.android.blockedPermissions).toContain('android.permission.WRITE_SETTINGS');
+});
