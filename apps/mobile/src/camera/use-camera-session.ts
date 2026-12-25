@@ -5,6 +5,7 @@ import {useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-v
 import type {SkiaCameraRef} from 'react-native-vision-camera-skia';
 import {showDialog} from '../components/ui/dialog';
 import {useTranslation} from '../i18n/language-provider';
+import {useLatest} from '../lib/use-latest';
 
 export type CameraSession=ReturnType<typeof useCameraSession>;
 
@@ -23,8 +24,10 @@ export function useCameraSession(){
  const started=state==='started';
  const running=useRef(false);
  const setStarted=(ready:boolean)=>setState(previous=>previous==='failed'?previous:ready?'started':'stopped');
+ const chosenZoom=useLatest(zoom);
  const focused=useIsFocused();
  const [appActive,setAppActive]=useState(AppState.currentState!=='background'&&AppState.currentState!=='inactive');
+ const foreground=focused&&appActive;
  const active=useRef(false);
  const generation=useRef(0);
  const device=useCameraDevice(facing);
@@ -44,6 +47,13 @@ export function useCameraSession(){
  // The new controller arrives in the same render as `started`.
  useEffect(()=>{if(started)setController(camera.current?.controller);},[started]);
 
+ // CameraX forgets the zoom when it stops and opens the camera at 1×. Moving to an ultra-wide lens during that
+ // first frame is not always obeyed, so the stopped camera gets the zoom before it opens. CameraX keeps
+ // the value for the first frame but answers that the camera is not active, so that rejection is expected.
+ useEffect(()=>{
+  if(foreground&&chosenZoom.current!==undefined)camera.current?.controller?.setZoom(chosenZoom.current).catch(()=>{});
+ },[foreground,chosenZoom]);
+
  function fail(){
   generation.current++;setState('failed');setZoom(undefined);setEv(undefined);
  }
@@ -58,7 +68,7 @@ export function useCameraSession(){
  }
  return {
   camera,controller,device,other,permission,photoOutput,outputs,started,failed:state==='failed',
-  foreground:focused&&appActive,iso,adjusting:isoState.phase==='adjusting',changeIso,ev,setEv,zoom,setZoom,
+  foreground,iso,adjusting:isoState.phase==='adjusting',changeIso,ev,setEv,zoom,setZoom,
   /** Starts a shot. The answer turns false once the session is interrupted or the screen closes. */
   begin(){const token=++generation.current;return ()=>active.current&&generation.current===token;},
   mounted:()=>active.current,
