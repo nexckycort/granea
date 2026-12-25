@@ -1,10 +1,13 @@
 import {requireOptionalNativeModule} from 'expo';
 import type {Settings} from '../editor/model';
 import {availableFormat} from './export-format';
+import {pixelLimit} from './export-plan';
 
 type PhotoEncoder={
  supportsHeif():boolean;
  supportsGainMap():boolean;
+ /** Bytes of memory in the phone. Missing in older builds. */
+ totalMemory?():number;
  /** The pixels are used in place, so they must not change until `unload`. */
  load(pixels:Uint8Array,width:number,height:number):void;
  unload():void;
@@ -26,6 +29,13 @@ export function heifSupported(){
 export function hdrSupported(){
  try{return native()?.supportsGainMap()??false;}
  catch{return false;}
+}
+
+let pixels:number|undefined;
+/** Pixels of the largest export this phone can hold in memory. */
+export function exportPixelLimit(){
+ try{return pixels??=pixelLimit(native()?.totalMemory?.());}
+ catch{return pixels=pixelLimit();}
 }
 
 /** Whether an export with these settings tries to keep the HDR of a photo. */

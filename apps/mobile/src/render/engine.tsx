@@ -4,7 +4,7 @@ import {gradingEdit} from '../layers/layer-grading';
 import {checkExportSignal,type ExportSettings,exportTiles,photoExportPlan,readTile} from '../export/export-plan';
 import {fileType,formatSize} from '../export/export-format';
 import {gainMapEdit,sameShape} from '../export/gain-map-edit';
-import {extractGainMap,writeHdrJpeg,writeHeif} from '../export/photo-encoder';
+import {exportPixelLimit,extractGainMap,writeHdrJpeg,writeHeif} from '../export/photo-encoder';
 import {preparePhotoStamp,PhotoStampRender} from '../stamp/photo-stamp-render';
 import type {CubeLut} from '../presets/cube-lut';
 import {lutUniforms,makeLutTexture} from './lut-texture';
@@ -225,7 +225,7 @@ async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:Ab
   const image=await decode(photo.uri,'Formato de imagen no compatible. Importa un JPEG o PNG.');
   checkExportSignal(signal);
   if(output.accepts?.({width:image.width(),height:image.height()})===false)throw new Error('No se pudo codificar la foto.');
-  const {width,height}=formatSize(settings.format,photoExportPlan(image.width(),image.height(),edit,settings.size,maxEdge));
+  const {width,height}=formatSize(settings.format,photoExportPlan(image.width(),image.height(),edit,settings.size,maxEdge,exportPixelLimit()));
   const second=edit.composition?await decode(edit.composition.source.uri,'No se pudo leer la segunda foto.'):undefined;
   const haze=edit.cleanup?.dehaze&&!edit.composition
    ?await exportHazeTexture(photo.preview,()=>decode(photo.preview,'No se pudo analizar la neblina de la foto.'),image):undefined;

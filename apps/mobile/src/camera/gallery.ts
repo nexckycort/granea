@@ -2,17 +2,10 @@ import { showDialog } from '../components/ui/dialog';
 import {addToGallery} from '../lib/gallery';
 import {failureActions,requireGallery} from '../lib/permissions';
 import {exportBatch} from '../export/export-batch';
-import {photoExportPlan} from '../export/export-plan';
 import type {Photo,Settings} from '../editor/model';
 import type {Translate} from '../i18n/copy';
 import type {Gear} from './film';
 import {reportError} from '../lib/report-error';
-
-/** Photos too large for a full-size render are saved at 4K instead of failing after the shot. */
-function outputSize(photo:Photo,size:Settings['size']):Settings['size']{
- try{photoExportPlan(photo.width,photo.height,photo.edit,size);return size;}
- catch{return '4K';}
-}
 
 /**
  * Copies captures that are already in the library to the system gallery. A failure is reported here and
@@ -29,7 +22,7 @@ export async function saveToGallery(photos:Photo[],{keepOriginal,keepDeveloped}:
   for(const photo of photos){
    if(keepOriginal)await attempt(()=>addToGallery(photo.uri));
    if(keepDeveloped)await attempt(()=>exportBatch({
-    photos:[photo],settings:{...settings,size:outputSize(photo,settings.size)},share:false,shareTitle:'',signal,onProgress:()=>{},
+    photos:[photo],settings,share:false,shareTitle:'',signal,onProgress:()=>{},
    }));
   }
  }catch(error){fail(error);}
