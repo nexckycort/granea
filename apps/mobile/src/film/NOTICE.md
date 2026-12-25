@@ -8,6 +8,7 @@ Film simulations from GlassMeter by Glass Works (glass-works.ai)
 The values in `stocks.ts` come from `profiles/film-stocks.json` in that repository and were adapted:
 
 - Twelve films were chosen, with only the parameters Granea uses. They have original Granea names.
+- Guacamaya 50 has less saturation, contrast and slope than the published film, because it turned skin orange.
 - `film-table.ts` implements the published math again. It converts between sRGB and Display P3 and builds a table with 25 points per side.
 - The grain strength was scaled for the grain of Granea. The strength of the halation was chosen by Granea, and its shader is original.
 
