@@ -4,6 +4,9 @@ import path from 'node:path';
 import {test} from 'bun:test';
 import CanvasKitInit from 'canvaskit-wasm';
 import {freshEdit,type Edit} from '../src/editor/model.ts';
+import {lightKinds} from '../src/camera/viewfinder-look';
+import {lightId} from '../src/layers/layer-lights';
+import type {EffectId} from '../src/layers/layers';
 import {newMask} from '../src/masks/mask-model';
 import {editShaderSource,editVariant,needsNeighbors,singleSampleSource,shaderSource,uniforms} from '../src/render/shader.ts';
 import {cosmeticsSource,makeupShaderSource,makeupUniforms} from '../src/makeup/makeup-shader.ts';
@@ -313,3 +316,21 @@ test('selective edits keep their position and feather at export resolution',()=>
  assert.ok(Math.abs(sample(160,1)-128)<3);
  for(const x of [80,110,160,212,240])assert.ok(Math.abs(sample(x,1)-sample(x,4))<4);
 });
+
+test('organic grain and camera lights look the same in a preview and a 4× export',async()=>{
+ const {renderPhoto,paint}=await import('./fixtures/photo-render');
+ const photo=paint(8,6,()=>[128,128,128]);
+ const strip=(type:EffectId,factor:number)=>{
+  const window={x:300*factor,y:200*factor,width:40*factor,height:40*factor};
+  const {data}=renderPhoto(photo,{layers:[{id:'a',type,amount:80,intensity:100,enabled:true}]},1440*factor,1080*factor,{window});
+  return downsample(data,40*factor,40*factor,factor);
+ };
+ const small=strip('organic-grain',1),large=strip('organic-grain',4);
+ const spread=(values:number[])=>Math.sqrt(mean(values.map(v=>(v-mean(values))**2)));
+ assert.ok(correlation(small,large)>.75,`grain differs between sizes: ${correlation(small,large)}`);
+ assert.ok(spread(large)/spread(small)>.6&&spread(large)/spread(small)<1.2,`grain fades from ${spread(small)} to ${spread(large)}`);
+ for(const kind of lightKinds){
+  const a=strip(lightId(kind),1),b=strip(lightId(kind),4);
+  assert.ok(a.every((value,i)=>Math.abs(value-b[i]!)<2),kind+' differs between sizes');
+ }
+},60_000);

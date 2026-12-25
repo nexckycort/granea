@@ -13,7 +13,7 @@ export function optics(v:Record<string,unknown>):Optics{
  const flashTone=oneOf(flashes,v.flashTone,'Natural');
  return {...(film!=='Original'?{film}:{}),...(flashTone!=='Natural'?{flashTone}:{}),...(v.fish===true?{fish:true}:{})};
 }
-type Recipe=readonly (readonly [EffectId,number])[];
+export type Recipe=readonly (readonly [EffectId,number])[];
 const emulsions:Record<typeof stocks[number],Recipe>={
  Original:[],
  'Sol 100':[['temperature',12],['vibrance',16],['grain',10]],

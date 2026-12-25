@@ -1,4 +1,6 @@
-import {layerLimit} from './layers';
+import {lightKind} from './layer-lights';
+import {layerLimit,pointEffects} from './layers';
+import {lightCode,lightDeclarations,organicGrain,organicNoise} from './light-shader';
 
 const declarations=`
 uniform shader composed;
@@ -83,22 +85,40 @@ const pointCode:Record<number,string>={
  37:`next=filmFrame(c,uv,37.,amount);`,
 };
 
-export function specializeLayerShader(operations:readonly number[]) {
+const organicGrainKind=38;
+/** The new grain, sized from the short side of the frame so its crystals stay round in any aspect ratio. */
+const organicGrainCode=`float unit=min(layerSize.x,layerSize.y);
+   next=c+organicGrain(uv*layerSize/unit,mix(1400.,280.,sqrt(op.w)),unit)*amount*.37*grainWeight(c);`;
+
+function codeOf(kind:number,index:number){
+ if(kind===organicGrainKind)return organicGrainCode;
+ const light=lightKind(pointEffects[kind-1]?.id??'');
+ return light?lightCode(light,index):pointCode[kind]??'';
+}
+
+/** The camera draws buffers that are uncropped and may be turned or mirrored. `frameAxes` leads from there to the photo. */
+const framedPosition=`float2 fromCentre=p/frameSize-.5;
+  float2 uv=float2(dot(fromCentre,frameAxes.xy),dot(fromCentre,frameAxes.zw))+.5;`;
+
+export function specializeLayerShader(operations:readonly number[],framed=false) {
+ const lights=[...new Set(operations)].flatMap(kind=>lightKind(pointEffects[kind-1]?.id??'')??[]);
+ const added=operations.includes(organicGrainKind);
  const steps=operations.map((kind,index)=>`
   {
    float4 op=operations[${index}];
    float amount=op.y;
    float y=dot(c,float3(0.2126,0.7152,0.0722));
    float3 next=c;
-   ${pointCode[kind]??''}
+   ${codeOf(kind,index)}
    c=clamp(mix(c,next,op.z),0.,1.);
   }
  `).join('');
- return `${declarations}
+ return `${declarations}${lights.length?`uniform float4 lights[${layerLimit}];\n`:''}${framed?'uniform float2 frameSize;\nuniform float4 frameAxes;\n':''}
+${lights.length||added?organicNoise:''}${added?organicGrain:''}${lightDeclarations(lights)}
  half4 main(float2 p){
   float4 inputColor=composed.eval(p);
   float3 c=inputColor.rgb/max(inputColor.a,0.0001);
-  float2 uv=p/layerSize;
+  ${framed?framedPosition:'float2 uv=p/layerSize;'}
   ${steps}
   return half4(c*inputColor.a,inputColor.a);
  }

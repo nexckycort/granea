@@ -6,6 +6,7 @@ import { retouchCopy } from './retouch-copy'
 import { rawCopy } from './raw-copy'
 import { cutoutCopy } from './cutout-copy'
 import { masksCopy } from './masks-copy'
+import { lightsCopy } from './lights-copy'
 import { rollsCopy } from './rolls-copy'
 import { qrCopy } from './qr-copy'
 import { studioCopy } from './studio-copy'
@@ -336,7 +337,7 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Foto": "Photo"
 }
 
-const translations: Readonly<Record<string, string>> = { ...baseTranslations, ...photoTranslations, ...feedbackCopy, ...selectiveCopy, ...negativeCopy, ...retouchCopy, ...rawCopy, ...cutoutCopy, ...rollsCopy, ...qrCopy, ...studioCopy, ...peopleCopy, ...memoriesCopy, ...darkroomCopy, ...creativeCopy, ...collageCopy, ...analysisCopy, ...incomingCopy, ...cleanupCopy, ...helpCopy, ...masksCopy, ...backupCopy, ...exportCopy, ...reviewCopy };
+const translations: Readonly<Record<string, string>> = { ...baseTranslations, ...photoTranslations, ...feedbackCopy, ...selectiveCopy, ...negativeCopy, ...retouchCopy, ...rawCopy, ...cutoutCopy, ...rollsCopy, ...qrCopy, ...studioCopy, ...peopleCopy, ...memoriesCopy, ...darkroomCopy, ...creativeCopy, ...collageCopy, ...analysisCopy, ...incomingCopy, ...cleanupCopy, ...helpCopy, ...masksCopy, ...lightsCopy, ...backupCopy, ...exportCopy, ...reviewCopy };
 
 /** Keys that were written in English in the source and need a Spanish label. */
 const spanish: Readonly<Record<string, string>> = {

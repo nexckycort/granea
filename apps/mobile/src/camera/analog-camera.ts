@@ -1,8 +1,10 @@
 import {captureDate} from '../library/capture-date';
 import {blankStamp,dates,inks,fonts,type PhotoStamp} from '../stamp/photo-stamp';
 import type {EffectId} from '../layers/layers';
+import {shotLayers} from './shot-layers';
 import {addStep,clamp,freshEdit,type Edit,type Photo} from '../editor/model';
 import {filmLayers,optics,drives,type Gear,type Optics} from './film';
+import type {ViewfinderLook} from './viewfinder-look';
 import {bounded,isObject,oneOf} from '../lib/validate';
 
 type CameraProfile = {
@@ -36,7 +38,7 @@ export const cameras = [
 export type CameraId = typeof cameras[number]['id'];
 export const captureFormats = ['1:1','4:5','9:16','3:4','16:9','3:2','4:3'] as const;
 export type CaptureFormat = typeof captureFormats[number];
-export type CameraLook = Optics & {profile:CameraId;signature?:boolean;seed:number;exposure:number;temperature:number;crop?:CaptureFormat};
+export type CameraLook = Optics & ViewfinderLook & {profile:CameraId;signature?:boolean;seed:number;exposure:number;temperature:number;crop?:CaptureFormat};
 
 export const isCaptureFormat = (value:unknown):value is CaptureFormat => captureFormats.some(format=>format===value);
 
@@ -54,9 +56,8 @@ export function cameraEdit(look:CameraLook):Edit{
   crop:isCaptureFormat(look.crop)?look.crop:profile.crop,
   exposure:clamp(profile.exposure+look.exposure+variation*3,-100,100),
   temperature:clamp(profile.temperature+look.temperature+variation*4,-100,100),
-  layers:[...profile.effects,...filmLayers(look)].map(([type,amount],index)=>({
-   id:profile.id+'-'+index,type,amount:amount+(type==='grain'?variation*3:0),
-   intensity:type==='posterize'?25:100,enabled:true,
+  layers:shotLayers([...profile.effects,...filmLayers(look)],look,variation*3).map(({amount,...layer},index)=>({
+   id:profile.id+'-'+index,...layer,amount,intensity:layer.type==='posterize'?25:100,enabled:true,
   })),
  };
 }
