@@ -15,6 +15,7 @@ import {clearStaleCache} from '../lib/picked-files';
 import {blank,store,refreshDerivedFiles,load,starterLibrary,removeOrphanFiles,type Library} from './storage';
 import type {Translate} from '../i18n/copy';
 import {reportError} from '../lib/report-error';
+import {photoWidget} from '../widget/photo-widget';
 
 
 
@@ -40,7 +41,10 @@ export function useLibrary(t:Translate){
  const latest=useLatest(db);
  const checkpoints=useRef<ReturnType<typeof watchCheckpoints>|null>(null);
  const [writeError,setWriteError]=useState<unknown>(null);
- const [persister]=useState(()=>createPersister(store,setWriteError));
+ const [persister]=useState(()=>createPersister(async(library,rotate)=>{
+  await store(library,rotate);
+  photoWidget?.saved(library.photos);
+ },setWriteError));
 
  /** Keeps automatic saves out while a restored library takes the place of this one. */
  const held=useRef(false);

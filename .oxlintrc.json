@@ -375,7 +375,9 @@
         "apps/mobile/src/masks/mask-session.ts",
         "apps/mobile/src/masks/area-cache.ts",
         "apps/mobile/src/masks/detection.ts",
-        "apps/mobile/src/i18n/copy.ts"
+        "apps/mobile/src/i18n/copy.ts",
+        "apps/mobile/src/widget/widget-plan.ts",
+        "apps/mobile/src/widget/widget-sync.ts"
       ],
       "rules": {
         "eslint/no-restricted-imports": [

@@ -24,6 +24,7 @@ import { CatalogProvider, useCatalog } from '../library/catalog-provider';
 import { PresetSheet } from '../presets/preset-sheet';
 import { PresetDraftProvider } from '../presets/preset-draft-provider';
 import { C } from '../theme/theme';
+import { WidgetBridge } from '../widget/widget-bridge';
 export const unstable_settings = { initialRouteName: 'index' };
 function Navigation() {
   const { readOnly } = useCatalog();
@@ -68,6 +69,7 @@ function Navigation() {
       <ToastAnnouncer />
       <ImportSheet />
       <IncomingPhotos />
+      <WidgetBridge />
       <PresetSheet />
     </SafeAreaView>
   );
