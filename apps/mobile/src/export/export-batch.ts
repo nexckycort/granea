@@ -1,7 +1,7 @@
 import {temporaryOutput} from './temporary-output';
 import {File} from 'expo-file-system';
-import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
+import {addToGallery} from '../lib/gallery';
 import {requireGallery} from '../lib/permissions';
 import {exportFile} from '../render/engine';
 import {availableFormat,fileType} from './export-format';
@@ -38,7 +38,7 @@ export async function exportBatch({photos,settings:chosen,share,shareTitle,signa
     output.handOff();
     await Sharing.shareAsync(uri,{mimeType,UTI,dialogTitle:shareTitle});
    }
-   else{await MediaLibrary.Asset.create(uri);onSaved?.(photo,hdr);}
+   else{await addToGallery(uri);onSaved?.(photo,hdr);}
    checkExportSignal(signal);
    onProgress(++complete);
   }finally{

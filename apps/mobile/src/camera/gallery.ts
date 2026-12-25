@@ -1,5 +1,5 @@
 import { showDialog } from '../components/ui/dialog';
-import * as MediaLibrary from 'expo-media-library';
+import {addToGallery} from '../lib/gallery';
 import {failureActions,requireGallery} from '../lib/permissions';
 import {exportBatch} from '../export/export-batch';
 import {photoExportPlan} from '../export/export-plan';
@@ -27,7 +27,7 @@ export async function saveToGallery(photos:Photo[],{keepOriginal,keepDeveloped}:
   await requireGallery();
   const {signal}=new AbortController();
   for(const photo of photos){
-   if(keepOriginal)await attempt(()=>MediaLibrary.Asset.create(photo.uri));
+   if(keepOriginal)await attempt(()=>addToGallery(photo.uri));
    if(keepDeveloped)await attempt(()=>exportBatch({
     photos:[photo],settings:{...settings,size:outputSize(photo,settings.size)},share:false,shareTitle:'',signal,onProgress:()=>{},
    }));

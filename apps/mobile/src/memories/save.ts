@@ -1,8 +1,8 @@
 import {FilterMode,ImageFormat,MipmapMode,Skia} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
-import * as MediaLibrary from 'expo-media-library';
 import {uid,type Photo} from '../editor/model';
 import {withRenderedImage} from '../render/engine';
+import {addToGallery} from '../lib/gallery';
 import {requireGallery} from '../lib/permissions';
 import {C} from '../theme/theme';
 import {layout,pageHeight,type Template} from './groups';
@@ -32,7 +32,7 @@ export async function saveMemory(photos:Photo[],template:Template,progress:(done
   try{
    file.create();
    await file.write(snapshot.encodeToBytes(ImageFormat.JPEG,95));
-   await MediaLibrary.Asset.create(file.uri);
+   await addToGallery(file.uri);
    return true;
   }finally{snapshot.dispose();if(file.exists)file.delete();}
  }finally{surface.dispose();}

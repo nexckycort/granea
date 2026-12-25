@@ -305,10 +305,14 @@ export function saveLanguageChoice(value:LanguageChoice){
  return AsyncStorage.setItem(languageKey,value);
 }
 
+const galleryAlbumKey='granea.galleryAlbum';
+export const loadGalleryAlbum=async()=>await AsyncStorage.getItem(galleryAlbumKey)==='true';
+export const saveGalleryAlbum=(on:boolean)=>AsyncStorage.setItem(galleryAlbumKey,String(on));
+
 /** The preferences kept outside the library, for a backup. Add new ones here and in `applyPreferences`. */
 export async function readPreferences(){
- const camera=await AsyncStorage.getItem(cameraKey),language=await AsyncStorage.getItem(languageKey);
- return JSON.stringify({version:1,...(camera?{camera:await loadCameraPreferences()}:{}),...(language?{language:decodeLanguageChoice(language)}:{}),presetFavorites:await loadPresetFavorites()});
+ const camera=await AsyncStorage.getItem(cameraKey),language=await AsyncStorage.getItem(languageKey),album=await AsyncStorage.getItem(galleryAlbumKey);
+ return JSON.stringify({version:1,...(camera?{camera:await loadCameraPreferences()}:{}),...(language?{language:decodeLanguageChoice(language)}:{}),...(album?{galleryAlbum:album==='true'}:{}),presetFavorites:await loadPresetFavorites()});
 }
 /** Without `replace`, the choices already made on this device win. */
 export async function applyPreferences(raw:string,replace:boolean){
@@ -317,6 +321,7 @@ export async function applyPreferences(raw:string,replace:boolean){
  if(!isObject(saved))return;
  if(saved.camera!==undefined&&(replace||!await AsyncStorage.getItem(cameraKey)))await saveCameraPreferences(decodeCameraPreferences(saved.camera));
  if(saved.language!==undefined&&(replace||!await AsyncStorage.getItem(languageKey)))await saveLanguageChoice(decodeLanguageChoice(saved.language));
+ if(typeof saved.galleryAlbum==='boolean'&&(replace||!await AsyncStorage.getItem(galleryAlbumKey)))await saveGalleryAlbum(saved.galleryAlbum);
  const ids:unknown[]=Array.isArray(saved.presetFavorites)?saved.presetFavorites:[];
  const favorites=ids.filter(id=>typeof id==='string').filter(id=>id.length<=200).slice(0,1000);
  await savePresetFavorites([...new Set(replace?favorites:[...await loadPresetFavorites(),...favorites])]);
