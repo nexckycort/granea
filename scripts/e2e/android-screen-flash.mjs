@@ -1,7 +1,8 @@
 // Creates one photo in the QA library. Needs a front camera without a flash of its own, single-shot mode and no timer.
+// A camera with its own flash uses that one: check `flash.info.available` in `dumpsys media.camera`.
 // ADB_SERIAL selects the phone when several are connected.
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawn} from 'node:child_process';
 import {appId,find,tap,wait} from './device.mjs';
 
 const serial=process.env.ADB_SERIAL;
@@ -23,12 +24,16 @@ await find('Capturar foto');
 await tap('Activar flash');
 await wait(1000);
 assert.equal(bright(),false);
-await tap('Capturar foto');
+const shutter=await find('Capturar foto');
+// The CLI answers after the light is off, so it presses while this process looks at the screen.
+const press=spawn(process.env.AGENT_DEVICE,['press','@'+shutter.ref]);
 let lit=false,white=false;
-for(let i=0;i<20&&!(lit&&white);i++){
+for(const end=Date.now()+15000;Date.now()<end&&!(lit&&white);){
  lit||=bright();
  white||=corner().every(channel=>channel===255);
+ await wait(20);
 }
+if(press.exitCode===null)await new Promise(resolve=>press.once('exit',resolve));
 assert.ok(lit,'The window never asked for full brightness');
 assert.ok(white,'The screen never turned white');
 await find('Exportar');

@@ -12,7 +12,8 @@ await find('Capturar foto');
 await tap('Explorar cámaras');
 const input=await find('Nombre, formato o escena');
 run('press','@'+input.ref);
-run('type',name);
+// Not the whole name, or the search field would carry the label of the camera.
+run('type','Patio');
 await hold(name);
 await find(marked);
 await tap(marked);
