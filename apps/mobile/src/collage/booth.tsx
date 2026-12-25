@@ -1,9 +1,11 @@
 import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import { AppState, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
+import {haptic} from '../components/ui/haptics';
 import {useIsFocused} from 'expo-router';
 import {File} from 'expo-file-system';
 import {CameraPermission} from '../camera/camera-permission';
+import {useVolumeShutter} from '../camera/use-volume-shutter';
 import {Camera,useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-vision-camera';
 import {Button,Header,Segments,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
@@ -71,6 +73,7 @@ export function Booth({project,plan,close,finish}:{project:Project;plan:BoothPla
    if(token===generation.current)setProgress(undefined);
   }
  }
+ useVolumeShutter(active&&focused&&permission.hasPermission&&!!device,()=>{if(!ready||progress)return;haptic('tap');void start();});
  return <View style={s.screen}>
   <Header title={t('Fotomatón')} back={close}/>
   <ScrollView contentContainerStyle={styles.body}>

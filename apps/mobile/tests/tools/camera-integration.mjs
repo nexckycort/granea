@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 const state=[];
 let cursor=0;
 let focused=true;
-// Only the return to the camera needs a mounted screen, and one run of its effects is enough.
+// Only the shots and the return to the camera need a mounted screen, and one run of its effects is enough.
 let mounting=false;
 let settingsOpened=0;
 const platform={OS:'android'};
+const appListeners=new Set();
 const hooks={
  useState(initial){
   const i=cursor++;
@@ -23,13 +24,23 @@ mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
 mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 mock.module('react',()=>({...hooks,default:hooks}));
 mock.module('react-native',()=>({
- AppState:{currentState:'active',addEventListener:()=>({remove(){}})},Platform:platform,StyleSheet:{create:x=>x},
+ AppState:{currentState:'active',addEventListener:(_,listener)=>{appListeners.add(listener);return {remove:()=>appListeners.delete(listener)};}},Platform:platform,StyleSheet:{create:x=>x},
  useWindowDimensions:()=>({width:400,height:800}),ScrollView:'scroll',View:'view',Image:'image',Alert:{},
 }));
 let permission={hasPermission:true};
 const device={minZoom:1,maxZoom:5,minExposureBias:-2,maxExposureBias:2,supportsExposureBias:true};
+let shots=0;
+// How each photo was lit: the mode sent to the camera and the brightness of the screen.
+const flashes=[];
+let brightness='system';
+mock.module('expo-brightness',()=>({
+ getBrightnessAsync:async()=>.4,
+ setBrightnessAsync:async value=>{brightness=value;},
+ restoreSystemBrightnessAsync:async()=>{brightness='system';},
+}));
 mock.module('react-native-vision-camera',()=>({
- Camera:'native',useCameraDevice:()=>device,useCameraPermission:()=>permission,usePhotoOutput:()=>({}),
+ Camera:'native',useCameraDevice:()=>device,useCameraPermission:()=>permission,
+ usePhotoOutput:()=>({capturePhotoToFile:async({flashMode})=>{shots++;flashes.push([flashMode,brightness]);return {filePath:'/shot.jpg',width:4,height:3,orientation:'up'};}}),
 }));
 mock.module('react-native-vision-camera-skia',()=>({SkiaCamera:'skia'}));
 mock.module('expo-router',()=>({useIsFocused:()=>focused}));
@@ -45,11 +56,14 @@ mock.module('../../src/signature/signature-ui',()=>({SignatureGuide:'signature'}
 mock.module('../../src/camera/live-camera-renderer',()=>({createLiveFrameRenderer:()=>()=>{}}));
 mock.module('../../src/components/ui/ui',()=>({Button:'button',Chips:'chips',Control:'control',IconButton:'icon',Txt:'txt'}));
 mock.module('../../src/components/ui/press',()=>({Press:'press'}));
+mock.module('../../src/components/ui/haptics',()=>({haptic(){}}));
 mock.module('../../src/components/ui/dialog',()=>({showDialog:()=>{}}));
 mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>s=>s}));
 mock.module('../../src/lib/permissions',()=>({openSettings:()=>{settingsOpened++;}}));
 mock.module('../../src/camera/camera-permission',()=>({CameraPermission:'permission'}));
 mock.module('../../src/components/ui/empty-state',()=>({EmptyState:'empty'}));
+let volume;
+mock.module('../../src/camera/use-volume-shutter',()=>({useVolumeShutter:(active,press)=>{volume={active,press};}}));
 const {LivePhotoCamera}=await import('../../src/camera/live-photo-camera.tsx');
 function render(extra={}){
  cursor=0;
@@ -223,6 +237,34 @@ view=render({...adjustable,look:fullLook});
 assert.equal(view.slot.style.position,'absolute');
 assert.ok(Math.abs(view.frame.width-393)<.05);
 
+// The volume buttons take one photo, wait for the session like the shutter, and are free outside the camera.
+state.length=0;
+shots=0;
+let delivered=0;
+const shooting={onCapture:async()=>{delivered++;}};
+mounting=true;
+render(shooting);
+mounting=false;
+assert.equal(volume.active,true);
+volume.press();
+assert.equal(shots,0);
+render(shooting).skia.onStarted();
+render(shooting);
+volume.press();
+volume.press();
+render(shooting);
+assert.equal(volume.active,true);
+volume.press();
+await new Promise(resolve=>setTimeout(resolve));
+assert.deepEqual([shots,delivered],[1,1]);
+focused=false;
+render(shooting);
+assert.equal(volume.active,false);
+focused=true;
+permission={hasPermission:false};
+render(shooting);
+assert.equal(volume.active,false);
+
 // Android opens the camera at 1x after every photo. The chosen zoom must reach it before it starts again.
 state.length=0;
 permission={hasPermission:true};
@@ -249,4 +291,38 @@ render().skia.onStarted();
 view=render();
 assert.equal(view.skia.zoom,.5);
 assert.equal([view.chips].flat()[0].value,'0.5×');
+
+// A front camera without a flash is lit by the screen, which gets its brightness back even if the app is left halfway.
+state.length=0;
+flashes.length=0;
+device.hasFlash=false;
+device.position='back';
+assert.equal(render(shooting).labels['Activar flash'],undefined);
+async function shootSelfie(leave){
+ mount();
+ render(shooting).skia.onStarted();
+ render(shooting).labels['Capturar foto'].onPress();
+ await new Promise(resolve=>setTimeout(resolve,50));
+ if(leave)for(const listener of appListeners)listener('background');
+ const during=brightness;
+ await new Promise(resolve=>setTimeout(resolve,900));
+ return during;
+}
+device.position='front';
+assert.equal(await shootSelfie(),'system');
+assert.deepEqual(flashes,[['off','system']]);
+render(shooting).labels['Activar flash'].onPress();
+assert.equal(await shootSelfie(),1);
+assert.deepEqual(flashes.splice(0),[['off','system'],['off',1]]);
+assert.equal(brightness,'system');
+assert.equal(await shootSelfie(true),'system');
+assert.deepEqual(flashes,[]);
+platform.OS='ios';
+assert.equal(await shootSelfie(),1);
+assert.equal(brightness,.4);
+// The iPhone lights its own screen for the front camera and says it has a flash.
+flashes.length=0;
+device.hasFlash=true;
+assert.equal(await shootSelfie(),.4);
+assert.deepEqual(flashes,[['on',.4]]);
 process.exit(0);
