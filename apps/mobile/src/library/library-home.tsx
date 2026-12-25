@@ -1,5 +1,6 @@
 import {AutoBatch} from './auto-batch';
 import { PasteOptions } from './paste-options';
+import { PhotoDetails } from './photo-details-sheet';
 import { pasteSelected, type PasteGroup } from '../editor/selective-paste';
 import { router } from 'expo-router';
 import {
@@ -10,6 +11,7 @@ import {
   FolderOpen,
   FolderPlus,
   Heart,
+  Info,
   Plus,
   Trash2,
 } from 'lucide-react-native';
@@ -55,7 +57,7 @@ export function LibraryHome() {
     setSelected,
     finishSelection,
   } = browser;
-  const [sheet,showSheet]=useState<'creating'|'choosingGroups'|'batchMenu'|'albumMenu'|'recipeMenu'|null>(null);
+  const [sheet,showSheet]=useState<'creating'|'choosingGroups'|'batchMenu'|'albumMenu'|'recipeMenu'|'details'|null>(null);
   function closeSheet(name:typeof sheet){showSheet(current=>current===name?null:current);}
   const creating=sheet==='creating';
   const choosingGroups=sheet==='choosingGroups';
@@ -63,6 +65,7 @@ export function LibraryHome() {
   const albumMenu=sheet==='albumMenu';
   const recipeMenu=sheet==='recipeMenu';
 
+  const inspected = sheet==='details' ? db.photos.find((p) => p.id === selected[0]) : undefined;
   const allFavorite = selected.length > 0 && db.photos.every((p) => !selectedIds.has(p.id) || p.favorite);
   const recipes = [...db.recipes, ...builtInRecipes];
   function applyRecipe(recipe: Recipe, ids: string[]) {
@@ -212,6 +215,7 @@ export function LibraryHome() {
             finishSelection();
           }}/>}
           {selected.length===1&&<Row icon={Copy} title={t('Copiar edición')} onPress={()=>{closeSheet('batchMenu');copyPhotoEdit(selected[0]);}}/>}
+          {selected.length===1&&<Row icon={Info} title={t('Detalles de la foto')} onPress={()=>{closeSheet('batchMenu');showSheet('details');}}/>}
           {copiedEdit&&<>
             <Row icon={ClipboardPaste} title={t('Pegar edición')} onPress={()=>pasteEdit(copiedEdit,selected)}/>
             <Row icon={ClipboardPaste} title={t('Pegar ajustes')} onPress={()=>{closeSheet('batchMenu');showSheet('choosingGroups');}}/>
@@ -336,6 +340,7 @@ export function LibraryHome() {
           />
         </Group>
       </Sheet>
+      {inspected && <PhotoDetails photo={inspected} close={() => closeSheet('details')}/>}
       {creating ? (
         <NameSheet
           title={t('Nuevo álbum')}

@@ -1,4 +1,5 @@
 import {captureDate} from '../library/capture-date';
+import {PhotoDetails} from '../library/photo-details-sheet';
 import {panelSession,timeline,toggleActivity,travel} from './editor-state';
 import {AdjustmentSlider,type NumKey} from './adjustment-slider';
 import {FaceRings} from '../makeup/face-rings';
@@ -33,7 +34,7 @@ import {PhotoLabel,SplitView} from './split-view';
 import {EditHud,useHud} from './edit-hud';
 import {barHeight,compareHeight,panelHeight,fit,presetSize,previewBox} from './preview-layout';
 import {historyLabel} from '../i18n/copy';
-import {ArrowLeft,Undo2,Redo2,Ellipsis,FlaskConical,Eye,SplitSquareHorizontal,RotateCcw,FlipHorizontal2,History,Bookmark,Heart,Copy,ClipboardPaste} from 'lucide-react-native';
+import {ArrowLeft,Undo2,Redo2,Ellipsis,FlaskConical,Eye,SplitSquareHorizontal,RotateCcw,FlipHorizontal2,History,Bookmark,Heart,Copy,ClipboardPaste,Info} from 'lucide-react-native';
 import {PhotoBox} from './photo-box';
 import {CropGrid} from './photo-guides';
 import {useChrome,type Flight} from './flight';
@@ -66,7 +67,7 @@ export function Editor({flight,arrived=true,focused,photo,onSave,onBack,onExport
  const currentPhoto=React.useMemo(()=>({...photo,edit,history}),[photo,edit,history]);
  const [holding,setHolding]=useState(false);
  const [band,setBand]=useState<ColorBand>('Rojo');const [compare,setCompare]=useState<'off'|'before'|'split'>('off');
- const [menu,setMenu]=useState(false);
+ const [menu,setMenu]=useState(false),[details,setDetails]=useState(false);
  const window=useWindowDimensions(),insets=useSafeAreaInsets();
  const [size,setSize]=useState({width:window.width,height:window.height-insets.top-insets.bottom});const [navHeight,setNavHeight]=useState(59);
  const panelH=panelHeight(window.height),box=previewBox(size,navHeight,null);
@@ -167,7 +168,8 @@ export function Editor({flight,arrived=true,focused,photo,onSave,onBack,onExport
   setEdit(result.edit);setSteps(timeline(result.history));onSave(result);setStudio(false);
  }}/>}
  <Animated.View style={[{backgroundColor:C.bg},chrome]} onLayout={e=>setNavHeight(e.nativeEvent.layout.height)}><EditorNav focused={focused} current={category?.name??''} open={openPanel}/></Animated.View>
- <Sheet visible={menu} title={t('Opciones de edición')} onClose={()=>setMenu(false)}><Group><Row title={photo.favorite?t('Quitar de favoritas'):t('Añadir a favoritas')} icon={Heart} onPress={()=>{onFavorite();setMenu(false);}}/><Row title={t('Copiar edición')} icon={Copy} onPress={()=>{setMenu(false);onCopy(shareableEdit(edit));hud.show(t('Edición copiada'));}}/>{copied&&<Row title={t('Pegar edición')} icon={ClipboardPaste} onPress={()=>{setMenu(false);paste(copied);}}/>}<Row title={t('Guardar como preset')} icon={Bookmark} onPress={()=>{setMenu(false);onRecipe(shareableEdit(edit));}}/><Row title={t('Historial de edición')} icon={History} onPress={()=>{setMenu(false);onHistory(savePhoto());}}/><Row title={t('Restablecer edición')} icon={RotateCcw} onPress={()=>{setMenu(false);discard.forget();person.cancel();const next=freshEdit();setEdit(next);const p=addStep({...photo,history,edit},next,'Restablecer');setSteps(timeline(p.history));onSave(p);setSession(panelSession(null,edit));setCompare('off');hud.show(t('Edición restablecida'));}}/></Group></Sheet>
+ <Sheet visible={menu} title={t('Opciones de edición')} onClose={()=>setMenu(false)}><Group><Row title={photo.favorite?t('Quitar de favoritas'):t('Añadir a favoritas')} icon={Heart} onPress={()=>{onFavorite();setMenu(false);}}/><Row title={t('Copiar edición')} icon={Copy} onPress={()=>{setMenu(false);onCopy(shareableEdit(edit));hud.show(t('Edición copiada'));}}/>{copied&&<Row title={t('Pegar edición')} icon={ClipboardPaste} onPress={()=>{setMenu(false);paste(copied);}}/>}<Row title={t('Guardar como preset')} icon={Bookmark} onPress={()=>{setMenu(false);onRecipe(shareableEdit(edit));}}/><Row title={t('Detalles de la foto')} icon={Info} onPress={()=>{setMenu(false);setDetails(true);}}/><Row title={t('Historial de edición')} icon={History} onPress={()=>{setMenu(false);onHistory(savePhoto());}}/><Row title={t('Restablecer edición')} icon={RotateCcw} onPress={()=>{setMenu(false);discard.forget();person.cancel();const next=freshEdit();setEdit(next);const p=addStep({...photo,history,edit},next,'Restablecer');setSteps(timeline(p.history));onSave(p);setSession(panelSession(null,edit));setCompare('off');hud.show(t('Edición restablecida'));}}/></Group></Sheet>
+ {details&&<PhotoDetails photo={currentPhoto} close={()=>setDetails(false)}/>}
  </View>
 }
 
