@@ -10,10 +10,10 @@ const platform={OS:'android'};
 const hooks={
  useState(initial){
   const i=cursor++;
-  if(!(i in state))state[i]=initial;
+  if(!(i in state))state[i]=typeof initial==='function'?initial():initial;
   return [state[i],next=>{state[i]=typeof next==='function'?next(state[i]):next;}];
  },
- useEffect(){},useRef:current=>hooks.useState({current})[0],useMemo:fn=>fn(),
+ useEffect(){},useRef:current=>hooks.useState(()=>({current}))[0],useMemo:fn=>fn(),
  createElement:(type,props,...children)=>({type,props:{...props,children}}),
 };
 const jsx=(type,props)=>({type,props});
@@ -32,9 +32,12 @@ mock.module('react-native-vision-camera',()=>({
 mock.module('react-native-vision-camera-skia',()=>({SkiaCamera:'skia'}));
 mock.module('expo-router',()=>({useIsFocused:()=>focused}));
 mock.module('expo-file-system',()=>({File:class{}}));
-mock.module('lucide-react-native',()=>({Camera:'camera',CameraOff:'camera-off',SwitchCamera:'switch',Zap:'flash',ZapOff:'off'}));
+mock.module('lucide-react-native',()=>({Camera:'camera',CameraOff:'camera-off',SwitchCamera:'switch',Zap:'flash',ZapOff:'off',ChevronLeft:'back',Dices:'dice',Grip:'grip',Lightbulb:'bulb',RotateCcw:'reset',SunMedium:'sun',Timer:'timer'}));
 mock.module('../../src/camera/gear',()=>({Guides:'guides'}));
 mock.module('../../src/camera/viewfinder-touch',()=>({ViewfinderTouch:'touch',ShutterBlink:'blink'}));
+mock.module('../../src/camera/ruler',()=>({Ruler:'ruler'}));
+mock.module('../../src/lib/use-latest',()=>({useLatest:value=>hooks.useMemo(()=>{const ref=hooks.useRef(value);ref.current=value;return ref;})}));
+mock.module('../../src/lib/report-error',()=>({reportError(){}}));
 mock.module('../../src/camera/finder-guide',()=>({FinderGuide:'finder'}));
 mock.module('../../src/signature/signature-ui',()=>({SignatureGuide:'signature'}));
 mock.module('../../src/camera/live-camera-renderer',()=>({createLiveFrameRenderer:()=>()=>{}}));
@@ -48,10 +51,15 @@ mock.module('../../src/components/ui/empty-state',()=>({EmptyState:'empty'}));
 const {LivePhotoCamera}=await import('../../src/camera/live-photo-camera.tsx');
 function render(extra={}){
  cursor=0;
- const views={};
+ const views={labels:{},texts:[]};
  function visit(item){
   if(Array.isArray(item))return item.forEach(visit);
+  if(typeof item==='string')views.texts.push(item);
   if(!item?.props)return;
+  // Components without state render in place, so their controls are found like the rest.
+  if(typeof item.type==='function')return visit(item.type(item.props));
+  const label=item.props.label??item.props.accessibilityLabel;
+  if(label)views.labels[label]=item.props;
   if(item.props.onLayout)views.slot=item.props;
   if(item.props.style?.aspectRatio)views.frame=item.props.style;
   views[item.type]=item.props;
@@ -101,7 +109,7 @@ for(const [width,height] of [[360,310],[320,560],[430,400]]){
 platform.OS='ios';
 state.length=0;
 device.supportsExposureLocking=true;
-const shutter=()=>[render().press].flat().find(props=>props.accessibilityLabel==='Capturar foto');
+const shutter=()=>render().labels['Capturar foto'];
 let answer;
 const controller={maxISO:800,minISO:50,maxExposureDuration:1,minExposureDuration:.001,exposureDuration:.01,
  setExposureLocked:()=>new Promise(resolve=>{answer=resolve;})};
@@ -124,10 +132,7 @@ assert.equal(render({gear:undefined}).chips.value,'ISO Auto');
 // iOS swaps the camera of a running session and never reports a new start. The shutter must come back.
 state.length=0;
 device.position='back';
-const switchCamera=()=>{const buttons=[];const visit=item=>{
- if(Array.isArray(item))item.forEach(visit);
- else if(item?.props){if(item.props.label==='Cambiar cámara')buttons.push(item.props);visit(item.props.children);}
-};cursor=0;visit(LivePhotoCamera({gear:{},look:{profile:'field',seed:1,temperature:0,exposure:0},timer:0}));buttons[0].onPress();};
+const switchCamera=()=>render().labels['Cambiar cámara'].onPress();
 render().skia.onConfigured();
 assert.equal(shutter().disabled,true);
 startSession();
@@ -162,3 +167,57 @@ assert.equal(view.empty.title,'La cámara está desactivada');
 view.button.onPress();
 assert.equal(settingsOpened,1);
 assert.equal(requests,1);
+
+// The row of adjustments: the timer cycles, a ruler takes the place of the row, and minimal mode hides them with the tools.
+state.length=0;
+permission={hasPermission:true};
+platform.OS='android';
+device.hasFlash=true;
+const patches=[];
+const adjustable={deck:'profiles',onAdjust:patch=>patches.push(patch)};
+render(adjustable).slot.onLayout({nativeEvent:{layout:{width:300,height:500}}});
+render(adjustable).labels.Temporizador.onPress();
+assert.deepEqual(patches.pop(),{timer:3});
+render(adjustable).labels.Grano.onPress();
+view=render(adjustable);
+// Without a grain of its own the ruler starts at the grain of the film and changes nothing.
+assert.ok(view.ruler.value>0);
+assert.ok(view.texts.some(text=>text.includes('De la película')));
+assert.equal(view.labels.Grano,view.ruler);
+assert.equal(view.labels.Temporizador,undefined);
+assert.equal(patches.length,0);
+view.ruler.onChange(60);
+view=render(adjustable);
+assert.equal(view.ruler.value,60);
+assert.ok(view.texts.some(text=>text.includes('60')));
+assert.equal(patches.length,0);
+// The shutter stores the value first, so the photo has the look that was on screen.
+render(adjustable).skia.onStarted();
+render(adjustable).labels['Capturar foto'].onPress();
+assert.deepEqual(patches.pop(),{grain:60});
+await new Promise(resolve=>setTimeout(resolve));
+render(adjustable).labels['Volver a los ajustes'].onPress();
+render(adjustable).labels.Luz.onPress();
+assert.ok(render(adjustable).texts.some(text=>text.includes('Sin luz')));
+assert.deepEqual([render(adjustable).chips].flat()[0].items.slice(0,2),['Sin luz','Velo cálido']);
+render(adjustable).chips.onChange('Prisma');
+assert.deepEqual(patches.pop(),{light:{kind:'prism',amount:50,variant:0}});
+render(adjustable).labels['Variar la luz'].onPress();
+assert.equal(patches.pop().light.variant,1);
+render(adjustable).labels['Activar flash'].onPress();
+view=render({...adjustable,minimal:true});
+assert.equal(view.ruler,undefined);
+assert.equal(view.chips,undefined);
+assert.equal(view.labels['Cambiar cámara'],undefined);
+assert.ok(view.labels['Desactivar flash']);
+assert.ok(view.labels['Capturar foto']);
+view.labels['Desactivar flash'].onPress();
+assert.equal(render({...adjustable,minimal:true}).labels['Activar flash'],undefined);
+
+// Full screen puts the photo behind the controls at the exact proportions that are stored.
+const fullLook={profile:'field',seed:1,temperature:0,exposure:0,crop:'9:19.512'};
+render({...adjustable,look:fullLook}).slot.onLayout({nativeEvent:{layout:{width:393,height:852}}});
+view=render({...adjustable,look:fullLook});
+assert.equal(view.slot.style.position,'absolute');
+assert.ok(Math.abs(view.frame.width-393)<.05);
+process.exit(0);
