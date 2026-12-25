@@ -1,0 +1,55 @@
+<!doctype html><meta charset=utf-8>
+<style>
+*{margin:0;border:0;box-sizing:border-box}body{background:#100e0b;overflow:hidden}
+iframe,main,aside{position:absolute;inset:0;width:1080px;height:1920px;overflow:hidden}
+img{position:absolute;object-fit:cover;width:100%;height:100%;inset:0}
+aside{display:none!important;mix-blend-mode:screen;background:linear-gradient(70deg,#ff6923,#ffcb65 24%,transparent 68%)}
+</style>
+<iframe src="ig-editor.html"></iframe><main></main><aside></aside>
+<script>
+const ui=document.querySelector('iframe'),m=document.querySelector('main'),light=document.querySelector('aside')
+const pics=['sol','piel','ruta','mar','sierra'].map(x=>'../apps/landing/public/photos/'+x+'.jpg').concat(['flowers','city','coast','waves','sunset','hills'].map(x=>'../apps/mobile/assets/'+x+'.jpg'))
+const preload=pics.map(src=>{const i=new Image();i.src=src;return i.decode()})
+const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
+const looks=['saturate(1.4) contrast(1.08)','grayscale(1) contrast(1.36)','sepia(.48) contrast(1.13) saturate(1.7)','hue-rotate(-24deg) saturate(1.45)']
+window.draw=async t=>{
+await Promise.all(preload)
+const q=t*2.4,b=Math.floor(q+.000001),u=q-b,h=0
+let html=''
+function print(i,f=0,z=1,extra=''){return '<img src="'+pics[i]+'" style="filter:'+looks[f]+';transform:scale('+z+');'+extra+'">'}
+function fan(v){
+ let s=''
+ for(let j=6;j>=0;j--){
+ const d=j*v
+ s+='<div style="position:absolute;left:90px;top:290px;width:900px;height:1340px;background:#fff4dd;padding:23px 23px 88px;box-shadow:0 24px 50px #0006;transform:rotate('+(d*19-6*v)+'deg) translateY('+(-d*55)+'px) scale('+(1.6-.83*v)+')"><div style="position:relative;width:100%;height:100%;overflow:hidden">'+print([0,3,5,1,2,9,6][j],j%3)+'</div></div>'
+ }
+ return s
+}
+light.style.opacity=[4,8,14,20,28,33,38,44].includes(b)?.65*h:0
+if(q<4){
+ html=fan(1-ease(q/3.95))
+}else if(q>=26&&q<28){
+ const v=ease((q-26)/2)
+ html=print(0,1,1.04)+print(0,0,1.04,'clip-path:inset(0 '+(100-100*v)+'% 0 0)')
+}else if(q>=38&&q<44){
+ const v=q-38
+ const z=1.06+2.19*ease((v-3.9)/2.1)
+ html='<div style="position:absolute;inset:0;transform:rotate('+(-8+8*ease(v/5))+ 'deg) scale('+(z+.16*h)+')">'
+ for(let x=-2;x<=2;x++)for(let y=-2;y<=2;y++){
+ const dir=x%2?1:-1,dy=dir*1.15*(1-ease(v/4.8))
+ const row=((y+dy+2.5)%5+5)%5-2.5
+ const i=x===0&&y===0?0:1+((x+2)*5+y+2)%10
+ html+='<div style="position:absolute;left:'+(360+x*360)+'px;top:'+(640+row*640)+'px;width:360px;height:640px;border:5px solid #100e0b;overflow:hidden">'+print(i,i===0?0:i%3,1+.08*h)+'</div>'
+ }
+ html+='</div>'
+}else if(q>=44){
+ html=print(0,0,1.04+.23*ease((q-44)/4))
+}else{
+ await ui.contentWindow.draw((q-4)*.4)
+ const kick=0
+ ui.style.transform='scale('+(1+.115*kick)+') rotate('+((b%4?1:-1)*2.6*kick)+'deg)'
+}
+ui.hidden=!!html;m.hidden=!html;m.innerHTML=html
+await Promise.all([...m.querySelectorAll('img')].map(i=>i.decode()))
+}
+</script>
