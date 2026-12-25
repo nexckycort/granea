@@ -13,6 +13,189 @@ index 46aca6f3e887b646d70ff1b33bdef1e20c35eb53..2d67b12bc043c39ae45e0efb95ee1a72
    const TextureInfo getTexture(sk_sp<SkImage> image) override {
      GrBackendTexture texture;
      if (!SkImages::GetBackendTextureFromImage(image, &texture, true)) {
+diff --git a/cpp/api/JsiSkImageFactory.h b/cpp/api/JsiSkImageFactory.h
+index 2d248ffd7dde02c47120776f6ac4527c449bfe42..98e1afa89bcbefa409a3ca63502474867f0c7378 100644
+--- a/cpp/api/JsiSkImageFactory.h
++++ b/cpp/api/JsiSkImageFactory.h
+@@ -11,6 +11,7 @@
+ #include "JsiSkImage.h"
+ #include "JsiSkImageInfo.h"
+ #include "JsiSkNativeObjects.h"
++#include "JsiSkRowEncoder.h"
+ #include "jsi/JsiPromises.h"
+ 
+ #ifdef SK_GRAPHITE
+@@ -56,6 +57,21 @@ public:
+     return std::make_shared<JsiSkImage>(getContext(), std::move(image));
+   }
+ 
++  std::shared_ptr<JsiSkRowEncoder> MakeRowEncoder(int width, int height,
++                                                  int imageFormat,
++                                                  int quality) {
++    auto format = static_cast<SkEncodedImageFormat>(imageFormat);
++    if (width <= 0 || height <= 0 ||
++        (format != SkEncodedImageFormat::kJPEG &&
++         format != SkEncodedImageFormat::kPNG)) {
++      throw std::runtime_error("Unsupported image");
++    }
++    return std::make_shared<JsiSkRowEncoder>(
++        getContext(),
++        std::make_shared<RowEncoder>(
++            width, height, format == SkEncodedImageFormat::kPNG, quality));
++  }
++
+   JSI_HOST_FUNCTION(MakeImageFromViewTag) {
+     auto viewTag = arguments[0].asNumber();
+     auto context = getContext();
+@@ -185,6 +201,8 @@ public:
+                       &JsiSkImageFactory::MakeImageFromNativeTextureUnstable);
+     installMethod(runtime, prototype, "MakeImage",
+                   &JsiSkImageFactory::MakeImage);
++    installMethod(runtime, prototype, "MakeRowEncoder",
++                  &JsiSkImageFactory::MakeRowEncoder);
+     installMethod(runtime, prototype, "MakeNull", &JsiSkImageFactory::MakeNull);
+     installHostMethod(runtime, prototype, "MakeImageFromNativeTexture",
+                       &JsiSkImageFactory::MakeImageFromNativeTexture);
+diff --git a/cpp/api/JsiSkRowEncoder.h b/cpp/api/JsiSkRowEncoder.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..2c5654d44f8849fbdcbe01768859a6c463fa1107
+--- /dev/null
++++ b/cpp/api/JsiSkRowEncoder.h
+@@ -0,0 +1,134 @@
++#pragma once
++
++#include <cstdint>
++#include <memory>
++#include <stdexcept>
++#include <utility>
++
++#include <jsi/jsi.h>
++
++#include "JsiSkNativeObjects.h"
++
++#pragma clang diagnostic push
++#pragma clang diagnostic ignored "-Wdocumentation"
++
++#include "include/core/SkImageInfo.h"
++#include "include/core/SkPixmap.h"
++#include "include/core/SkStream.h"
++#include "include/encode/SkEncoder.h"
++#include "include/encode/SkJpegEncoder.h"
++#include "include/encode/SkPngEncoder.h"
++
++#pragma clang diagnostic pop
++
++namespace RNSkia {
++
++namespace jsi = facebook::jsi;
++
++/** Encodes RGBA rows as they arrive, so the whole image never has to exist. */
++class RowEncoder {
++public:
++  RowEncoder(int width, int height, bool png, int quality)
++      : _info(SkImageInfo::Make(width, height, kRGBA_8888_SkColorType,
++                                kPremul_SkAlphaType)),
++        _png(png), _quality(quality) {}
++
++  void encode(const uint8_t *rows, size_t size, int count) {
++    if (count <= 0 || count > _info.height() - _next ||
++        size / _info.minRowBytes() < static_cast<size_t>(count)) {
++      throw std::runtime_error("Invalid rows");
++    }
++    // The encoder keeps a reference to the pixmap and asks it for the address
++    // of each row. Moving its origin puts the next row at the start of `rows`.
++    auto origin = reinterpret_cast<uintptr_t>(rows) -
++                  static_cast<uintptr_t>(_next) * _info.minRowBytes();
++    _pixmap.reset(_info, reinterpret_cast<const void *>(origin),
++                  _info.minRowBytes());
++    if (_encoder == nullptr) {
++      _encoder = make();
++    }
++    if (_encoder == nullptr || !_encoder->encodeRows(count)) {
++      throw std::runtime_error("Could not encode the image");
++    }
++    _next += count;
++  }
++
++  SkDynamicMemoryWStream &finish() {
++    if (_next != _info.height()) {
++      throw std::runtime_error("Missing rows");
++    }
++    _encoder = nullptr;
++    return _stream;
++  }
++
++private:
++  std::unique_ptr<SkEncoder> make() {
++    if (_png) {
++      return SkPngEncoder::Make(&_stream, _pixmap, SkPngEncoder::Options());
++    }
++    SkJpegEncoder::Options options;
++    options.fQuality = _quality;
++    return SkJpegEncoder::Make(&_stream, _pixmap, options);
++  }
++
++  SkImageInfo _info;
++  bool _png;
++  int _quality;
++  int _next = 0;
++  SkPixmap _pixmap;
++  // Declared before the encoder, which writes to it until it is destroyed.
++  SkDynamicMemoryWStream _stream;
++  std::unique_ptr<SkEncoder> _encoder;
++};
++
++class JsiSkRowEncoder
++    : public JsiSkWrappingSharedPtrNativeObject<JsiSkRowEncoder, RowEncoder> {
++public:
++  static constexpr const char *CLASS_NAME = "RowEncoder";
++
++  JsiSkRowEncoder(std::shared_ptr<RNSkPlatformContext> context,
++                  std::shared_ptr<RowEncoder> encoder)
++      : JsiSkWrappingSharedPtrNativeObject<JsiSkRowEncoder, RowEncoder>(
++            std::move(context), std::move(encoder)) {}
++
++  JSI_HOST_FUNCTION(encodeRows) {
++    auto rows = getArgumentAsObject(runtime, arguments, count, 0);
++    auto rowCount =
++        static_cast<int>(getArgumentAsNumber(runtime, arguments, count, 1));
++    auto offset = static_cast<size_t>(
++        rows.getProperty(runtime, "byteOffset").asNumber());
++    auto size = static_cast<size_t>(
++        rows.getProperty(runtime, "byteLength").asNumber());
++    auto buffer = rows.getProperty(runtime, "buffer")
++                      .asObject(runtime)
++                      .getArrayBuffer(runtime);
++    getObject()->encode(buffer.data(runtime) + offset, size, rowCount);
++    return jsi::Value::undefined();
++  }
++
++  JSI_HOST_FUNCTION(finish) {
++    auto encoder = getObject();
++    auto &stream = encoder->finish();
++    auto array =
++        runtime.global()
++            .getPropertyAsFunction(runtime, "Uint8Array")
++            .callAsConstructor(runtime,
++                               static_cast<double>(stream.bytesWritten()))
++            .getObject(runtime);
++    auto buffer = array.getProperty(runtime, "buffer")
++                      .asObject(runtime)
++                      .getArrayBuffer(runtime);
++    stream.copyToAndReset(buffer.data(runtime));
++    return array;
++  }
++
++  size_t getMemoryPressure() override { return 1024; }
++
++  static void definePrototype(jsi::Runtime &runtime, jsi::Object &prototype) {
++    installCommon(runtime, prototype);
++    installHostMethod(runtime, prototype, "encodeRows",
++                      &JsiSkRowEncoder::encodeRows);
++    installHostMethod(runtime, prototype, "finish", &JsiSkRowEncoder::finish);
++  }
++};
++} // namespace RNSkia
 diff --git a/cpp/api/JsiSkSurfaceFactory.h b/cpp/api/JsiSkSurfaceFactory.h
 index 798aabb099df76c722757cfddad77de318ed17a0..c12bc06e45315229f22effb38f28eed2de1f2134 100644
 --- a/cpp/api/JsiSkSurfaceFactory.h
@@ -143,6 +326,45 @@ index c91b7ee554a52b128b1f3c2866d5e41c0b2f2019..45910de7838107f50816bf3f56928b21
  }
  //# sourceMappingURL=JsiSkSurfaceFactory.js.map
 \ No newline at end of file
+diff --git a/lib/typescript/src/skia/types/Image/ImageFactory.d.ts b/lib/typescript/src/skia/types/Image/ImageFactory.d.ts
+index eb6f0f5b49a9233b7a8f07d4aa84835358d5cb35..63e1a8a00134135957b9d2095dadf592242cdee7 100644
+--- a/lib/typescript/src/skia/types/Image/ImageFactory.d.ts
++++ b/lib/typescript/src/skia/types/Image/ImageFactory.d.ts
+@@ -1,7 +1,7 @@
+ import type { SkData } from "../Data";
+ import type { NativeBuffer } from "../NativeBuffer";
+ import type { ColorType } from "./ColorType";
+-import type { SkImage } from "./Image";
++import type { ImageFormat, SkImage } from "./Image";
+ export declare enum AlphaType {
+     Unknown = 0,
+     Opaque = 1,
+@@ -14,6 +14,14 @@ export interface ImageInfo {
+     height: number;
+     width: number;
+ }
++export interface SkRowEncoder {
++    /** Encodes the first `count` rows of `rows`, which hold RGBA pixels from top to bottom. */
++    encodeRows(rows: Uint8Array, count: number): void;
++    /** Returns the file once every row was encoded. */
++    finish(): Uint8Array;
++    dispose(): void;
++}
++
+ export interface ImageFactory {
+     MakeNull: () => SkImage;
+     /**
+@@ -107,4 +115,10 @@ export interface ImageFactory {
+      * @returns A WGPUTexture pointer for adoptTexture(), or throws on failure
+      */
+     MakeNativeTextureFromImage(image: SkImage): bigint;
++
++    /**
++     * Encodes an image a few rows at a time, so its pixels never have to be in memory at once.
++     * Not available on the web.
++     */
++    MakeRowEncoder(width: number, height: number, format: ImageFormat.JPEG | ImageFormat.PNG, quality: number): SkRowEncoder;
+ }
 diff --git a/lib/typescript/src/skia/types/Surface/SurfaceFactory.d.ts b/lib/typescript/src/skia/types/Surface/SurfaceFactory.d.ts
 index 3f82a03dd0dbe9102439ae9492a1832e1cfa73bb..9b62fb271d527b4c7b3e59ff59a04fd03559e226 100644
 --- a/lib/typescript/src/skia/types/Surface/SurfaceFactory.d.ts
@@ -168,6 +390,45 @@ index 8ea3cee399848bf8a354d0301e79c75effba0b07..d5d370e90ecd4897b545df0f44d42f1b
      MakeOffscreen(width: number, height: number): JsiSkSurface | null;
      MakeFromNativeTexture(_pointer: bigint): SkSurface;
 +    purgeCaches(): void;
+ }
+diff --git a/src/skia/types/Image/ImageFactory.ts b/src/skia/types/Image/ImageFactory.ts
+index 04d13d0b8cfc84139a7ac5f6fdfa94f23c86e595..ca5562caf5ad6c3dbe2f4c50e68fe885c312e27f 100644
+--- a/src/skia/types/Image/ImageFactory.ts
++++ b/src/skia/types/Image/ImageFactory.ts
+@@ -2,7 +2,7 @@ import type { SkData } from "../Data";
+ import type { NativeBuffer } from "../NativeBuffer";
+ 
+ import type { ColorType } from "./ColorType";
+-import type { SkImage } from "./Image";
++import type { ImageFormat, SkImage } from "./Image";
+ 
+ export enum AlphaType {
+   Unknown,
+@@ -20,6 +20,14 @@ export interface ImageInfo {
+   width: number;
+ }
+ 
++export interface SkRowEncoder {
++  /** Encodes the first `count` rows of `rows`, which hold RGBA pixels from top to bottom. */
++  encodeRows(rows: Uint8Array, count: number): void;
++  /** Returns the file once every row was encoded. */
++  finish(): Uint8Array;
++  dispose(): void;
++}
++
+ export interface ImageFactory {
+   MakeNull: () => SkImage;
+   /**
+@@ -125,4 +133,10 @@ export interface ImageFactory {
+    * @returns A WGPUTexture pointer for adoptTexture(), or throws on failure
+    */
+   MakeNativeTextureFromImage(image: SkImage): bigint;
++
++  /**
++   * Encodes an image a few rows at a time, so its pixels never have to be in memory at once.
++   * Not available on the web.
++   */
++  MakeRowEncoder(width: number, height: number, format: ImageFormat.JPEG | ImageFormat.PNG, quality: number): SkRowEncoder;
  }
 diff --git a/src/skia/types/Surface/SurfaceFactory.ts b/src/skia/types/Surface/SurfaceFactory.ts
 index b2301c354a817fbbef0cc34fa20ea5761550e263..814ca86b90b99ca64524f10a851785b66b0347aa 100644
