@@ -12,7 +12,7 @@ import {openSettings} from '../lib/permissions';
 import {SignatureGuide} from '../signature/signature-ui';
 import {C} from '../theme/theme';
 import {AdjustBar,LightKinds,ValuePill} from './adjust-bar';
-import {cameraEdit,cameras,type CameraId,type CameraLook,type CameraPreferences} from './analog-camera';
+import {cameraEdit,cameras,filmGrain,type CameraId,type CameraLook,type CameraPreferences} from './analog-camera';
 import {CameraPermission} from './camera-permission';
 import {formatRatio,isScreenFormat} from './capture-format';
 import type {Gear} from './film';
@@ -47,18 +47,12 @@ type Props={
  top?:number;
 };
 
-/** Rebuilds the live filter only when something it draws changes. The format and the signature are drawn around it. */
-function useLiveFilter({profile,film,flashTone,fish,seed,exposure,temperature,grain,light:chosen}:CameraLook,neutral:boolean){
+/** Rebuilds the live filter only when something it draws changes. Lights and frames are placed on the framed photo. */
+function useLiveFilter({profile,crop,film,flashTone,fish,seed,exposure,temperature,grain,light:chosen}:CameraLook,neutral:boolean){
  const light=visibleLight(chosen);
  return useMemo(()=>createLiveFrameRenderer(neutral?freshEdit():cameraEdit({
-  profile,film,flashTone,fish,seed,exposure,temperature,...(grain===undefined?{}:{grain}),...(light?{light}:{}),
- })),[neutral,profile,film,flashTone,fish,seed,exposure,temperature,grain,light]);
-}
-
-/** The film decides where the grain ruler starts. */
-function filmGrain({grain:_grain,...look}:CameraLook){
- const amount=cameraEdit(look).layers?.reduce((sum,layer)=>layer.type==='grain'?sum+layer.amount:sum,0)??0;
- return Math.min(100,Math.max(0,Math.round(amount)));
+  profile,crop,film,flashTone,fish,seed,exposure,temperature,...(grain===undefined?{}:{grain}),...(light?{light}:{}),
+ })),[neutral,profile,crop,film,flashTone,fish,seed,exposure,temperature,grain,light]);
 }
 
 export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCapture,alignment,deck,leading,trailing,renderSettings,onAdjust,formats,minimal=false,top=0}:Props){

@@ -1,5 +1,4 @@
-import {bounded,finite,isObject,oneOf} from '../lib/validate';
-import {lightKinds,type CameraLight,type LightKind,type ViewfinderLook} from './viewfinder-look';
+import type {CameraLight,LightKind} from './viewfinder-look';
 
 export const rulerControls=['exposure','grain','light'] as const;
 export type RulerControl=typeof rulerControls[number];
@@ -25,7 +24,7 @@ export const lightLabels:Record<LightKind,string>={
  'faceted-glass':'Cristal facetado',prism:'Prisma','edge-leak':'Fuga en el borde',
 };
 const firstLight:CameraLight={kind:'warm-veil',amount:0,variant:0};
-const firstAmount=50,variants=10_000;
+const firstAmount=50,variants=1000;
 
 export const withLightAmount=(light:CameraLight|undefined,amount:number):CameraLight=>({...(light??firstLight),amount});
 /** A light that is off comes on, so the choice is visible. Without a kind the light goes off and is remembered. */
@@ -40,18 +39,3 @@ export function varyLight(light:CameraLight|undefined):CameraLight{
 }
 /** Preferences remember a light at zero. Photos and the live filter only receive one that shows. */
 export const visibleLight=(light:CameraLight|undefined)=>light&&light.amount>0?light:undefined;
-
-function decodeLight(value:unknown):CameraLight|undefined{
- if(!isObject(value)||!lightKinds.some(kind=>kind===value.kind))return;
- const {x,y}=value;
- return {
-  kind:oneOf(lightKinds,value.kind,firstLight.kind),
-  amount:bounded(value.amount,0,100,0),
-  variant:Math.floor(bounded(value.variant,0,variants-1,0)),
-  ...(finite(x)&&finite(y)?{x:bounded(x,0,1,0),y:bounded(y,0,1,0)}:{}),
- };
-}
-export function decodeViewfinderLook(value:Record<string,unknown>):ViewfinderLook{
- const light=decodeLight(value.light);
- return {...(finite(value.grain)?{grain:bounded(value.grain,0,100,0)}:{}),...(light?{light}:{})};
-}

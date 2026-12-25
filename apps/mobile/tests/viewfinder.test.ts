@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {cameraEdit,cameras,captureFormats,captureOptions,decodeCameraPreferences,isCaptureFormat,makeNegative} from '../src/camera/analog-camera';
+import {cameraEdit,cameras,captureFormats,captureOptions,decodeCameraPreferences,isCaptureFormat,makeNegative,filmGrain} from '../src/camera/analog-camera';
 import {cropChoices,formatLabel,formatRatio,formatSteps,isScreenFormat,screenFormat} from '../src/camera/capture-format';
 import {jump,lightLabels,menu,nextTimer,noLight,openRuler,rulers,varyLight,visibleLight,withLightAmount,withLightKind} from '../src/camera/look-controls';
 import {createLookDraft,type LookPatch} from '../src/camera/look-draft';
@@ -112,7 +112,9 @@ test('camera preferences bound the grain and the light and drop what they do not
  const saved=decodeCameraPreferences({profile:'field',format:'9:19.512',minimal:true,grain:30,light});
  expect(saved).toMatchObject({format:'9:19.512',minimal:true,grain:30,light});
  expect(decodeCameraPreferences(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
- expect(decodeCameraPreferences({grain:900,light:{kind:'prism',amount:-4,variant:2.7,x:3,y:.5}})).toMatchObject({grain:100,light:{amount:0,variant:2,x:1,y:.5}});
+ expect(decodeCameraPreferences({grain:900,light:{kind:'prism',amount:-4,variant:2.7,x:3,y:.5}}))
+  .toMatchObject({grain:100,light:{kind:'prism',amount:0,variant:2}});
+ expect(decodeCameraPreferences({light:{kind:'prism',amount:4,variant:0,x:3,y:.5}}).light).toEqual({kind:'prism',amount:4,variant:0});
  const old=decodeCameraPreferences({profile:'field'});
  expect('grain' in old||'light' in old).toBe(false);
  expect(old.minimal).toBe(false);
@@ -197,4 +199,11 @@ test('a moving ruler rebuilds the filter at a steady pace and stores one value w
 test('formats, lights and ruler names are translated',()=>{
  const keys=[noLight,'Pantalla completa',...lightKinds.map(kind=>lightLabels[kind]),...Object.values(rulers).map(ruler=>ruler.label)];
  expect(keys.filter(key=>translators.en(key)===key)).toEqual([]);
+});
+
+test('the grain ruler starts where the film of the camera is',()=>{
+ const look={seed:50,exposure:0,temperature:0};
+ expect(filmGrain({...look,profile:'silver'})).toBe(34);
+ expect(filmGrain({...look,profile:'silver',grain:3})).toBe(34);
+ expect(filmGrain({...look,profile:'ccd'})).toBe(0);
 });

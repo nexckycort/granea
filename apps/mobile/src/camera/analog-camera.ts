@@ -1,11 +1,12 @@
 import {captureDate} from '../library/capture-date';
 import {blankStamp,dates,inks,fonts,type PhotoStamp} from '../stamp/photo-stamp';
 import type {EffectId} from '../layers/layers';
+import {decodeViewfinderLook,shotLayers} from './shot-layers';
 import {addStep,clamp,freshEdit,type Edit,type Photo} from '../editor/model';
 import {filmLayers,optics,drives,type Gear,type Optics} from './film';
 import type {ViewfinderLook} from './viewfinder-look';
 import {bounded,isObject,oneOf} from '../lib/validate';
-import {decodeViewfinderLook,timers,visibleLight} from './look-controls';
+import {timers,visibleLight} from './look-controls';
 import {framedFormats,isScreenFormat,type FramedFormat,type ScreenFormat} from './capture-format';
 
 type CameraProfile = {
@@ -58,11 +59,16 @@ export function cameraEdit(look:CameraLook):Edit{
   crop:isCaptureFormat(look.crop)?look.crop:profile.crop,
   exposure:clamp(profile.exposure+look.exposure+variation*3,-100,100),
   temperature:clamp(profile.temperature+look.temperature+variation*4,-100,100),
-  layers:[...profile.effects,...filmLayers(look)].map(([type,amount],index)=>({
-   id:profile.id+'-'+index,type,amount:amount+(type==='grain'?variation*3:0),
-   intensity:type==='posterize'?25:100,enabled:true,
+  layers:shotLayers([...profile.effects,...filmLayers(look)],look,variation*3).map(({amount,...layer},index)=>({
+   id:profile.id+'-'+index,...layer,amount,intensity:layer.type==='posterize'?25:100,enabled:true,
   })),
  };
+}
+
+/** The film decides where the grain ruler starts. */
+export function filmGrain({grain:_grain,...look}:CameraLook){
+ const amount=cameraEdit(look).layers?.reduce((sum,layer)=>layer.type==='organic-grain'?sum+layer.amount:sum,0)??0;
+ return Math.min(100,Math.max(0,Math.round(amount)));
 }
 
 type StampStyle=Pick<PhotoStamp,'ink'|'font'|'format'>;

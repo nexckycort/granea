@@ -1,6 +1,6 @@
 import {optics} from '../camera/film';
+import {decodeViewfinderLook} from '../camera/shot-layers';
 import {isCaptureFormat,cameras,type CameraLook} from '../camera/analog-camera';
-import {decodeViewfinderLook} from '../camera/look-controls';
 import {decodeEdit} from '../editor/edit-codec';
 import {editLosses} from './edit-losses';
 import {storedCaptureDate} from './capture-date';
