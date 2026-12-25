@@ -1,3 +1,4 @@
+import {useLatest} from '../lib/use-latest';
 import {useResource} from '../lib/use-resource';
 import {discardPicked} from '../lib/picked-files';
 import {CameraBody,GearSettings} from './gear';
@@ -8,11 +9,11 @@ import {SignatureControl} from '../signature/signature-ui';
 import {CameraWheel} from './camera-wheel';
 import {LivePhotoCamera} from './live-photo-camera';
 import {CameraBusy,PendingRolls,useRollLab} from './roll-lab';
-import React,{useEffect,useMemo,useRef,useState} from 'react';
+import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
+import {useFocusEffect} from 'expo-router';
 import { showDialog, Modal } from '../components/ui/dialog';
 import * as ImagePicker from 'expo-image-picker';
-import {haptic} from '../components/ui/haptics';
 import {TabHeader} from '../components/ui/tab-header';
 import {ImageIcon,Maximize2,Minimize2,SlidersHorizontal} from 'lucide-react-native';
 import {cameras,captureFormats,captureOptions,defaultCameraPreferences as defaults,type CameraLook,type CaptureOptions} from './analog-camera';
@@ -72,12 +73,15 @@ export function AnalogCameraScreen({back,onLock,onCapture,developing}:{developin
  // Leaving the screen cancels the pending timer, so the last change is written immediately instead.
  useEffect(()=>()=>{if(unsaved.current)saveCameraPreferences(unsaved.current).catch(()=>{});},[]);
  const profile=cameras.find(item=>item.id===prefs.profile)??cameras[0];
- const ordered=useMemo(()=>[...cameras].sort((a,b)=>Number(prefs.favorites.includes(b.id))-Number(prefs.favorites.includes(a.id))),[prefs.favorites]);
- const favorite=prefs.favorites.includes(profile.id);
+ // Favorites go first, but only from the next visit, so a camera does not jump away from the finger that marks it.
+ const [leading,setLeading]=useState<typeof prefs.favorites>();
+ const first=leading??(loaded.kind==='ready'?loaded.value.favorites:defaults.favorites);
+ const ordered=useMemo(()=>[...cameras].sort((a,b)=>Number(first.includes(b.id))-Number(first.includes(a.id))),[first]);
+ const favorites=useLatest(ready?prefs.favorites:undefined);
+ useFocusEffect(useCallback(()=>()=>setLeading(favorites.current),[favorites]));
 
- function toggleFavorite(){
-  setPrefs(value=>({...value,favorites:favorite?value.favorites.filter(id=>id!==profile.id):[...value.favorites,profile.id]}));
-  haptic('tap');
+ function toggleFavorite(id:typeof profile.id){
+  setPrefs(value=>({...value,favorites:value.favorites.includes(id)?value.favorites.filter(item=>item!==id):[...value.favorites,id]}));
  }
 
  async function acquire(){
@@ -155,7 +159,7 @@ export function AnalogCameraScreen({back,onLock,onCapture,developing}:{developin
   </View>
   :<View style={styles.deck}>
    <CameraBody gear={prefs} change={change} id={profile.id}/>
-   <View style={{width:'100%'}}><CameraWheel favorites={prefs.favorites} toggleFavorite={toggleFavorite} look={look} key={prefs.favorites.join(',')} items={ordered} select={item=>setPrefs(p=>({...p,profile:item.id}))}/></View>
+   <View style={{width:'100%'}}><CameraWheel favorites={prefs.favorites} toggleFavorite={toggleFavorite} look={look} key={first.join(',')} items={ordered} select={item=>setPrefs(p=>({...p,profile:item.id}))}/></View>
    <Txt color={accent} size={11} style={styles.format}>{formatName}</Txt>
   </View>;
  return <View style={s.screen} onLayout={({nativeEvent:{layout:{width,height}}})=>setArea({width,height})}>

@@ -4,6 +4,7 @@ Continues [Regression coverage](regression-coverage.md).
 
 | Feature | Integration coverage | Device coverage and remaining gaps |
 | --- | --- | --- |
+| Holding a camera marks it as a favorite | camera-wheel.test.ts: the gesture marks the camera under the finger in the wheel and in the list, without selecting it, and shows the heart | android-camera-favorites.mjs. Not run yet. Not checked: iOS, TalkBack and VoiceOver |
 | Viewfinder format gesture, ruler and minimal mode | viewfinder.test.ts covers the steps, the preferences, the full screen ratio and where the grain ruler starts | android-camera-layout.mjs opens the lights at full screen, where the list once pushed the shutter out. Holding and sliding was checked by hand on a Xiaomi 2107113SG with Android 14. Not checked: iOS, TalkBack and VoiceOver |
 | Organic grain and camera lights | camera-lights.test.ts compares the old grain and leak with the released shader, the viewfinder with the saved photo, and the placements of each light. image-quality.test.ts compares preview and export | Front camera of the same Xiaomi: the light follows the scene, matches the saved photo and does not lower the frame rate. Not checked: iOS, Mali GPUs, landscape, deferred rolls |
 | Colombia looks | looks.test.ts pins the older presets, blends curves and hues by intensity and checks skin tones | Applied by hand on the Xiaomi. No night photo was available for Candelaria |
