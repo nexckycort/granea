@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const state=[];
 let cursor=0;
 let focused=true;
-// Only the return to the camera needs a mounted screen, and one run of its effects is enough.
+// Only the shots and the return to the camera need a mounted screen, and one run of its effects is enough.
 let mounting=false;
 let settingsOpened=0;
 const platform={OS:'android'};
@@ -28,8 +28,10 @@ mock.module('react-native',()=>({
 }));
 let permission={hasPermission:true};
 const device={minZoom:1,maxZoom:5,minExposureBias:-2,maxExposureBias:2,supportsExposureBias:true};
+let shots=0;
 mock.module('react-native-vision-camera',()=>({
- Camera:'native',useCameraDevice:()=>device,useCameraPermission:()=>permission,usePhotoOutput:()=>({}),
+ Camera:'native',useCameraDevice:()=>device,useCameraPermission:()=>permission,
+ usePhotoOutput:()=>({capturePhotoToFile:async()=>{shots++;return {filePath:'/shot.jpg',width:4,height:3,orientation:'up'};}}),
 }));
 mock.module('react-native-vision-camera-skia',()=>({SkiaCamera:'skia'}));
 mock.module('expo-router',()=>({useIsFocused:()=>focused}));
@@ -45,11 +47,14 @@ mock.module('../../src/signature/signature-ui',()=>({SignatureGuide:'signature'}
 mock.module('../../src/camera/live-camera-renderer',()=>({createLiveFrameRenderer:()=>()=>{}}));
 mock.module('../../src/components/ui/ui',()=>({Button:'button',Chips:'chips',Control:'control',IconButton:'icon',Txt:'txt'}));
 mock.module('../../src/components/ui/press',()=>({Press:'press'}));
+mock.module('../../src/components/ui/haptics',()=>({haptic(){}}));
 mock.module('../../src/components/ui/dialog',()=>({showDialog:()=>{}}));
 mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>s=>s}));
 mock.module('../../src/lib/permissions',()=>({openSettings:()=>{settingsOpened++;}}));
 mock.module('../../src/camera/camera-permission',()=>({CameraPermission:'permission'}));
 mock.module('../../src/components/ui/empty-state',()=>({EmptyState:'empty'}));
+let volume;
+mock.module('../../src/camera/use-volume-shutter',()=>({useVolumeShutter:(active,press)=>{volume={active,press};}}));
 const {LivePhotoCamera}=await import('../../src/camera/live-photo-camera.tsx');
 function render(extra={}){
  cursor=0;
@@ -222,6 +227,34 @@ render({...adjustable,look:fullLook}).slot.onLayout({nativeEvent:{layout:{width:
 view=render({...adjustable,look:fullLook});
 assert.equal(view.slot.style.position,'absolute');
 assert.ok(Math.abs(view.frame.width-393)<.05);
+
+// The volume buttons take one photo, wait for the session like the shutter, and are free outside the camera.
+state.length=0;
+shots=0;
+let delivered=0;
+const shooting={onCapture:async()=>{delivered++;}};
+mounting=true;
+render(shooting);
+mounting=false;
+assert.equal(volume.active,true);
+volume.press();
+assert.equal(shots,0);
+render(shooting).skia.onStarted();
+render(shooting);
+volume.press();
+volume.press();
+render(shooting);
+assert.equal(volume.active,true);
+volume.press();
+await new Promise(resolve=>setTimeout(resolve));
+assert.deepEqual([shots,delivered],[1,1]);
+focused=false;
+render(shooting);
+assert.equal(volume.active,false);
+focused=true;
+permission={hasPermission:false};
+render(shooting);
+assert.equal(volume.active,false);
 
 // Android opens the camera at 1x after every photo. The chosen zoom must reach it before it starts again.
 state.length=0;
