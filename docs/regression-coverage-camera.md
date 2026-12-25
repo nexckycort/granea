@@ -1,6 +1,11 @@
 # Camera and widget coverage
 
-Continues [Regression coverage](regression-coverage.md).
+Continues [Regression coverage](regression-coverage.md), which describes the device and the setup of the scripts.
+
+```sh
+# Debug build, or an emulator that allows adb root. Closes the app midway and leaves eight photos in the test library.
+ANDROID_SERIAL=serial node scripts/e2e/android-continuous-capture.mjs
+```
 
 | Feature | Integration coverage | Device coverage and remaining gaps |
 | --- | --- | --- |
@@ -9,3 +14,6 @@ Continues [Regression coverage](regression-coverage.md).
 | Colombia looks | looks.test.ts pins the older presets, blends curves and hues by intensity and checks skin tones | Applied by hand on the Xiaomi. No night photo was available for Candelaria |
 | Photo details and the Granea album | photo-details.test.ts and gallery-album.test.ts, with a simulated photo library | Checked by hand on the Xiaomi: one JPEG lands in Pictures/Granea without a prompt. Not checked: iOS, above all saving after full access was refused, Android 9 and 10, HEIF and PNG |
 | Photo widget | widget.test.ts and photo-widget.test.cjs | Needs a launcher with widgets and 13 imported photos. Checked by hand on an API 35 emulator: rotation, sizes, opening a photo, deleting, removing the widget. On a Xiaomi 2107113SG with Android 14, release build: adding it from Preferences with its confirmation, since MIUI places it without showing anything, and opening its photo. Unverified there: several photos taking turns, and a refused MIUI shortcut permission, which leaves the button without an answer. The iOS extension has never been compiled. See [Widget](widget.md) |
+| Continuous shooting: the shutter used to wait for the import, the gallery copies and the library | develop-queue.test.ts covers order, rapid presses, failures, interruptions, holding and a restart with simulated folders. tools/develop-integration.mjs runs the real queue, import and files through a kill at each step, damaged settings, a full disk, gallery copies and a backup merged late. tools/capture-integration.mjs covers what opens on its own, tools/camera-integration.mjs when the shutter is free, tools/rolls-integration.mjs that queued presses are not an undeveloped roll, and backup-restore.test.ts the restore | **Nothing has run on a device.** android-continuous-capture.mjs was written with the change and never executed, and android-capture.mjs and android-half-frame.mjs have not run since it. To check: time between presses and dropped frames while photos develop on a low-end phone, memory after 50 shots, leaving the app and killing it during a burst, a photo of 48 MP or more, full-size gallery copies while the viewfinder runs, the instant print, rolls in both modes, a nearly full disk, and iOS |
+| Quick shutter preference | viewfinder-rate.test.ts reads it back. tools/camera-integration.mjs covers cameras without it, the flash and a camera that fails with it | **Never tried on a camera.** To check: real shutter lag and detail against the normal mode, switching the flash and the camera, phones whose zero shutter lag misbehaves, and iOS, where it lowers the processing of the photo |
+| Viewfinder at 60 frames per second | viewfinder-rate.test.ts covers which cameras ask for it and when it steps back. tools/camera-integration.mjs runs the count in the frame callback | **Never measured.** To check: that the camera delivers 60, that a slow phone goes back to 30 with a single restart of the viewfinder, that a phone without the capability keeps 30, brightness and noise in low light, where 60 frames shorten the exposure, photo size and quality, heat and battery |

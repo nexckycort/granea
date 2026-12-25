@@ -24,7 +24,7 @@ Prueba la combinación de dos capturas, dos imports y una captura con un import.
 - Wiggle y parallax requieren almacenar perspectivas o mapas de profundidad, editar la alineación y conectar un codificador local de animaciones.
 ## Visor integrado
 
-VisionCamera 5 obtiene los fotogramas de la cámara y Skia aplica los shaders de Granea en un worklet. El visor solicita 640 × 480 a 30 FPS y descarta fotogramas si está ocupado. La resolución negociada depende del dispositivo. La integración de SkiaCamera hace una copia CPU intermedia de la imagen renderizada al cruzar de hilo; el código de Granea no itera ni convierte píxeles en JavaScript. El JPEG se captura por separado con la salida fotográfica nativa y conserva su resolución.
+VisionCamera 5 obtiene los fotogramas de la cámara y Skia aplica los shaders de Granea en un worklet. El visor solicita 640 × 480 a 30 FPS y descarta fotogramas si está ocupado. Pide 60 FPS a las cámaras que los ofrecen y admiten retardo de obturador cero, y vuelve a 30 si la mayoría de los fotogramas tarda más de 15 ms en dibujarse. La resolución negociada depende del dispositivo. La integración de SkiaCamera hace una copia CPU intermedia de la imagen renderizada al cruzar de hilo; el código de Granea no itera ni convierte píxeles en JavaScript. El JPEG se captura por separado con la salida fotográfica nativa y conserva su resolución.
 
 Para verificar en iOS y Android, abre la cámara desde el selector analógico. Cambia de perfil antes de disparar, valida que el visor cambie, prueba los temporizadores de 3 y 10 segundos, cambia a la cámara frontal, cancela un temporizador poniendo la app en segundo plano y prueba flash en un dispositivo compatible. Abre el negativo y compara el resultado con el visor para orientación, espejo y encuadre. Este cotejo y las mediciones de FPS y memoria deben realizarse en dispositivos físicos.
 
@@ -35,6 +35,12 @@ El visor se configura únicamente con salida de fotografía y los fotogramas nec
 Mantén pulsado el visor y desliza hacia arriba o hacia abajo para recorrer los formatos, del más alto al más ancho. Un segundo dedo cancela el cambio y hace zoom. Todos los formatos están también en **Ajustes de cámara**. **Pantalla completa** guarda las proporciones del área que ocupa la cámara en ese teléfono como una relación normal, por ejemplo `9:17.250`, para que el editor y la exportación la traten como cualquier otro recorte.
 
 La fila junto al disparador abre una regla para la exposición digital, el grano y la luz, y alterna el temporizador entre 0, 3 y 10 segundos. Mientras la regla se mueve, `look-draft.ts` limita las reconstrucciones del filtro en vivo y solo guarda el valor cuando se detiene o al disparar. El modo mínimo oculta la rueda, el cuerpo de la cámara y las acciones secundarias.
+
+## Disparo continuo
+
+El disparador queda libre en cuanto los fotogramas están en `granea-rolls/queue.*` con los ajustes de la toma. Una cola única los revela de uno en uno y en orden, aunque se cierre la cámara, y retoma lo pendiente al abrir la app. Mientras tanto la cámara muestra cuántas fotos faltan y después un acceso a la última. Solo se abren por sí mismas las parejas, en Composición, y la copia instantánea, y solo si no se ha vuelto a usar la cámara. Una foto que falla conserva su negativo y se puede reintentar desde el mismo aviso.
+
+**Disparo rápido**, en Ajustes de cámara, está desactivado al instalar y solo aparece en cámaras compatibles. Con flash, o si la cámara falla, se usa el modo normal.
 
 ## Android frame compatibility
 

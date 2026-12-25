@@ -20,7 +20,7 @@ Los números siguen el inventario original. Algunos flujos comparten una transic
 | 14 | [Importación](../apps/mobile/src/import/import-flow.tsx) | Confirmación, procesamiento con progreso y resultado con recuento. Cancelar conserva lo ya importado. |
 | 15 | [Preferencias de cámara](../apps/mobile/src/camera/analog-camera-screen.tsx) | Cargar preferencias y aplicar cambios locales con prioridad sobre la respuesta de carga. |
 | 16 | [Sesión en vivo](../apps/mobile/src/camera/use-camera-session.ts) | Detenida, activa o fallida. Tras error se exige reintento para reactivar. |
-| 17 | [Disparo](../apps/mobile/src/camera/use-shutter.ts) | Reposo, cuenta atrás o disparo numerado. La generación invalida la entrega al suspender. |
+| 17 | [Disparo](../apps/mobile/src/camera/use-shutter.ts) | Reposo, cuenta atrás o disparo numerado. Vuelve a reposo cuando los fotogramas están en disco. La generación detiene la serie al suspender, y la cámara conserva lo ya tomado. |
 | 18 | [Exposición](../apps/mobile/src/camera/use-camera-session.ts) | Conservar el ISO mientras se ajusta y descartar respuestas de controladores anteriores. |
 | 19 | [Captura alternativa y negativo](../apps/mobile/src/camera/analog-camera-screen.tsx) | Distinguir selector abierto e importación de tomas antes de revelar. |
 | 20 | [Muestras de cámara](../apps/mobile/src/camera/camera-wheel.tsx) | La muestra puede estar cargando, disponible o fallida. Desmontar invalida la entrega. |
@@ -57,3 +57,4 @@ Los números siguen el inventario original. Algunos flujos comparten una transic
 | 51 | [Vuelo de la foto](../apps/mobile/src/editor/flight.tsx) | En espera, en vuelo, en el editor o de regreso. Despega al conocer su origen y su imagen, o al agotar la espera. Salir invalida el aterrizaje pendiente. |
 | 52 | [Hojas](../apps/mobile/src/components/ui/sheet.tsx) | Visible, saliendo o retirada. Una hoja que sale retiene el siguiente modal y puede volver si su dueño no la cierra. |
 | 53 | [Fotos de otras aplicaciones](../apps/mobile/src/import/incoming.ts) | Nuevas, consultadas, aplazadas o aceptadas. Solo se importan sin trabajo abierto, y vaciar la cola entrega cada foto una vez. |
+| 54 | [Cola de revelado](../apps/mobile/src/camera/develop-queue.ts) | Cada toma espera, se revela o falla, y su carpeta se borra cuando la biblioteca guardada tiene sus fotos o el usuario las ha eliminado. Salir de la app devuelve la toma activa al principio. |
