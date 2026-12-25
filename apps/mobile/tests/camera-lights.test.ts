@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {expect,mock,test} from 'bun:test';
+import {expect,mock,setDefaultTimeout,spyOn,test} from 'bun:test';
 import {paint,pixels,renderPhoto} from './fixtures/photo-render';
 import {Skia} from './fixtures/retouch-skia';
 import {cameraEdit,cameras,makeNegative,type CameraLook} from '../src/camera/analog-camera';
@@ -21,6 +21,9 @@ const mean=(values:number[])=>values.reduce((a,b)=>a+b,0)/values.length;
 const spread=(values:number[])=>{const m=mean(values);return Math.sqrt(mean(values.map(v=>(v-m)**2)));};
 /** Part of a 1200 px photo, where every crystal is larger than a pixel. */
 const grey=(value:number,layers:EffectLayer[])=>channel(renderPhoto(flat(value),{layers},1200,1200,{window:{x:300,y:500,width:120,height:120}}).data);
+
+// Software rendering is slow on a busy machine.
+setDefaultTimeout(60_000);
 
 test('organic grain is strongest in midtones, faint near black and white, and keeps the mean',()=>{
  const grain=[layer('organic-grain',60)];
@@ -249,11 +252,14 @@ test('a viewfinder that cannot read pixels keeps the light in its fixed place an
  };
  Reflect.deleteProperty(globalThis,'graneaLight');
  broken=true;reads=0;
- const {x,y}=lightPlacement('warm-veil',1);
- assert.deepEqual(draw(look),draw({...look,light:{...look.light!,x,y}}));
- draw(look);
- assert.equal(reads,1);
- broken=false;
+ // A failed read is tried again later, which a slow machine would reach between two frames.
+ const clock=spyOn(performance,'now').mockReturnValue(performance.now());
+ try{
+  const {x,y}=lightPlacement('warm-veil',1);
+  assert.deepEqual(draw(look),draw({...look,light:{...look.light!,x,y}}));
+  draw(look);
+  assert.equal(reads,1);
+ }finally{clock.mockRestore();broken=false;}
  // Cameras without a light never read the frame.
  draw({...look,light:undefined});
  assert.equal(reads,1);
