@@ -4,6 +4,7 @@ import {Camera,CameraOff} from 'lucide-react-native';
 import {Camera as NativeCamera} from 'react-native-vision-camera';
 import {SkiaCamera} from 'react-native-vision-camera-skia';
 import {EmptyState} from '../components/ui/empty-state';
+import {haptic} from '../components/ui/haptics';
 import {Press} from '../components/ui/press';
 import {Button,Txt} from '../components/ui/ui';
 import {freshEdit} from '../editor/model';
@@ -27,6 +28,7 @@ import {SessionControls,exposureBias} from './session-controls';
 import {useCameraSession} from './use-camera-session';
 import {useLookDraft} from './use-look-draft';
 import {useShutter,type Capture} from './use-shutter';
+import {useVolumeShutter} from './use-volume-shutter';
 import {ShutterBlink,ViewfinderTouch,type FormatChoice} from './viewfinder-touch';
 
 const nativePreview={width:640,height:480};
@@ -65,6 +67,9 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
  const [control,setControl]=useState<OpenControl>(menu);
  const {look,adjust,flush}=useLookDraft(stored,onAdjust);
  const {phase,busy,blink,capture}=useShutter({session,timer,count,flash,prepare:flush,onCapture});
+ const ready=started&&foreground&&!busy&&!adjusting;
+ // The buttons stay with the camera while it is busy, so an extra press does not change the volume.
+ useVolumeShutter(foreground&&permission.hasPermission&&!!device&&!session.failed,()=>{if(!ready)return;haptic('tap');void capture();});
  const onFrame=useLiveFilter(look,!!alignment);
  const profile=cameras.find(camera=>camera.id===look.profile)??cameras[0];
  const shutter=alignment?{accent:C.paper,radius:30}:finders[profile.id];
@@ -80,7 +85,7 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
 
  const shutterRow=<View style={styles.shutterRow}>
   <View style={styles.side} pointerEvents={busy?'none':'auto'}>{leading}</View>
-  <Press accessibilityRole="button" accessibilityLabel={t('Capturar foto')} disabled={!started||busy||adjusting||!foreground} onPress={()=>void capture()}
+  <Press accessibilityRole="button" accessibilityLabel={t('Capturar foto')} disabled={!ready} onPress={()=>void capture()}
    haptic="tap" scale={.9} faded={started&&foreground?1:.5} style={{padding:4,borderWidth:2,borderRadius:shutter.radius+6,borderColor:shutter.accent}}>
    <View style={{height:60,width:60,borderRadius:shutter.radius,justifyContent:'center',alignItems:'center',backgroundColor:busy?C.paper:shutter.accent}}>
     {phase.kind==='countdown'?<Txt color={C.black}>{phase.seconds} s</Txt>:phase.kind==='shooting'&&count>1?<Txt color={C.black}>{phase.index}/{count}</Txt>:null}

@@ -54,6 +54,9 @@ function Card({dialog}: {dialog: Dialog}) {
 /** Whether a sheet or another modal covers the screens. Dialogs do not count. */
 export const useModalOpen = () => useSyncExternalStore(dialogs.subscribe, dialogs.covered);
 
+/** Whether anything covers the screens, dialogs included. */
+export const useScreenCovered = () => useSyncExternalStore(dialogs.subscribe, () => dialogs.covered() || !!dialogs.current());
+
 /** Whether a modal can be on screen now. Only iOS has to wait for the previous one to leave. */
 function usePresentation(visible: boolean, leaving = false) {
   const [id] = useState(() => Symbol());
