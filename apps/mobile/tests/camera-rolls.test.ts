@@ -53,3 +53,8 @@ test('undeveloped photos survive crashes and are deleted only after the library 
  const result=Bun.spawnSync([process.execPath,import.meta.dir+'/tools/rolls-integration.mjs']);
  if(result.exitCode!==0)throw new Error(result.stderr.toString());
 });
+
+test('the counter of a roll is stored with each shot, before the app can be closed',()=>{
+ const result=Bun.spawnSync([process.execPath,import.meta.dir+'/tools/save-preferences-integration.mjs']);
+ if(result.exitCode!==0)throw new Error(result.stderr.toString());
+});

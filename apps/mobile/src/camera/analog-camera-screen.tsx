@@ -11,7 +11,7 @@ import {CameraWheel} from './camera-wheel';
 import {LivePhotoCamera} from './live-photo-camera';
 import {CameraBusy,PendingRolls,useRollLab} from './roll-lab';
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import { ActivityIndicator, AppState, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import {useFocusEffect} from 'expo-router';
 import { showDialog, Modal } from '../components/ui/dialog';
 import * as ImagePicker from 'expo-image-picker';
@@ -22,6 +22,7 @@ import {formatLabel,formatSteps,isScreenFormat,screenFormat} from './capture-for
 import {loadCameraPreferences,saveCameraPreferences} from '../library/storage';
 import {C} from '../theme/theme';
 import {Chips,Control,Group,Header,IconButton,Segments,Sheet,ToggleRow,Txt,s} from '../components/ui/ui';
+import {useSavePreferences} from './use-save-preferences';
 import {useTranslation} from '../i18n/language-provider';
 import {reportError} from '../lib/report-error';
 
@@ -70,24 +71,7 @@ export function AnalogCameraScreen({back,onLock,onUse,onCapture,onPick,openLast,
   active.current=true;
   return ()=>{active.current=false;};
  },[]);
- const unsaved=useRef<typeof prefs|null>(null);
- useEffect(()=>{
-  if(!ready)return;
-  // Slider drags change preferences on every tick, so storage writes wait for the value to settle.
-  unsaved.current=prefs;
-  const timer=setTimeout(()=>{unsaved.current=null;saveCameraPreferences(prefs).catch(()=>{});},500);
-  return()=>clearTimeout(timer);
- },[prefs,ready]);
- // Leaving the screen or the app writes the last change immediately, or the roll could forget photos it already holds.
- useEffect(()=>{
-  const save=()=>{
-   const value=unsaved.current;
-   unsaved.current=null;
-   if(value)saveCameraPreferences(value).catch(()=>{});
-  };
-  const subscription=AppState.addEventListener('change',state=>{if(state!=='active')save();});
-  return ()=>{subscription.remove();save();};
- },[]);
+ useSavePreferences(prefs,ready);
  const profile=cameras.find(item=>item.id===prefs.profile)??cameras[0];
  // Favorites go first, but only from the next visit, so a camera does not jump away from the finger that marks it.
  const [leading,setLeading]=useState<typeof prefs.favorites>();

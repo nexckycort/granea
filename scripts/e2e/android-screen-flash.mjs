@@ -36,8 +36,12 @@ for(const end=Date.now()+15000;Date.now()<end&&!(lit&&white);){
 if(press.exitCode===null)await new Promise(resolve=>press.once('exit',resolve));
 assert.ok(lit,'The window never asked for full brightness');
 assert.ok(white,'The screen never turned white');
-await find('Exportar');
+// The shutter comes back once the photo is on disk, and the light must be off by then.
+await find('Capturar foto');
+await wait(500);
 assert.equal(bright(),false,'The brightness stayed at full');
 assert.ok(corner().some(channel=>channel<255),'The screen stayed white');
+await tap('Abrir última foto');
+await find('Exportar');
 await tap('Volver');
 console.log('Front screen flash passed');

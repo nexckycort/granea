@@ -1,4 +1,4 @@
-// Creates two photos in the QA library. Use a non-private scene, single-shot mode and no timer.
+// Creates two photos in the QA library. Use a non-private scene, single-shot mode, no flash and no timer.
 // ADB_SERIAL selects the phone when several are connected.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -24,6 +24,7 @@ for(const key of ['KEYCODE_VOLUME_UP','KEYCODE_VOLUME_DOWN']){
  adb('input','keyevent',key);
  await wait(300);
  assert.ok(!panel(),key+' reached the system');
+ await tap('Abrir última foto');
  await find('Exportar');
  adb('input','keyevent',key);
  await wait(500);

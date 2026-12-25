@@ -59,7 +59,8 @@ export function useCameraSession({fast=false,flash=false}:{/** Asks for the shor
   active.current=true;
   const subscription=AppState.addEventListener('change',next=>{
    setAppActive(next==='active');
-   if(next!=='active'){generation.current++;setStarted(false);}
+   // Only the camera says when it stops. CameraX stays open through a short pause and reports no new start.
+   if(next!=='active')generation.current++;
   });
   return ()=>{active.current=false;generation.current++;subscription.remove();};
  },[]);
