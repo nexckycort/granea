@@ -164,7 +164,7 @@ assert.equal(shared[1].mimeType,'image/png');
 assert.equal(decode(disk.get(shared[1].uri)).width,81);
 
 // A photo taller than two rows of tiles, whose pixels tell their own row, is encoded in strips without a full copy.
-const tallUri='file:///photos/tall.png',tall={width:60,height:4500};
+const tallUri='file:///photos/tall.png',tall={width:8,height:4500};
 const rowColor=y=>[y%256,Math.floor(y/256)*10,90];
 disk.set(tallUri,picture(tall.width,tall.height,(_,v)=>rowColor(Math.floor(v*tall.height))));
 const exportTall=(settings,signal=new AbortController().signal)=>exportBatch({photos:[{...photo,...tall,uri:tallUri,preview:tallUri}],
@@ -183,7 +183,7 @@ const checkRows=(bytes,last)=>{
 checkRows(gallery.at(-1).bytes,rowColor(tall.height-1)[0]);
 // The signature reads the photo it covers, so it receives all of it.
 await exportTall({signature:true});
-assert.deepEqual(signed.at(-1),[60*4500*4,60,4500]);
+assert.deepEqual(signed.at(-1),[tall.width*tall.height*4,tall.width,tall.height]);
 checkRows(gallery.at(-1).bytes,7);
 failsAfter=2048;
 await assert.rejects(exportTall({}),/No se pudo codificar la foto/);
