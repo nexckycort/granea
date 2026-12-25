@@ -310,6 +310,8 @@
     {
       "files": [
         "apps/mobile/src/editor/model.ts",
+        "apps/mobile/src/editor/presets.ts",
+        "apps/mobile/src/editor/colombia-looks.ts",
         "apps/mobile/src/raw/raw-model.ts",
         "apps/mobile/src/editor/versions.ts",
         "apps/mobile/src/editor/recovery.ts",
