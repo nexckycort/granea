@@ -5,6 +5,7 @@ import Svg,{Path} from 'react-native-svg';
 import {Button,Control,Sheet,Txt} from '../components/ui/ui';
 import {cropSize,type Edit,type Photo} from '../editor/model';
 import {useTranslation} from '../i18n/language-provider';
+import {withoutFilm} from '../frames/film-geometry';
 import {PhotoRender} from '../render/engine';
 import {C} from '../theme/theme';
 import {levelHorizon} from './horizon';
@@ -43,6 +44,7 @@ export function Analysis({photo,photos,close,apply}:Props){
  const [uncertain,setUncertain]=useState(false);
  const [badPoint,setBadPoint]=useState(false);
  const {width,height}=useWindowDimensions();
+ const shown=useMemo(()=>withoutFilm(edit),[edit]);
  const {w,h}=cropSize(photo.width,photo.height,edit);
  const scale=Math.min((width-40)/w,height*.32/h);
  const others=useMemo(()=>photos.filter(item=>item.id!==photo.id),[photos,photo.id]);
@@ -86,7 +88,7 @@ export function Analysis({photo,photos,close,apply}:Props){
      const next=neutralize(edit,active.frame,e.locationX/(w*scale),e.locationY/(h*scale));
      if(next)adjust(next);else setBadPoint(true);
     }}>
-    <View pointerEvents="none"><PhotoRender uri={photo.preview} edit={edit} face={photo.face}
+    <View pointerEvents="none"><PhotoRender uri={photo.preview} edit={shown} face={photo.face}
      sourceW={photo.width} sourceH={photo.height} width={w*scale} height={h*scale}/></View>
    </Press>
    <Txt size={13} color={badPoint?C.amber:C.muted}>{badPoint?t('Elige un gris con más detalle.'):t('Toca un gris neutro para corregir el balance de blancos.')}</Txt>

@@ -2,6 +2,7 @@ import {captureDate} from '../library/capture-date';
 import {blankStamp,dates,inks,fonts,type PhotoStamp} from '../stamp/photo-stamp';
 import type {EffectId} from '../layers/layers';
 import {decodeViewfinderLook,shotLayers} from './shot-layers';
+import {filmKind} from '../frames/film-geometry';
 import {addStep,clamp,freshEdit,type Edit,type Photo} from '../editor/model';
 import {filmLayers,optics,drives,type Gear,type Optics} from './film';
 import type {ViewfinderLook} from './viewfinder-look';
@@ -33,7 +34,7 @@ export const cameras = [
  {id:'silver',tip:'Busca sombras marcadas y líneas en la calle.',name:'Plata 400',format:'35 mm · 3:2',crop:'3:2',exposure:-2,temperature:0,effects:[['monochrome',100],['contrast',27],['blacks',-9],['grain',34]]},
  {id:'burn',tip:'Deja espacio en los bordes para la fuga de luz.',name:'Sol velado',format:'35 mm · 3:2',crop:'3:2',exposure:1,temperature:9,effects:[['fade',14],['grain',18],['light-leak',42],['dust',16]]},
  {id:'tape',tip:'Prueba letreros de neón para destacar las líneas de barrido.',name:'Cinta 94',format:'VHS · 4:3',crop:'4:3',exposure:0,temperature:-5,effects:[['saturation',-18],['tint',12],['fade',17],['scanlines',32]]},
- {id:'archive',tip:'Aleja los detalles importantes del marco perforado.',name:'Archivo 72',format:'35 mm · 3:2',crop:'3:2',exposure:3,temperature:18,effects:[['saturation',-36],['fade',22],['dust',31],['scratches',18],['frame-35',7]]},
+ {id:'archive',tip:'Compón hasta el borde: la película rodea la foto sin taparla.',name:'Archivo 72',format:'35 mm · 3:2',crop:'3:2',exposure:3,temperature:18,effects:[['saturation',-36],['fade',22],['dust',31],['scratches',18],['film-135',1]]},
  {id:'dawn',tip:'Usa luz suave de mañana para un retrato en tonos pastel.',name:'Alba rosa',format:'120 · 1:1',crop:'1:1',exposure:7,temperature:5,effects:[['highlights',-28],['shadows',18],['tint',14],['fade',10],['grain',10]]},
 ] as const satisfies readonly CameraProfile[];
 
@@ -61,6 +62,8 @@ export function cameraEdit(look:CameraLook):Edit{
   temperature:clamp(profile.temperature+look.temperature+variation*4,-100,100),
   layers:shotLayers([...profile.effects,...filmLayers(look)],look,variation*3).map(({amount,...layer},index)=>({
    id:profile.id+'-'+index,...layer,amount,intensity:layer.type==='posterize'?25:100,enabled:true,
+   // Each shot gets a number of a 36 exposure roll, and the edge names the camera.
+   ...(filmKind(layer.type)?{amount:1+look.seed%36,label:profile.name}:{}),
   })),
  };
 }

@@ -1,4 +1,4 @@
-export const framedFormats=['1:1','4:5','9:16','2:3','3:4','16:9','3:2','4:3'] as const;
+export const framedFormats=['1:1','4:5','9:16','2:3','3:4','16:9','3:2','4:3','65:24','24:65'] as const;
 export type FramedFormat=typeof framedFormats[number];
 /**
  * The proportions of the area the camera fills on this phone. It is stored as an ordinary ratio, so every version that
@@ -25,7 +25,7 @@ export function formatRatio(format:string){
 }
 
 export const screenLabel='Pantalla completa';
-const framedLabels:Partial<Record<string,string>>={'4:5':'4:5 · Feed','9:16':'9:16 · Historia'};
+const framedLabels:Partial<Record<string,string>>={'4:5':'4:5 · Feed','9:16':'9:16 · Historia','65:24':'65:24 · Panorámica','24:65':'24:65 · Panorámica'};
 /** A translation key. */
 export const formatLabel=(format:string)=>isScreenFormat(format)?screenLabel:framedLabels[format]??format;
 
@@ -34,7 +34,7 @@ export function formatSteps<T extends string>(formats:readonly T[]):T[]{
  return [...formats].sort((a,b)=>formatRatio(a)-formatRatio(b));
 }
 
-const cropFormats=['Libre','1:1','4:5','3:4','2:3','9:16','16:9','3:2'];
+const cropFormats=['Libre','1:1','4:5','3:4','2:3','9:16','16:9','3:2','65:24','24:65'];
 /** The crops the editor offers. A photo taken at full screen can also return to the framing of its viewfinder. */
 export function cropChoices(crop:string,captured:string|undefined){
  const screen=[crop,captured].find(isScreenFormat);

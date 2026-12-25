@@ -4,8 +4,8 @@ import {amber,art,opacity,signatureBox,signatureInk} from './signature';
 import {wordmark} from './wordmark';
 
 // Work on a small crop of the assembled output so the signature can cross tile boundaries.
-export function drawSignature(rgba:Uint8Array,w:number,h:number){
- const box=signatureBox(w,h);
+export function drawSignature(rgba:Uint8Array,w:number,h:number,share=1){
+ const box=signatureBox(w,h,share);
  const x=Math.floor(box.x),y=Math.floor(box.y);
  const width=Math.ceil(box.x+box.width)-x,height=Math.ceil(box.y+box.height)-y;
  const info={width,height,colorType:ColorType.RGBA_8888,alphaType:AlphaType.Premul};
@@ -31,7 +31,7 @@ export function drawSignature(rgba:Uint8Array,w:number,h:number){
   canvas.translate(art.x,art.y);
   const paint=own(Skia.Paint());
   paint.setAntiAlias(true);
-  paint.setColor(Skia.Color(signatureInk(rgba,w,h)));
+  paint.setColor(Skia.Color(signatureInk(rgba,w,h,share)));
   paint.setAlphaf(opacity);
   canvas.drawPath(own(Skia.Path.MakeFromSVGString(wordmark)),paint);
   paint.setColor(Skia.Color(amber));

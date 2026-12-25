@@ -2,7 +2,7 @@
 
 En la biblioteca, abre el menú de importación y elige **Cámaras analógicas**. Las miniaturas procesan una foto de ejemplo local con el mismo shader de capas que usa el editor. Puedes elegir un perfil, guardar favoritos, ajustar exposición y temperatura digitales, y abrir la cámara del sistema o seleccionar una foto. Al abrir el visor integrado puedes cambiar de perfil mientras ves la cámara, usar el temporizador de disparo, alternar entre cámara frontal y trasera si están disponibles, y activar flash en dispositivos compatibles. La captura guarda el JPEG original y aplica al negativo la misma semilla, exposición digital, temperatura y perfil del visor.
 
-Cada negativo conserva la fuente importada, el ID del perfil, una semilla derivada del ID de la captura, los ajustes iniciales y el encuadre. La semilla modifica la respuesta tonal y la amplitud del grano. El editor permite cambiar el encuadre y los ajustes sin reemplazar la fuente. El marco de la instantánea es una capa de píxeles ajustable que se puede ocultar antes de exportar. El marco oscuro está disponible en la biblioteca de capas.
+Cada negativo conserva la fuente importada, el ID del perfil, una semilla derivada del ID de la captura, los ajustes iniciales y el encuadre. La semilla modifica la respuesta tonal y la amplitud del grano. El editor permite cambiar el encuadre y los ajustes sin reemplazar la fuente. El marco de la instantánea es una capa de píxeles ajustable que se puede ocultar antes de exportar. El marco oscuro está disponible en la biblioteca de capas. Las tiras de 35 mm y 120 y la placa 4×5 rodean la foto sin taparla, con su número y su texto. Archivo 72 usa la tira de 35 mm en las capturas nuevas. El visor la muestra sin el texto. Los formatos 65:24 y 24:65 están en el gesto del visor, en los ajustes de la cámara y en el recorte del editor. [Bordes de película](film-frames.md) explica las medidas.
 
 ## Ejecutar
 
@@ -19,7 +19,6 @@ Prueba la combinación de dos capturas, dos imports y una captura con un import.
 ## Integración todavía pendiente
 
 - Double exposure supports a bounded paint mask. Choose **Paint blend mask**, draw on the preview, and adjust its radius or softness before saving.
-- Fecha, texto y marcos específicos por formato requieren composición tipográfica y geométrica en el pipeline de exportación.
 - Los lentes ópticos requieren shaders que vuelvan a muestrear la imagen por coordenadas. La exposición y temperatura actuales son ajustes digitales.
 - Wiggle y parallax requieren almacenar perspectivas o mapas de profundidad, editar la alineación y conectar un codificador local de animaciones.
 ## Visor integrado

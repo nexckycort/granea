@@ -10,6 +10,8 @@ import type {CubeLut} from '../presets/cube-lut';
 import {lutUniforms,makeLutTexture} from './lut-texture';
 import {createQueue} from '../lib/serial';
 import {compositionUniforms} from '../composition/composition';
+import {filmShare} from '../frames/film-geometry';
+import {printTexture} from '../frames/print-texture';
 import {layerPasses} from '../layers/layers';
 import {developStages} from '../editor/develop-shader';
 import {retouchPlan} from '../makeup/makeup-shader';
@@ -43,6 +45,14 @@ function LutShader({lut,strength,children}:{lut:CubeLut;strength:number;children
  return <Shader source={lutEffect()} uniforms={lutUniforms(lut,strength)}>
   {children}
   <ImageShader image={texture} tx="clamp" ty="clamp" fit="fill" x={0} y={0} width={lut.edge} height={lut.edge**2} sampling={{filter:FilterMode.Linear,mipmap:MipmapMode.None}}/>
+ </Shader>;
+}
+/** Not a component, so a program that the driver rejects throws where the caller can leave the layers out. */
+function pointShader({uniforms:values,print}:Extract<ReturnType<typeof layerPasses>[number],{kind:'point'}>,child:React.ReactNode){
+ const texture=print&&printTexture(print);
+ return <Shader source={layerEffect(values,!!texture)} uniforms={values}>
+  {child}
+  {texture?<ImageShader image={texture} tx="clamp" ty="clamp" fit="fill" x={0} y={0} width={texture.width()} height={texture.height()} sampling={{filter:FilterMode.Linear,mipmap:MipmapMode.None}}/>:null}
  </Shader>;
 }
 /**
@@ -80,9 +90,10 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
  const picture=useStagedPicture(staged);
  if(img===null||(composition&&second===null))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',overflow:'hidden'}}><Txt size={12} color={C.sand}>{t('No se pudo abrir la imagen.')}</Txt></View>;
  if(!img||(composition&&!second))return <View style={{width,height,backgroundColor:C.surface,justifyContent:'center',alignItems:'center'}}>{width>160&&<ActivityIndicator color={C.sand}/>}</View>;
+ const share=filmShare(edit.layers);
  const finish=(photo:React.ReactNode)=>{
-  const content=<>{photo}{edit.stamp&&<PhotoStampRender stamp={edit.stamp} width={width} height={height}/>}</>;
-  return signature?<SignedPreview width={width} height={height}>{content}</SignedPreview>:<Canvas opaque={direct} style={{width,height}}>{direct&&<Fill color={C.surface}/>}{content}</Canvas>;
+  const content=<>{photo}{edit.stamp&&<PhotoStampRender stamp={edit.stamp} width={width} height={height} share={share}/>}</>;
+  return signature?<SignedPreview width={width} height={height} share={share}>{content}</SignedPreview>:<Canvas opaque={direct} style={{width,height}}>{direct&&<Fill color={C.surface}/>}{content}</Canvas>;
  };
  if(staged&&picture)return finish(<Group transform={[{scaleX:width/staged.width},{scaleY:height/staged.height}]}><Picture picture={picture}/></Group>);
  // Never nest what could not be staged: compiling it would freeze the app.
@@ -101,7 +112,7 @@ export const PhotoRender=React.memo(function PhotoRender({uri,placeholder,fallba
   output=passes.reduce((child,pass)=>pass.kind==='lut'
    ? <LutShader lut={pass.lut} strength={pass.strength}>{child}</LutShader>
    : pass.kind==='point'
-   ? <Shader source={layerEffect(pass.uniforms)} uniforms={pass.uniforms}>{child}</Shader>
+   ? pointShader(pass,child)
    : 'values' in pass
    ? <Shader source={editEffect(pass.values)??fx} uniforms={pass.values}>{child}</Shader>
    : child,base);
@@ -236,7 +247,7 @@ async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:Ab
   for(const [index,stage] of stages.entries()){
    const last=index===stages.length-1;
    const shader=stage.build(own,previous);
-   const stamp=last&&edit.stamp?await preparePhotoStamp(edit.stamp,width,height):undefined;
+   const stamp=last&&edit.stamp?await preparePhotoStamp(edit.stamp,width,height,filmShare(edit.layers)):undefined;
    if(stamp)own(stamp);
    rgba=await renderTiles(shader,stage.width,stage.height,output.buffer??(size=>exportBuffer.take(size)),signal,stamp);
    // Release the finished sources and shaders before the image is copied into native memory.
@@ -244,7 +255,7 @@ async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:Ab
    previous?.dispose();
    previous=undefined;
    if(index===sourceStages-1)for(const source of sources.splice(0))source.dispose();
-   if(last&&settings.signature)drawSignature(rgba,width,height);
+   if(last&&settings.signature)drawSignature(rgba,width,height,filmShare(edit.layers));
    if(last&&'pixels' in output)return await output.pixels(rgba,width,height);
    previous=assemble(rgba,stage.width,stage.height);
   }

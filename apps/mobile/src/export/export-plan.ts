@@ -1,3 +1,4 @@
+import {filmShare} from '../frames/film-geometry';
 import {cropSize,type Edit,type Settings} from '../editor/model';
 
 export type ExportSettings=Settings & {signature?:boolean};
@@ -16,7 +17,10 @@ export function photoExportPlan(width:number,height:number,edit:Edit,size:Settin
  const w=Math.max(1,Math.round(crop.w*ratio));
  const h=Math.max(1,Math.round(crop.h*ratio));
  if(w*h>maximumPixels)throw new Error('Esta foto supera el límite de memoria a resolución completa (36 MP). Elige 4K o menos.');
- return {width:w,height:h};
+ if(size!=='Original'||maxEdge!==Infinity)return {width:w,height:h};
+ // Film takes its room outside the photo, so the photo keeps the pixels it had as far as memory allows.
+ const grow=Math.max(1,Math.min(1/filmShare(edit.layers),Math.sqrt(maximumPixels/(w*h))));
+ return grow===1?{width:w,height:h}:{width:Math.floor(w*grow),height:Math.floor(h*grow)};
 }
 
 export function* exportTiles(width:number,height:number){

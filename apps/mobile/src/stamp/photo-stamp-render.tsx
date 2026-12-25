@@ -3,18 +3,26 @@ import {InstrumentSerif_400Regular_Italic} from '@expo-google-fonts/instrument-s
 import React from 'react';
 import {Skia,Text,useFont,type SkCanvas} from '@shopify/react-native-skia';
 import {Inter_400Regular} from '@expo-google-fonts/inter/400Regular';
+import {photoArea} from '../frames/film-geometry';
 import {assetFile} from '../lib/asset-file';
 import {File} from 'expo-file-system';
 import {stampPlacement,stampText,type PhotoStamp} from './photo-stamp';
 
 const typeface=(stamp:PhotoStamp)=>stamp.font==='Serif'?InstrumentSerif_400Regular:stamp.font==='Italic'?InstrumentSerif_400Regular_Italic:Inter_400Regular;
 
-export function PhotoStampRender({stamp,width,height}:{stamp:PhotoStamp;width:number;height:number}){
- const size=Math.min(width,height)*.025;
+/** The caption belongs to the photo, so it stays inside the `share` that film around it leaves. */
+function placeStamp(stamp:PhotoStamp,area:ReturnType<typeof photoArea>,textWidth:number,size:number){
+ const {x,y,color}=stampPlacement(stamp,area.width,area.height,textWidth,size);
+ return {x:x+area.x,y:y+area.y,color};
+}
+
+export function PhotoStampRender({stamp,width,height,share=1}:{stamp:PhotoStamp;width:number;height:number;share?:number}){
+ const area=photoArea(share,width,height);
+ const size=Math.min(area.width,area.height)*.025;
  const font=useFont(typeface(stamp),size);
  const text=stampText(stamp);
  if(!font||!text)return null;
- const placement=stampPlacement(stamp,width,height,font.measureText(text).width,size);
+ const placement=placeStamp(stamp,area,font.measureText(text).width,size);
  return <Text text={text} font={font} {...placement}/>;
 }
 
@@ -22,17 +30,18 @@ export function PhotoStampRender({stamp,width,height}:{stamp:PhotoStamp;width:nu
  * Prepares the caption for an export of the given size. `draw` paints it in full-image coordinates, so
  * it can run once per export tile; `dispose` releases the font.
  */
-export async function preparePhotoStamp(stamp:PhotoStamp,width:number,height:number){
+export async function preparePhotoStamp(stamp:PhotoStamp,width:number,height:number,share=1){
  const text=stampText(stamp);
  if(!text)return;
  const fontFile=await assetFile(typeface(stamp));
  const data=Skia.Data.fromBytes(await new File(fontFile.uri).bytes());
  const face=Skia.Typeface.MakeFreeTypeFaceFromData(data);
  if(!face){data.dispose();throw new Error('No se pudo cargar la fuente del texto.');}
- const size=Math.min(width,height)*.025;
+ const area=photoArea(share,width,height);
+ const size=Math.min(area.width,area.height)*.025;
  const font=Skia.Font(face,size);
  const paint=Skia.Paint();
- const {x,y,color}=stampPlacement(stamp,width,height,font.measureText(text).width,size);
+ const {x,y,color}=placeStamp(stamp,area,font.measureText(text).width,size);
  paint.setColor(Skia.Color(color));
  paint.setAntiAlias(true);
  return {

@@ -20,6 +20,9 @@ import {CompositionPanel} from '../composition/composition-panel';
 import {MaskCanvas} from '../masks/mask-canvas';
 import {MaskPanel} from '../masks/mask-panel';
 import {useMasks} from '../masks/use-masks';
+import {FilmPicker} from '../frames/film-controls';
+import {sameFilm,withoutFilm} from '../frames/film-geometry';
+import {cameras} from '../camera/analog-camera';
 import {LayerPanel} from '../layers/layer-panel';
 import {RetouchPanel} from '../makeup/makeup-panel';
 import React,{startTransition,useCallback,useEffect,useState} from 'react';
@@ -118,13 +121,19 @@ export function Editor({flight,arrived=true,focused,photo,onSave,onBack,onExport
  const room=previewBox(size,navHeight,panelH);
  const shrink=panel?fit(room,ratio).width/pw:1,lift=panel?(box.h-room.h)/2:0;
  const control=(k:NumKey,name:string,min=-100,max=100,format?:(v:number)=>string)=><AdjustmentSlider key={k} field={k} name={t(name)} value={edit[k]} change={change} min={min} max={max} format={format}/>;
- const compareOriginal={...original,crop:edit.crop,rotation:edit.rotation,flip:edit.flip,straighten:edit.straighten,perspective:edit.perspective};
+ const cropping=panel==='Recortar'||panel==='Perspectiva';
+ // Touches on the photo count over its whole frame, so tools that use them show it without the film around it.
+ const placing=cropping||panel==='Máscaras'||panel==='Maquillaje'||panel==='Ojos'||panel==='Composición';
+ const shownEdit=React.useMemo(()=>placing?withoutFilm(edit):edit,[placing,edit]);
+ const compareOriginal=sameFilm({...original,crop:edit.crop,rotation:edit.rotation,flip:edit.flip,straighten:edit.straighten,perspective:edit.perspective},shownEdit);
+ const cameraName=cameras.find(camera=>camera.id===photo.cameraLook?.profile)?.name;
  const sliderBody=(content:React.ReactNode)=><ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{gap:4,paddingBottom:12}}>{content}</ScrollView>;
  function panelBody(){
   if(panel==='Fecha y texto')return <PhotoStampPanel stamp={edit.stamp} captured={captureDate(photo)} onChange={stamp=>change({stamp})}/>;
   if(panel==='Composición')return <CompositionPanel photoId={photo.id} alignment={{uri:photo.preview,aspect:photo.width/photo.height}} value={edit.composition} onChange={composition=>change({composition})} painting={painting} onPainting={setPainting} playing={playing} onPlaying={setPlaying}/>;
   if(panel==='Maquillaje'||panel==='Ojos')return <RetouchPanel panel={panel} select={person.select} face={faceFailed?'failed':person.selected} noise={edit.cleanup?.noise} layers={edit.layers} value={personRetouch(edit,person.id)} change={patch=>update(value=>setPersonRetouch(value,person.id,patch))}/>;
-  if(panel==='Capas')return <LayerPanel noise={edit.cleanup?.noise} eyeSharpness={eyeSharpness(edit)} layers={edit.layers??[]} onChange={layers=>change({layers})}/>;
+  if(panel==='Capas')return <LayerPanel noise={edit.cleanup?.noise} eyeSharpness={eyeSharpness(edit)} layers={edit.layers??[]} onChange={layers=>change({layers})}
+   films={select=><FilmPicker photo={photo} edit={edit} label={cameraName&&t(cameraName)} onChange={(layers,id)=>{change({layers});select(id);}}/>}/>;
   if(panel==='Filtros')return <PresetGallery ready={arrived} size={presetSize(panelH)} photo={photo} edit={edit} recipes={recipes} onRecipes={onRecipes}
    onFilter={selectFilter} onRecipe={selectRecipe}
    onIntensity={intensity=>change({intensity})}/>;
@@ -138,7 +147,6 @@ export function Editor({flight,arrived=true,focused,photo,onSave,onBack,onExport
   return null;
  }
  const category=categoryOf(panel);
- const cropping=panel==='Recortar'||panel==='Perspectiva';
  // The mask and brush overlays use touches on the photo, so hold-to-compare stays off there.
  const previewTouch=compare!=='split'&&!masks.touching&&!(panel==='Composición'&&painting);
  const filmPanel=panel==='Grano'||panel==='Viñeta';
@@ -146,7 +154,7 @@ export function Editor({flight,arrived=true,focused,photo,onSave,onBack,onExport
  <Animated.View style={[{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:9,height:barHeight},chrome]}><IconButton icon={ArrowLeft} label={t('Volver')} onPress={focused?onBack:back}/><View style={{flexDirection:'row',gap:3}}><IconButton haptic="tap" icon={Undo2} label={t('Deshacer')} onPress={undo} disabled={panel?!draft.canUndo:history.length<2}/><IconButton haptic="tap" icon={Redo2} label={t('Rehacer')} onPress={redoIt} disabled={panel?!draft.canRedo:!redo.length}/></View><View style={{flexDirection:'row',alignItems:'center'}}>{focused?<Button onPress={()=>onExport(savePhoto())}>{t('Listo')}</Button>:<><IconButton icon={FlaskConical} label={t('Laboratorio')} onPress={()=>{commit();setStudio(true);}}/><QuickExport savePhoto={savePhoto} options={onExport}/><IconButton icon={Ellipsis} label={t('Más opciones')} onPress={()=>setMenu(true)}/></>}</View></Animated.View>
  <View style={{flex:1}}>
  <View style={[overlay.photo,{height:box.h}]}>
- <PhotoBox width={pw} height={ph} scale={shrink} lift={lift} open={panel!==null} flight={flight}><PreviewGestures overlay={(panel==='Maquillaje'||panel==='Ojos')&&person.selected&&!holding&&compare==='off'?<FaceRings photo={photo} edit={edit} width={pw} height={ph} selected={person.selected} select={person.select}/>:null} width={pw} height={ph} shrink={shrink} enabled={previewTouch} zoomable={arrived&&!cropping} onCompare={setHolding}><LivePhoto still={!arrived} shrink={shrink} playing={playing&&panel==='Composición'&&compare==='off'} uri={photo.preview} placeholder={photo.thumb} face={person.face} maskOverlay={compare==='off'?masks.overlay:undefined} edit={compare==='before'||holding?compareOriginal:edit} width={pw} height={ph} sourceW={photo.width} sourceH={photo.height}/></PreviewGestures>
+ <PhotoBox width={pw} height={ph} scale={shrink} lift={lift} open={panel!==null} flight={flight}><PreviewGestures overlay={(panel==='Maquillaje'||panel==='Ojos')&&person.selected&&!holding&&compare==='off'?<FaceRings photo={photo} edit={edit} width={pw} height={ph} selected={person.selected} select={person.select}/>:null} width={pw} height={ph} shrink={shrink} enabled={previewTouch} zoomable={arrived&&!cropping} onCompare={setHolding}><LivePhoto still={!arrived} shrink={shrink} playing={playing&&panel==='Composición'&&compare==='off'} uri={photo.preview} placeholder={photo.thumb} face={person.face} maskOverlay={compare==='off'?masks.overlay:undefined} edit={compare==='before'||holding?compareOriginal:shownEdit} width={pw} height={ph} sourceW={photo.width} sourceH={photo.height}/></PreviewGestures>
  {(holding||compare==='before')&&<PhotoLabel text={t('Antes')}/>}
  {compare==='split'&&<SplitView width={pw} height={ph}><PhotoRender uri={photo.preview} edit={compareOriginal} width={pw} height={ph} sourceW={photo.width} sourceH={photo.height}/></SplitView>}
  {compare==='off'&&panel==='Composición'&&painting&&edit.composition?.kind==='double-exposure'&&edit.composition.mask&&

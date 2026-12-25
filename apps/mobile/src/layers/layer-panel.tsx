@@ -1,4 +1,6 @@
 import {LayerGradingControls} from './layer-grading-controls';
+import {FilmControls} from '../frames/film-controls';
+import {addBelowFilm,filmKind} from '../frames/film-geometry';
 import {LayerLightControls} from './layer-light-controls';
 import {lightKind} from './layer-lights';
 import {discardPicked} from '../lib/picked-files';
@@ -18,7 +20,7 @@ import {useTranslation} from '../i18n/language-provider';
 
 let clipboard:EffectLayer[]=[];
 
-export function LayerPanel({layers,onChange,eyeSharpness,noise}:{eyeSharpness?:number;noise?:number;layers:EffectLayer[];onChange:(layers:EffectLayer[])=>void}){
+export function LayerPanel({layers,onChange,eyeSharpness,noise,films}:{/** Previews of the films that can surround the photo. */films?:(select:(id?:string)=>void)=>React.ReactNode;eyeSharpness?:number;noise?:number;layers:EffectLayer[];onChange:(layers:EffectLayer[])=>void}){
  const t=useTranslation();
  const commit=(next:EffectLayer[])=>{
   if(!fitsSpatialBudget(next,eyeSharpness,noise)&&spatialCost(next)>spatialCost(layers)){
@@ -51,7 +53,7 @@ export function LayerPanel({layers,onChange,eyeSharpness,noise}:{eyeSharpness?:n
     if(!asset.name.toLowerCase().endsWith('.cube')||file.size>maxCubeFileBytes)throw new Error(t('Elige un archivo .cube de menos de 2 MB.'));
     const lut=parseCube(await file.text());
     const id=uid();
-    commit([...layers,{id,type:'cube-lut',lut,amount:100,intensity:100,enabled:true}]);
+    commit(addBelowFilm(layers,{id,type:'cube-lut',lut,amount:100,intensity:100,enabled:true}));
     setSelected(id);
     setAdding(false);
    }finally{discardPicked(asset.uri);}
@@ -63,10 +65,11 @@ export function LayerPanel({layers,onChange,eyeSharpness,noise}:{eyeSharpness?:n
    {layers.length>0&&<Button secondary onPress={()=>{clipboard=layers.map(item=>({...item}));setCopied(true);}}>{t(copied?'Capas copiadas':'Copiar capas')}</Button>}
    {clipboard.length>0&&layers.length+clipboard.length<=layerLimit&&<Button secondary onPress={()=>commit([...layers,...clipboard.map(item=>({...item,id:uid()}))])}>{t('Pegar capas')}</Button>}
   </View>
+  {adding&&layers.length<layerLimit&&films?.(id=>{setSelected(id);if(id)setAdding(false);})}
   {adding&&layers.length<layerLimit&&<Button secondary onPress={()=>void importCube()}>{t('Importar LUT .cube')}</Button>}
-  {adding&&layers.length<layerLimit&&effects.filter(effect=>effect.id!=='cube-lut').map(effect=><Row key={effect.id} title={t(effect.name)} icon={Plus} onPress={()=>{
+  {adding&&layers.length<layerLimit&&effects.filter(effect=>effect.id!=='cube-lut'&&!filmKind(effect.id)).map(effect=><Row key={effect.id} title={t(effect.name)} icon={Plus} onPress={()=>{
    const id=uid();
-   commit([...layers,{id,type:effect.id,amount:effect.initial,intensity:100,enabled:true}]);
+   commit(addBelowFilm(layers,{id,type:effect.id,amount:effect.initial,intensity:100,enabled:true}));
    setSelected(id);
    setAdding(false);
   }}/>)}
@@ -78,6 +81,7 @@ export function LayerPanel({layers,onChange,eyeSharpness,noise}:{eyeSharpness?:n
   {layer&&definition&&<>
    <Txt weight="600">{t(definition.name)}</Txt>
    {gradingEffects.some(effect=>effect.id===layer.type)&&<LayerGradingControls key={layer.id} layer={layer} onChange={grading=>update(layer.id,{grading})}/>}
+   {filmKind(layer.type)?<FilmControls layer={layer} onChange={values=>update(layer.id,values)}/>:<>
    <Control name={t(definition.name)} value={layer.amount} min={definition.min} max={definition.max} resetValue={definition.initial} onChange={amount=>update(layer.id,{amount})}/>
    {['grain','organic-grain','gaussian-blur','directional-blur','bloom','halation','star-filter'].includes(layer.type)&&
     <Control name={t(layer.type.endsWith('grain')?'Tamaño del grano':'Radio')} value={layer.radius??30} min={1} max={100} onChange={radius=>update(layer.id,{radius})}/>}
@@ -87,9 +91,10 @@ export function LayerPanel({layers,onChange,eyeSharpness,noise}:{eyeSharpness?:n
    {['directional-blur','prism'].includes(layer.type)&&
     <Control name={t('Ángulo')} value={layer.angle??0} min={-180} max={180} onChange={angle=>update(layer.id,{angle})}/>}
    <Control name={t('Intensidad')} resetValue={100} value={layer.intensity} min={0} max={100} onChange={intensity=>update(layer.id,{intensity})}/>
+   </>}
    <View style={{flexDirection:'row'}}>
-    <IconButton icon={RotateCcw} label={t('Restablecer capa')} onPress={()=>update(layer.id,{amount:definition.initial,intensity:100,radius:undefined,threshold:undefined,angle:undefined,grading:undefined,variant:undefined,x:undefined,y:undefined})}/>
-    <IconButton icon={Copy} label={t('Duplicar capa')} disabled={layers.length===layerLimit} onPress={()=>{const id=uid();const index=layers.indexOf(layer);commit([...layers.slice(0,index+1),{...layer,id},...layers.slice(index+1)]);setSelected(id);}}/>
+    <IconButton icon={RotateCcw} label={t('Restablecer capa')} onPress={()=>update(layer.id,{amount:definition.initial,intensity:100,radius:undefined,threshold:undefined,angle:undefined,grading:undefined,variant:undefined,x:undefined,y:undefined,label:undefined})}/>
+    <IconButton icon={Copy} label={t('Duplicar capa')} disabled={layers.length===layerLimit||!!filmKind(layer.type)} onPress={()=>{const id=uid();const index=layers.indexOf(layer);commit([...layers.slice(0,index+1),{...layer,id},...layers.slice(index+1)]);setSelected(id);}}/>
     <IconButton icon={Trash2} label={t('Eliminar capa')} onPress={()=>{commit(layers.filter(item=>item.id!==layer.id));setSelected(undefined);}}/>
    </View>
   </>}

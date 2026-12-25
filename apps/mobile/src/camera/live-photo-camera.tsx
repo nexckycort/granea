@@ -7,6 +7,7 @@ import {EmptyState} from '../components/ui/empty-state';
 import {Press} from '../components/ui/press';
 import {Button,Txt} from '../components/ui/ui';
 import {freshEdit} from '../editor/model';
+import {filmShare} from '../frames/film-geometry';
 import {useTranslation} from '../i18n/language-provider';
 import {openSettings} from '../lib/permissions';
 import {SignatureGuide} from '../signature/signature-ui';
@@ -138,7 +139,7 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
    {gear&&foreground&&<Guides grid={gear.grid} level={gear.level}/>}
    <ShutterBlink ref={blink}/>
    {!ruler&&finderId&&!alignment?<FinderGuide id={finderId}/>:null}
-   {look.signature?<SignatureGuide width={previewWidth} height={previewWidth/aspect}/>:null}
+   {look.signature?<SignatureGuide width={previewWidth} height={previewWidth/aspect} share={alignment?1:filmShare(cameraEdit(look).layers)}/>:null}
   </View>)}
    {/* The tools span the screen, because a narrow photo has no room for them. */}
    {previewWidth>0&&<View pointerEvents="box-none" style={deck?[styles.tools,{height:previewWidth/aspect}]:StyleSheet.absoluteFill}>
