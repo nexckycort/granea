@@ -10,6 +10,7 @@ import type {ImportItem} from '../library/storage';
 import {useLatest} from '../lib/use-latest';
 import {C} from '../theme/theme';
 import {captureOptions,type CameraPreferences} from './analog-camera';
+import {useDeveloper} from './develop-provider';
 import type {Gear,Roll} from './film';
 import {addCapture,discardPhotos,importCapture} from './import-capture';
 import {keepNegative,markDeveloped,pendingRolls,sweepDeveloped,type PendingRoll} from './pending-rolls';
@@ -25,10 +26,14 @@ export function useRollLab(gear:Gear,onDeveloped:(rollId:string)=>void){
  const [rolls,setRolls]=useState<PendingRoll[]>([]);
  const [progress,setProgress]=useState<{done:number;total:number}>();
  const busy=useRef(false);
+ const refreshes=useRef(0);
+ const developer=useDeveloper();
 
  const refresh=useCallback(async(added:Photo[]=[])=>{
+  const turn=++refreshes.current;
   const pending=await pendingRolls(new Set([...photos.current,...added].map(photo=>photo.id)));
-  setRolls(pending);
+  // Presses follow each other quickly, and an earlier look at the disk may end later.
+  if(turn===refreshes.current)setRolls(pending);
   return pending;
  },[photos]);
  useEffect(()=>{void sweepDeveloped().catch(()=>{}).then(()=>refresh()).catch(()=>{});},[refresh]);
@@ -39,6 +44,8 @@ export function useRollLab(gear:Gear,onDeveloped:(rollId:string)=>void){
   setProgress({done:0,total:count});
   const developed:Photo[]=[];
   let failed=0;
+  // The queue of the camera and the roll would decode full-size photos at the same time.
+  const resume=await developer.hold();
   try{
    for(const negative of negatives){
     try{
@@ -66,6 +73,7 @@ export function useRollLab(gear:Gear,onDeveloped:(rollId:string)=>void){
    }
    await refresh(developed);
   }finally{
+   resume();
    busy.current=false;
    setProgress(undefined);
   }
@@ -82,12 +90,13 @@ export function useRollLab(gear:Gear,onDeveloped:(rollId:string)=>void){
   ]);
  }
 
- /** Stores a capture without showing it, and offers to develop the roll once it is full. */
- async function keep(assets:ImportItem[],prefs:CameraPreferences,roll:Roll,seed:number){
-  await keepNegative(assets,prefs,roll,seed);
-  const pending=await refresh().catch(()=>[]);
-  const current=pending.find(item=>item.roll.id===roll.id);
-  if(current&&roll.used+assets.length>=roll.size)ask(current);
+ /** Stores a capture without showing it. Once the roll is full it offers to develop it, without keeping the shutter waiting. */
+ async function keep(assets:ImportItem[],prefs:CameraPreferences,roll:Roll,seed:number,shotAt:number){
+  await keepNegative(assets,prefs,roll,seed,shotAt);
+  void refresh().then(pending=>{
+   const current=pending.find(item=>item.roll.id===roll.id);
+   if(current&&roll.used+assets.length>=roll.size)ask(current);
+  }).catch(()=>{});
  }
  return {rolls,progress,ask,keep};
 }

@@ -110,7 +110,7 @@ export function makeNegative(photo:Photo,{dateStamp,stampStyle,surprise,vary,...
  return {...addStep(photo,edit,camera?.name??'Cámara analógica'),cameraLook};
 }
 
-export type CameraPreferences=Gear&ViewfinderLook&{/** Leaves only the essential controls around the viewfinder. */minimal?:boolean;stampStyle?:StampStyle;hideGuide?:boolean;dateStamp?:boolean;surprise?:boolean;vary?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
+export type CameraPreferences=Gear&ViewfinderLook&{/** Leaves only the essential controls around the viewfinder. */minimal?:boolean;/** Trades some detail for a shorter wait, on cameras that can. */fast?:boolean;stampStyle?:StampStyle;hideGuide?:boolean;dateStamp?:boolean;surprise?:boolean;vary?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
 export const defaultCameraPreferences:CameraPreferences={profile:'field',favorites:[],exposure:0,temperature:0,timer:0};
 
 /** With per-shot variation the seed comes from each photo, otherwise every shot matches the viewfinder. */
@@ -124,7 +124,7 @@ export function decodeCameraPreferences(value:unknown):CameraPreferences{
  if(!isObject(value))return defaultCameraPreferences;
  const id=(item:unknown)=>cameras.find(camera=>camera.id===item)?.id;
  return {
-  ...optics(value),...decodeViewfinderLook(value),minimal:value.minimal===true,grid:value.grid===true,level:value.level===true,drive:oneOf(drives,value.drive,'Una foto'),
+  ...optics(value),...decodeViewfinderLook(value),minimal:value.minimal===true,fast:value.fast===true,grid:value.grid===true,level:value.level===true,drive:oneOf(drives,value.drive,'Una foto'),
   roll:isObject(value.roll)&&typeof value.roll.id==='string'&&value.roll.id.startsWith('roll-')&&(value.roll.size===24||value.roll.size===36)
    ?{id:value.roll.id,size:value.roll.size,used:Math.floor(bounded(value.roll.used,0,value.roll.size,0)),deferred:value.roll.deferred===true}:undefined,
   stampStyle:isObject(value.stampStyle)?{

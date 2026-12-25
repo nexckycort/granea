@@ -1,33 +1,11 @@
 import {mock} from 'bun:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {freshEdit} from '../../src/editor/model';
+import {failure,folders as shots,home,inFolder,realFileSystem,shoot,until} from '../fixtures/real-files.mjs';
 
-const home=fs.mkdtempSync(path.join(os.tmpdir(),'granea-rolls-'));
-process.on('exit',()=>fs.rmSync(home,{recursive:true,force:true}));
-const join=parts=>path.join(...parts.map(part=>typeof part==='string'?part:part.uri));
-class Entry{
- constructor(...parts){this.uri=join(parts);}
- get name(){return path.basename(this.uri);}
- get exists(){return fs.existsSync(this.uri);}
- delete(){fs.rmSync(this.uri,{recursive:true});}
-}
-let failMove;
-class File extends Entry{
- async text(){return fs.readFileSync(this.uri,'utf8');}
- async write(value){fs.writeFileSync(this.uri,value);}
- async move(target){
-  if(failMove?.(target))throw new Error('disk full');
-  fs.renameSync(this.uri,target.uri);this.uri=target.uri;
- }
-}
-class Directory extends Entry{
- create(){fs.mkdirSync(this.uri,{recursive:true});}
- list(){return fs.readdirSync(this.uri,{withFileTypes:true}).map(item=>new (item.isDirectory()?Directory:File)(this.uri,item.name));}
-}
-mock.module('expo-file-system',()=>({File,Directory,Paths:{document:home}}));
+mock.module('expo-file-system',()=>realFileSystem);
 
 let disk={library:{photos:[]},recovered:false};
 let imports=0;
@@ -60,15 +38,14 @@ mock.module('../../src/components/ui/ui',()=>({Button:'button',Txt:'txt'}));
 mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>s=>s}));
 mock.module('../../src/lib/use-latest',()=>({useLatest:value=>({get current(){return db.photos??value;}})}));
 let db={photos:[],albums:[]};
+let held=0,holds=0;
+mock.module('../../src/camera/develop-provider',()=>({useDeveloper:()=>({hold:async()=>{held++;holds++;return ()=>{held--;};}})}));
 mock.module('../../src/library/catalog-provider',()=>({useCatalog:()=>({db,setDB:update=>{db=update(db);},importBlocked:()=>false})}));
 
-const {keepNegative,pendingRolls,markDeveloped,sweepDeveloped}=await import('../../src/camera/pending-rolls.ts');
+const {keepNegative,queueNegative,pendingRolls,markDeveloped,sweepDeveloped}=await import('../../src/camera/pending-rolls.ts');
 const {useRollLab}=await import('../../src/camera/roll-lab.tsx');
 const {decodeCameraPreferences}=await import('../../src/camera/analog-camera.ts');
 
-const store=path.join(home,'granea-rolls');
-const shots=()=>fs.existsSync(store)?fs.readdirSync(store):[];
-const shoot=name=>{const uri=path.join(home,name+'.jpg');fs.writeFileSync(uri,name);return {uri,width:40,height:30};};
 const none=new Set();
 const roll={id:'roll-1',size:24,used:0,deferred:true};
 const prefs=decodeCameraPreferences({profile:'silver',dateStamp:true,roll});
@@ -78,9 +55,9 @@ await sweepDeveloped();
 
 // A failed move leaves the camera file where it was and no empty shot behind.
 const lost=shoot('lost');
-failMove=()=>true;
+failure.move=()=>true;
 await assert.rejects(keepNegative([lost],prefs,roll,5));
-failMove=undefined;
+failure.move=undefined;
 assert.ok(fs.existsSync(lost.uri));
 assert.equal(shots().length,0);
 
@@ -106,12 +83,6 @@ assert.equal((await pendingRolls(none))[0].count,3);
 
 const finished=[];
 const render=()=>{cursor=0;return useRollLab({},id=>finished.push(id));};
-async function until(ready){
- for(let tries=0;!ready();tries++){
-  assert.ok(tries<2000,'timed out waiting for '+ready);
-  await new Promise(resolve=>setTimeout(resolve,5));
- }
-}
 render();
 await until(()=>render().rolls.length);
 let lab=render();
@@ -145,13 +116,29 @@ assert.equal(shots().length,2);
 disk={library:db,recovered:true};
 await sweepDeveloped();
 assert.equal(shots().length,2);
-disk={library:db,recovered:false};
+// Deleting one photo of a pair does not bring the pair back as an undeveloped roll.
+disk={library:{...db,photos:db.photos.filter((_,index)=>index!==1)},recovered:false};
 await sweepDeveloped();
 assert.equal(shots().length,0);
 
 // Filling the roll offers to develop it.
 alerts.length=0;
 const last={...roll,id:'roll-2',used:23};
-await render().keep([shoot('last')],{...prefs,roll:last},last,5);
+await render().keep([shoot('last')],{...prefs,roll:last},last,5,1234);
+await until(()=>alerts.length);
 assert.equal(alerts[0]?.[0],'Revelar rollo');
+// It keeps the moment of the press.
+assert.equal((await pendingRolls(none))[0].negatives[0].created,1234);
+
+// Presses that develop on their own are not an undeveloped roll, even with damaged settings.
+const queued=await queueNegative([shoot('queued')],{prefs:{...prefs,roll:{...roll,id:'roll-3',deferred:false}},seed:5,created:Date.now()});
+assert.deepEqual((await pendingRolls(none)).map(item=>item.roll.id),['roll-2']);
+fs.writeFileSync(inFolder(queued,'shot.json'),'{broken');
+assert.deepEqual((await pendingRolls(none)).map(item=>item.roll.id),['roll-2']);
+await markDeveloped({directory:{uri:inFolder(queued,'')}},db.photos.map(photo=>photo.id));
+await sweepDeveloped();
+assert.ok(shots().includes(queued));
+
+// Developing a roll waits for the queue of the camera and lets it go on afterwards.
+assert.deepEqual([held,holds],[0,2]);
 process.exit(0);

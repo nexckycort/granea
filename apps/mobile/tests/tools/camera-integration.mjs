@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 const state=[];
 let cursor=0;
 let focused=true;
+/** The shutter needs the camera to be mounted. Elsewhere effects do not run. */
+let effects=false;
 let settingsOpened=0;
 const platform={OS:'android'};
 const hooks={
@@ -13,7 +15,12 @@ const hooks={
   if(!(i in state))state[i]=typeof initial==='function'?initial():initial;
   return [state[i],next=>{state[i]=typeof next==='function'?next(state[i]):next;}];
  },
- useEffect(){},useRef:current=>hooks.useState(()=>({current}))[0],useMemo:fn=>fn(),
+ useEffect(run,deps=[]){
+  if(!effects)return;
+  const i=cursor++,before=state[i];
+  if(before&&deps.every((dep,index)=>Object.is(dep,before[index])))return;
+  state[i]=deps;run();
+ },useCallback:fn=>fn,useRef:current=>hooks.useState(()=>({current}))[0],useMemo:fn=>fn(),
  createElement:(type,props,...children)=>({type,props:{...props,children}}),
 };
 const jsx=(type,props)=>({type,props});
@@ -21,14 +28,18 @@ mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
 mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 mock.module('react',()=>({...hooks,default:hooks}));
 mock.module('react-native',()=>({
- AppState:{currentState:'active'},Platform:platform,StyleSheet:{create:x=>x},
+ AppState:{currentState:'active',addEventListener:()=>({remove(){}})},Platform:platform,StyleSheet:{create:x=>x},
  useWindowDimensions:()=>({width:400,height:800}),ScrollView:'scroll',View:'view',Image:'image',Alert:{},
 }));
 let permission={hasPermission:true};
-const device={minZoom:1,maxZoom:5,minExposureBias:-2,maxExposureBias:2,supportsExposureBias:true};
+let photoOptions;
+let shoot=()=>Promise.reject(new Error('no camera'));
+const photoOutput={capturePhotoToFile:()=>shoot()};
+const device={minZoom:1,maxZoom:5,minExposureBias:-2,maxExposureBias:2,supportsExposureBias:true,supportsFPS:()=>false,supportsSpeedQualityPrioritization:false};
 mock.module('react-native-vision-camera',()=>({
- Camera:'native',useCameraDevice:()=>device,useCameraPermission:()=>permission,usePhotoOutput:()=>({}),
+ Camera:'native',useCameraDevice:()=>device,useCameraPermission:()=>permission,usePhotoOutput:options=>{photoOptions=options;return photoOutput;},
 }));
+mock.module('react-native-worklets',()=>({scheduleOnRN:run=>run()}));
 mock.module('react-native-vision-camera-skia',()=>({SkiaCamera:'skia'}));
 mock.module('expo-router',()=>({useIsFocused:()=>focused}));
 mock.module('expo-file-system',()=>({File:class{}}));
@@ -41,7 +52,7 @@ mock.module('../../src/lib/report-error',()=>({reportError(){}}));
 mock.module('../../src/camera/finder-guide',()=>({FinderGuide:'finder'}));
 mock.module('../../src/signature/signature-ui',()=>({SignatureGuide:'signature'}));
 mock.module('../../src/camera/live-camera-renderer',()=>({createLiveFrameRenderer:()=>()=>{}}));
-mock.module('../../src/components/ui/ui',()=>({Button:'button',Chips:'chips',Control:'control',IconButton:'icon',Txt:'txt'}));
+mock.module('../../src/components/ui/ui',()=>({Button:'button',Chips:'chips',Control:'control',Group:'group',ToggleRow:'toggle',IconButton:'icon',Txt:'txt'}));
 mock.module('../../src/components/ui/press',()=>({Press:'press'}));
 mock.module('../../src/components/ui/dialog',()=>({showDialog:()=>{}}));
 mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>s=>s}));
@@ -220,4 +231,101 @@ render({...adjustable,look:fullLook}).slot.onLayout({nativeEvent:{layout:{width:
 view=render({...adjustable,look:fullLook});
 assert.equal(view.slot.style.position,'absolute');
 assert.ok(Math.abs(view.frame.width-393)<.05);
+
+// The quick shutter is offered where the camera has it, and gives way to the flash and to a camera that fails with it.
+state.length=0;
+const changes=[];
+const quick=on=>({...adjustable,quick:{on,change:value=>changes.push(value)}});
+const layout=()=>render(quick(false)).slot.onLayout({nativeEvent:{layout:{width:300,height:500}}});
+layout();
+assert.equal(render(quick(false)).toggle,undefined);
+device.supportsSpeedQualityPrioritization=true;
+render(quick(false)).toggle.onChange(true);
+assert.deepEqual(changes,[true]);
+assert.equal(photoOptions.qualityPrioritization,'balanced');
+render(quick(true));
+view=render(quick(true));
+assert.equal(photoOptions.qualityPrioritization,'speed');
+assert.deepEqual(view.skia.constraints,[{fps:30}]);
+render(quick(true)).skia.onStarted();
+view=render(quick(true));
+assert.equal(view.labels['Capturar foto'].disabled,false);
+view.labels['Activar flash'].onPress();
+render(quick(true));
+view=render(quick(true));
+assert.equal(photoOptions.qualityPrioritization,'balanced');
+// The session starts again for the new mode, and the shutter waits for it.
+assert.equal(view.labels['Capturar foto'].disabled,true);
+view.labels['Desactivar flash'].onPress();
+render(quick(true));
+render(quick(true)).skia.onError(new Error('not supported'));
+render(quick(true));
+view=render(quick(true));
+assert.equal(photoOptions.qualityPrioritization,'balanced');
+assert.equal(view.empty,undefined);
+view.skia.onError(new Error('camera in use'));
+assert.ok(render(quick(true)).empty);
+
+// 60 frames per second, until most of them take too long. Then the camera stays at 30, also the next time it opens.
+state.length=0;
+device.supportsFPS=()=>true;
+layout();
+view=render(quick(false));
+assert.deepEqual(view.skia.constraints.map(item=>item.fps),[undefined,60]);
+let clock=0;
+const realNow=performance.now.bind(performance);
+performance.now=()=>clock+=10;
+for(let frame=0;frame<100;frame++)view.skia.onFrame({},()=>{});
+render(quick(false));
+assert.equal(render(quick(false)).skia.constraints[0].fps,undefined);
+performance.now=()=>clock+=20;
+for(let frame=0;frame<100;frame++)view.skia.onFrame({},()=>{});
+performance.now=realNow;
+render(quick(false));
+assert.deepEqual(render(quick(false)).skia.constraints,[{fps:30}]);
+state.length=0;
+layout();
+assert.deepEqual(render(quick(false)).skia.constraints,[{fps:30}]);
+device.supportsFPS=()=>false;
+device.supportsSpeedQualityPrioritization=false;
+
+// The shutter is free as soon as the press is stored. Frames that were taken are kept even if the app is left meanwhile.
+state.length=0;
+effects=true;
+const kept=[],shutterCalls=[];
+let store=()=>{};
+const shooting=count=>({...adjustable,count,durable:true,onShoot:()=>shutterCalls.push('press'),
+ onCapture:(first,rest,shotAt)=>{kept.push([first,...rest].map(frame=>frame.uri));assert.ok(Math.abs(Date.now()-shotAt)<2000);return new Promise(resolve=>{store=resolve;});}});
+const tick=()=>new Promise(resolve=>setTimeout(resolve));
+let file=0;
+shoot=async()=>({filePath:'/cache/'+file++ +'.jpg',width:40,height:30,orientation:'up'});
+layout();
+const trigger=count=>render(shooting(count)).labels['Capturar foto'];
+render(shooting(1)).skia.onStarted();
+trigger(1).onPress();
+await tick();
+assert.equal(trigger(1).disabled,true);
+store();
+await tick();
+assert.equal(trigger(1).disabled,false);
+trigger(1).onPress();
+await tick();
+store();
+await tick();
+assert.deepEqual([kept,shutterCalls.length],[[['file:///cache/0.jpg'],['file:///cache/1.jpg']],2]);
+// The session is interrupted between two frames of a burst.
+shoot=async()=>{render(shooting(3)).skia.onError(new Error('interrupted'));return {filePath:'/cache/burst.jpg',width:40,height:30,orientation:'up'};};
+trigger(3).onPress();
+await tick();
+assert.deepEqual(kept.at(-1),['file:///cache/burst.jpg']);
+store();
+await tick();
+// The camera of a composition belongs to a panel that may be gone, so there the frames are dropped.
+state.length=0;
+shoot=async()=>{render().skia.onError(new Error('interrupted'));return {filePath:'/cache/late.jpg',width:40,height:30,orientation:'up'};};
+render().skia.onStarted();
+let late=0;
+render({onCapture:async()=>{late++;}}).labels['Capturar foto'].onPress();
+await tick();
+assert.equal(late,0);
 process.exit(0);

@@ -1,5 +1,5 @@
 import {afterEach,beforeEach,expect,spyOn,test} from 'bun:test';
-import {rmSync} from 'node:fs';
+import {readFileSync,rmSync} from 'node:fs';
 import {draft} from '../src/creative/project-codec.ts';
 import {freshEdit,type Photo} from '../src/editor/model.ts';
 import {blank,encodeLibrary,referencedFiles,type Library} from '../src/library/library-codec.ts';
@@ -199,6 +199,34 @@ test('a library that cannot be saved leaves the phone as it was, and nothing sav
   expect(phone.library).toBe(library);
   expect(phone.tree()).toEqual(before);
   expect(data(phone.load())).toEqual(data(library));
+ }
+});
+
+test('presses that were still developing come back once, and know their photos under the ids of this phone',async()=>{
+ const old=newPhone();
+ const developed=old.photo('a');
+ old.put('granea-rolls/queue.new/shot.json','{}');
+ old.put('granea-rolls/queue.new/0.jpg','negative');
+ old.put('granea-rolls/queue.done/shot.json','{}');
+ old.put('granea-rolls/queue.done/0.jpg','negative a');
+ old.put('granea-rolls/queue.done/developed.json','["a"]');
+ old.put('granea-rolls/queue.done/copies.json','{"original":["a"],"developed":[],"finished":false}');
+ await old.save({...blank,onboarded:true,photos:[developed]});
+ const archive=await old.backup();
+ for(const mode of ['merge','replace'] as const){
+  const phone=newPhone();
+  // This phone already has another photo with the same id.
+  await phone.save({...blank,onboarded:true,photos:[phone.photo('a',[{exposure:9}],{pixels:'other'})]});
+  phone.put('granea-rolls/queue.mine/0.jpg','mine');
+  for(let times=0;times<2;times++)await phone.restore(archive,mode);
+  expect(phone.has('granea-rolls/queue.new/0.jpg')).toBe(true);
+  expect(phone.has('granea-rolls/queue.mine/0.jpg')).toBe(mode==='merge');
+  const ids=new Set(phone.library.photos.map(photo=>photo.id));
+  expect(ids.size).toBe(mode==='merge'?2:1);
+  const [id]=JSON.parse(readFileSync(phone.path('granea-rolls/queue.done/developed.json'),'utf8')) as string[];
+  expect(ids.has(id!)).toBe(true);
+  if(mode==='merge')expect(id).not.toBe('a');
+  expect(JSON.parse(readFileSync(phone.path('granea-rolls/queue.done/copies.json'),'utf8'))).toMatchObject({original:[id]});
  }
 });
 

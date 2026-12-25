@@ -1,3 +1,4 @@
+import { DevelopProvider } from '../camera/develop-provider';
 import { DialogRoot, Toasts } from '../components/ui/dialog';
 import { NexoErrorBoundary, NexoProvider } from '@nexckycort/nexo/react';
 import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif/400Regular';
@@ -89,22 +90,24 @@ export default function App() {
       <LanguageProvider>
         <DialogRoot />
         <CatalogProvider>
-          <EditingProvider>
-            <ImportsProvider>
-              <ExportQueueProvider>
-                <PresetDraftProvider>
-                  <BrowserProvider>
-                    <NexoProvider client={nexo}>
-                      {/* Below the library, so a screen that fails cannot interrupt a pending save. */}
-                      <NexoErrorBoundary fallback={crash}>
-                        <Navigation />
-                      </NexoErrorBoundary>
-                    </NexoProvider>
-                  </BrowserProvider>
-                </PresetDraftProvider>
-              </ExportQueueProvider>
-            </ImportsProvider>
-          </EditingProvider>
+          <DevelopProvider>
+            <EditingProvider>
+              <ImportsProvider>
+                <ExportQueueProvider>
+                  <PresetDraftProvider>
+                    <BrowserProvider>
+                      <NexoProvider client={nexo}>
+                        {/* Below the library, so a screen that fails cannot interrupt a pending save. */}
+                        <NexoErrorBoundary fallback={crash}>
+                          <Navigation />
+                        </NexoErrorBoundary>
+                      </NexoProvider>
+                    </BrowserProvider>
+                  </PresetDraftProvider>
+                </ExportQueueProvider>
+              </ImportsProvider>
+            </EditingProvider>
+          </DevelopProvider>
         </CatalogProvider>
       </LanguageProvider>
     </SafeAreaProvider>

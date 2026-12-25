@@ -59,3 +59,14 @@ export function addCapture(library:Library,photos:Photo[],roll:Roll|undefined,t:
   ?[{id:roll.id,name:t('Rollo {count}',{count:roll.size})+' · '+date.toLocaleString()},...library.albums]:library.albums;
  return {...library,photos:[...photos,...library.photos],albums};
 }
+
+/**
+ * Adds a press that developed in the background. Anything newer stays above it, such as photos imported in the
+ * meantime or the shots that came after one the user had to retry.
+ */
+export function placeCapture(library:Library,photos:Photo[],roll:Roll|undefined,t:Translate,created:number):Library{
+ const older=library.photos.findIndex(photo=>photo.created<=created);
+ const at=older<0?library.photos.length:older;
+ const {albums}=addCapture(library,photos,roll,t,new Date(created));
+ return {...library,albums,photos:[...library.photos.slice(0,at),...photos,...library.photos.slice(at)]};
+}
