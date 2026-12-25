@@ -1,0 +1,18 @@
+export const detailsCopy:Readonly<Record<string,string>>={
+ 'Detalles de la foto':'Photo details',
+ 'Cámara de Granea':'Granea camera',
+ 'Preset usado':'Preset used',
+ 'Resolución original':'Original resolution',
+ 'Tamaño con el recorte':'Size after cropping',
+ 'Tamaño del archivo':'File size',
+ 'Calculando…':'Calculating…',
+ 'No se encontró el archivo de la foto.':'The photo file could not be found.',
+ 'No se pudo leer el archivo de la foto.':'The photo file could not be read.',
+ 'Fecha de captura':'Date taken',
+ 'Añadida a Granea':'Added to Granea',
+ 'Álbum Granea':'Granea album',
+ 'Las fotos que guardes en la fototeca aparecerán también en un álbum llamado Granea. iOS te pedirá acceso completo, y Granea solo lo usa para ese álbum.':'Photos you save to your photo library will also appear in an album called Granea. iOS will ask for full access, and Granea uses it only for that album.',
+ 'Las fotos que guardes en la galería irán a una carpeta llamada Granea.':'Photos you save to your gallery will go to a folder called Granea.',
+ 'Granea no tiene acceso completo a tu fototeca, así que las fotos se guardan fuera del álbum. Actívalo otra vez para dar el acceso.':'Granea does not have full access to your photo library, so photos are saved outside the album. Turn it on again to give access.',
+ 'iOS solo permite usar álbumes con acceso completo a tu fototeca. El álbum queda desactivado y tus fotos se guardan como siempre. Puedes dar el acceso en los ajustes del dispositivo.':'iOS only lets apps use albums with full access to your photo library. The album stays off and your photos are saved as usual. You can give access in your device settings.',
+};

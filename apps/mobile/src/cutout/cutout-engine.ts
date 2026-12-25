@@ -1,8 +1,8 @@
 import {AlphaType,ColorType,FilterMode,ImageFormat,MipmapMode,PaintStyle,Skia,StrokeCap,TileMode,processUniforms,type SkCanvas,type SkImage,type SkSurface} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
-import * as MediaLibrary from 'expo-media-library';
 import {checkExportSignal,copyTile,exportTiles,photoExportPlan,tileEdge} from '../export/export-plan';
 import {defaults,freshEdit,uid,type Edit,type Photo,type Settings} from '../editor/model';
+import {addToGallery} from '../lib/gallery';
 import {renderFile} from '../render/engine';
 import {coverCrop,fitEdge,type Base,type Point,type Stroke} from './cutout-model';
 import {cutoutShaderSource,cutoutUniforms,type Look,type Size} from './cutout-shader';
@@ -155,7 +155,7 @@ function tileWorkspace(){
 
 /** Hands the PNG to the photo library untouched, which is the only way its transparency leaves Granea. */
 export async function moveToGallery(uri:string){
- try{await MediaLibrary.Asset.create(uri);}finally{new File(uri).delete();}
+ try{await addToGallery(uri);}finally{new File(uri).delete();}
 }
 
 export type CutoutExport={

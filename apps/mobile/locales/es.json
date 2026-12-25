@@ -1,6 +1,6 @@
 {
   "ios": {
-    "NSPhotoLibraryUsageDescription": "Granea te permite elegir fotos para editarlas en tu dispositivo.",
+    "NSPhotoLibraryUsageDescription": "Granea te permite elegir fotos para editarlas. Si activas el álbum Granea, el acceso completo se usa solo para encontrar o crear ese álbum y añadir las fotos que guardes.",
     "NSCameraUsageDescription": "Granea usa la cámara para tomar fotografías y editarlas.",
     "NSPhotoLibraryAddUsageDescription": "Granea guarda las fotos que exportas en tu fototeca."
   }

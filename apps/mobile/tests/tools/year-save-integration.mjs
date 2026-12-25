@@ -23,12 +23,12 @@ const skia=await import('@shopify/react-native-skia');
 mock.module('@shopify/react-native-skia',()=>({...skia,ImageFormat:{...skia.ImageFormat,JPEG:skia.ImageFormat.PNG}}));
 let decoding=0,failGallery=Infinity,allowed=true;
 mock.module('expo-file-system',()=>({File,Paths:{cache:'cache'}}));
-mock.module('expo-media-library',()=>({Asset:{create(uri){
+mock.module('../../src/lib/gallery',()=>({addToGallery(uri){
  assert.ok(files.get(uri)?.length,'only complete files reach the gallery');
  if(gallery.length>=failGallery)return Promise.reject(new Error('full'));
  gallery.push(files.get(uri));
  return Promise.resolve();
-}}}));
+}}));
 mock.module('../../src/lib/permissions',()=>({requireGallery:()=>allowed?Promise.resolve():Promise.reject(new Error('denied'))}));
 mock.module('../../src/render/engine',()=>({async withRenderedImage(photo,maxEdge,consume){
  assert.equal(++decoding,1,'one original at a time');

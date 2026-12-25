@@ -82,7 +82,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Granea lets you choose photos to edit on your device.",
+          "photosPermission": "Granea lets you choose photos to edit. If you turn on the Granea album, full access is used only to find or create that album and add the photos you save.",
           "cameraPermission": "Granea uses the camera to take photos for editing.",
           "microphonePermission": false
         }
@@ -92,7 +92,8 @@
         {
           "photosPermission": false,
           "savePhotosPermission": "Granea saves the photos you export to your photo library.",
-          "granularPermissions": []
+          "granularPermissions": [],
+          "preventAutomaticLimitedAccessAlert": true
         }
       ],
       [
