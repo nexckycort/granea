@@ -106,7 +106,6 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Selecciona un proyecto de foto en movimiento.": "Select a photo motion project.",
   "Esta versión de Granea no incluye el codificador GIF.": "This version of Granea does not include the GIF encoder.",
   "Compartir no está disponible en este dispositivo.": "Sharing is unavailable on this device.",
-  "Esta foto supera el límite de memoria a resolución completa (36 MP). Elige 4K o menos.": "This photo exceeds the full-resolution memory limit (36 MP). Choose 4K or smaller.",
   "Reintentar pendientes": "Retry remaining",
   "Fotos guardadas: {names}": "Saved photos: {names}",
   "No se pudo detectar el rostro.": "The face could not be detected.",

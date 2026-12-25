@@ -9,7 +9,7 @@ import {
 import { Button, Group, Header, Row, Txt, s } from '../components/ui/ui';
 import type { Photo, Settings } from '../editor/model';
 import { availableFormat, formatSize } from './export-format';
-import { heifSupported } from './photo-encoder';
+import { exportPixelLimit, heifSupported } from './photo-encoder';
 import { photoExportPlan } from './export-plan';
 import { ExportResultDialog, ExportPreview } from './export-result';
 import { usePhotoExport } from './use-photo-export';
@@ -20,7 +20,6 @@ import { usePresetDraft } from '../presets/preset-draft-provider';
 import { BatchSignatureControl } from '../signature/signature-ui';
 import { ExportConfig } from '../settings/export-config';
 import { C } from '../theme/theme';
-import {reportError} from '../lib/report-error';
 export function ExportScreen() {
   const { db, setDB } = useCatalog();
   const { exportIds } = useExportQueue();
@@ -51,16 +50,11 @@ export function ExportScreen() {
   };
   const p = db.photos.find((x) => x.id === exportIds[0]);
   function outputSize(photo: Photo) {
-    try {
-      const { width, height } = formatSize(
-        availableFormat(opts.format, heifSupported()),
-        photoExportPlan(photo.width, photo.height, photo.edit, opts.size),
-      );
-      return `${width} × ${height} px`;
-    } catch (error) {
-      reportError('export', error);
-      return t(error instanceof Error ? error.message : String(error));
-    }
+    const { width, height } = formatSize(
+      availableFormat(opts.format, heifSupported()),
+      photoExportPlan(photo.width, photo.height, photo.edit, opts.size, undefined, exportPixelLimit()),
+    );
+    return `${width} × ${height} px`;
   }
   const preview = p && <ExportPreview photo={p} />;
   return (

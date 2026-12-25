@@ -13,6 +13,8 @@ test('late native completion after abort cannot show success or leave progress a
  const {signal}=new AbortController();
  expect(savedResult(signal,true,1)).toBeNull();
  expect(savedResult(signal,false,1)).toEqual({count:1});
+ expect(savedResult(signal,false,2,{hdr:0,reduced:0})).toEqual({count:2,hdr:0});
+ expect(savedResult(signal,false,2,{reduced:1})).toEqual({count:2,reduced:1});
 });
 
 test('only renderer-owned files are removed and cleanup runs once',()=>{

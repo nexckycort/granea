@@ -1,7 +1,11 @@
 import type { Photo } from '../editor/model';
 
-/** `hdr` counts the photos that kept their HDR, and is present only when that was asked for. */
-export type ExportResult = { count: number; hdr?: number } | { error: string; retry?: () => void; denied?: boolean };
+/**
+ * `hdr` counts the photos that kept their HDR, and is present only when that was asked for.
+ * `reduced` counts the photos saved smaller than chosen because of the memory of the phone.
+ */
+type Details = { hdr?: number; reduced?: number };
+export type ExportResult = ({ count: number } & Details) | { error: string; retry?: () => void; denied?: boolean };
 
 export type ExportState =
   | { kind: 'idle' }
@@ -24,8 +28,8 @@ export function exportState(state: ExportState, action: Action): ExportState {
 }
 
 // A native save can resolve after cancellation, even on the last photo.
-export function savedResult(signal: AbortSignal, share: boolean, count: number, hdr?: number): ExportResult | null {
-  return signal.aborted || share ? null : { count, ...(hdr === undefined ? {} : { hdr }) };
+export function savedResult(signal: AbortSignal, share: boolean, count: number, { hdr, reduced }: Details = {}): ExportResult | null {
+  return signal.aborted || share ? null : { count, ...(hdr === undefined ? {} : { hdr }), ...(reduced ? { reduced } : {}) };
 }
 
 /** What a retry still has to save after a batch stops, so photos already in the gallery are not duplicated. */

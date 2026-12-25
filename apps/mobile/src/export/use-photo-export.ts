@@ -8,7 +8,8 @@ import { useCatalog } from '../library/catalog-provider';
 import { askForReview, noteExport } from '../review/review';
 import { exportState, pendingPhotos, savedResult, type ExportResult } from './export-state';
 import { exportBatch } from './export-batch';
-import { keepsHdr } from './photo-encoder';
+import { photoExportPlan } from './export-plan';
+import { exportPixelLimit, keepsHdr } from './photo-encoder';
 import { exportMotionGif } from './export-motion-gif';
 import {reportError} from '../lib/report-error';
 
@@ -60,7 +61,11 @@ export function usePhotoExport() {
         signal: job.signal,
         onProgress: value => onProgress(value + saved.length),
       });
-      outcome = savedResult(job.signal, share, done + saved.length, keepsHdr(opts) ? hdr : undefined);
+      outcome = savedResult(job.signal, share, done + saved.length, {
+        hdr: keepsHdr(opts) ? hdr : undefined,
+        reduced: confirmed.filter(({ width, height, edit }) =>
+          photoExportPlan(width, height, edit, opts.size, undefined, exportPixelLimit()).reduced).length,
+      });
     } catch (error) {
       reportError('export', error);
       const pending = pendingPhotos(photos, confirmed);
