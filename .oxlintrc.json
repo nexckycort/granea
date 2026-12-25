@@ -310,6 +310,8 @@
     {
       "files": [
         "apps/mobile/src/editor/model.ts",
+        "apps/mobile/src/editor/presets.ts",
+        "apps/mobile/src/editor/colombia-looks.ts",
         "apps/mobile/src/raw/raw-model.ts",
         "apps/mobile/src/editor/versions.ts",
         "apps/mobile/src/editor/recovery.ts",
@@ -330,6 +332,8 @@
         "apps/mobile/src/layers/layers.ts",
         "apps/mobile/src/layers/layer-shader.ts",
         "apps/mobile/src/layers/layer-presets.ts",
+        "apps/mobile/src/layers/layer-lights.ts",
+        "apps/mobile/src/layers/light-shader.ts",
         "apps/mobile/src/layers/layer-grading.ts",
         "apps/mobile/src/render/spatial-effects.ts",
         "apps/mobile/src/render/stage-plan.ts",
@@ -345,6 +349,15 @@
         "apps/mobile/src/review/review-policy.ts",
         "apps/mobile/src/export/export-plan.ts",
         "apps/mobile/src/camera/analog-camera.ts",
+        "apps/mobile/src/camera/capture-format.ts",
+        "apps/mobile/src/camera/look-controls.ts",
+        "apps/mobile/src/camera/look-draft.ts",
+        "apps/mobile/src/camera/ruler-scale.ts",
+        "apps/mobile/src/camera/viewfinder-gesture.ts",
+        "apps/mobile/src/camera/viewfinder-look.ts",
+        "apps/mobile/src/camera/shot-layers.ts",
+        "apps/mobile/src/camera/find-light.ts",
+        "apps/mobile/src/camera/frame-view.ts",
         "apps/mobile/src/editor/edit-codec.ts",
         "apps/mobile/src/library/library-codec.ts",
         "apps/mobile/src/lib/validate.ts",
@@ -362,7 +375,9 @@
         "apps/mobile/src/masks/mask-session.ts",
         "apps/mobile/src/masks/area-cache.ts",
         "apps/mobile/src/masks/detection.ts",
-        "apps/mobile/src/i18n/copy.ts"
+        "apps/mobile/src/i18n/copy.ts",
+        "apps/mobile/src/widget/widget-plan.ts",
+        "apps/mobile/src/widget/widget-sync.ts"
       ],
       "rules": {
         "eslint/no-restricted-imports": [

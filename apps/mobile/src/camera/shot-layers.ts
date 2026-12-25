@@ -1,0 +1,36 @@
+import {decodeLight,lightId,type LightSettings} from '../layers/layer-lights';
+import type {EffectId} from '../layers/layers';
+import {bounded,finite,isObject} from '../lib/validate';
+import type {Recipe} from './film';
+import {lightKinds,type ViewfinderLook} from './viewfinder-look';
+
+const framing=new Set<EffectId>(['film-frame','instant-frame','frame-35','frame-120','frame-slide','frame-ccd','fisheye']);
+type ShotLayer={type:EffectId;amount:number}&LightSettings;
+
+/**
+ * The film recipes say `grain`, which saved edits still draw with the old noise. New photos get the organic one.
+ * A light enters through the lens, before the film gives it its color and grain.
+ */
+export function shotLayers(recipe:Recipe,{grain,light}:ViewfinderLook,uneven:number):ShotLayer[]{
+ const film=recipe.flatMap(([type,amount]):ShotLayer[]=>{
+  if(type!=='grain')return [{type,amount}];
+  return grain===undefined?[{type:'organic-grain',amount:amount+uneven}]:[];
+ });
+ if(grain){
+  // Frames stay clean, and the lens bends the finished photo.
+  const index=film.findIndex(layer=>framing.has(layer.type));
+  film.splice(index<0?film.length:index,0,{type:'organic-grain',amount:bounded(grain,0,100,0)});
+ }
+ if(!light||light.amount<=0)return film;
+ const {kind,variant,x,y}=light;
+ return [{type:lightId(kind),amount:bounded(light.amount,0,100,0),variant,...(x===undefined||y===undefined?{}:{x,y})},...film];
+}
+
+/** Reads the grain and the light of a stored look. Photos from before they existed have neither. */
+export function decodeViewfinderLook({grain,light}:Record<string,unknown>):ViewfinderLook{
+ const kind=isObject(light)?lightKinds.find(item=>item===light.kind):undefined;
+ return {
+  ...(finite(grain)?{grain:bounded(grain,0,100,0)}:{}),
+  ...(isObject(light)&&kind?{light:{variant:0,...decodeLight(light),kind,amount:bounded(light.amount,0,100,0)}}:{}),
+ };
+}

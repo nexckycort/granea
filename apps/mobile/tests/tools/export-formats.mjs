@@ -64,7 +64,7 @@ for(const [file,names] of Object.entries({
 mock.module(import.meta.dir+'/../../src/lib/permissions',()=>({requireGallery:async()=>{}}));
 
 const gallery=[],shared=[];
-mock.module('expo-media-library',()=>({Asset:{create:async uri=>{gallery.push({uri,bytes:disk.get(uri)});}}}));
+mock.module(import.meta.dir+'/../../src/lib/gallery',()=>({addToGallery:async uri=>{gallery.push({uri,bytes:disk.get(uri)});}}));
 mock.module('expo-sharing',()=>({isAvailableAsync:async()=>true,shareAsync:async(uri,options)=>{shared.push({uri,...options});}}));
 
 const picture=(width,height,color)=>{

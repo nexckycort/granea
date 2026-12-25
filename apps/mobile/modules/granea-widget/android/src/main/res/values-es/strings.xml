@@ -1,0 +1,7 @@
+<resources>
+  <string name="granea_widget_name">Últimas fotos</string>
+  <string name="granea_widget_description">Tus 12 fotos más recientes de Granea, una tras otra.</string>
+  <string name="granea_widget_open">Abre Granea para ver aquí tus últimas fotos</string>
+  <string name="granea_widget_shoot">Haz una foto y aparecerá aquí</string>
+  <string name="granea_widget_photo">Foto de Granea %1$d de %2$d</string>
+</resources>

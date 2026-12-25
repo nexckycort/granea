@@ -6,7 +6,7 @@ await tap('Cámara');
 await find('Capturar foto');
 await tap('Ajustes de cámara');
 await find('9:16 · Historia');
-const formats=['Del perfil','1:1','4:5 · Feed','9:16 · Historia','3:4','16:9','3:2','4:3'];
+const formats=['Del perfil','1:1','4:5 · Feed','9:16 · Historia','2:3','Pantalla completa','3:4','16:9','3:2','4:3'];
 const previous=snapshot().find(n=>n.selected&&formats.includes(n.label));
 assert.ok(previous);
 await tap('9:16 · Historia');
@@ -22,6 +22,16 @@ try{
  await wait(600);
  assert.equal((await find('Capturar foto')).rect.y,shutter.y);
  assert.equal((await find('Cambiar cámara')).rect.y,lens.y);
+ // At full screen, the list of lights once grew over the shutter and pushed it out.
+ await tap('Ajustes de cámara');
+ await tap('Pantalla completa');
+ run('back');
+ await wait(700);
+ await tap('Luz');
+ const list=(await find('Velo cálido')).rect;
+ assert.ok(list.height<shutter.height);
+ assert.ok(Math.abs((await find('Capturar foto')).rect.y-shutter.y)<4);
+ await tap('Volver a los ajustes');
 }finally{
  await tap('Ajustes de cámara');
  await tap(previous.label);

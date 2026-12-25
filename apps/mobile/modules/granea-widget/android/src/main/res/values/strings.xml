@@ -1,0 +1,7 @@
+<resources>
+  <string name="granea_widget_name">Latest photos</string>
+  <string name="granea_widget_description">Your 12 latest Granea photos, one after another.</string>
+  <string name="granea_widget_open">Open Granea to see your latest photos here</string>
+  <string name="granea_widget_shoot">Take a photo and it will appear here</string>
+  <string name="granea_widget_photo">Granea photo %1$d of %2$d</string>
+</resources>

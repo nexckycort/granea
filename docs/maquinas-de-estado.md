@@ -19,9 +19,9 @@ Los números siguen el inventario original. Algunos flujos comparten una transic
 | 13 | [Adquisición](../apps/mobile/src/import/imports-provider.tsx) | El bloqueo del selector se libera al cancelar, fallar o confirmar. |
 | 14 | [Importación](../apps/mobile/src/import/import-flow.tsx) | Confirmación, procesamiento con progreso y resultado con recuento. Cancelar conserva lo ya importado. |
 | 15 | [Preferencias de cámara](../apps/mobile/src/camera/analog-camera-screen.tsx) | Cargar preferencias y aplicar cambios locales con prioridad sobre la respuesta de carga. |
-| 16 | [Sesión en vivo](../apps/mobile/src/camera/live-photo-camera.tsx) | Detenida, activa o fallida. Tras error se exige reintento para reactivar. |
-| 17 | [Disparo](../apps/mobile/src/camera/live-photo-camera.tsx) | Reposo, cuenta atrás o disparo numerado. La generación invalida la entrega al suspender. |
-| 18 | [Exposición](../apps/mobile/src/camera/live-photo-camera.tsx) | Conservar el ISO mientras se ajusta y descartar respuestas de controladores anteriores. |
+| 16 | [Sesión en vivo](../apps/mobile/src/camera/use-camera-session.ts) | Detenida, activa o fallida. Tras error se exige reintento para reactivar. |
+| 17 | [Disparo](../apps/mobile/src/camera/use-shutter.ts) | Reposo, cuenta atrás o disparo numerado. La generación invalida la entrega al suspender. |
+| 18 | [Exposición](../apps/mobile/src/camera/use-camera-session.ts) | Conservar el ISO mientras se ajusta y descartar respuestas de controladores anteriores. |
 | 19 | [Captura alternativa y negativo](../apps/mobile/src/camera/analog-camera-screen.tsx) | Distinguir selector abierto e importación de tomas antes de revelar. |
 | 20 | [Muestras de cámara](../apps/mobile/src/camera/camera-wheel.tsx) | La muestra puede estar cargando, disponible o fallida. Desmontar invalida la entrega. |
 | 21 | [Sesión](../apps/mobile/src/editor/editing-provider.tsx) | Abrir actualiza foto, panel, versión y miniatura de origen conjuntamente. Cambiar de foto descarta el origen. |

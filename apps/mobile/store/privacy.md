@@ -6,9 +6,11 @@ Granea is a photo editor by evuo. You can use Granea without an account. The app
 
 Granea imports only the photos you choose through the system photo picker, file picker, or camera. It stores an app-owned copy of each imported photo, its preview, and the associated edits in private storage on your device. Albums, recipes, and preferences are stored locally. Granea does not send your photos or edits to evuo.
 
-You can use your camera to take a photo for editing. When you choose to save an export, Granea writes the edited image to your device's photo library. When you choose to share, your device opens its share sheet so you can select the recipient or app. The recipient or app you choose handles that copy under its own privacy practices.
+You can use your camera to take a photo for editing. When you choose to save an export, Granea writes the edited image to your device's photo library. If you turn on the optional Granea album, saved images also go to an album or folder called Granea. On iOS this needs full access to your photo library, which Granea requests only when you turn the option on and uses only to find or create that album and add the images it saves. When you choose to share, your device opens its share sheet so you can select the recipient or app. The recipient or app you choose handles that copy under its own privacy practices.
 
 You can create a backup file with your photos, edits, and preferences and choose where to save it. Granea does not upload it or keep a copy. The file is not encrypted, so anyone who has it can open the photos inside. If you save it in another app or a cloud drive, that service handles it under its own privacy practices.
+
+If you add the home screen widget, Granea keeps small copies of your 12 latest photos on your device for the widget to show. Anyone who can see your home screen can see them. They are deleted after you remove the widget, on iPhone the next time you open Granea.
 
 ## Face data
 

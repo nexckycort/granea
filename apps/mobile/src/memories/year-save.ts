@@ -1,8 +1,8 @@
 import {FilterMode,ImageFormat,MipmapMode,Skia} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
-import * as MediaLibrary from 'expo-media-library';
 import {uid} from '../editor/model';
 import {checkExportSignal} from '../export/export-plan';
+import {addToGallery} from '../lib/gallery';
 import {requireGallery} from '../lib/permissions';
 import {withRenderedImage} from '../render/engine';
 import {exportScale,pageWidth,type PageLayout} from './year-layout';
@@ -50,7 +50,7 @@ export async function saveYear(pages:readonly PageLayout[],faces:Faces,{signal,o
   release();
   for(const [index,file] of files.entries()){
    checkExportSignal(signal);
-   await MediaLibrary.Asset.create(file.uri);
+   await addToGallery(file.uri);
    onSaved(index+1);
   }
  }finally{

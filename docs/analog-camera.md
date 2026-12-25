@@ -30,6 +30,12 @@ Para verificar en iOS y Android, abre la cámara desde el selector analógico. C
 
 El visor se configura únicamente con salida de fotografía y los fotogramas necesarios para la vista previa. La grabación y exportación de video quedan fuera de esta integración.
 
+## Ajustes desde el visor
+
+Mantén pulsado el visor y desliza hacia arriba o hacia abajo para recorrer los formatos, del más alto al más ancho. Un segundo dedo cancela el cambio y hace zoom. Todos los formatos están también en **Ajustes de cámara**. **Pantalla completa** guarda las proporciones del área que ocupa la cámara en ese teléfono como una relación normal, por ejemplo `9:17.250`, para que el editor y la exportación la traten como cualquier otro recorte.
+
+La fila junto al disparador abre una regla para la exposición digital, el grano y la luz, y alterna el temporizador entre 0, 3 y 10 segundos. Mientras la regla se mueve, `look-draft.ts` limita las reconstrucciones del filtro en vivo y solo guarda el valor cuando se detiene o al disparar. El modo mínimo oculta la rueda, el cuerpo de la cámara y las acciones secundarias.
+
 ## Android frame compatibility
 
 Granea requires Android 9 (API 28). Android uses native camera buffers by default. Devices whose buffers misbehave can select the unfiltered viewfinder, which applies the selected profile after capture. iOS continues to use native buffers. The original JPEG always comes from the separate still-photo output.

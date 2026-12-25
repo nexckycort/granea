@@ -2,6 +2,7 @@ import {gradingEffects,validateGrading,type LayerGrading} from './layer-grading'
 import {validateCube,type CubeLut} from '../presets/cube-lut';
 import {spatialEffects,spatialSampleBudget,spatialSamples,type SpatialId} from '../render/spatial-effects';
 import {isObject} from '../lib/validate';
+import {decodeLight,lightKind,lightUniform,type LightSettings} from './layer-lights';
 
 export const pointEffects = [
  {id:'exposure', name:'Exposición', min:-100, max:100, initial:15},
@@ -41,12 +42,20 @@ export const pointEffects = [
  {id:'frame-120',name:'Marco de película 120',min:1,max:18,initial:6},
  {id:'frame-slide',name:'Montura de diapositiva',min:1,max:18,initial:9},
  {id:'frame-ccd',name:'Marco de impresión CCD',min:1,max:18,initial:5},
+ // Saved layers keep their name, but the shader numbers effects by position: add new ones at the end.
+ {id:'organic-grain',name:'Grano orgánico',min:0,max:100,initial:25},
+ {id:'light-warm-veil',name:'Velo cálido',min:0,max:100,initial:45},
+ {id:'light-soft-burn',name:'Quemado suave',min:0,max:100,initial:45},
+ {id:'light-orange-glow',name:'Resplandor naranja',min:0,max:100,initial:45},
+ {id:'light-faceted-glass',name:'Cristal facetado',min:0,max:100,initial:45},
+ {id:'light-prism',name:'Arcoíris de prisma',min:0,max:100,initial:45},
+ {id:'light-edge-leak',name:'Fuga en el borde',min:0,max:100,initial:45},
 ] as const;
 
 export const effects=[...pointEffects,...spatialEffects,...gradingEffects,{id:'cube-lut',name:'3D LUT',min:0,max:100,initial:100}] as const;
 
 export type EffectId = typeof effects[number]['id'];
-export type EffectLayer = {id:string; type:EffectId; amount:number; intensity:number; enabled:boolean; radius?:number; threshold?:number; angle?:number; lut?:CubeLut; grading?:LayerGrading};
+export type EffectLayer = {id:string; type:EffectId; amount:number; intensity:number; enabled:boolean; radius?:number; threshold?:number; angle?:number; lut?:CubeLut; grading?:LayerGrading}&LightSettings;
 export const layerLimit = 24;
 
 /** Each spatial layer re-evaluates every layer below it, so the per-pixel cost is the product of their sample counts. */
@@ -83,6 +92,7 @@ export function validateLayers(value:unknown):EffectLayer[] {
    ...('threshold' in item?{threshold:bounded(item.threshold,0,100)}:{}),
    ...('angle' in item?{angle:bounded(item.angle,-180,180)}:{}),
    ...(lut?{lut}:{}),
+   ...(lightKind(effect.id)?decodeLight(item):{}),
    ...(gradingEffects.some(grading=>grading.id===effect.id)&&item.grading!==undefined?{grading:validateGrading(item.grading)}:{}),
   });
  }
@@ -91,6 +101,7 @@ export function validateLayers(value:unknown):EffectLayer[] {
 
 export function layerUniforms(layers:readonly EffectLayer[],width:number,height:number) {
  const operations = Array<number>(layerLimit*4).fill(0);
+ const lights = Array<number>(layerLimit*4).fill(0);
  let count=0;
  for (const layer of layers) {
   if (!layer.enabled || layer.intensity===0 || count===layerLimit) continue;
@@ -98,9 +109,11 @@ export function layerUniforms(layers:readonly EffectLayer[],width:number,height:
   operations[count*4+1]=layer.amount/100;
   operations[count*4+2]=layer.intensity/100;
   operations[count*4+3]=(layer.radius??30)/100;
+  const kind=lightKind(layer.type);
+  if(kind)for(const [index,value] of lightUniform(kind,layer).entries())lights[count*4+index]=value;
   count++;
  }
- return {operations,count,layerSize:[width,height]};
+ return {operations,lights,count,layerSize:[width,height]};
 }
 
 export function layerPasses(layers:readonly EffectLayer[],width:number,height:number){

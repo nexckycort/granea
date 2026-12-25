@@ -11,7 +11,7 @@ import type {CollageProject} from '../src/collage/project-codec';
 // The real storage and export code, with the disk, the gallery and the photo renderer replaced.
 const gallery:SkImage[]=[],edges:number[]=[];
 await mock.module('expo-file-system',()=>fakeFileSystem);
-await mock.module('expo-media-library',()=>({Asset:{create:(uri:string)=>{gallery.push(decode(disk.get(uri)!.bytes!));return Promise.resolve();}}}));
+await mock.module('../src/lib/gallery',()=>({addToGallery:(uri:string)=>{gallery.push(decode(disk.get(uri)!.bytes!));return Promise.resolve();}}));
 await mock.module('expo-image-manipulator',()=>({ImageManipulator:{},SaveFormat:{JPEG:'jpeg'}}));
 await mock.module('expo-image-picker',()=>({}));
 await mock.module('../src/lib/permissions',()=>({requireGallery:()=>Promise.resolve()}));

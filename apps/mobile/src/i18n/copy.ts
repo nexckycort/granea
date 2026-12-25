@@ -21,6 +21,11 @@ import { reviewCopy } from './review-copy'
 import { feedbackCopy } from './feedback-copy'
 import { cleanupCopy } from './cleanup-copy'
 import { helpCopy } from './help-copy'
+import { detailsCopy } from './details-copy'
+import { widgetCopy } from './widget-copy'
+import { lightsCopy } from './lights-copy'
+import { viewfinderCopy } from './viewfinder-copy'
+import { looksCopy } from './looks-copy'
 
 const baseTranslations: Readonly<Record<string, string>> = {
   "Por foto": "Per photo",
@@ -336,7 +341,7 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Foto": "Photo"
 }
 
-const translations: Readonly<Record<string, string>> = { ...baseTranslations, ...photoTranslations, ...feedbackCopy, ...selectiveCopy, ...negativeCopy, ...retouchCopy, ...rawCopy, ...cutoutCopy, ...rollsCopy, ...qrCopy, ...studioCopy, ...peopleCopy, ...memoriesCopy, ...darkroomCopy, ...creativeCopy, ...collageCopy, ...analysisCopy, ...incomingCopy, ...cleanupCopy, ...helpCopy, ...masksCopy, ...backupCopy, ...exportCopy, ...reviewCopy };
+const translations: Readonly<Record<string, string>> = { ...baseTranslations, ...photoTranslations, ...feedbackCopy, ...selectiveCopy, ...negativeCopy, ...retouchCopy, ...rawCopy, ...cutoutCopy, ...rollsCopy, ...qrCopy, ...studioCopy, ...peopleCopy, ...memoriesCopy, ...darkroomCopy, ...creativeCopy, ...collageCopy, ...analysisCopy, ...incomingCopy, ...cleanupCopy, ...helpCopy, ...masksCopy, ...backupCopy, ...exportCopy, ...reviewCopy, ...detailsCopy, ...widgetCopy, ...lightsCopy, ...viewfinderCopy, ...looksCopy };
 
 /** Keys that were written in English in the source and need a Spanish label. */
 const spanish: Readonly<Record<string, string>> = {

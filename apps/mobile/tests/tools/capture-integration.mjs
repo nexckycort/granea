@@ -43,3 +43,15 @@ assert.equal(await capture(['g','h'].map(asset),look,{roll,drive:'Medio fotogram
 assert.equal(db.photos[0].edit.composition.kind,'half-frame');
 assert.equal(db.photos[0].edit.composition.source.uri,'h');
 assert.deepEqual(opened,['g','Composición']);
+// Each photo gets the light where it was found in it. A photo that cannot be read keeps the fixed place.
+const light={kind:'prism',amount:40,variant:1};
+mock.module('../../src/camera/capture-light',()=>({placeLight:async(photo,_look,value)=>{
+ if(photo.id==='broken')throw new Error('cannot decode');
+ return {...value,x:photo.id==='i'?.2:.7,y:.5};
+}}));
+await capture(['i','j','broken'].map(asset),{...look,light},{drive:'Ráfaga ×3'});
+assert.deepEqual(db.photos.slice(0,3).map(photo=>photo.cameraLook.light.x),[.2,.7,undefined]);
+assert.deepEqual(db.photos.slice(0,3).map(photo=>photo.edit.layers[0].x),[.2,.7,undefined]);
+await capture(['k','l'].map(asset),{...look,light},{drive:'Medio fotograma ×2'});
+assert.equal(db.photos[0].edit.layers[0].type,'light-prism');
+assert.equal(db.photos[0].edit.layers[0].x,undefined);

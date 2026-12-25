@@ -8,7 +8,7 @@ import {BlurStyle,ClipOp,FilterMode,ImageFormat,MipmapMode,Skia,type SkCanvas,ty
 import {File,Paths} from 'expo-file-system';
 import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import * as MediaLibrary from 'expo-media-library';
+import {addToGallery} from '../lib/gallery';
 import {requireGallery} from '../lib/permissions';
 import {C} from '../theme/theme';
 import {aperture,crop,filename,pageCount,pageHeight,visibleSlots,type Box,type Picture,type Project,type Slot} from './layout';
@@ -157,7 +157,7 @@ export async function saveCollage(project:Project|Board,{scale=defaultScale,resu
     // oxlint-disable-next-line no-await-in-loop
     await file.write(bytes);
     // oxlint-disable-next-line no-await-in-loop
-    await MediaLibrary.Asset.create(file.uri);
+    await addToGallery(file.uri);
     saved(page+1,target.scale);
    }finally{try{if(file.exists)file.delete();}catch{}}
   }

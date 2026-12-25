@@ -24,8 +24,10 @@ mock.module('../../src/raw/raw-files',()=>({removeUnusedNegatives:()=>assert.fai
 mock.module('../../src/components/ui/dialog',()=>({showDialog:()=>{}}));
 mock.module('../../src/components/ui/ui',()=>({...Object.fromEntries(['Brand','Group','Header','Row','Segments','ToggleRow','Txt'].map(name=>[name,name])),s:{}}));
 mock.module('../../src/settings/export-config',()=>({ExportConfig:'ExportConfig'}));
+mock.module('../../src/settings/gallery-album',()=>({GalleryAlbum:'GalleryAlbum'}));
 mock.module('../../src/diagnostics/help-group',()=>({HelpGroup:'HelpGroup'}));
 mock.module('../../src/review/review',()=>({openStorePage:()=>{}}));
+mock.module('../../src/widget/widget-row',()=>({WidgetRow:'WidgetRow'}));
 
 // Enough of React to call the provider and the screen as functions.
 let context;
