@@ -26,6 +26,7 @@ mock.module('../../src/components/ui/ui',()=>({...Object.fromEntries(['Brand','G
 mock.module('../../src/settings/export-config',()=>({ExportConfig:'ExportConfig'}));
 mock.module('../../src/diagnostics/help-group',()=>({HelpGroup:'HelpGroup'}));
 mock.module('../../src/review/review',()=>({openStorePage:()=>{}}));
+mock.module('../../src/widget/widget-row',()=>({WidgetRow:'WidgetRow'}));
 
 // Enough of React to call the provider and the screen as functions.
 let context;

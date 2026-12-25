@@ -10,6 +10,8 @@ You can use your camera to take a photo for editing. When you choose to save an 
 
 You can create a backup file with your photos, edits, and preferences and choose where to save it. Granea does not upload it or keep a copy. The file is not encrypted, so anyone who has it can open the photos inside. If you save it in another app or a cloud drive, that service handles it under its own privacy practices.
 
+If you add the home screen widget, Granea keeps small copies of your 12 latest photos on your device for the widget to show. Anyone who can see your home screen can see them. They are deleted after you remove the widget, on iPhone the next time you open Granea.
+
 ## Error reports and feedback
 
 This section applies from version 0.3.1. Granea works without a connection. When there is one, it contacts only Nexo, evuo's own error reporting service, for the following:
