@@ -7,11 +7,12 @@ import {builtInRecipes,categories,freshEdit,presets,scaleRecipe,type Edit,type P
 import type {Face} from '../makeup/face';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
-import {Heart,Plus} from 'lucide-react-native';
+import {Plus} from 'lucide-react-native';
 import {usePresetImport} from './use-preset-import';
 import {Appear} from '../components/ui/appear';
 import {haptic} from '../components/ui/haptics';
 import {Indicator,useIndicator} from '../components/ui/indicator';
+import {FavoriteBadge} from '../components/ui/favorite-badge';
 import {Press} from '../components/ui/press';
 import {IconButton,Title,Txt} from '../components/ui/ui';
 
@@ -23,7 +24,6 @@ const styles=StyleSheet.create({
  tile:{alignItems:'center',gap:2,paddingBottom:5},
  frame:{padding:2,borderWidth:1.5,borderRadius:8,borderColor:'transparent'},
  selected:{borderColor:C.amber},
- heart:{position:'absolute',right:3,top:3,width:19,height:19,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:'#14110dcc'},
  image:{overflow:'hidden',borderRadius:5},
  name:{lineHeight:23,letterSpacing:0,paddingHorizontal:3},
 });
@@ -39,7 +39,7 @@ const PresetThumbnail=memo(function PresetThumbnail({item,size,uri,fallback,face
   <View style={[styles.frame,selected&&styles.selected]}>
    <View style={styles.image}>
     <PhotoRender uri={uri} fallback={fallback} face={face} edit={item.edit} sourceW={width} sourceH={height} width={size} height={size}/>
-    {favorite&&<View pointerEvents="none" style={styles.heart}><Heart size={12} color={C.amber} fill={C.amber}/></View>}
+    {favorite&&<FavoriteBadge/>}
    </View>
   </View>
   <Title size={19} color={selected?C.paper:C.muted} style={styles.name}>{name}</Title>

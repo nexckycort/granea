@@ -7,6 +7,7 @@ import {allDecades,decadeOf,decades} from './collections';
 import {memo,useMemo,useRef,useState} from 'react';
 import {FlatList,StyleSheet,Text,TextInput,View} from 'react-native';
 import {haptic} from '../components/ui/haptics';
+import {FavoriteBadge} from '../components/ui/favorite-badge';
 import {Press} from '../components/ui/press';
 import {useTranslation} from '../i18n/language-provider';
 import {assetFile} from '../lib/asset-file';
@@ -27,7 +28,7 @@ const Thumbnail=memo(function Thumbnail({sample,edit}:{sample:Sample;edit:Return
 
 const loadSample=()=>assetFile(images.portrait);
 
-export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favorites:Profile['id'][];toggleFavorite:()=>void;items:Profile[];look:CameraLook;select:(item:Profile)=>void}){
+export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favorites:Profile['id'][];toggleFavorite:(id:Profile['id'])=>void;items:Profile[];look:CameraLook;select:(item:Profile)=>void}){
  const t=useTranslation();
  const ref=useRef<FlatList<Profile>>(null);
  const [open,setOpen]=useState(false);
@@ -35,6 +36,9 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
  const [mode,setMode]=useState('Todas');
  const [decade,setDecade]=useState<typeof decades[number]|typeof allDecades>(allDecades);
  const [width,setWidth]=useState(0);
+ const hold=(id:Profile['id'])=>{toggleFavorite(id);haptic('hold');};
+ const label=(item:Profile,favorite:boolean)=>favorite?t(item.name)+', '+t('Favoritas'):t(item.name);
+ const hint=(favorite:boolean)=>t(favorite?'Quitar de favoritas':'Añadir a favoritas');
  const resource=useResource(loadSample);
  const sample=resource.kind==='ready'?resource.value:undefined;
  const {seed,exposure,temperature,profile,film,flashTone,fish}=look;
@@ -68,18 +72,19 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
    onScrollEndDrag={e=>{if(Math.abs(e.nativeEvent.velocity?.x??0)<.05)settle(e.nativeEvent.contentOffset.x);}}
    onMomentumScrollEnd={e=>{turning.current=false;settle(e.nativeEvent.contentOffset.x);}}
    renderItem={({item,index})=>{
-    const selected=index===current;
+    const selected=index===current,favorite=favorites.includes(item.id);
     return <Press style={styles.item} accessibilityRole="button" accessibilityState={{selected}}
+     accessibilityLabel={label(item,favorite)} accessibilityHint={hint(favorite)} onLongPress={()=>hold(item.id)}
      onPress={()=>{select(item);ref.current?.scrollToIndex({index,animated:true});}}>
      <View style={[styles.frame,selected&&{borderColor:finders[item.id].accent}]}>
-      <View style={styles.photo}>{sample?<Thumbnail sample={sample} edit={edits[index]}/>:null}</View>
+      <View style={styles.photo}>{sample?<Thumbnail sample={sample} edit={edits[index]}/>:null}{favorite&&<FavoriteBadge/>}</View>
      </View>
      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name,selected&&{color:finders[item.id].accent}]}>{t(item.name)}</Text>
     </Press>;
    }}/> :null}
  </View>
  <View style={styles.actions}>
- <Press accessibilityRole="button" accessibilityState={{selected:favorites.includes(profile)}} accessibilityLabel={t('Cambiar cámara favorita')} onPress={toggleFavorite} style={styles.browse}>
+ <Press accessibilityRole="button" accessibilityState={{selected:favorites.includes(profile)}} accessibilityLabel={t('Cambiar cámara favorita')} onPress={()=>{toggleFavorite(profile);haptic('tap');}} style={styles.browse}>
   <Heart size={16} color={favorites.includes(profile)?C.amber:C.sand} fill={favorites.includes(profile)?C.amber:'none'}/><Txt size={14} color={favorites.includes(profile)?C.amber:C.sand}>{t('Favorita')}</Txt>
  </Press>
  <Press accessibilityRole="button" onPress={()=>{setMode('Todas');setDecade(allDecades);setQuery('');setOpen(true);}} style={styles.browse}>
@@ -95,13 +100,12 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
    initialNumToRender={3} windowSize={3} keyExtractor={row=>row.item.id}
    ListEmptyComponent={<Txt style={{padding:16}}>{mode==='Favoritas'&&!favorites.length?t('Marca una cámara con el corazón para verla aquí.'):t('No se encontraron cámaras.')}</Txt>}
    renderItem={({item:{item,index,favorite}})=><Press accessibilityRole="button" accessibilityState={{selected:index===current}}
-    accessibilityLabel={t(item.name)} style={[styles.card,index===current&&{borderColor:finders[item.id].accent}]}
+    accessibilityLabel={label(item,favorite)} accessibilityHint={hint(favorite)} onLongPress={()=>hold(item.id)} style={[styles.card,index===current&&{borderColor:finders[item.id].accent}]}
     onPress={()=>{select(item);ref.current?.scrollToIndex({index,animated:false});setOpen(false);}}>
-    <View style={styles.photo}>{sample?<Thumbnail sample={sample} edit={edits[index]}/>:null}</View>
+    <View style={styles.photo}>{sample?<Thumbnail sample={sample} edit={edits[index]}/>:null}{favorite&&<FavoriteBadge/>}</View>
     <Txt weight="600" style={{textAlign:'center'}}>{t(item.name)}</Txt>
     <Txt size={12} color={C.muted}>{t(item.format)}</Txt>
     <Txt size={12} color={C.muted}>{t(decadeOf[item.id])}</Txt>
-    {favorite&&<Heart size={14} fill={C.amber} color={C.amber} style={{position:'absolute',top:8,right:8}}/>}
    </Press>}/>
  </Sheet>
  </>;
