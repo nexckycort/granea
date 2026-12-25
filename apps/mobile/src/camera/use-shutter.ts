@@ -5,6 +5,7 @@ import {showDialog} from '../components/ui/dialog';
 import {useTranslation} from '../i18n/language-provider';
 import {reportError} from '../lib/report-error';
 import {useLatest} from '../lib/use-latest';
+import {flashKind,withScreenFlash} from './screen-flash';
 import type {CameraSession} from './use-camera-session';
 import type {Shutter} from './viewfinder-touch';
 
@@ -36,15 +37,21 @@ export function useShutter({session,timer,count,flash,prepare,onCapture}:{
     await new Promise(resolve=>setTimeout(resolve,1000));
    }
    if(!valid())return;
-   for(let i=0;i<count&&valid();i++){
-    setPhase({kind:'shooting',index:i+1});
-    const pending=session.photoOutput.capturePhotoToFile({flashMode:flash&&session.device?.hasFlash?'on':'off'},{});
-    blink.current?.blink();
-    const photo=await pending;
-    const uri='file://'+photo.filePath;
-    const rotated=photo.orientation==="left"||photo.orientation==="right";
-    frames.push({uri,width:rotated?photo.height:photo.width,height:rotated?photo.width:photo.height});
-   }
+   const source=flash?flashKind(session.device):undefined;
+   const shoot=async()=>{
+    for(let i=0;i<count&&valid();i++){
+     setPhase({kind:'shooting',index:i+1});
+     const pending=session.photoOutput.capturePhotoToFile({flashMode:source==='unit'?'on':'off'},{});
+     blink.current?.blink();
+     const photo=await pending;
+     const uri='file://'+photo.filePath;
+     const rotated=photo.orientation==="left"||photo.orientation==="right";
+     frames.push({uri,width:rotated?photo.height:photo.width,height:rotated?photo.width:photo.height});
+    }
+   };
+   // Locks the controls while the screen lights up, before the first photo.
+   setPhase({kind:'shooting',index:1});
+   await (source==='screen'?withScreenFlash(shoot):shoot());
    if(valid())await deliver.current(frames[0],frames.slice(1));
   }catch(reason){
    reportError('capture',reason);

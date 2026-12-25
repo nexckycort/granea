@@ -24,6 +24,7 @@ import {Guides} from './gear';
 import {createLiveFrameRenderer} from './live-camera-renderer';
 import {jump,menu,nextTimer,visibleLight,type OpenControl} from './look-controls';
 import type {LookPatch} from './look-draft';
+import {flashKind} from './screen-flash';
 import {SessionControls,exposureBias} from './session-controls';
 import {useCameraSession} from './use-camera-session';
 import {useLookDraft} from './use-look-draft';
@@ -152,7 +153,7 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
     {ruler?<View pointerEvents="none" style={styles.value}><ValuePill control={ruler} look={look}/></View>:null}
     <View pointerEvents="box-none" style={[styles.overlay,{top:top+8}]}>
      {/* A flash that is on stays in sight, or the next photo would surprise. */}
-     {device.hasFlash&&(!minimal||flash)?<FlashButton on={flash} toggle={()=>setFlash(value=>!value)} disabled={busy}/>:<View/>}
+     {flashKind(device)&&(!minimal||flash)?<FlashButton on={flash} toggle={()=>setFlash(value=>!value)} disabled={busy}/>:<View/>}
      {session.other&&!minimal?<SwitchButton disabled={busy||adjusting} onPress={()=>{setFlash(false);session.switchCamera();}}/>:null}
     </View>
    </View>}

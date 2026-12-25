@@ -9,6 +9,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenFlash } from '../camera/screen-flash';
 import { ToastAnnouncer } from '../components/ui/toast';
 import { Txt, s } from '../components/ui/ui';
 import { CrashScreen } from '../diagnostics/crash-screen';
@@ -71,6 +72,7 @@ function Navigation() {
       <IncomingPhotos />
       <WidgetBridge />
       <PresetSheet />
+      <ScreenFlash />
     </SafeAreaView>
   );
 }
