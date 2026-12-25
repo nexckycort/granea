@@ -1,3 +1,4 @@
+import {depthOf} from '../lens/depth';
 import { cropSize, type Photo } from '../editor/model';
 import { useCatalog } from '../library/catalog-provider';
 import { PhotoRender } from '../render/engine';
@@ -14,6 +15,7 @@ import { openSettings } from '../lib/permissions';
 import { C, R } from '../theme/theme';
 
 import type { ExportResult } from './export-state';
+import { exportPixelLimit } from './photo-encoder';
 
 export function ExportResultDialog({
   result,
@@ -32,6 +34,12 @@ export function ExportResultDialog({
     if (count === 1) return ' ' + t('Guardada en SDR: la foto no tiene HDR o la edición no permite conservarlo.');
     return ' ' + t('HDR conservado en {hdr} de {count}. Las demás se guardaron en SDR.', { hdr, count });
   };
+  const sizeNote = ({ count, reduced }: { count: number; reduced?: number }) => {
+    if (!reduced) return '';
+    const size = Math.round(exportPixelLimit() / 1e6);
+    if (count === 1) return ' ' + t('Se redujo a {size} MP, lo máximo que admite la memoria de este teléfono.', { size });
+    return ' ' + t('{reduced} de {count} se redujeron a {size} MP, lo máximo que admite la memoria de este teléfono.', { reduced, count, size });
+  };
   const title = !result ? t('Procesando imagen…') : success ? t('Exportación completada') : t('No se pudo exportar');
   const failure = result && 'error' in result ? result : null;
   const message = !result ? null : success
@@ -40,7 +48,7 @@ export function ExportResultDialog({
           ? '{count} foto guardada en tu dispositivo.'
           : '{count} fotos guardadas en tu dispositivo.',
         { count: result.count },
-      ) + hdrNote(result)
+      ) + sizeNote(result) + hdrNote(result)
     : result.error;
 
   return (
@@ -134,7 +142,7 @@ export function ExportPreview({ photo: p }: { photo: Photo }) {
     <PhotoRender
       uri={p.preview}
       placeholder={p.thumb}
-      face={p.face}
+      face={p.face} depth={depthOf(p)}
       edit={p.edit}
       signature={signed}
       width={r.w * scale}

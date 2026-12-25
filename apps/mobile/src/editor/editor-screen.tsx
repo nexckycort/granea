@@ -35,6 +35,7 @@ export function EditorScreen() {
     copiedEdit,
     setCopiedEdit,
     faces,
+    depths,
     origin,
   } = useEditing();
   const arrived = useArrived();
@@ -78,6 +79,7 @@ export function EditorScreen() {
           setCopiedEdit(edit);
           haptic('success');
         }}
+        depths={depths}
         onFace={faces.request}
         faceFailed={faces.failed.has(active.id)}
       />

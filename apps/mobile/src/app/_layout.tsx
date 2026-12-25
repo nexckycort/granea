@@ -1,3 +1,4 @@
+import { DevelopProvider } from '../camera/develop-provider';
 import { DialogRoot, Toasts } from '../components/ui/dialog';
 import { NexoErrorBoundary, NexoProvider } from '@nexckycort/nexo/react';
 import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif/400Regular';
@@ -9,6 +10,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenFlash } from '../camera/screen-flash';
 import { ToastAnnouncer } from '../components/ui/toast';
 import { Txt, s } from '../components/ui/ui';
 import { CrashScreen } from '../diagnostics/crash-screen';
@@ -71,6 +73,7 @@ function Navigation() {
       <IncomingPhotos />
       <WidgetBridge />
       <PresetSheet />
+      <ScreenFlash />
     </SafeAreaView>
   );
 }
@@ -89,22 +92,24 @@ export default function App() {
       <LanguageProvider>
         <DialogRoot />
         <CatalogProvider>
-          <EditingProvider>
-            <ImportsProvider>
-              <ExportQueueProvider>
-                <PresetDraftProvider>
-                  <BrowserProvider>
-                    <NexoProvider client={nexo}>
-                      {/* Below the library, so a screen that fails cannot interrupt a pending save. */}
-                      <NexoErrorBoundary fallback={crash}>
-                        <Navigation />
-                      </NexoErrorBoundary>
-                    </NexoProvider>
-                  </BrowserProvider>
-                </PresetDraftProvider>
-              </ExportQueueProvider>
-            </ImportsProvider>
-          </EditingProvider>
+          <DevelopProvider>
+            <EditingProvider>
+              <ImportsProvider>
+                <ExportQueueProvider>
+                  <PresetDraftProvider>
+                    <BrowserProvider>
+                      <NexoProvider client={nexo}>
+                        {/* Below the library, so a screen that fails cannot interrupt a pending save. */}
+                        <NexoErrorBoundary fallback={crash}>
+                          <Navigation />
+                        </NexoErrorBoundary>
+                      </NexoProvider>
+                    </BrowserProvider>
+                  </PresetDraftProvider>
+                </ExportQueueProvider>
+              </ImportsProvider>
+            </EditingProvider>
+          </DevelopProvider>
         </CatalogProvider>
       </LanguageProvider>
     </SafeAreaProvider>

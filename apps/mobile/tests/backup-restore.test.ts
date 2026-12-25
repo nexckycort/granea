@@ -1,8 +1,10 @@
 import {afterEach,beforeEach,expect,spyOn,test} from 'bun:test';
-import {rmSync} from 'node:fs';
+import {readFileSync,rmSync} from 'node:fs';
 import {draft} from '../src/creative/project-codec.ts';
 import {freshEdit,type Photo} from '../src/editor/model.ts';
 import {blank,encodeLibrary,referencedFiles,type Library} from '../src/library/library-codec.ts';
+import {depthOf} from '../src/lens/depth.ts';
+import {newLens} from '../src/lens/lens.ts';
 import {foundArea,newMask} from '../src/masks/mask-model.ts';
 import {encodeNegative} from '../src/raw/raw-model.ts';
 import {Cancelled} from '../src/backup/errors.ts';
@@ -202,6 +204,34 @@ test('a library that cannot be saved leaves the phone as it was, and nothing sav
  }
 });
 
+test('presses that were still developing come back once, and know their photos under the ids of this phone',async()=>{
+ const old=newPhone();
+ const developed=old.photo('a');
+ old.put('granea-rolls/queue.new/shot.json','{}');
+ old.put('granea-rolls/queue.new/0.jpg','negative');
+ old.put('granea-rolls/queue.done/shot.json','{}');
+ old.put('granea-rolls/queue.done/0.jpg','negative a');
+ old.put('granea-rolls/queue.done/developed.json','["a"]');
+ old.put('granea-rolls/queue.done/copies.json','{"original":["a"],"developed":[],"finished":false}');
+ await old.save({...blank,onboarded:true,photos:[developed]});
+ const archive=await old.backup();
+ for(const mode of ['merge','replace'] as const){
+  const phone=newPhone();
+  // This phone already has another photo with the same id.
+  await phone.save({...blank,onboarded:true,photos:[phone.photo('a',[{exposure:9}],{pixels:'other'})]});
+  phone.put('granea-rolls/queue.mine/0.jpg','mine');
+  for(let times=0;times<2;times++)await phone.restore(archive,mode);
+  expect(phone.has('granea-rolls/queue.new/0.jpg')).toBe(true);
+  expect(phone.has('granea-rolls/queue.mine/0.jpg')).toBe(mode==='merge');
+  const ids=new Set(phone.library.photos.map(photo=>photo.id));
+  expect(ids.size).toBe(mode==='merge'?2:1);
+  const [id]=JSON.parse(readFileSync(phone.path('granea-rolls/queue.done/developed.json'),'utf8')) as string[];
+  expect(ids.has(id!)).toBe(true);
+  if(mode==='merge')expect(id).not.toBe('a');
+  expect(JSON.parse(readFileSync(phone.path('granea-rolls/queue.done/copies.json'),'utf8'))).toMatchObject({original:[id]});
+ }
+});
+
 test('cancelling before the files move leaves nothing behind',async()=>{
  const archive=await (await full()).backup();
  const phone=newPhone();
@@ -266,4 +296,25 @@ test('a detected mask keeps its area when another file already has its name',asy
  complete(phone,phone.load());
  // Reading it back goes through the codec, which drops masks whose file is somewhere unexpected.
  expect(phone.load().photos.find(photo=>photo.id==='a')?.edit.masks).toHaveLength(1);
+});
+
+test('a measured depth follows its photo to a new phone, even when its name is taken',async()=>{
+ const old=newPhone();
+ const a=old.photo('a',[{lens:newLens()}]),lost=old.photo('lost',[{lens:newLens()}]);
+ old.put('granea-photos/depth/map.png','depth of a');
+ const measured=(photo:Photo,name:string)=>({...photo,depth:{map:old.root+'granea-photos/depth/'+name,source:photo.uri,focus:.6}});
+ await old.save({...blank,onboarded:true,photos:[measured(a,'map.png'),measured(lost,'gone.png')]});
+ const archive=await old.backup();
+ const phone=newPhone();
+ phone.put('granea-photos/depth/map.png','another depth');
+ phone.put('granea-photos/a.jpg','another photo');
+ await phone.save({...blank,onboarded:true});
+ await phone.restore(archive);
+ const photos=phone.load().photos,found=photos.find(photo=>photo.id==='a')!;
+ expect(found.uri).toEndWith('granea-photos/a-1.jpg');
+ expect(depthOf(found)?.map).toEndWith('granea-photos/depth/map-1.png');
+ expect(depthOf(found)?.focus).toBe(.6);
+ // A map the backup lacks is measured again instead of pointing nowhere.
+ expect(photos.find(photo=>photo.id==='lost')?.depth).toBeUndefined();
+ expect(phone.has('granea-photos/depth/map-1.png')).toBe(true);
 });

@@ -51,6 +51,11 @@ class GraneaFaceLandmarksModule : Module() {
     AsyncFunction("segmentSky") { uri: String, width: Int, height: Int ->
       segment(Scene.SKY, localPath(uri), width, height)
     }
+    Constant("depth") { true }
+    // Nearness of each place, `width * height` bytes, 255 for the closest. Only iOS reads the original.
+    AsyncFunction("estimateDepth") { uri: String, _: String, width: Int, height: Int ->
+      segment(Scene.DEPTH, localPath(uri), width, height)
+    }
     OnCreate { checkRelease() }
     OnActivityEntersForeground { checkRelease() }
     OnDestroy {
@@ -90,7 +95,7 @@ class GraneaFaceLandmarksModule : Module() {
   /**
    * Release builds can fail every scan while debug builds work, because R8 removes what MediaPipe
    * looks up by name. When the launch intent asks for it, this scans the bundled sample portrait once
-   * for a face, hair and sky, and logs the outcome, so a script can test the shipped APK without driving the UI. It reads no
+   * for a face, hair, sky and depth, and logs the outcome, so a script can test the shipped APK without driving the UI. It reads no
    * input from the intent, needs no permission, and writes only the one log line.
    */
   @Synchronized
@@ -111,6 +116,7 @@ class GraneaFaceLandmarksModule : Module() {
         val half = people.size / 2
         result.put("person", share(people.copyOfRange(0, half))).put("hair", share(people.copyOfRange(half, people.size)))
         result.put("sky", share(segment(Scene.SKY, photo, CHECK_MASK, CHECK_MASK)))
+        result.put("depth", share(segment(Scene.DEPTH, photo, CHECK_MASK, CHECK_MASK)))
       } catch (error: Throwable) {
         result.put("error", error.toString())
       }

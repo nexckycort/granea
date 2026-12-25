@@ -24,6 +24,8 @@ public class GraneaPhotoEncoderModule: Module {
     // See docs/adr/0005-heif-and-hdr-export.md.
     Function("supportsGainMap") { () -> Bool in false }
 
+    Function("totalMemory") { () -> Double in Double(ProcessInfo.processInfo.physicalMemory) }
+
     // Runs on the JavaScript thread, the only one that may read the typed array.
     Function("load") { (pixels: Uint8Array, width: Int, height: Int) in
       guard width > 0, height > 0, pixels.byteLength == width * height * 4 else {

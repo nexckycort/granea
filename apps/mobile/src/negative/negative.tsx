@@ -1,4 +1,5 @@
-import {useEffect,useState} from 'react';
+import {depthOf} from '../lens/depth';
+import {useEffect,useMemo,useState} from 'react';
 import {ActivityIndicator,ScrollView,View,useWindowDimensions} from 'react-native';
 import {Press} from '../components/ui/press';
 import {sample} from '../analysis/sample';
@@ -7,6 +8,7 @@ import {Button,Control,Sheet,Txt} from '../components/ui/ui';
 import {cropSize,uid,type Edit,type Photo} from '../editor/model';
 import {useTranslation} from '../i18n/language-provider';
 import {layerLimit} from '../layers/layers';
+import {withoutFilm} from '../frames/film-geometry';
 import {PhotoRender} from '../render/engine';
 import {C} from '../theme/theme';
 import {develop,sampleBase,scanFilm,type Base,type Film} from './film';
@@ -34,6 +36,7 @@ export function Negative({photo,close,apply}:Props){
   }).catch((error:unknown)=>{if(controller.signal.aborted)return;reportError('negative',error);setFailed(true);});
   return ()=>controller.abort();
  },[photo,full]);
+ const bare=useMemo(()=>withoutFilm(photo.edit),[photo.edit]);
  const edit=data&&develop(photo.edit,data.film,id);
  const names=[t('Base roja'),t('Base verde'),t('Base azul')];
  return <Sheet visible onClose={close} title={t('Escáner de negativos')}>
@@ -45,7 +48,7 @@ export function Negative({photo,close,apply}:Props){
      setInvalid(!base);
      if(base){setData({...data,film:{...data.film,base}});setPicking(false);}
     }}>
-    <View pointerEvents="none"><PhotoRender uri={photo.preview} edit={picking?photo.edit:edit} face={photo.face}
+    <View pointerEvents="none"><PhotoRender uri={photo.preview} edit={picking?bare:withoutFilm(edit)} face={photo.face} depth={depthOf(photo)}
      sourceW={photo.width} sourceH={photo.height} width={w*scale} height={h*scale}/></View>
    </Press>
    {picking&&<Txt size={13} color={invalid?C.amber:C.muted}>{invalid?t('Prueba con una zona más clara.'):t('Toca el borde sin exponer del negativo.')}</Txt>}

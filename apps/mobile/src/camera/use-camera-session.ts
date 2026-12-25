@@ -1,15 +1,17 @@
 import {useIsFocused} from 'expo-router';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {AppState,Platform} from 'react-native';
 import {useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-vision-camera';
 import type {SkiaCameraRef} from 'react-native-vision-camera-skia';
 import {showDialog} from '../components/ui/dialog';
 import {useTranslation} from '../i18n/language-provider';
+import {useLatest} from '../lib/use-latest';
+import {isSlow,rememberSlow,steadyRate,viewfinderConstraints,viewfinderRate} from './viewfinder-rate';
 
 export type CameraSession=ReturnType<typeof useCameraSession>;
 
 /** The native camera: which one is open, whether it runs, and the zoom and exposure it was asked for. */
-export function useCameraSession(){
+export function useCameraSession({fast=false,flash=false}:{/** Asks for the shortest wait after pressing the shutter. */fast?:boolean;flash?:boolean}={}){
  const t=useTranslation();
  const [facing,setFacing]=useState<'back'|'front'>('back');
  const camera=useRef<SkiaCameraRef>(null);
@@ -23,15 +25,35 @@ export function useCameraSession(){
  const started=state==='started';
  const running=useRef(false);
  const setStarted=(ready:boolean)=>setState(previous=>previous==='failed'?previous:ready?'started':'stopped');
+ const chosenZoom=useLatest(zoom);
  const focused=useIsFocused();
  const [appActive,setAppActive]=useState(AppState.currentState!=='background'&&AppState.currentState!=='inactive');
+ const foreground=focused&&appActive;
  const active=useRef(false);
  const generation=useRef(0);
  const device=useCameraDevice(facing);
  const other=useCameraDevice(facing==='back'?'front':'back');
  const permission=useCameraPermission();
- const photoOutput=usePhotoOutput({containerFormat:'jpeg',quality:1});
+ // Both extras are dropped for as long as the screen is open once the camera has failed with them.
+ const [plain,setPlain]=useState(false);
+ const [slow,setSlow]=useState(isSlow);
+ const best=useMemo(()=>viewfinderRate(device),[device]);
+ const rate=plain||slow?steadyRate:best;
+ // Zero shutter lag cannot use the flash, and cameras without it reject the request.
+ const quick=fast&&!flash&&!plain&&!!device?.supportsSpeedQualityPrioritization;
+ const photoOutput=usePhotoOutput({containerFormat:'jpeg',quality:1,qualityPrioritization:quick?'speed':'balanced'});
  const outputs=useMemo(()=>[photoOutput],[photoOutput]);
+ const constraints=useMemo(()=>viewfinderConstraints(rate,photoOutput),[rate,photoOutput]);
+ // The native view is created again for another mode, so the shutter waits until the new session reports its start.
+ const mode=(quick?'speed':'balanced')+rate;
+ const [shownMode,setShownMode]=useState(mode);
+ if(mode!==shownMode){
+  setShownMode(mode);
+  setStarted(false);setController(undefined);setIso(undefined);
+ }
+ useEffect(()=>{running.current=false;},[mode]);
+ /** Remembered until the app closes, so the viewfinder does not try again every time it opens. */
+ const slowDown=useCallback(()=>{rememberSlow();setSlow(true);},[]);
 
  useEffect(()=>{
   active.current=true;
@@ -44,8 +66,23 @@ export function useCameraSession(){
  // The new controller arrives in the same render as `started`.
  useEffect(()=>{if(started)setController(camera.current?.controller);},[started]);
 
+ // CameraX forgets the zoom when it stops and opens the camera at 1×. Moving to an ultra-wide lens during that
+ // first frame is not always obeyed, so the stopped camera gets the zoom before it opens. CameraX keeps
+ // the value for the first frame but answers that the camera is not active, so that rejection is expected.
+ useEffect(()=>{
+  if(foreground&&chosenZoom.current!==undefined)camera.current?.controller?.setZoom(chosenZoom.current).catch(()=>{});
+ },[foreground,chosenZoom]);
+
+ /** Goes back to the settings every camera accepts. Returns whether there was anything to give up. */
+ function fallBack(){
+  if(!quick&&rate===steadyRate)return false;
+  setPlain(true);
+  return true;
+ }
  function fail(){
-  generation.current++;setState('failed');setZoom(undefined);setEv(undefined);
+  generation.current++;
+  if(fallBack())return;
+  setState('failed');setZoom(undefined);setEv(undefined);
  }
  function changeIso(target:NonNullable<SkiaCameraRef['controller']>,next:number|undefined){
   const duration=Math.min(target.maxExposureDuration,Math.max(target.minExposureDuration,target.exposureDuration||1/125));
@@ -57,8 +94,8 @@ export function useCameraSession(){
   void update.then(()=>settle(next),()=>{settle(iso);showDialog(t('No se pudo ajustar el ISO'));});
  }
  return {
-  camera,controller,device,other,permission,photoOutput,outputs,started,failed:state==='failed',
-  foreground:focused&&appActive,iso,adjusting:isoState.phase==='adjusting',changeIso,ev,setEv,zoom,setZoom,
+  camera,controller,device,other,permission,photoOutput,outputs,constraints,mode,rate,slowDown,fallBack,started,failed:state==='failed',
+  foreground,iso,adjusting:isoState.phase==='adjusting',changeIso,ev,setEv,zoom,setZoom,
   /** Starts a shot. The answer turns false once the session is interrupted or the screen closes. */
   begin(){const token=++generation.current;return ()=>active.current&&generation.current===token;},
   mounted:()=>active.current,

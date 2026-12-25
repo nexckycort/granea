@@ -40,7 +40,7 @@ test('every decade has cameras',()=>{
 });
 
 test('messages of the roll features are translated',()=>{
- const files=['analog-camera-screen.tsx','camera-wheel.tsx','camera-screen.tsx','develop-print.tsx','gallery.ts','gear.tsx','import-capture.ts','roll-lab.tsx'];
+ const files=['analog-camera-screen.tsx','camera-wheel.tsx','camera-screen.tsx','darkroom-queue.ts','develop-print.tsx','develop-status.tsx','gallery.ts','gear.tsx','import-capture.ts','roll-lab.tsx','session-controls.tsx'];
  const missing=files.flatMap(name=>[...readFileSync(import.meta.dir+'/../src/camera/'+name,'utf8')
   .matchAll(/\bt\(([^()]*)/g)].flatMap(call=>[...call[1]!.matchAll(/(?<!=)'([^']+)'/g)].map(match=>match[1]!)))
   .filter(key=>!Object.hasOwn(rollsCopy,key)&&!hasTranslation(key));

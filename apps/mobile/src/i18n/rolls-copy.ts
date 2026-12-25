@@ -9,7 +9,6 @@ export const rollsCopy: Readonly<Record<string, string>> = {
   "Las fotos se guardan sin mostrarse y llegan a la biblioteca cuando revelas el rollo.": "Photos are stored without being shown and reach your library when you develop the roll.",
   "Guardar en la galería": "Save to photo library",
   "Las fotos siguen en Granea, pero falta alguna copia en la galería. {error}": "Your photos are safe in Granea, but some copies are missing from your photo library. {error}",
-  "Guardando en la galería…": "Saving to photo library…",
   "Variar el revelado en cada foto": "Vary the look of each photo",
   "Revelar rollo": "Develop roll",
   "Revelar rollo · {count}/{size}": "Develop roll · {count}/{size}",

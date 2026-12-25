@@ -1,3 +1,4 @@
+import {addBelowFilm} from '../frames/film-geometry';
 import type {Sample} from '../analysis/statistics';
 import {clamp,line,type Edit} from '../editor/model';
 import {validateGrading} from '../layers/layer-grading';
@@ -70,5 +71,5 @@ export function develop(edit:Edit,{base,dense,contrast}:Film,id:string):Edit|und
   });
  }
  const layer:EffectLayer={type:'layer-curves',id,enabled:true,amount:100,intensity:100,grading};
- return {...edit,layers:[...layers,layer]};
+ return {...edit,layers:addBelowFilm(layers,layer)};
 }

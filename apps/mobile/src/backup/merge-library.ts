@@ -1,5 +1,6 @@
 import {defaults,type Album,type Edit,type Photo,type Recipe,type Settings} from '../editor/model';
 import type {Library} from '../library/library-codec';
+import {depthOf} from '../lens/depth';
 import {sameValue} from './same';
 
 export type Relation='kept'|'behind'|'diverged';
@@ -18,9 +19,10 @@ export function relation(device:Photo,saved:Photo):Relation{
 /** Applies the newer edits of a backup without touching the files or the choices of the device's copy. */
 export function catchUp(device:Photo,saved:Photo,albumId:string|undefined):Photo{
  const cameraLook=device.cameraLook??saved.cameraLook,face=device.face??saved.face,album=device.albumId??albumId;
+ const other=depthOf(saved),depth=depthOf(device)??(other&&{...other,source:device.uri});
  return {
   ...device,edit:saved.edit,history:saved.history,favorite:device.favorite||saved.favorite,
-  ...(cameraLook?{cameraLook}:{}),...(face!==undefined?{face}:{}),...(album?{albumId:album}:{}),
+  ...(cameraLook?{cameraLook}:{}),...(face!==undefined?{face}:{}),...(depth?{depth}:{}),...(album?{albumId:album}:{}),
  };
 }
 

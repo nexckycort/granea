@@ -24,8 +24,8 @@ export function BatchSignatureControl({value,onChange}:{value:boolean|undefined;
  </View>;
 }
 
-export function SignatureGuide({width,height,ink=ivory}:{width:number;height:number;ink?:string}){
- const box=signatureBox(width,height);
+export function SignatureGuide({width,height,share,ink=ivory}:{width:number;height:number;share?:number;ink?:string}){
+ const box=signatureBox(width,height,share);
  return <View pointerEvents="none" style={{position:'absolute',left:box.x,top:box.y,opacity}}>
   <Svg width={box.width} height={box.height} viewBox={`0 0 ${art.width} ${art.height}`}>
    <G x={art.x} y={art.y}>
@@ -37,7 +37,7 @@ export function SignatureGuide({width,height,ink=ivory}:{width:number;height:num
 }
 
 // Only the bounded export preview needs a readback. Never sample live camera frames on JS.
-export function SignedPreview({width,height,children}:{width:number;height:number;children:ReactNode}){
+export function SignedPreview({width,height,share,children}:{width:number;height:number;share?:number;children:ReactNode}){
  const ref=useCanvasRef();
  const [sample,setSample]=useState<{width:number;height:number;ink:ReturnType<typeof signatureInk>}>();
  const ink=sample?.width===width&&sample.height===height?sample.ink:ivory;
@@ -49,15 +49,15 @@ export function SignedPreview({width,height,children}:{width:number;height:numbe
      if(!active)return;
      const w=image.width(),h=image.height();
      const pixels=image.readPixels(0,0,{width:w,height:h,colorType:ColorType.RGBA_8888,alphaType:AlphaType.Premul});
-     if(pixels instanceof Uint8Array)setSample({width,height,ink:signatureInk(pixels,w,h)});
+     if(pixels instanceof Uint8Array)setSample({width,height,ink:signatureInk(pixels,w,h,share)});
     }finally{image.dispose();}
    }).catch(()=>{});
   });
   return ()=>{active=false;cancelAnimationFrame(frame);};
- },[ref,width,height,children]);
+ },[ref,width,height,share,children]);
  return <View style={{width,height}}>
   <Canvas ref={ref} style={StyleSheet.absoluteFill}>{children}</Canvas>
-  <SignatureGuide width={width} height={height} ink={ink}/>
+  <SignatureGuide width={width} height={height} share={share} ink={ink}/>
  </View>;
 }
 const styles=StyleSheet.create({

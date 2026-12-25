@@ -1,3 +1,4 @@
+import {depthOf} from '../lens/depth';
 import type {Dispatch} from 'react';
 import {FlatList,ScrollView,StyleSheet,View} from 'react-native';
 import {Press} from '../components/ui/press';
@@ -71,7 +72,7 @@ export function BackdropPanel({photos,backdrop,size,onBackdrop,onSize}:{
    initialNumToRender={6} windowSize={3} contentContainerStyle={styles.photos} style={styles.strip}
    renderItem={({item})=><Press accessibilityRole="button" accessibilityLabel={item.name} accessibilityState={{selected:backdrop.photo.id===item.id}}
     onPress={()=>onBackdrop({kind:'photo',photo:item})} style={[styles.photo,backdrop.photo.id===item.id?styles.selected:null]}>
-    <PhotoRender uri={item.thumb??item.preview} fallback={item.preview} edit={item.edit} face={item.face} width={60} height={60} sourceW={item.width} sourceH={item.height}/>
+    <PhotoRender uri={item.thumb??item.preview} fallback={item.preview} edit={item.edit} face={item.face} depth={depthOf(item)} width={60} height={60} sourceW={item.width} sourceH={item.height}/>
    </Press>}/>:null}
   <Segments items={sizes} value={size} onChange={onSize}/>
   {backdrop.kind==='none'?<Txt size={12} color={C.muted}>{t('Guardar PNG conserva la transparencia en tu galería. Las copias dentro de Granea no la conservan.')}</Txt>:null}

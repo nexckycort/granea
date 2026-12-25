@@ -1,22 +1,36 @@
+import {filmShare} from '../frames/film-geometry';
 import {cropSize,type Edit,type Settings} from '../editor/model';
 
 export type ExportSettings=Settings & {signature?:boolean};
 
-const maximumPixels=36_000_000;
+/** What every supported phone can hold. An export needs about 8 bytes per pixel, plus a texture of the photo. */
+const basePixels=36_000_000;
+/** Covers the 48, 50 and 64 MP sensors, whose photos reach 64.4 MP, for phones sold with 6 GB or more. They report a little less than that. */
+const largePixels=65_000_000;
+const largeMemory=5_000_000_000;
+export const pixelLimit=(totalMemory=0)=>totalMemory>=largeMemory?largePixels:basePixels;
+
 export const tileEdge=2048;
 
 export const outputLimit:Record<Exclude<Settings['size'],'Original'>,number>={
  '4K':3840,Alta:2048,Media:1280,'1080 px':1080,
 };
 
-export function photoExportPlan(width:number,height:number,edit:Edit,size:Settings['size'],maxEdge=Infinity){
+/** `reduced` tells that the photo does not fit in memory at the chosen size and gets the largest one that does. */
+export function photoExportPlan(width:number,height:number,edit:Edit,size:Settings['size'],maxEdge=Infinity,limit=basePixels){
  const crop=cropSize(width,height,edit);
  const max=Math.min(maxEdge,size==='Original'?Math.max(crop.w,crop.h):outputLimit[size]);
  const ratio=Math.min(1,max/Math.max(crop.w,crop.h));
  const w=Math.max(1,Math.round(crop.w*ratio));
  const h=Math.max(1,Math.round(crop.h*ratio));
- if(w*h>maximumPixels)throw new Error('Esta foto supera el límite de memoria a resolución completa (36 MP). Elige 4K o menos.');
- return {width:w,height:h};
+ if(w*h>limit){
+  const fit=Math.sqrt(limit/(w*h));
+  return {width:Math.max(1,Math.floor(w*fit)),height:Math.max(1,Math.floor(h*fit)),reduced:true};
+ }
+ if(size!=='Original'||maxEdge!==Infinity)return {width:w,height:h,reduced:false};
+ // Film takes its room outside the photo, so the photo keeps the pixels it had as far as memory allows.
+ const grow=Math.max(1,Math.min(1/filmShare(edit.layers),Math.sqrt(limit/(w*h))));
+ return grow===1?{width:w,height:h,reduced:false}:{width:Math.floor(w*grow),height:Math.floor(h*grow),reduced:false};
 }
 
 export function* exportTiles(width:number,height:number){

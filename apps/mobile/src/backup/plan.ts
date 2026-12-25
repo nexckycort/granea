@@ -1,5 +1,6 @@
 import {decodeDraft} from '../creative/project-codec';
 import type {Photo,Recipe} from '../editor/model';
+import {depthOf} from '../lens/depth';
 import {blank,mapEdit,referencedFiles,resolvePath,storedPath,type Library} from '../library/library-codec';
 import {decodeNegative,encodeNegative,negativeKey} from '../raw/raw-model';
 import {dataFile,folders,inFolder,safePath} from './manifest';
@@ -136,7 +137,10 @@ export async function planRestore({mode,backup,device,root,identical,check=()=>{
   const own=new Set([photo.uri,photo.preview,photo.thumb??''].map(storedPath));
   await placeAll([...referencedFiles({...blank,photos:[photo]})].filter(path=>!own.has(path)));
   const edit=(value:Photo['edit'])=>mapEdit(value,located,data=>data);
-  const saved={...photo,edit:edit(photo.edit),history:photo.history.map(step=>({...step,edit:edit(step.edit)}))};
+  const measured=depthOf(photo);
+  // Without its file the map is measured again, which costs less than an error.
+  const depth=measured&&backup.files.has(storedPath(measured.map))?{...measured,map:located(measured.map)}:undefined;
+  const saved={...photo,depth,edit:edit(photo.edit),history:photo.history.map(step=>({...step,edit:edit(step.edit)}))};
   const here=byId.get(photo.id);
   if(!here||!await match(saved,here))rest.push(saved);
  }
@@ -154,10 +158,11 @@ export async function planRestore({mode,backup,device,root,identical,check=()=>{
   await placeAll([uri,preview,...(thumb?[thumb]:[])]);
   const id=freeId(photo.id,taken);
   if(id!==photo.id)names.set(photo.id,id);
-  const {thumb:_thumb,albumId:_album,...record}=photo;
+  const {thumb:_thumb,albumId:_album,depth,...record}=photo;
   const albumId=albumOf(photo);
   const restored:Photo={...record,id,uri:located(photo.uri),preview:located(photo.preview),
-   ...(photo.thumb&&thumb&&backup.files.has(thumb)?{thumb:located(photo.thumb)}:{}),...(albumId?{albumId}:{})};
+   ...(photo.thumb&&thumb&&backup.files.has(thumb)?{thumb:located(photo.thumb)}:{}),...(albumId?{albumId}:{}),
+   ...(depth?{depth:{...depth,source:located(photo.uri)}}:{})};
   became(photo,restored.uri);
   added.push(restored);
  }

@@ -1,5 +1,7 @@
 package cc.evuo.granea.encoder
 
+import android.app.ActivityManager
+import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Gainmap
 import android.net.Uri
@@ -28,12 +30,19 @@ class GraneaPhotoEncoderModule : Module() {
 
     Function("supportsGainMap") { Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE }
 
+    Function("totalMemory") {
+      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      val memory = ActivityManager.MemoryInfo()
+      (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
+      memory.totalMem.toDouble()
+    }
+
     // Runs on the JavaScript thread, the only one that may ask the engine for the buffer of the array.
     Function("load") { pixels: Uint8Array, width: Int, height: Int ->
       loaded = pixels to Pixels(pixels.toDirectBuffer(), width, height)
     }
 
-    // Also on the JavaScript thread. Waiting for the Java garbage collector would keep up to 144 MB per photo.
+    // Also on the JavaScript thread. Waiting for the Java garbage collector would keep up to 260 MB per photo.
     Function("unload") {
       loaded?.first?.rawArray?.getHybridDataForJNIDeallocator()?.resetNative()
       loaded = null

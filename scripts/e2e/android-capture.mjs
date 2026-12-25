@@ -2,6 +2,8 @@
 import {find,tap} from './device.mjs';
 await tap('Cámara');
 await tap('Capturar foto');
+// The photo develops behind the viewfinder, which stays open.
+await tap('Abrir última foto');
 await find('Exportar');
 await tap('Volver');
 await find('Capturar foto');

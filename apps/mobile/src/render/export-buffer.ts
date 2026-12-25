@@ -4,7 +4,7 @@ const idleTime=5000;
 
 /**
  * Hermes frees large typed arrays only on its next collection, so a fresh buffer per export piles up
- * 144 MB per 36 MP photo during batches. Back-to-back exports reuse one buffer. Once they stop, `onIdle`
+ * 200 MB per 50 MP photo during batches. Back-to-back exports reuse one buffer. Once they stop, `onIdle`
  * returns what they left in native caches, so a batch does not pay for filling them again on every photo.
  */
 export function createExportBuffer(onIdle:()=>void){

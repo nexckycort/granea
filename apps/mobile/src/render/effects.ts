@@ -32,16 +32,17 @@ export const spatialEffect=(type:SpatialId)=>required('spatial:'+type,()=>spatia
 export const lutEffect=()=>required('lut',()=>lutShaderSource,'No se pudo iniciar el shader de LUT 3D.');
 
 const pointEffects=new Map<string,Runtime>();
-export function layerEffect(values:ReturnType<typeof layerUniforms>){
+/** `printed` programs take the text of the film edge as a second child. */
+export function layerEffect(values:ReturnType<typeof layerUniforms>,printed=false){
  const kinds=pointKinds(values);
- const key=kinds.join(',');
+ const key=kinds.join(',')+(printed?':printed':'');
  const cached=pointEffects.get(key);
  if(cached){
   pointEffects.delete(key);
   pointEffects.set(key,cached);
   return cached;
  }
- const runtime=Skia.RuntimeEffect.Make(specializeLayerShader(kinds));
+ const runtime=Skia.RuntimeEffect.Make(specializeLayerShader(kinds,false,printed));
  if(!runtime)throw new Error('No se pudieron iniciar las capas de efectos.');
  // Shader objects in mounted canvases can outlive cache entries.
  if(pointEffects.size>=24){

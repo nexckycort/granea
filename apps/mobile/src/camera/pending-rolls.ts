@@ -9,26 +9,31 @@ import type {Roll} from './film';
  * Undeveloped captures live outside the photo folder and the library file, so the library format does not
  * change and the orphan sweep never sees them. Each shutter press is one folder named after its roll:
  * the frames, `shot.json` with the camera settings, and `developed.json` once its photos are imported.
+ * Presses that develop on their own wait in folders named `queue`. See `queued-shots.ts`.
  */
 const root=()=>new Directory(Paths.document,'granea-rolls');
 const framePattern=/^\d+\.(jpe?g|png|webp|heic|heif)$/i;
+/** The name tells both kinds apart even when the settings are damaged. The id of a roll starts with `roll-`. */
+const queuePrefix='queue.';
+export const isQueued=(name:string)=>name.startsWith(queuePrefix);
 
 export type Negative={directory:Directory;frames:ImportItem[];prefs:CameraPreferences;roll:Roll;seed:number;created:number;photoIds:string[]};
 export type PendingRoll={roll:Roll;negatives:Negative[];count:number};
 
-async function readJson(file:File):Promise<unknown>{
+export async function readJson(file:File):Promise<unknown>{
  if(!file.exists)return;
  try{return JSON.parse(await file.text());}catch{return;}
 }
 
-/** Moves the frames of one shutter press onto the roll. Settings are written first, so no frame exists without them. */
-export async function keepNegative(assets:ImportItem[],prefs:CameraPreferences,roll:Roll,seed:number){
- const directory=new Directory(root(),roll.id+'.'+uid());
+type Shot={prefs:CameraPreferences;seed:number;/** When the shutter was pressed. */created:number};
+
+/** Moves the frames of one shutter press into their own folder. Settings are written first, so no frame exists without them. */
+async function store(directory:Directory,assets:ImportItem[],shot:Shot){
  directory.create({intermediates:true,idempotent:true});
  let moved=0;
  try{
   const frames=assets.map(({width,height})=>({width,height}));
-  await new File(directory,'shot.json').write(JSON.stringify({prefs:{...prefs,roll},seed,created:Date.now(),frames}));
+  await new File(directory,'shot.json').write(JSON.stringify({...shot,frames}));
   for(const {uri} of assets){
    const extension=uri.match(/\.(\w+)$/)?.[1]??'jpg';
    await new File(uri).move(new File(directory,moved+'.'+extension));
@@ -40,8 +45,19 @@ export async function keepNegative(assets:ImportItem[],prefs:CameraPreferences,r
  }
 }
 
+/** Puts a press on a roll that waits until the user develops it. */
+export const keepNegative=(assets:ImportItem[],prefs:CameraPreferences,roll:Roll,seed:number,created=Date.now())=>
+ store(new Directory(root(),roll.id+'.'+uid()),assets,{prefs:{...prefs,roll},seed,created});
+
+/** Puts a press in the queue and returns the name of its folder. */
+export async function queueNegative(assets:ImportItem[],shot:Shot){
+ const name=queuePrefix+uid();
+ await store(new Directory(root(),name),assets,shot);
+ return name;
+}
+
 /** Unreadable settings fall back to the default camera, because losing a look is better than losing a photo. */
-async function readNegative(directory:Directory):Promise<Negative|undefined>{
+export async function readNegative(directory:Directory):Promise<Negative|undefined>{
  const files=directory.list().filter(entry=>entry instanceof File&&framePattern.test(entry.name)).sort((a,b)=>parseInt(a.name,10)-parseInt(b.name,10));
  if(!files.length)return;
  const saved=await readJson(new File(directory,'shot.json'));
@@ -62,18 +78,24 @@ async function readNegative(directory:Directory):Promise<Negative|undefined>{
  };
 }
 
-async function negatives(){
+/** The folders of either kind. Nothing is read from them. */
+export function shotFolders(queued:boolean){
  const folder=root();
- if(!folder.exists)return [];
+ return folder.exists?folder.list().filter(entry=>entry instanceof Directory).filter(entry=>isQueued(entry.name)===queued):[];
+}
+export const queuedFolder=(name:string)=>new Directory(root(),name);
+
+async function negatives(){
  const found:Negative[]=[];
- for(const entry of folder.list()){
-  const negative=entry instanceof Directory?await readNegative(entry):undefined;
+ for(const entry of shotFolders(false)){
+  const negative=await readNegative(entry);
   if(negative)found.push(negative);
  }
  return found.sort((a,b)=>a.created-b.created);
 }
 
-const inLibrary=({photoIds}:Negative,library:ReadonlySet<string>)=>photoIds.length>0&&photoIds.every(id=>library.has(id));
+/** The photos of a press enter the library together. If only some are there, the user deleted the others. */
+const inLibrary=({photoIds}:Negative,library:ReadonlySet<string>)=>photoIds.some(id=>library.has(id));
 
 /** Rolls with captures that are not in the library yet, oldest first. */
 export async function pendingRolls(library:ReadonlySet<string>):Promise<PendingRoll[]>{

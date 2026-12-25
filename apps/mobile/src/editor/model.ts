@@ -9,6 +9,8 @@ import {scaleCleanup,type Cleanup} from './cleanup';
 import {scaleEyes,type EyeEdit} from '../makeup/eye-tools';
 import {scaleMakeup,type Makeup} from '../makeup/makeup';
 import type {PhotoFace} from '../makeup/face';
+import {lensOnto,scaleLens,type Lens} from '../lens/lens';
+import type {PhotoDepth} from '../lens/depth';
 import type {LocalMask} from '../masks/mask-model';
 import {shareableEdit,type PersonRetouch} from '../makeup/person-edit';
 import {presets} from './presets';
@@ -22,6 +24,7 @@ export type Edit = {
   layers?: EffectLayer[];
   develop?: Develop;
   cleanup?: Cleanup;
+  lens?: Lens;
   composition?: Composition;
   stamp?: PhotoStamp;
   eyes?: EyeEdit;
@@ -38,7 +41,7 @@ export const bandColors=['#CE5141','#DD9154','#E5C653','#79AD62','#58A398','#568
 export const line=[0,.25,.5,.75,1];
 export const freshEdit=():Edit=>({filter:'Original',intensity:80,exposure:0,contrast:0,highlights:0,shadows:0,whites:0,blacks:0,temperature:0,tint:0,vibrance:0,saturation:0,clarity:0,sharpness:0,fade:0,grain:0,vignette:0,blur:0,curves:{RGB:[...line],R:[...line],G:[...line],B:[...line]},hsl:Object.fromEntries(bands.map(b=>[b,[0,0,0]])) as Edit['hsl'],crop:'Libre',rotation:0,flip:false,straighten:0,perspective:0});
 export type Step={name:string;edit:Edit;time:number};
-export type Photo={id:string;uri:string;preview:string;thumb?:string;name:string;width:number;height:number;created:number;takenAt?:number|null;favorite:boolean;/** Came with the app instead of being added by the user. */sample?:true;albumId?:string;cameraLook?:CameraLook;face?:PhotoFace|null;edit:Edit;history:Step[]};
+export type Photo={id:string;uri:string;preview:string;thumb?:string;name:string;width:number;height:number;created:number;takenAt?:number|null;favorite:boolean;/** Came with the app instead of being added by the user. */sample?:true;albumId?:string;cameraLook?:CameraLook;face?:PhotoFace|null;depth?:PhotoDepth;edit:Edit;history:Step[]};
 export type Album={id:string;name:string};
 export type Recipe={id:string;name:string;description:string;edit:Edit;image?:string;category?:string;favorite?:boolean;strength?:number};
 export type Settings={signature?:boolean;keepHdr?:boolean;format:'JPEG'|'PNG'|'HEIF';quality:number;size:'Original'|'4K'|'Alta'|'Media'|'1080 px';info:boolean;haptics:boolean};
@@ -113,7 +116,8 @@ export function addStep(photo:Photo,edit:Edit,name:string):Photo{
 export function photoRecipeEdit(current:Edit,recipe:Recipe):Edit{
  if(recipe.strength===0)return current;
  const {crop,rotation,flip,straighten,perspective,composition,stamp,masks}=current;
- return {...scaleRecipe(recipe.edit,recipe.strength??100),points:current.points,people:current.people,crop,rotation,flip,straighten,perspective,composition,stamp,masks};
+ const look=scaleRecipe(recipe.edit,recipe.strength??100);
+ return {...look,lens:lensOnto(look.lens,current.lens),points:current.points,people:current.people,crop,rotation,flip,straighten,perspective,composition,stamp,masks};
 }
 
 export function applyPhotoRecipe(photo:Photo,recipe:Recipe):Photo{
@@ -127,7 +131,7 @@ export function applyPhotoRecipe(photo:Photo,recipe:Recipe):Photo{
  */
 export function pastedEdit(current:Edit,copied:Edit):Edit{
  const {crop,rotation,flip,straighten,perspective,composition,stamp,masks}=current;
- return {...shareableEdit(copied),points:current.points,people:current.people,crop,rotation,flip,straighten,perspective,composition,stamp,masks};
+ return {...shareableEdit(copied),lens:lensOnto(copied.lens,current.lens),points:current.points,people:current.people,crop,rotation,flip,straighten,perspective,composition,stamp,masks};
 }
 
 export function pastePhotoEdit(photo:Photo,copied:Edit):Photo{
@@ -150,6 +154,7 @@ export function scaleRecipe(edit:Edit,strength:number):Edit{
  output.layers=edit.layers?.map(layer=>({...layer,intensity:layer.intensity*scale}));
  output.develop=scaleDevelop(edit.develop,scale);
  output.cleanup=scaleCleanup(edit.cleanup,scale);
+ output.lens=scaleLens(edit.lens,scale);
  output.eyes=scaleEyes(edit.eyes,scale);
  output.makeup=scaleMakeup(edit.makeup,scale);
  return output;

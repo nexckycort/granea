@@ -1,7 +1,7 @@
 import type {Edit} from '../editor/model';
 import {isObject} from '../lib/validate';
 
-const kept=['composition','develop','stamp','luminanceCurve'] as const;
+const kept=['composition','develop','stamp','lens','luminanceCurve'] as const;
 
 const activeEyes=(value:unknown)=>!isObject(value)||Object.entries(value).some(([key,amount])=>key!=='color'&&amount!==0);
 const activeMakeup=(value:unknown)=>!isObject(value)||Object.keys(value).some(key=>key!=='strength'&&key!=='look');

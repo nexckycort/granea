@@ -25,7 +25,10 @@ import { detailsCopy } from './details-copy'
 import { widgetCopy } from './widget-copy'
 import { lightsCopy } from './lights-copy'
 import { viewfinderCopy } from './viewfinder-copy'
+import { framesCopy } from './frames-copy'
 import { looksCopy } from './looks-copy'
+import { filmCopy } from './film-copy'
+import { lensCopy } from './lens-copy'
 
 const baseTranslations: Readonly<Record<string, string>> = {
   "Por foto": "Per photo",
@@ -106,7 +109,6 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Selecciona un proyecto de foto en movimiento.": "Select a photo motion project.",
   "Esta versión de Granea no incluye el codificador GIF.": "This version of Granea does not include the GIF encoder.",
   "Compartir no está disponible en este dispositivo.": "Sharing is unavailable on this device.",
-  "Esta foto supera el límite de memoria a resolución completa (36 MP). Elige 4K o menos.": "This photo exceeds the full-resolution memory limit (36 MP). Choose 4K or smaller.",
   "Reintentar pendientes": "Retry remaining",
   "Fotos guardadas: {names}": "Saved photos: {names}",
   "No se pudo detectar el rostro.": "The face could not be detected.",
@@ -341,7 +343,7 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Foto": "Photo"
 }
 
-const translations: Readonly<Record<string, string>> = { ...baseTranslations, ...photoTranslations, ...feedbackCopy, ...selectiveCopy, ...negativeCopy, ...retouchCopy, ...rawCopy, ...cutoutCopy, ...rollsCopy, ...qrCopy, ...studioCopy, ...peopleCopy, ...memoriesCopy, ...darkroomCopy, ...creativeCopy, ...collageCopy, ...analysisCopy, ...incomingCopy, ...cleanupCopy, ...helpCopy, ...masksCopy, ...backupCopy, ...exportCopy, ...reviewCopy, ...detailsCopy, ...widgetCopy, ...lightsCopy, ...viewfinderCopy, ...looksCopy };
+const translations: Readonly<Record<string, string>> = { ...baseTranslations, ...photoTranslations, ...feedbackCopy, ...selectiveCopy, ...negativeCopy, ...retouchCopy, ...rawCopy, ...cutoutCopy, ...rollsCopy, ...qrCopy, ...studioCopy, ...peopleCopy, ...memoriesCopy, ...darkroomCopy, ...creativeCopy, ...collageCopy, ...analysisCopy, ...incomingCopy, ...cleanupCopy, ...helpCopy, ...masksCopy, ...backupCopy, ...exportCopy, ...reviewCopy, ...detailsCopy, ...widgetCopy, ...lightsCopy, ...viewfinderCopy, ...looksCopy, ...framesCopy, ...filmCopy, ...lensCopy };
 
 /** Keys that were written in English in the source and need a Spanish label. */
 const spanish: Readonly<Record<string, string>> = {

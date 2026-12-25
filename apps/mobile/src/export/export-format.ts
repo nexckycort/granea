@@ -16,7 +16,8 @@ export const exportFormats=(heif:boolean):ExportFormat[]=>heif?['JPEG','HEIF','P
 
 /** HEIF shares each color sample between two pixels per side, so an odd side is rendered one pixel smaller. */
 export function formatSize(format:ExportFormat,size:{width:number;height:number}){
- if(format!=='HEIF')return size;
+ const {width,height}=size;
+ if(format!=='HEIF')return {width,height};
  const even=(side:number)=>Math.max(2,side-side%2);
- return {width:even(size.width),height:even(size.height)};
+ return {width:even(width),height:even(height)};
 }

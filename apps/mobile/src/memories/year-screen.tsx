@@ -1,3 +1,4 @@
+import {depthOf} from '../lens/depth';
 import {Canvas,Picture,createPicture,useTypeface} from '@shopify/react-native-skia';
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {ScrollView,StyleSheet,View,useWindowDimensions} from 'react-native';
@@ -121,7 +122,7 @@ function PageView({page,scale,faces:type,press}:{page:PageLayout;scale:number;fa
   </View>
   {page.photos.map(({photo,slot,x,y,width:w,height:h})=><Press key={slot+photo.id} accessibilityRole="button" accessibilityLabel={photo.name} accessibilityHint={t('Cambiar foto')}
    onPress={()=>press({slot,photo})} style={{position:'absolute',left:x*scale,top:y*scale}}>
-   <PhotoRender uri={photo.preview} placeholder={photo.thumb} edit={photo.edit} face={photo.face} width={w*scale} height={h*scale} sourceW={photo.width} sourceH={photo.height}/>
+   <PhotoRender uri={photo.preview} placeholder={photo.thumb} edit={photo.edit} face={photo.face} depth={depthOf(photo)} width={w*scale} height={h*scale} sourceW={photo.width} sourceH={photo.height}/>
   </Press>)}
  </View>;
 }

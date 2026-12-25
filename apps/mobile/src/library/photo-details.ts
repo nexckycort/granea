@@ -1,6 +1,7 @@
 import {formatBytes} from '../backup/errors';
 import {sameValue} from '../backup/same';
 import {cameras} from '../camera/analog-camera';
+import {filmName} from '../camera/film';
 import {builtInRecipes,cropSize,freshEdit,photoRecipeEdit,presets,recipeNumericKeys,type Edit,type Photo,type Recipe} from '../editor/model';
 import type {Language,Translate} from '../i18n/copy';
 import {captureDate} from './capture-date';
@@ -10,7 +11,7 @@ export type Detail={name:string;value:string};
 function cameraName({cameraLook}:Photo,t:Translate){
  const camera=cameras.find(item=>item.id===cameraLook?.profile);
  if(!camera)return;
- return [camera.name,cameraLook?.film].filter(name=>name!==undefined).map(name=>t(name)).join(' · ');
+ return [t(camera.name),...(cameraLook?.film?[filmName(cameraLook,t)]:[])].join(' · ');
 }
 
 const blank:Recipe={id:'',name:'',description:'',edit:freshEdit()};

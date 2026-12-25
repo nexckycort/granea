@@ -8,6 +8,7 @@ import {BlurStyle,ClipOp,FilterMode,ImageFormat,MipmapMode,Skia,type SkCanvas,ty
 import {File,Paths} from 'expo-file-system';
 import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
+import {fromPreview} from '../lens/depth';
 import {addToGallery} from '../lib/gallery';
 import {requireGallery} from '../lib/permissions';
 import {C} from '../theme/theme';
@@ -25,7 +26,7 @@ export async function jpeg(uri:string,edge:number,width=0,height=0){
 
 const output={...defaults,format:'PNG' as const,signature:false};
 export async function preparePicture(photo:Photo,track:(uri:string)=>void,previous?:Picture){
- const preview=await renderFile({...photo,uri:photo.preview},photo.edit,output,undefined,960);
+ const preview=await renderFile(fromPreview(photo),photo.edit,output,undefined,960);
  track(preview);
  return withSource(photo,preview,previous);
 }
