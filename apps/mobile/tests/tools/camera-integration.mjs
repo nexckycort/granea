@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 const state=[];
 let cursor=0;
 let focused=true;
+// Only the return to the camera needs a mounted screen, and one run of its effects is enough.
+let mounting=false;
 let settingsOpened=0;
 const platform={OS:'android'};
 const hooks={
@@ -13,7 +15,7 @@ const hooks={
   if(!(i in state))state[i]=typeof initial==='function'?initial():initial;
   return [state[i],next=>{state[i]=typeof next==='function'?next(state[i]):next;}];
  },
- useEffect(){},useRef:current=>hooks.useState(()=>({current}))[0],useMemo:fn=>fn(),
+ useEffect(run){if(mounting)run();},useRef:current=>hooks.useState(()=>({current}))[0],useMemo:fn=>fn(),
  createElement:(type,props,...children)=>({type,props:{...props,children}}),
 };
 const jsx=(type,props)=>({type,props});
@@ -21,7 +23,7 @@ mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
 mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 mock.module('react',()=>({...hooks,default:hooks}));
 mock.module('react-native',()=>({
- AppState:{currentState:'active'},Platform:platform,StyleSheet:{create:x=>x},
+ AppState:{currentState:'active',addEventListener:()=>({remove(){}})},Platform:platform,StyleSheet:{create:x=>x},
  useWindowDimensions:()=>({width:400,height:800}),ScrollView:'scroll',View:'view',Image:'image',Alert:{},
 }));
 let permission={hasPermission:true};
@@ -220,4 +222,31 @@ render({...adjustable,look:fullLook}).slot.onLayout({nativeEvent:{layout:{width:
 view=render({...adjustable,look:fullLook});
 assert.equal(view.slot.style.position,'absolute');
 assert.ok(Math.abs(view.frame.width-393)<.05);
+
+// Android opens the camera at 1x after every photo. The chosen zoom must reach it before it starts again.
+state.length=0;
+permission={hasPermission:true};
+device.minZoom=.5;
+const zooms=[];
+render().skia.ref.current={controller:{minZoom:.5,maxZoom:5,setZoom:value=>{zooms.push(value);return Promise.reject(new Error('Camera is not active.'));}}};
+render().skia.onStarted();
+[render().chips].flat()[0].onChange('0.5×');
+assert.equal(render().skia.zoom,.5);
+function mount(){
+ mounting=true;
+ const views=render();
+ mounting=false;
+ return views;
+}
+focused=false;
+mount().skia.onStopped();
+assert.deepEqual(zooms,[]);
+focused=true;
+assert.equal(mount().skia.zoom,undefined);
+assert.deepEqual(zooms,[.5]);
+await new Promise(resolve=>setTimeout(resolve));
+render().skia.onStarted();
+view=render();
+assert.equal(view.skia.zoom,.5);
+assert.equal([view.chips].flat()[0].value,'0.5×');
 process.exit(0);
