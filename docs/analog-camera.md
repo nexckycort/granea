@@ -36,6 +36,28 @@ Mantén pulsado el visor y desliza hacia arriba o hacia abajo para recorrer los 
 
 La fila junto al disparador abre una regla para la exposición digital, el grano y la luz, y alterna el temporizador entre 0, 3 y 10 segundos. Mientras la regla se mueve, `look-draft.ts` limita las reconstrucciones del filtro en vivo y solo guarda el valor cuando se detiene o al disparar. El modo mínimo oculta la rueda, el cuerpo de la cámara y las acciones secundarias.
 
+## Películas simuladas
+
+Además de los rollos clásicos, que siguen siendo recetas de capas simples y no cambian, la cámara tiene doce películas: Piel 400, Bruma 400, Miel 200, Selva 400, Carnaval 100, Ocaso 400, Guacamaya 50, Rocío 100, Neón 800, Carbón 400, Vela 3200 y Ceniza 100. Se eligen en el cuerpo de la cámara, en sus ajustes o en el cuarto oscuro. En el editor están en **Capas → Agregar efecto → Película simulada**, también para fotos importadas.
+
+- `src/film/stocks.ts` guarda los parámetros. `film-table.ts` genera con ellos una tabla sRGB de 25 puntos por lado: mezcla de canales, curvas, saturación, contraste de copia, forzado y curva característica. Los valores provienen de GlassMeter. El crédito y la licencia están en `src/film/NOTICE.md` y en **Configuración → Código abierto**.
+- La capa `film-stock` guarda el id de la película y los pasos de forzado, nunca la tabla. Un id desconocido elimina la capa. En las preferencias de la cámara equivale a Original.
+- El forzado va de −2 a +3 pasos y cada película lo limita. También cambia la intensidad del grano, que es una capa `organic-grain` normal.
+- El orden es luz de cámara, color de la cámara y flash, halación, película, grano, marcos y ojo de pez.
+- `film-texture.ts` conserva hasta 16 tablas de unos 60 KB. Cambiar de película o de forzado genera una tabla en el hilo de JavaScript. El tiempo en Hermes y en teléfonos no se ha medido.
+
+### Halación
+
+`film-halation` extrae las altas luces en luz lineal sobre un mapa cuyo lado corto tiene 160 píxeles, lo desenfoca con un radio corto y otro largo, y suma a la foto solo lo que supera la luz de cada píxel. El tamaño del mapa depende de la foto y no de la salida, así que la vista previa, las teselas y la exportación coinciden. En una vista previa muy pequeña, el borde de una lámpara de pocos píxeles brilla algo menos que en la exportación. Ocaso 400 y Neón 800 la llevan por defecto y el usuario puede cambiarla con cualquier película simulada. Sobre una foto sin color es gris y más débil. La capa anterior `halation` no cambia.
+
+### En el visor
+
+`live-camera-renderer.ts` dibuja la película y la halación en el mismo orden que la foto guardada. La tabla se prepara una vez por aspecto y el worklet solo recibe una referencia. Los programas se compilan al usarse y se reutilizan entre aspectos. La halación añade cuatro superficies por fotograma, tres de ellas del tamaño del mapa. Sin película ni halación no se dibuja ninguna superficie adicional.
+
+El visor recibe el fotograma sin recortar. Una lámpara que queda justo fuera del encuadre puede iluminar el borde en el visor y no en la foto. Faltan por medir los FPS, la memoria y la temperatura en teléfonos reales.
+
+Para revisar las películas sin un dispositivo, desde `apps/mobile`: `bun tests/tools/render-films.ts carpeta 720 foto.jpg`. `bun tests/tools/check-film-tables.ts ruta` compara las tablas con el repositorio completo de GlassMeter.
+
 ## Android frame compatibility
 
 Granea requires Android 9 (API 28). Android uses native camera buffers by default. Devices whose buffers misbehave can select the unfiltered viewfinder, which applies the selected profile after capture. iOS continues to use native buffers. The original JPEG always comes from the separate still-photo output.
