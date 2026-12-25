@@ -276,6 +276,22 @@ permission={hasPermission:false};
 render(shooting);
 assert.equal(volume.active,false);
 
+// Reopening the app over its own camera pauses it so briefly that CameraX stays open and reports no new start.
+state.length=0;
+permission={hasPermission:true};
+appListeners.clear();
+mounting=true;
+render(shooting);
+mounting=false;
+render(shooting).skia.onStarted();
+assert.equal(render(shooting).labels['Capturar foto'].disabled,false);
+for(const listener of appListeners)listener('background');
+assert.equal(render(shooting).labels['Capturar foto'].disabled,true);
+for(const listener of appListeners)listener('active');
+assert.equal(render(shooting).labels['Capturar foto'].disabled,false);
+render(shooting).skia.onStopped();
+assert.equal(render(shooting).labels['Capturar foto'].disabled,true);
+
 // Android opens the camera at 1x after every photo. The chosen zoom must reach it before it starts again.
 state.length=0;
 permission={hasPermission:true};
