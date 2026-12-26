@@ -9,24 +9,25 @@ import type {Photo} from '../editor/model';
 import {BackgroundSheet} from './background';
 import {showDialog} from '../components/ui/dialog';
 import {showToast} from '../components/ui/toast';
-import {haptic} from '../components/ui/haptics';
 import {router,useFocusEffect,useLocalSearchParams} from 'expo-router';
 import {File} from 'expo-file-system';
 import {type ComponentRef,useCallback,useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,BackHandler,ScrollView,View} from 'react-native';
 import {Press} from '../components/ui/press';
 import {ArrowLeft,Undo2,Redo2,Check,Copy,Trash2,Ellipsis} from 'lucide-react-native';
-import {Button,Chips,Control,IconButton,Segments,Title,Txt,s} from '../components/ui/ui';
+import {Button,Chips,Control,IconButton,Title,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
 import {routedBoard,type TemplateRoute} from './template-route';
-import {positionPrint,backdrop,paintBackground,changePage,dimensions,onPage,reframe,templates,type Board,type Print} from './composition';
+import {positionPrint,backdrop,paintBackground,changePage,dimensions,reframe,templates,type Board,type Print} from './composition';
 import {BoardView} from './board-view';
 import {Designs,Frames} from './choices';
 import {adoptPicture,withoutMissing,type SavedCollage} from './project-files';
 import {hasContent} from './project-codec';
-import {allowedScales,defaultScale,fitScale,type Scale} from './resolution';
-import {preparePicture,saveCollage} from './save';
+import {useBoardExport} from './use-board-export';
+import {ExportReview} from './export-review';
+import {defaultScale,fitScale,type Scale} from './resolution';
+import {preparePicture} from './save';
 import {Caption,PageMenu,Action} from './workspace-controls';
 import {Tray} from './tray';
 import {resize,fill,gridBoard,localItems,redesign,addPhotos,space,placeSpare} from './designs';
@@ -64,11 +65,12 @@ function Workspace(){
  const files=useRef(new Set<string>());
  const track=(uri:string)=>{files.current.add(uri);};
  const picker=usePhotoPicker(track);
- const resume=useRef<{board:Board;requested:Scale;saved:number;scale:Scale}>(undefined);
+
  const [resolution,setScale]=useState<Scale>(defaultScale);
  const scale=fitScale(board?.ratio??'3:4',resolution);
  const project=useCollageProject('free');
  const {change,close,discard}=project;
+ const {save,earlier,checkpoint}=useBoardExport({board,scale,busy,wait,show,jump,project});
  useEffect(()=>{if(board)change({board,scale:resolution});},[board,resolution,change]);
  const [editing,edit]=useState(false);
  const {db}=useCatalog();
@@ -124,7 +126,7 @@ function Workspace(){
   if(index!==undefined){select(undefined);exchange(false);tool(structured?'Diseño':'Fotos');return;}
   const leave=()=>{
    if(params.kind){router.back();return;}
-   offset.current=0;resume.current=undefined;
+   offset.current=0;checkpoint(undefined);
    set(undefined);undo([]);redo([]);go(0);setScale(defaultScale);tool(structured?'Diseño':'Fotos');
   };
   wait(true);
@@ -134,7 +136,7 @@ function Workspace(){
     {text:t('Cancelar'),style:'cancel'},{text:t('Salir sin guardar'),style:'destructive',onPress:()=>{discard();leave();}},
    ]);
   }).finally(()=>wait(false));
- },[camera,edit,setScale,browse,board,busy,close,discard,editing,index,preview,structured,t,params.kind]);
+ },[checkpoint,camera,edit,setScale,browse,board,busy,close,discard,editing,index,preview,structured,t,params.kind]);
  useFocusEffect(useCallback(()=>{
   const listener=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true;});
   return ()=>listener.remove();
@@ -166,28 +168,6 @@ function Workspace(){
    edit(false);
   }catch(error){fail(error);}finally{wait(false);}
  }
- async function save(confirmed=false){
-  if(!board||busy)return;
-  if(!confirmed&&board.items.some(p=>p.month!==undefined&&!p.photo)){
-   showDialog('Faltan fotos','¿Quieres completar los meses pendientes o exportar ahora?',[
-    {text:'Completar',style:'cancel',onPress:()=>show(false)},{text:'Exportar',onPress:()=>void save(true)}]);return;
-  }
-  for(let i=0;i<board.pages;i++){
-   if(!backdrop(board,i).value&&!board.items.some(item=>(item.photo||item.text)&&onPage(item,board.ratio,i))){
-    show(false);jump(i);haptic('warn');showToast(t('Agrega una foto en cada página.'));return;
-   }
-  }
-  wait(true);
-  const earlier=resume.current?.board===board&&resume.current.requested===scale?resume.current:undefined;
-  try{
-   await project.flush();
-   const used=await saveCollage(board,{scale,resume:earlier,onPage:(saved,actual)=>{resume.current={board,requested:scale,saved,scale:actual};}});
-   resume.current=undefined;
-   if(used<scale)showDialog(t('Exportación completada'),t('La memoria no alcanzó para esa resolución. Se exportó a {width} × {height} px.',{width:w*used,height:h*used}));
-   else{haptic('success');showToast(t('Exportación completada'));}
-   show(false);
-  }catch(error){fail(error);}finally{wait(false);}
- }
  function open(entry:SavedCollage){
   const {board:available,missing}=withoutMissing(entry.project.board);
   if(entry.project.kind==='layout')available.layouts=[{design:available.design,gap:available.gap,margin:available.margin}];
@@ -200,7 +180,7 @@ function Workspace(){
   void pick(index,undefined,undefined,photos);
  }}/>;
  if(!board)return <View style={s.screen}><TemplatesScreen disabled={busy} selection={selection} change={collect} add={()=>void pick()} back={back} open={open} begin={next=>{
-  project.start(next.layouts?.[0]?'Cuadrículas':templates[next.design]);collect([]);set(next);
+  project.start(next.layouts?.[0]?(next.pages>1?t('Carrusel automático'):'Cuadrículas'):templates[next.design]);collect([]);set(next);
  }}/>{picker.sheet}</View>;
  if(browse)return <TemplatesScreen disabled={busy} initial={board.ratio} applySize={ratio=>{commit(resize(board,ratio));reset();explore(false);}} back={back} selection={localItems(board,page).flatMap(p=>p.photo?[p.photo]:[]).concat(board.spare??[])} begin={next=>{
   commit(redesign(board,page,next));reset();explore(false);
@@ -297,10 +277,8 @@ function Workspace(){
    {!preview&&page===pages-1&&<Action label="+ Agregar página" run={()=>pagesAction('add')}/>}
    {!preview&&<IconButton icon={Ellipsis} label={t('Más opciones')} onPress={()=>menu(true)}/>}
   </View>
-  {preview?<View style={ui.panel}>
-   <Txt size={13} color={C.muted}>{t('Resolución')}</Txt>
-   <Segments items={allowedScales(board.ratio).map(item=>`${item}x`)} value={`${scale}x`} onChange={value=>setScale(allowedScales(board.ratio).find(item=>`${item}x`===value)??defaultScale)}/>
-   <Button disabled={busy} onPress={()=>void save()}>{t('Guardar en el dispositivo')}</Button></View>:
+  {preview?<ExportReview board={board} scale={scale} setScale={setScale} busy={busy} saved={earlier?.saved??0}
+   save={()=>void save()} complete={i=>{show(false);jump(i);}}/>:
   <View style={ui.panel}>
    {tab==='Encuadre'&&photo?<View>
     <Control name={t('Ampliación')} min={100} max={300} value={photo.zoom*100} onChange={v=>crop({zoom:v/100})}/>
@@ -349,6 +327,7 @@ function Workspace(){
   {picker.sheet}
   </View>
   {editing&&photo&&<PhotoEditor picture={photo} cancel={()=>edit(false)} confirm={source=>void applyPhoto(source)}/>}
-  {busy&&!picker.sheet&&<View style={ui.busy}><ActivityIndicator color={C.amber}/></View>}
+  {busy&&!picker.sheet&&<View style={ui.busy}><ActivityIndicator color={C.amber}/>
+   {preview&&<Txt>{t('Guardando página {page} de {total}',{page:Math.min(pages,(earlier?.saved??0)+1),total:pages})}</Txt>}</View>}
  </View>;
 }

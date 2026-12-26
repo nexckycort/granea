@@ -1,3 +1,5 @@
+import {reuseDesign} from './carousel';
+import {AutomaticCard} from './automatic-card';
 import {captionFace} from './caption-font';
 import {reportError} from '../lib/report-error';
 import {Canvas,Picture,createPicture,type SkTypeface,type SkImage} from '@shopify/react-native-skia';
@@ -67,14 +69,18 @@ export function TemplatesScreen({disabled,begin,open,selection,change,add,initia
  const [a,b,c,d]=[useExample(0),useExample(1),useExample(2),useExample(3)];
  const photos=useMemo(()=>[a,b,c,d],[a,b,c,d]);
  const grid=category==='Cuadrículas',count=selection.length||4;
- const data=category==='Todas'?rows:grid?grids(count).map((_,i)=>[i]):category==='Destacados'?[[recap],[annual],[2,4]]:category==='Fotomatón'?[[5]]:rows.filter(row=>single(row[0])===(category==='Collages'));
+ const data=category==='Todas'?rows:grid?grids(count).map((_,i)=>[i]):category==='Destacados'?[[recap],[annual],[templates.indexOf('Diario de viaje')],[templates.indexOf('Entre escenas')],[2,4]]:category==='Fotomatón'?[[5]]:rows.filter(row=>single(row[0])===(category==='Collages'));
  return <View style={s.screen}>{projects?<View style={ui.actions}><Button secondary onPress={projects}>{t('Crear o abrir proyecto')}</Button></View>:<Header title="Collages" back={()=>browse&&open?show(false):back()}/>}
  {!browse&&open?<ScrollView contentContainerStyle={ui.list}>
   <Title>Seleccionar fotos · {selection.length}</Title>
   {!!selection.length&&<Tray photos={selection} change={change}/>}
   <Button disabled={disabled} onPress={()=>add?.()}>Agregar fotos</Button>
   <Button secondary={!selection.length} disabled={disabled} onPress={()=>show(true)}>{selection.length?'Continuar':'Explorar plantillas'}</Button>
-  <SavedCollages disabled={disabled} open={open}/>
+  <SavedCollages disabled={disabled} open={open} reuse={({project})=>{
+   const {board,kind}=project;
+   const source=kind==='layout'?{...board,layouts:[{design:board.design,gap:board.gap,margin:board.margin}]}:board;
+   begin(reuseDesign(source,selection));
+  }}/>
  </ScrollView>:<>
  <View style={{paddingHorizontal:16,gap:10}}>
   <Chips items={categories} value={category} onChange={pick}/>
@@ -83,6 +89,8 @@ export function TemplatesScreen({disabled,begin,open,selection,change,add,initia
   {category==="Fotomatón"&&<Txt color={C.muted}>Elige la tira para tomar cuatro fotos o repetir una toma.</Txt>}
  </View>
  <FlatList key={category} data={data} keyExtractor={row=>String(row[0])} contentContainerStyle={ui.list} initialNumToRender={2} windowSize={3}
+ ListHeaderComponent={selection.length>1&&selection.length<=1000&&['Todas','Destacados','Carruseles'].includes(category)?
+  <AutomaticCard selection={selection} ratio={ratio} width={space} begin={begin} disabled={disabled}/>:undefined}
  renderItem={({item:row})=><View style={ui.row}>{row.map(i=>{
   const board=grid?gridBoard(count,ratio,i):templateBoard(i,ratio);
   const countPhotos=board.items.filter(p=>!p.text).length;
@@ -95,7 +103,10 @@ export function TemplatesScreen({disabled,begin,open,selection,change,add,initia
     {Array.from({length:sample.pages-1},(_,j)=><View key={j} style={[ui.cut,{left:width*(j+1)/sample.pages}]}/>)}
    </View>
    {!grid&&(i===recap||i===annual)&&<Txt color={C.amber}>Nueva</Txt>}
-   <Title size={17}>{name}</Title>
+   <Title size={17}>{t(name)}</Title>
+   {selection.length>0&&selection.length!==countPhotos&&<Txt size={12} color={C.muted}>
+    {selection.length>countPhotos?t('En reserva: {count}',{count:selection.length-countPhotos}):t('Espacios libres: {count}',{count:countPhotos-selection.length})}
+   </Txt>}
    {!grid&&i===recap&&<Txt>12 meses, 12 recuerdos.</Txt>}
    <Txt size={12} color={C.muted}>{t(countPhotos===1?'{count} foto':'{count} fotos',{count:countPhotos})} · {t(board.pages===1?'{count} página':'{count} páginas',{count:board.pages})}</Txt>
   </Press>;
