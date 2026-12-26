@@ -2,7 +2,8 @@ import { useRequiredContext } from '../lib/use-required-context';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { createContext, useRef, useState, type ReactNode } from 'react';
-import { Platform } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
+import { getDocumentAsync } from 'expo-document-picker';
 import { showDialog } from '../components/ui/dialog';
 import { useTranslation } from '../i18n/language-provider';
 import { useCatalog } from '../library/catalog-provider';
@@ -10,7 +11,7 @@ import { failureActions, requireCamera } from '../lib/permissions';
 import type { ImportItem } from '../library/storage';
 import type { ReceivedPhoto } from './incoming';
 import {reportError} from '../lib/report-error';
-type Source = 'device' | 'camera';
+type Source = 'recent' | 'photos' | 'google' | 'camera';
 /** `received` marks photos sent by another app, which open on their own once imported. */
 export type PendingItem = ImportItem & Partial<Pick<ReceivedPhoto, 'received'>>;
 function useImportsState() {
@@ -24,9 +25,7 @@ function useImportsState() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const queued = useRef<Source | null>(null);
   function choose(source: Source) {
-    // iOS cannot present the picker until the menu has finished dismissing.
-    if (Platform.OS === 'ios') queued.current = source;
-    else void pick(source);
+    queued.current = source;
     setImportMenu(false);
   }
   function menuDismissed() {
@@ -57,6 +56,14 @@ function useImportsState() {
               takenAt,
             })),
           );
+      } else if (source === 'google') {
+        const google = requireOptionalNativeModule<{pickPhotos?(): Promise<ImportItem[] | null>}>('GraneaIncoming');
+        const items = await google?.pickPhotos?.();
+        if (items == null) showDialog(t('Google Fotos'), t('Google Fotos no está disponible en este dispositivo.'));
+        else confirm(items);
+      } else if (source === 'recent') {
+        const result = await getDocumentAsync({ type: 'image/*', multiple: true, copyToCacheDirectory: true });
+        if (!result.canceled) confirm(result.assets.map(({ uri, name }) => ({ uri, name })));
       } else {
         const r = await ImagePicker.launchImageLibraryAsync({
           mediaTypes: ['images'],
