@@ -1,3 +1,4 @@
+import {router} from 'expo-router';
 import {depthOf} from '../lens/depth';
 import {LibraryPhoto} from './library-photo';
 import {SectionBar,SectionLinks,SelectAll} from './section-bar';
@@ -70,6 +71,10 @@ export function Roll({shown,actions,photos,browser,open:openPhoto,settings,add}:
     <IconButton icon={SettingsIcon} label={t('Configuración')} onPress={settings}/>
    </TabHeader>
   </View>
+  {!selecting&&<Press accessibilityRole="button" onPress={()=>router.push({pathname:'/collage',params:{recap:'1'}})} style={{margin:14,borderRadius:18,backgroundColor:C.raised,padding:16,flexDirection:'row',alignItems:'center'}}>
+   <View style={{flex:1,gap:5}}><Txt color={C.amber} size={10} weight="600">NUEVA PLANTILLA</Txt><Text style={[styles.title,{fontSize:24}]}>Crea tu collage del 2026</Text><Txt size={13}>Usar plantilla ↗</Txt></View>
+   {[images.coast,images.flowers].map((source,i)=><View key={i} style={{padding:4,paddingBottom:13,backgroundColor:'#fffefa',marginLeft:-10,transform:[{rotate:i?'9deg':'-8deg'}]}}><Image source={source} style={{width:50,height:54}}/></View>)}
+  </Press>}
   <SectionBar title={t('Carrete')}>
    {selecting?<SelectAll onPress={()=>browser.setSelected(photos.map(p=>p.id))}/>:<SectionLinks current="Recientes" open={browser.setSection}/>}
   </SectionBar>

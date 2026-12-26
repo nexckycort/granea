@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {arrange,template,templateBoard,type Board} from '../src/collage/composition';
+import {recap,changePage,arrange,template,templateBoard,type Board} from '../src/collage/composition';
 import {IncompatibleProject,collageFiles,decodeProject,encodeProject,projectFiles,type CollageProject} from '../src/collage/project-codec';
 import {defaultFraming} from '../src/composition/composition';
 import {freshEdit,type Photo} from '../src/editor/model';
@@ -86,4 +86,40 @@ test('a newer format is told apart from damage, and details that can be rebuilt 
  const result=decodeProject(JSON.stringify({...saved(),scale:7,cover:'elsewhere.jpg'}),root);
  expect(result.scale).toBe(2);
  expect(result.cover).toBeUndefined();
+});
+
+import {addPhotos,placeSpare,fill,gridBoard,localItems,redesign,resize} from '../src/collage/designs';
+
+test('Recap fills chronologically, keeps the thirteenth photo and restores mixed pages',()=>{
+ const photos=Array.from({length:13},(_,i)=>({...picked,uri:file('month'+i+'.jpg')}));
+ const initial=fill(templateBoard(recap,'4:5'),photos);
+ expect(initial.items.map(p=>p.month)).toEqual(Array.from({length:12},(_,i)=>i));
+ for(let page=0;page<3;page++){
+  const n=2*page;
+  expect(localItems(initial,page).map(p=>p.photo?.uri)).toEqual([n,n+1,n+6,n+7].map(i=>photos[i].uri));
+ }
+ const mixed=redesign(initial,1,gridBoard(2,'1:1'));
+ const moved=changePage(resize(mixed,'21:9'),1,'right');
+ const saved=decodeProject(encodeProject({...project,board:moved}),root);
+ expect(saved.board.layouts?.[2]?.design).toBe(0);
+ expect(saved.board.spare?.length).toBe(3);
+ expect(saved.board.items.filter(p=>p.month!==undefined)).toHaveLength(8);
+ for(const photo of photos)expect(projectFiles(saved).has(photo.uri)).toBe(true);
+ const restored=redesign(saved.board,2,gridBoard(5,'4:5'));
+ expect(restored.spare).toEqual([]);
+ expect(localItems(restored,2)).toHaveLength(5);
+});
+
+test('Recap preserves month order after a layer move and exchanges the reserve without losing edits',()=>{
+ const board=templateBoard(recap,'4:5');
+ board.items.reverse();
+ const {next}=addPhotos(board,2,[edited,picked]);
+ expect(next.items[11].photo).toBe(edited);
+ expect(next.items[10].photo).toBe(picked);
+ const replaced=addPhotos(next,0,[picked],11).next;
+ expect(replaced.spare).toEqual([edited]);
+ const swapped=placeSpare(replaced,0,0,11)!;
+ expect(swapped.items[11].month).toBe(0);
+ expect(swapped.items[11].photo).toBe(edited);
+ expect(swapped.spare).toEqual([picked]);
 });

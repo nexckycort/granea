@@ -36,8 +36,8 @@ const Card=memo(function Card({entry,disabled,open,copy,remove}:Actions&{entry:S
  </View>;
 });
 
-/** Saved boards of one kind, newest first. Renders nothing until there is one. */
-export function SavedCollages({kind,disabled=false,open}:{kind:CollageKind;disabled?:boolean;open:(entry:SavedCollage)=>void}){
+/** Saved boards newest first. Renders nothing until there is one. */
+export function SavedCollages({kind,disabled=false,open}:{kind?:CollageKind;disabled?:boolean;open:(entry:SavedCollage)=>void}){
  const t=useTranslation();
  const translate=useLatest(t);
  const [list,setList]=useState<Awaited<ReturnType<typeof listCollages>>>();

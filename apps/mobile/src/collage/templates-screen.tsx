@@ -1,16 +1,15 @@
 import {Canvas,Picture,createPicture,type SkImage} from '@shopify/react-native-skia';
-import {router} from 'expo-router';
-import {memo,useEffect,useMemo,useState} from 'react';
-import {FlatList,StyleSheet,View,useWindowDimensions} from 'react-native';
+
+import {useEffect,useMemo,useState} from 'react';
+import {ScrollView,FlatList,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {Press} from '../components/ui/press';
-import {Button,Header,Sheet,Title,Txt,s} from '../components/ui/ui';
-import {useTranslation} from '../i18n/language-provider';
+import {Button,Header,Chips,Title,Txt,s} from '../components/ui/ui';
 import {assetFile} from '../lib/asset-file';
 import {useSharedImage} from '../lib/image-cache';
 import {images} from '../lib/images';
 import {C} from '../theme/theme';
 import {Ratios} from './choices';
-import {dimensions,templateBoard,templates,type Board} from './composition';
+import {grids,recap,type Ratio,dimensions,templateBoard,templates,type Board} from './composition';
 import {drawBoard} from './print';
 import type {SavedCollage} from './project-files';
 import {SavedCollages} from './saved-collages';
@@ -35,48 +34,67 @@ function useExample(index:number){
  return useSharedImage(uri);
 }
 
-const TemplateCard=memo(function TemplateCard({design,width,photos,pick}:{design:number;width:number;photos:readonly (SkImage|null)[];pick:(design:number)=>void}){
- const t=useTranslation();
- const board=useMemo(()=>templateBoard(design,'3:4'),[design]);
+import {BoardView} from './board-view';
+import {fill,gridBoard} from './designs';
+
+import type {Picture as Photo} from './layout';
+import {Tray} from './tray';
+
+
+function Example({board,width,photos}:{board:Board;width:number;photos:readonly (SkImage|null)[]}){
  const [w,h]=dimensions[board.ratio],scale=width/(w*board.pages),height=h*scale;
  const picture=useMemo(()=>createPicture(canvas=>{
   canvas.scale(scale,scale);
   const photo={uri:'',preview:'',zoom:1,horizontal:0,vertical:0};
-  const filled={...board,items:board.items.map(item=>({...item,photo}))};
-  drawBoard(canvas,filled,index=>photos[(design+index)%photos.length]??null);
- },{width,height}),[board,design,photos,scale,width,height]);
- return <Press accessibilityRole="button" accessibilityLabel={t(templates[design])} accessibilityHint={board.pages>1?t('{count} páginas',{count:board.pages}):undefined} onPress={()=>pick(design)} style={ui.card}>
-  <View style={{width,height,backgroundColor:C.paper}}>
-   <Canvas pointerEvents="none" style={StyleSheet.absoluteFill}><Picture picture={picture}/></Canvas>
-   {Array.from({length:board.pages-1},(_,i)=><View key={i} style={[ui.cut,{left:width*(i+1)/board.pages}]}/>)}
-  </View>
-  <View style={{width}}><Title size={21} style={ui.name}>{t(templates[design])}</Title></View>
-  {board.pages>1&&<Txt size={12} color={C.muted}>{t('{count} páginas',{count:board.pages})}</Txt>}
- </Press>;
-});
-
-export function TemplatesScreen({disabled,begin,open}:{disabled:boolean;begin:(board:Board)=>void;open:(entry:SavedCollage)=>void}){
- const t=useTranslation();
- const [selected,set]=useState<number>();
+  drawBoard(canvas,fill(board,board.items.map(()=>photo)),i=>photos[i%photos.length]??null);
+ },{width,height}),[board,photos,scale,width,height]);
+ return <Canvas pointerEvents="none" style={{width,height,backgroundColor:board.background?.color??C.paper}}><Picture picture={picture}/></Canvas>;
+}
+const categories=['Destacados','Cuadrículas','Collages','Carruseles','Fotomatón'] as const;
+type Props={disabled:boolean;begin:(board:Board)=>void;open?:(entry:SavedCollage)=>void;selection:Photo[];change?:(photos:Photo[])=>void;add?:()=>void;initial?:Ratio;applySize?:(ratio:Ratio)=>void;back:()=>void};
+export function TemplatesScreen({disabled,begin,open,selection,change,add,initial,applySize,back}:Props){
+ const [browse,show]=useState(!open);
+ const [category,pick]=useState<typeof categories[number]>('Destacados');
+ const [ratio,set]=useState<Ratio>(initial??'4:5');
  const space=Math.min(560,useWindowDimensions().width-32);
  const [a,b,c,d]=[useExample(0),useExample(1),useExample(2),useExample(3)];
  const photos=useMemo(()=>[a,b,c,d],[a,b,c,d]);
- return <View style={s.screen}><Header title={t('Collages')} back={()=>router.back()}/>
-  <FlatList data={rows} keyExtractor={row=>String(row[0])} contentContainerStyle={ui.list} initialNumToRender={3} windowSize={5}
-   ListHeaderComponent={<SavedCollages kind="free" disabled={disabled} open={open}/>}
-   ListFooterComponent={<Button secondary onPress={()=>router.push('/booth')}>{t('Fotomatón')}</Button>}
-   renderItem={({item:row})=><View style={ui.row}>
-    {row.map(design=><TemplateCard key={design} design={design} width={templateBoard(design,'3:4').pages>1?space:(space-12)/2} photos={photos} pick={set}/>)}
-   </View>}/>
-  {selected!==undefined&&<Sheet visible title={t('Tamaño del lienzo')} onClose={()=>set(undefined)}>
-   <Ratios pick={ratio=>begin(templateBoard(selected,ratio))}/>
-  </Sheet>}
+ const grid=category==='Cuadrículas',count=selection.length||4;
+ const data=grid?grids(count).map((_,i)=>[i]):category==='Destacados'?[[recap],[2,4]]:category==='Fotomatón'?[[5]]:rows.filter(row=>single(row[0])===(category==='Collages'));
+ return <View style={s.screen}><Header title="Collages" back={()=>browse&&open?show(false):back()}/>
+ {!browse&&open?<ScrollView contentContainerStyle={ui.list}>
+  <Title>Seleccionar fotos · {selection.length}</Title>
+  {!!selection.length&&<Tray photos={selection} change={change}/>}
+  <Button disabled={disabled} onPress={()=>add?.()}>Agregar fotos</Button>
+  <Button secondary={!selection.length} disabled={disabled} onPress={()=>show(true)}>{selection.length?'Continuar':'Explorar plantillas'}</Button>
+  <SavedCollages disabled={disabled} open={open}/>
+ </ScrollView>:<>
+ <View style={{paddingHorizontal:16,gap:10}}>
+  <Chips items={categories} value={category} onChange={pick}/>
+  <Ratios value={ratio} pick={set}/>
+  {applySize&&ratio!==initial&&<Button secondary onPress={()=>applySize(ratio)}>Aplicar tamaño a todas las páginas</Button>}
+  {category==="Fotomatón"&&<Txt color={C.muted}>Elige la tira para tomar cuatro fotos o repetir una toma.</Txt>}
+ </View>
+ <FlatList key={category} data={data} keyExtractor={row=>String(row[0])} contentContainerStyle={ui.list} initialNumToRender={2} windowSize={3}
+ renderItem={({item:row})=><View style={ui.row}>{row.map(i=>{
+  const board=grid?gridBoard(count,ratio,i):templateBoard(i,ratio);
+  const width=board.pages>1?space:(space-12)/2;
+  const name=grid?'Diseño '+(i+1):templates[i];
+  return <Press key={i} accessibilityRole="button" disabled={disabled} onPress={()=>begin(fill(board,selection))} style={[ui.card,{width}]}>
+   <View pointerEvents="none">
+    {selection.length?<BoardView board={fill(board,selection)} width={width/board.pages} choose={()=>{}}/>:<Example board={board} width={width} photos={photos}/>}
+    {Array.from({length:board.pages-1},(_,j)=><View key={j} style={[ui.cut,{left:width*(j+1)/board.pages}]}/>)}
+   </View>
+   {!grid&&i===recap&&<Txt color={C.amber}>Nueva</Txt>}
+   <Title size={21}>{name}</Title>
+   {!grid&&i===recap&&<Txt>12 meses, 12 recuerdos.</Txt>}
+   {board.pages>1&&<Txt size={12} color={C.muted}>{board.pages} páginas</Txt>}
+  </Press>;
+ })}</View>}/>
+ </>}
  </View>;
 }
 const ui=StyleSheet.create({
- list:{padding:16,gap:18},
- row:{flexDirection:'row',justifyContent:'center',gap:12},
- card:{alignItems:'center',gap:6},
- name:{textAlign:'center'},
- cut:{position:'absolute',top:0,bottom:0,width:1,backgroundColor:'#17151270'},
+ list:{padding:16,gap:18},row:{flexDirection:'row',justifyContent:'center',gap:12},
+ card:{alignItems:'center',gap:6},cut:{position:'absolute',top:0,bottom:0,width:1,backgroundColor:'#17151270'},
 });

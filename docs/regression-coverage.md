@@ -100,3 +100,11 @@ For every new user-visible regression, reproduce the failure in a device flow an
 The rows for the viewfinder, lights, looks, photo details, album and widget are in [Camera, widget and lens coverage](regression-coverage-camera.md).
 
 The rows for export size, memory, HEIF and HDR are in [Export coverage](regression-coverage-export.md).
+
+### Unified Collages and 2026 Recap
+
+Bun covers chronological placement, page-specific grids, resizing, project reload, reserve files and CanvasKit export of all three pages with empty months. Device flows below remain unverified. Use an installed iOS or Android app, camera and gallery access, two legacy projects (Layout and Collages), edited library photos and enough device photos for a thirteen-photo selection.
+
+1. Combine both sources, remove and reorder photos, then browse all five categories and sizes. Start Recap and exchange a spare with January. Select Intercambiar and drag January to February. Check that the labels stay put. Undo, redo, rotate a frame and reopen the saved project.
+2. Open the banner, fill one month and try both choices in the incomplete export warning. Check three ordered images with labels and no plus buttons.
+3. Reopen each legacy project. Add a grid, a strip and a free page. Take four shots, retake one, add text, span a cut, duplicate, move and delete pages. Resize the carousel and compare the exported cuts with the preview. Repeat in both themes.

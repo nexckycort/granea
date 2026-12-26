@@ -40,7 +40,7 @@ export function photoFiles(photo:Photo){
  return files;
 }
 
-const pictures=(board:Board)=>[board.background?.photo,...(board.overrides??[]).map(item=>item?.photo),...board.items.map(item=>item.photo)].filter(item=>item!==undefined);
+const pictures=(board:Board)=>[...board.spare??[],board.background?.photo,...(board.overrides??[]).map(item=>item?.photo),...board.items.map(item=>item.photo)].filter(item=>item!==undefined);
 export const pictureFiles=(picture:Picture)=>new Set([picture.uri,picture.preview,...(picture.source?photoFiles(picture.source):[])]);
 /** Every file a project needs, so that cleanup keeps it. */
 export function projectFiles({board,cover}:CollageProject){
@@ -53,12 +53,13 @@ export function mapPictures(board:Board,change:(picture:Picture)=>Picture|undefi
  const background=<T extends Background|undefined>(value:T)=>value?.photo?{...value,photo:change(value.photo)}:value;
  return {
   ...board,
+  ...(board.spare?{spare:board.spare.map(change).filter(p=>p!==undefined)}:{}),
   ...(board.background?{background:background(board.background)}:{}),
   ...(board.overrides?{overrides:Array.from(board.overrides,background)}:{}),
   items:board.items.map(item=>item.photo?{...item,photo:change(item.photo)}:item),
  };
 }
-export const hasContent=(board:Board)=>board.items.some(item=>item.photo)||!!board.background||!!board.overrides?.some(Boolean);
+export const hasContent=(board:Board)=>board.items.some(item=>item.photo||item.text)||!!board.spare?.length||!!board.background||!!board.overrides?.some(Boolean);
 
 export function encodeProject(project:CollageProject){
  const {kind,name,updated,scale,cover,board}=project;
@@ -71,9 +72,9 @@ export function encodeProject(project:CollageProject){
   return {uri:storedFile(uri),preview:storedFile(preview),source:id,sourceWidth,sourceHeight,zoom,horizontal,vertical};
  }
  const saved={
-  ratio:board.ratio,pages:board.pages,design:board.design,gap:board.gap,margin:board.margin,
+  layouts:board.layouts,spare:board.spare?.map(picture),ratio:board.ratio,pages:board.pages,design:board.design,gap:board.gap,margin:board.margin,
   background:background(board.background),overrides:board.overrides&&Array.from(board.overrides,background),
-  items:board.items.map(({x,y,width,height,angle,frame,locked,photo})=>({x,y,width,height,angle,frame,locked,photo:photo&&picture(photo)})),
+  items:board.items.map(({x,y,width,height,angle,frame,booth,text,month,locked,photo})=>({x,y,width,height,angle,frame,booth,text,month,locked,photo:photo&&picture(photo)})),
  };
  const photos=Array.from(sources,([photo,id])=>({...mapPhotoFiles(photo,storedFile),id,thumb:undefined,albumId:undefined}));
  const library:unknown=photos.length?JSON.parse(encodeLibrary({...blank,photos})):undefined;
@@ -120,7 +121,9 @@ export function decodeProject(raw:string,documentRoot:string):CollageProject{
   if(!isObject(item))throw invalid();
   const {x,y,width,height,angle,frame}=item;
   if(!range(x,-1e6,1e6)||!range(y,-1e6,1e6)||!range(width,1,1e6)||!range(height,1,1e6)||!range(angle,-360,360)||!count(frame,0,styles.length-1))throw invalid();
-  return {x,y,width,height,angle,frame,...(item.locked===true?{locked:true}:{}),...(item.photo===undefined?{}:{photo:picture(item.photo)})};
+  if(item.text!==undefined&&(typeof item.text!=='string'||!item.text.length||item.text.length>100))throw invalid();
+  if(item.month!==undefined&&!count(item.month,0,11))throw invalid();
+  return {x,y,width,height,angle,frame,...(item.booth===true?{booth:true}:{}),...(typeof item.text==="string"?{text:item.text}:{}),...(item.month!==undefined?{month:item.month}:{}),...(item.locked===true?{locked:true}:{}),...(item.photo===undefined?{}:{photo:picture(item.photo)})};
  }
  const {board,name,updated,cover}=value;
  const kind=value.kind==='layout'||value.kind==='free'?value.kind:undefined;
@@ -131,6 +134,13 @@ export function decodeProject(raw:string,documentRoot:string):CollageProject{
   (board.overrides!==undefined&&!Array.isArray(board.overrides))||(kind==='layout'&&board.items.length<2))throw invalid();
  const items=board.items.map(print);
  if(!count(design,0,(kind==='layout'?grids(items.length):templates).length-1))throw invalid();
+ if(board.spare!==undefined&&!Array.isArray(board.spare))throw invalid();
+ if(board.layouts!==undefined&&(!Array.isArray(board.layouts)||board.layouts.length!==pages))throw invalid();
+ const layouts=board.layouts?.map((v:unknown)=>{
+  if(v===null)return null;
+  if(!isObject(v)||!count(v.design,0,7)||!range(v.gap,0,80)||!range(v.margin,0,160))throw invalid();
+  return {design:v.design,gap:v.gap,margin:v.margin};
+ });
  const paper=background(board.background);
  return {
   kind,name,updated,
@@ -138,6 +148,6 @@ export function decodeProject(raw:string,documentRoot:string):CollageProject{
   scale:fitScale(ratio,scales.find(item=>item===value.scale)??defaultScale),
   // The cover is drawn again when it is missing.
   ...(typeof cover==='string'&&filePattern.test(cover)?{cover:file(cover)}:{}),
-  board:{ratio,pages,design,gap,margin,items,...(paper?{background:paper}:{}),...(board.overrides?{overrides:board.overrides.map(background)}:{})},
+  board:{ratio,pages,design,gap,margin,items,...(layouts?{layouts}:{}),...(board.spare?{spare:board.spare.map(picture)}:{}),...(paper?{background:paper}:{}),...(board.overrides?{overrides:board.overrides.map(background)}:{})},
  };
 }

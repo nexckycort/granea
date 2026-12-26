@@ -6,13 +6,15 @@ export type Ratio=typeof ratios[number];
 export const dimensions:Record<Ratio,[number,number]>={'4:5':[1080,1350],'3:4':[1080,1440],'9:16':[1080,1920],'1:1':[1080,1080],'21:9':[2520,1080]};
 export const templates=templateSpecs.map(({name})=>name);
 export const styles=['Sin marco','Clásico','Cuadrado','Vertical','Wide','Mini','Crema','Papel','Desgastado','Irregular','Película negra','Negativo','Circular'];
-export type Print=Box&{locked?:boolean;angle:number;frame:number;photo?:Picture};
+export type Print=Box&{booth?:boolean;text?:string;month?:number;locked?:boolean;angle:number;frame:number;photo?:Picture};
 export type Background={color:string;photo?:Picture};
-export type Board={background?:Background;overrides?:(Background|undefined)[];ratio:Ratio;pages:number;items:Print[];design:number;gap:number;margin:number};
+export type Board={spare?:Picture[];layouts?:(Grid|null)[];background?:Background;overrides?:(Background|undefined)[];ratio:Ratio;pages:number;items:Print[];design:number;gap:number;margin:number};
+export type Grid={design:number;gap:number;margin:number};
+export const recap=templates.indexOf('2026 Recap');
 type Cell=typeof templateSpecs[number]['prints'][number];
 function place(design:number,ratio:Ratio,cells:readonly Cell[],page:number):Print[]{
  const [w,h]=dimensions[ratio];
- return cells.map(([x,y,width,height,angle=0])=>({x:(x+page)*w,y:y*h,width:width*w,height:height*h,angle,frame:templateSpecs[design].frame}));
+ return cells.map(([x,y,width,height,angle=0])=>({x:(x+page)*w,y:y*h,width:width*w,height:height*h,angle,...(design===5?{booth:true}:{}),...(design===recap?{month:Math.round((x-.055)*2)+(y>.5?6:0)}:{}),frame:templateSpecs[design].frame}));
 }
 /** Prints for one page added to a board. Photos that cross a cut are left out because their other half would cover a page that is already in use. */
 export function template(design:number,ratio:Ratio,page=0):Print[]{
@@ -24,9 +26,10 @@ export function template(design:number,ratio:Ratio,page=0):Print[]{
 /** A new board with every page of a template. Its previews are drawn from this same board. */
 export function templateBoard(design:number,ratio:Ratio):Board{
  const {prints,pages=1}=templateSpecs[design];
- return {design,ratio,pages,items:place(design,ratio,prints,0),gap:0,margin:0};
+ return {...(design===recap?{background:{color:"#f6f1e7"}}:{}),design,ratio,pages,items:place(design,ratio,prints,0),gap:0,margin:0};
 }
 export function grids(n:number){
+ if(n<=1)return [[{x:0,y:0,width:1,height:1}]];
  const bands=(count:number,rotate=false,hero=false)=>{
   const result:Box[]=[];
   for(let i=0;i<count;i++){
@@ -63,12 +66,13 @@ export function changePage(board:Board,page:number,action:'add'|'copy'|'remove'|
   const home=Math.min(board.pages-1,Math.max(0,Math.floor((item.x+item.width/2)/w)));
   return order.flatMap((p,i)=>p===home?[{...item,x:item.x+(i-home)*w}]:[]);
  });
- if(action==='add')items.push(...template(board.design,board.ratio,page+1));
- return {...board,items,pages:order.length,overrides:board.overrides&&order.map(i=>board.overrides?.[i])};
+ if(action==='add')items.push(...template(board.design===recap?0:board.design,board.ratio,page+1));
+ return {...board,items,layouts:board.layouts&&order.map(i=>board.layouts?.[i]??null),pages:order.length,overrides:board.overrides&&order.map(i=>board.overrides?.[i])};
 }
-export function windowBox({width:w,height:h,frame:f}:Print){
+export function windowBox({width:w,height:h,frame:f,month}:Print){
  const m=Math.min(w,h)*[0,.055,.065,.03,.05,.07,.06,.065,.075,.07,.065,.12,.09][f];
  const width=w-2*m,height=h-m*([1,5,6,7,8].includes(f)?4:2);
+ if(month!==undefined)return {x:m,y:m,width,height:Math.min(height,h*.84-m)};
  const side=Math.min(width,height);
  return f===12?{x:(w-side)/2,y:(h-side)/2,width:side,height:side}:{x:m,y:m,width,height};
 }
