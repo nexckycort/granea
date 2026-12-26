@@ -49,9 +49,12 @@ export function contentKey(value:string){
  return (a>>>0).toString(36)+(b>>>0).toString(36)+value.length.toString(36);
 }
 
-/** Applies `path` to every file an edit names and `lut` to every 3D table. Collages and backups use it too, so a new kind of file is added here once. */
-export function mapEdit(edit:Edit,path:(uri:string)=>string,lut:(data:string)=>string):Edit{
- const layers=edit.layers?.map(layer=>layer.lut?{...layer,lut:{...layer.lut,data:lut(layer.lut.data)}}:layer);
+/**
+ * Applies `path` to every file an edit names and `lut` to every 3D table, which also receives the object that
+ * holds the table. Collages and backups use it too, so a new kind of file is added here once.
+ */
+export function mapEdit(edit:Edit,path:(uri:string)=>string,lut:(data:string,owner:object)=>string):Edit{
+ const layers=edit.layers?.map(layer=>layer.lut?{...layer,lut:{...layer.lut,data:lut(layer.lut.data,layer.lut)}}:layer);
  const source=edit.composition?.source;
  const masks=edit.masks?.map(mask=>'raster' in mask.area?{...mask,area:{...mask.area,raster:path(mask.area.raster)}}:mask);
  return {
@@ -62,31 +65,68 @@ export function mapEdit(edit:Edit,path:(uri:string)=>string,lut:(data:string)=>s
  };
 }
 
-/** Serializes the library with relative paths and each 3D LUT stored once, however many edits use it. */
-export function encodeLibrary(library:Library){
+/** Whether `mapEdit` would change anything. Most edits name no file and no table, and are saved as they are. */
+function namesFiles(edit:Edit){
+ return Boolean(edit.composition?.source)||edit.layers?.some(layer=>layer.lut)===true||edit.masks?.some(mask=>'raster' in mask.area)===true;
+}
+
+/**
+ * Fingerprints of the tables already saved once, by the object that holds each one. Every save would otherwise
+ * read each table again from end to end. The entry goes away with its table and is ignored if the data changed.
+ */
+const lutKeys=new WeakMap<object,{data:string;key:string;hash:typeof contentKey}>();
+
+/**
+ * The library as it is written: relative paths, and each 3D LUT stored once, however many edits use it. Edits
+ * and history that name no file are the objects of `library` themselves, so nothing here may be modified.
+ */
+export function storedLibrary(library:Library,hash=contentKey){
  const luts:Record<string,string>={};
  const references=new Map<string,string>();
- const lut=(data:string)=>{
+ const lut=(data:string,owner:object)=>{
   const existing=references.get(data);
   if(existing!==undefined)return existing;
-  let key=contentKey(data);
+  const known=lutKeys.get(owner);
+  const reusable=known?.data===data&&known.hash===hash;
+  let key=reusable?known.key:hash(data);
+  if(!reusable)lutKeys.set(owner,{data,key,hash});
   while(luts[key]!==undefined&&luts[key]!==data)key+='_';
   luts[key]=data;
   const reference=lutPrefix+key;
   references.set(data,reference);
   return reference;
  };
- const edit=(value:Edit)=>mapEdit(value,storedPath,lut);
+ // The last step of a history is usually the edit of its photo, so each object is converted once.
+ const converted=new Map<Edit,Edit>();
+ const edit=(value:Edit)=>{
+  if(!namesFiles(value))return value;
+  let stored=converted.get(value);
+  if(!stored)converted.set(value,stored=mapEdit(value,storedPath,lut));
+  return stored;
+ };
+ const steps=(history:Step[])=>{
+  let stored:Step[]|undefined;
+  for(let index=0;index<history.length;index++){
+   const step=history[index]!,value=edit(step.edit);
+   if(value===step.edit&&!stored)continue;
+   stored??=history.slice(0,index);
+   stored.push(value===step.edit?step:{...step,edit:value});
+  }
+  return stored??history;
+ };
  const photos=library.photos.map(photo=>({
   ...photo,uri:storedPath(photo.uri),preview:storedPath(photo.preview),...(photo.thumb?{thumb:storedPath(photo.thumb)}:{}),edit:edit(photo.edit),
   depth:photo.depth&&mapDepth(photo.depth,storedPath),
-  history:photo.history.map(step=>({...step,edit:edit(step.edit)})),
+  history:steps(photo.history),
  }));
  const recipes=library.recipes.map(recipe=>({
   ...recipe,edit:edit(recipe.edit),...(recipe.image?{image:storedPath(recipe.image)}:{}),
  }));
- return JSON.stringify({version:libraryVersion,...library,photos,recipes,luts});
+ return {version:libraryVersion,...library,photos,recipes,luts};
 }
+
+/** Serializes the library with relative paths and each 3D LUT stored once, however many edits use it. */
+export const encodeLibrary=(library:Library)=>JSON.stringify(storedLibrary(library));
 
 function inlineLuts(value:unknown,luts:Record<string,unknown>){
  if(!isObject(value)||!Array.isArray(value.layers))return value;

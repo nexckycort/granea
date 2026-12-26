@@ -1,6 +1,7 @@
 import type {Photo} from '../editor/model';
 import type {Language} from '../i18n/copy';
 import {createQueue} from '../lib/serial';
+import {hasEveryPhoto} from '../library/find-photo';
 import {planWidget,sameWidget,type WidgetState} from './widget-plan';
 
 export type WidgetHost={
@@ -88,7 +89,7 @@ export function createWidgetSync(host:WidgetHost,delay=calm){
   saved(photos:readonly Photo[]){
    if(photos===latest)return;
    latest=photos;
-   if(shown===undefined||shown?.some(id=>!photos.some(photo=>photo.id===id)))quietly(prune);
+   if(shown===undefined||(shown&&!hasEveryPhoto(photos,shown)))quietly(prune);
    schedule();
   },
   speak(next:Language){

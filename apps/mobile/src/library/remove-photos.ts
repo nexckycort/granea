@@ -11,7 +11,8 @@ export function takePhotos(photos:Photo[],ids:ReadonlySet<string>):Removed{
  * already there stays untouched and a position past the end means the end.
  */
 export function restorePhotos(photos:Photo[],removed:Removed):Photo[]{
- const present=new Set(photos.map(photo=>photo.id));
+ const wanted=new Set(removed.map(({photo})=>photo.id)),present=new Set<string>();
+ for(const {id} of photos)if(wanted.has(id))present.add(id);
  const next=[...photos];
  for(const {photo,index} of removed)if(!present.has(photo.id))next.splice(index,0,photo);
  return next;
