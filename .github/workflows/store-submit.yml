@@ -82,6 +82,11 @@ jobs:
           edits=androidpublisher/v3/applications/cc.evuo.granea/edits
           play() { curl --fail-with-body --silent --show-error -H "Authorization: Bearer $TOKEN" "$@"; }
           edit=$(play -X POST "$api/$edits" | jq -er .id)
+          # Record the baseline for release notes without changing the production track.
+          if ! play "$api/$edits/$edit/tracks/production" |
+            jq -c '{production: [.releases[]? | {versionCodes, status}]}' ; then
+            echo "::warning::Could not read the Google Play production track"
+          fi
           code=$(play -H 'Content-Type: application/octet-stream' --data-binary "@$RUNNER_TEMP/release/granea.aab" "$api/upload/$edits/$edit/bundles?uploadType=media" | jq -er .versionCode)
           jq -n --arg code "$code" '{track:"internal",releases:[{versionCodes:[$code],status:"completed"}]}' |
             play -X PUT -H 'Content-Type: application/json' --data @- "$api/$edits/$edit/tracks/internal"
