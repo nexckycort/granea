@@ -1,6 +1,7 @@
+import {useFocusEffect} from 'expo-router';
 import {Copy,Trash2} from 'lucide-react-native';
-import {memo,useEffect,useRef,useState} from 'react';
-import {FlatList,Image,StyleSheet,View} from 'react-native';
+import {memo,useCallback,type ReactNode,useRef,useState} from 'react';
+import {FlatList,Image,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {showDialog} from '../components/ui/dialog';
 import {Press} from '../components/ui/press';
 import {IconButton,Txt} from '../components/ui/ui';
@@ -39,14 +40,15 @@ const Card=memo(function Card({entry,disabled,open,copy,remove,reuse}:Actions&{e
  </View>;
 });
 
-/** Saved boards newest first. Renders nothing until there is one. */
-export function SavedCollages({kind,disabled=false,open,reuse}:{reuse:Actions['reuse'];kind?:CollageKind;disabled?:boolean;open:(entry:SavedCollage)=>void}){
+/** Show recent projects as a grid, or as a horizontal shelf inside the photo picker. */
+export function SavedCollages({kind,disabled=false,open,reuse,empty}:{empty?:ReactNode;reuse:Actions['reuse'];kind?:CollageKind;disabled?:boolean;open:(entry:SavedCollage)=>void}){
  const t=useTranslation();
  const translate=useLatest(t);
+ const columns=Math.max(1,Math.floor((useWindowDimensions().width-20)/(cardWidth+12)));
  const [list,setList]=useState<Awaited<ReturnType<typeof listCollages>>>();
  const [busy,wait]=useState(false);
  const working=useRef(false);
- useEffect(()=>{
+ useFocusEffect(useCallback(()=>{
   let active=true;
   // A saved project has no cover until someone looks at the list, so editing never waits for one.
   async function load(){
@@ -66,7 +68,7 @@ export function SavedCollages({kind,disabled=false,open,reuse}:{reuse:Actions['r
   }
   load().catch(()=>{if(active)showDialog(translate.current('No se pudieron leer los proyectos.'));});
   return ()=>{active=false;};
- },[kind,translate]);
+ },[kind,translate]));
  async function change(action:()=>Promise<void>){
   if(working.current)return;
   working.current=true;
@@ -92,7 +94,12 @@ export function SavedCollages({kind,disabled=false,open,reuse}:{reuse:Actions['r
  const [stable]=useState<Actions>(()=>({
   reuse:entry=>actions.current.reuse(entry),open:entry=>actions.current.open(entry),copy:entry=>actions.current.copy(entry),remove:entry=>actions.current.remove(entry),
  }));
- if(!list||(!list.entries.length&&!list.unreadable))return null;
+ if(!list)return null;
+ if(!list.entries.length&&!list.unreadable)return empty?<View style={styles.empty}>{empty}</View>:null;
+ if(empty)return <FlatList key={columns} numColumns={columns} data={list.entries} keyExtractor={entry=>entry.id}
+  contentContainerStyle={styles.grid} columnWrapperStyle={columns>1?styles.columns:undefined}
+  ListHeaderComponent={list.unreadable>0?<Txt size={13} color={C.danger}>{t('Hay proyectos que no se pudieron leer. Se conservaron sus archivos.')}</Txt>:null}
+  initialNumToRender={6} windowSize={3} renderItem={({item})=><Card entry={item} disabled={disabled||busy} {...stable}/>}/>;
  return <View style={styles.section}>
   <Txt color={C.muted}>{t('Proyectos')}</Txt>
   {list.unreadable>0&&<Txt size={13} color={C.danger}>{t('Hay proyectos que no se pudieron leer. Se conservaron sus archivos.')}</Txt>}
@@ -101,6 +108,9 @@ export function SavedCollages({kind,disabled=false,open,reuse}:{reuse:Actions['r
  </View>;
 }
 const styles=StyleSheet.create({
+ grid:{padding:16,gap:16},
+ columns:{gap:12,justifyContent:'space-evenly'},
+ empty:{padding:24,alignItems:'center'},
  section:{gap:8,alignSelf:'stretch'},
  row:{gap:12},
  card:{width:cardWidth},

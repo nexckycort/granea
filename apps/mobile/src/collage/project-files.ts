@@ -73,6 +73,8 @@ export function adoptPicture(picture:Picture):Promise<Picture>{
 /** Lets the next cleanup consider the files of a board that was closed. */
 export const releaseFiles=()=>enqueue(()=>{claimed.clear();return Promise.resolve();});
 
+export const readCollage=(id:string)=>enqueue(()=>read(id));
+
 async function read(id:string):Promise<SavedCollage>{
  let failure:unknown;
  // A backup without a primary file indicates an interrupted replacement.

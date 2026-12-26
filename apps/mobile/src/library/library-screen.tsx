@@ -68,10 +68,11 @@ export function LibraryScreen(props: LibraryScreenProps) {
      :tab==='Cámara'?<Suspense fallback={null}><CameraScreen back={browser.leaveCamera} onLock={setLocked}/></Suspense>
      :<>
       <TabHeader title={t(tab)}>
+       <IconButton icon={Plus} label={t('Nuevo proyecto')} onPress={()=>router.push('/collage')}/>
        <IconButton icon={Images} label={t('Recuerdos')} onPress={()=>setMemories(true)}/>
        <IconButton icon={SettingsIcon} label={t('Configuración')} onPress={openSettings}/>
       </TabHeader>
-      <Suspense fallback={null}><TemplatesScreen disabled={false} selection={[]} projects={()=>router.push('/collage')}
+      <Suspense fallback={null}><TemplatesScreen disabled={false} selection={[]} projects={(projectId,reuse)=>router.push({pathname:'/collage',params:{projectId,reuse:reuse?'1':'0'}})}
        begin={board=>router.push({pathname:'/collage',params:templateParams(board)})}/></Suspense>
       {memories&&<Suspense fallback={null}><Memories photos={db.photos} close={()=>setMemories(false)} open={p=>openPhoto(p.id)}
        add={()=>{setMemories(false);setImportMenu(true);}} camera={()=>{setMemories(false);setTab('Cámara');}}/></Suspense>}

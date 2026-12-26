@@ -103,7 +103,7 @@ The rows for export size, memory, HEIF and HDR are in [Export coverage](regressi
 
 ### Unified Collages and 2026 Recap
 
-The Collages tab opens templates directly. `template-route.test.ts` checks all templates and four-photo grids at every ratio. Device verification is pending. Run `android-collage-projects.mjs` on an onboarded Spanish Android install with Retrato.jpg and gallery save permission. Check that Back returns to the selected category and ratio. On both platforms verify Recuerdos in the header and Recorte, Película and Efectos in the photo editor.
+The Collages tab opens templates directly. `template-route.test.ts` checks all templates and four-photo grids at every ratio. Device verification is pending. Run `android-collage-projects.mjs` on an onboarded Spanish Android install with Retrato.jpg and gallery save permission. Check Recientes after saving, swipe below the canvas and undo an added page. Verify the last grid repeats without photos. On both platforms verify Recuerdos in the header and Recorte, Película and Efectos in the photo editor.
 
 Bun covers chronological placement, page-specific grids, resizing, project reload, reserve files and CanvasKit export of all three pages with empty months. Device flows below remain unverified. Use an installed iOS or Android app, camera and gallery access, two legacy projects (Layout and Collages), edited library photos and enough device photos for a thirteen-photo selection.
 

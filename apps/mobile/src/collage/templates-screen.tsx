@@ -59,18 +59,19 @@ function Example({board,width,photos}:{board:Board;width:number;photos:readonly 
  return <Canvas pointerEvents="none" style={{width,height,backgroundColor:board.background?.color??C.paper}}><Picture picture={picture}/></Canvas>;
 }
 const categories=['Todas','Destacados','Cuadrículas','Collages','Carruseles','Fotomatón'] as const;
-type Props={disabled:boolean;begin:(board:Board)=>void;open?:(entry:SavedCollage)=>void;selection:Photo[];change?:(photos:Photo[])=>void;add?:()=>void;initial?:Ratio;applySize?:(ratio:Ratio)=>void;}&({projects:()=>void;back?:never}|{projects?:never;back:()=>void});
+const homeCategories=['Todas','Recientes',...categories.slice(1)] as const;
+type Props={disabled:boolean;begin:(board:Board)=>void;open?:(entry:SavedCollage)=>void;selection:Photo[];change?:(photos:Photo[])=>void;add?:()=>void;initial?:Ratio;applySize?:(ratio:Ratio)=>void;}&({projects:(id:string,reuse:boolean)=>void;back?:never}|{projects?:never;back:()=>void});
 export function TemplatesScreen({disabled,begin,open,selection,change,add,initial,applySize,back,projects}:Props){
  const t=useTranslation();
  const [browse,show]=useState(!open);
- const [category,pick]=useState<typeof categories[number]>(projects?'Todas':'Destacados');
+ const [category,pick]=useState<typeof homeCategories[number]>(projects?'Todas':'Destacados');
  const [ratio,set]=useState<Ratio>(initial??'4:5');
  const space=Math.min(560,useWindowDimensions().width-32);
  const [a,b,c,d]=[useExample(0),useExample(1),useExample(2),useExample(3)];
  const photos=useMemo(()=>[a,b,c,d],[a,b,c,d]);
  const grid=category==='Cuadrículas',count=selection.length||4;
  const data=category==='Todas'?rows:grid?grids(count).map((_,i)=>[i]):category==='Destacados'?[[recap],[annual],[templates.indexOf('Diario de viaje')],[templates.indexOf('Entre escenas')],[2,4]]:category==='Fotomatón'?[[5]]:rows.filter(row=>single(row[0])===(category==='Collages'));
- return <View style={s.screen}>{projects?<View style={ui.actions}><Button secondary onPress={projects}>{t('Crear o abrir proyecto')}</Button></View>:<Header title="Collages" back={()=>browse&&open?show(false):back()}/>}
+ return <View style={s.screen}>{!projects&&<Header title="Collages" back={()=>browse&&open?show(false):back()}/>}
  {!browse&&open?<ScrollView contentContainerStyle={ui.list}>
   <Title>Seleccionar fotos · {selection.length}</Title>
   {!!selection.length&&<Tray photos={selection} change={change}/>}
@@ -83,7 +84,13 @@ export function TemplatesScreen({disabled,begin,open,selection,change,add,initia
   }}/>
  </ScrollView>:<>
  <View style={{paddingHorizontal:16,gap:10}}>
-  <Chips items={categories} value={category} onChange={pick}/>
+  <Chips items={projects?homeCategories:categories} value={category} onChange={pick}/>
+ </View>
+ {category==='Recientes'&&projects?
+  <SavedCollages disabled={disabled} open={entry=>projects(entry.id,false)} reuse={entry=>projects(entry.id,true)}
+   empty={<Txt color={C.muted}>{t('Tus proyectos guardados aparecerán aquí.')}</Txt>}/>
+ :<>
+ <View style={{paddingHorizontal:16,gap:10}}>
   <Ratios value={ratio} pick={set}/>
   {applySize&&ratio!==initial&&<Button secondary onPress={()=>applySize(ratio)}>Aplicar tamaño a todas las páginas</Button>}
   {category==="Fotomatón"&&<Txt color={C.muted}>Elige la tira para tomar cuatro fotos o repetir una toma.</Txt>}
@@ -112,10 +119,11 @@ export function TemplatesScreen({disabled,begin,open,selection,change,add,initia
   </Press>;
  })}</View>}/>
  </>}
+ </>}
  </View>;
 }
 const ui=StyleSheet.create({
  list:{padding:16,gap:18},row:{flexDirection:'row',justifyContent:'center',gap:12},
- actions:{paddingHorizontal:16,paddingBottom:10},cover:{borderRadius:15,overflow:'hidden'},
+ cover:{borderRadius:15,overflow:'hidden'},
  card:{alignItems:'flex-start',gap:6},cut:{position:'absolute',top:0,bottom:0,width:1,backgroundColor:'#17151270'},
 });

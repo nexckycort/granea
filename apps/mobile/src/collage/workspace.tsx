@@ -1,5 +1,7 @@
+import {reuseDesign} from './carousel';
 import {Booth} from './booth';
 import {start,type Picture} from './layout';
+import {usePageScroll} from './use-page-scroll';
 import {ui} from './workspace-style';
 import {PhotoEditor} from './photo-editor';
 import {usePhotoPicker} from './photo-picker';
@@ -11,10 +13,10 @@ import {showDialog} from '../components/ui/dialog';
 import {showToast} from '../components/ui/toast';
 import {router,useFocusEffect,useLocalSearchParams} from 'expo-router';
 import {File} from 'expo-file-system';
-import {type ComponentRef,useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,BackHandler,ScrollView,View} from 'react-native';
 import {Press} from '../components/ui/press';
-import {ArrowLeft,Undo2,Redo2,Check,Copy,Trash2,Ellipsis} from 'lucide-react-native';
+import {ArrowLeft,Undo2,Redo2,Check,Copy,Trash2,Ellipsis,Plus} from 'lucide-react-native';
 import {Button,Chips,Control,IconButton,Title,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
@@ -22,7 +24,7 @@ import {routedBoard,type TemplateRoute} from './template-route';
 import {positionPrint,backdrop,paintBackground,changePage,dimensions,reframe,templates,type Board,type Print} from './composition';
 import {BoardView} from './board-view';
 import {Designs,Frames} from './choices';
-import {adoptPicture,withoutMissing,type SavedCollage} from './project-files';
+import {readCollage,adoptPicture,withoutMissing,type SavedCollage} from './project-files';
 import {hasContent} from './project-codec';
 import {useBoardExport} from './use-board-export';
 import {ExportReview} from './export-review';
@@ -54,13 +56,16 @@ function Workspace(){
  const [index,select]=useState<number>();
  const [tab,tool]=useState<Tool>('Fotos');
  const [preview,show]=useState(false),[busy,wait]=useState(false),[swap,exchange]=useState(false);
- const pan=useRef(0);
+
  const [manage,menu]=useState(false);
  const [area,measure]=useState({width:0,height:0});
- const [page,go]=useState(0);
+ const [w,h]=dimensions[board?.ratio??'4:5'];
+ const pages=board?.pages??1;
+ const width=Math.max(0,Math.floor(Math.min(area.width*(pages>1?.86:.94),preview?area.width:area.width-62,area.height*w/h)));
+ const margin=(area.width-width)/2;
+ const {page,go,list,jump,gestures}=usePageScroll(pages,width,margin,preview,browse||camera);
  const grid=board?.layouts?.[page];
  const structured=!!grid;
- const list=useRef<ComponentRef<typeof ScrollView>>(null);
  const sliding=useRef({key:"",time:0});
  const files=useRef(new Set<string>());
  const track=(uri:string)=>{files.current.add(uri);};
@@ -77,24 +82,36 @@ function Workspace(){
 
  const started=useRef(false);
  useEffect(()=>{
-  if(started.current)return;
+  if(!params.projectId)return;
+  let active=true;
+  void readCollage(params.projectId).then(entry=>{
+   if(!active)return;
+   if(params.reuse==='1'){
+    const {board:source,kind,name}=entry.project;
+    const base=kind==='layout'?{...source,layouts:[{design:source.design,gap:source.gap,margin:source.margin}]}:source;
+    project.start(name);
+    set(reuseDesign(base,[]));
+   }else open(entry);
+  }).catch((error:unknown)=>{
+   if(!active)return;
+   reportError('collage',error);
+   router.back();
+   showDialog(t('No se pudieron leer los proyectos.'));
+  });
+  return ()=>{active=false;};
+ },[params.projectId,params.reuse]);
+ useEffect(()=>{
+  if(started.current||params.projectId)return;
   if(board){started.current=true;project.start(board.layouts?.[0]?'Cuadrículas':templates[board.design]);return;}
   if(!ids){started.current=true;return;}
   started.current=true;
   const photos=routedPhotos(db.photos,ids);
   if(photos.length>=2)void pick(undefined,photos);
- },[board,ids,db.photos]);
+ },[board,ids,db.photos,params.projectId]);
  useEffect(()=>{
   const temp=files.current;
   return ()=>{for(const uri of temp){try{new File(uri).delete();}catch{}}};
  },[]);
- const [w,h]=dimensions[board?.ratio??'4:5'];
- const pages=board?.pages??1;
- const width=Math.floor(Math.min(area.width*(pages>1?.86:.94),area.height*w/h));
- const offset=useRef(0);
- useEffect(()=>{
-  if(width&&pages>1)list.current?.scrollTo({x:width*offset.current,animated:false});
- },[width,pages,browse,camera]);
  const current=index===undefined?undefined:board?.items[index];
  function reset(){
   select(undefined);exchange(false);tool(structured?'Diseño':'Fotos');
@@ -125,8 +142,8 @@ function Workspace(){
   if(!board){router.back();return;}
   if(index!==undefined){select(undefined);exchange(false);tool(structured?'Diseño':'Fotos');return;}
   const leave=()=>{
-   if(params.kind){router.back();return;}
-   offset.current=0;checkpoint(undefined);
+   if(params.kind||params.projectId){router.back();return;}
+   checkpoint(undefined);
    set(undefined);undo([]);redo([]);go(0);setScale(defaultScale);tool(structured?'Diseño':'Fotos');
   };
   wait(true);
@@ -136,7 +153,7 @@ function Workspace(){
     {text:t('Cancelar'),style:'cancel'},{text:t('Salir sin guardar'),style:'destructive',onPress:()=>{discard();leave();}},
    ]);
   }).finally(()=>wait(false));
- },[checkpoint,camera,edit,setScale,browse,board,busy,close,discard,editing,index,preview,structured,t,params.kind]);
+ },[checkpoint,camera,edit,setScale,browse,board,busy,close,discard,editing,index,preview,structured,t,params.kind,params.projectId]);
  useFocusEffect(useCallback(()=>{
   const listener=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true;});
   return ()=>listener.remove();
@@ -179,13 +196,14 @@ function Workspace(){
   shoot(false);for(const p of photos){track(p.uri);track(p.preview);}
   void pick(index,undefined,undefined,photos);
  }}/>;
+ if(!board&&params.projectId)return <View style={s.screen}><ActivityIndicator/></View>;
  if(!board)return <View style={s.screen}><TemplatesScreen disabled={busy} selection={selection} change={collect} add={()=>void pick()} back={back} open={open} begin={next=>{
   project.start(next.layouts?.[0]?(next.pages>1?t('Carrusel automático'):'Cuadrículas'):templates[next.design]);collect([]);set(next);
  }}/>{picker.sheet}</View>;
  if(browse)return <TemplatesScreen disabled={busy} initial={board.ratio} applySize={ratio=>{commit(resize(board,ratio));reset();explore(false);}} back={back} selection={localItems(board,page).flatMap(p=>p.photo?[p.photo]:[]).concat(board.spare??[])} begin={next=>{
   commit(redesign(board,page,next));reset();explore(false);
  }}/>;
- const months=board.items.filter(p=>p.month!==undefined);
+
  const canvas=board;
  function choose(i:number){
   if(swap&&current&&index!==undefined&&!canvas.items[i].text){
@@ -201,9 +219,6 @@ function Workspace(){
  }
  function crop(delta:Partial<Picture>,slider=Object.keys(delta)[0]){
   if(current?.photo)patch({...current,photo:{...current.photo,...delta}},true,String(index)+slider);
- }
- function jump(i:number){
-  offset.current=i;go(i);requestAnimationFrame(()=>list.current?.scrollTo({x:i*width,animated:true}));
  }
  function pagesAction(action:Parameters<typeof changePage>[2]){
   menu(false);reset();
@@ -230,6 +245,7 @@ function Workspace(){
    {!preview&&<><IconButton icon={Undo2} label={t('Deshacer')} disabled={!past.length||busy} onPress={()=>travel(true)}/>
    <IconButton icon={Redo2} label={t('Rehacer')} disabled={!future.length||busy} onPress={()=>travel(false)}/></>}
    <View style={{flex:1}}/>
+   {!preview&&<IconButton icon={Ellipsis} label={t('Más opciones')} disabled={busy} onPress={()=>menu(true)}/>}
    <Press accessibilityRole="button" disabled={!enabled} onPress={()=>{if(preview)void save();else{reset();show(true);}}} style={ui.export}>
     <Title size={23} color={enabled?C.amber:C.muted}>{t('Exportar')} ↗</Title>
    </Press>
@@ -237,16 +253,9 @@ function Workspace(){
   <View style={ui.stage} onLayout={e=>measure(e.nativeEvent.layout)}>
    {width>0&&<ScrollView horizontal ref={list} key={width}
     scrollEnabled={preview&&pages>1} decelerationRate="fast" showsHorizontalScrollIndicator={false}
-    scrollEventThrottle={32} onScroll={e=>{offset.current=e.nativeEvent.contentOffset.x/width;if(preview)go(Math.max(0,Math.min(pages-1,Math.round(offset.current))));}}
-    contentContainerStyle={{alignItems:'center',paddingHorizontal:(area.width-width)/2}}>
-    <View onStartShouldSetResponder={()=>!preview}
-     onResponderGrant={e=>{pan.current=e.nativeEvent.pageX+offset.current*width;reset();return true;}}
-     onResponderMove={e=>{
-      const x=Math.max(0,Math.min((pages-1)*width,pan.current-e.nativeEvent.pageX));
-      offset.current=x/width;
-      list.current?.scrollTo({x,animated:false});
-      go(Math.round(x/width));
-     }}>
+    scrollEventThrottle={32} onScroll={e=>{if(preview)go(Math.max(0,Math.min(pages-1,Math.round(e.nativeEvent.contentOffset.x/width))));}}
+    contentContainerStyle={{alignItems:'center',paddingLeft:margin,paddingRight:preview||pages>=1000?margin:Math.max(0,margin-54)}}>
+    <View {...gestures(reset)}>
     <BoardView page={page} board={board} width={width} selected={index} swapping={swap} choose={preview?undefined:choose} frame={tab==='Encuadre'&&!preview&&!swap?framing=>crop(framing,'frame'):undefined}
      start={i=>{select(i);tool('Fotos');}}
      move={structured||preview?undefined:(item,first,id)=>{
@@ -254,29 +263,26 @@ function Workspace(){
       commit({...board,items:board.items.map((p,i)=>i===id?moved:p)},first);
      }}/>
     </View>
+    {!preview&&pages<1000&&<Press accessibilityRole="button" accessibilityLabel={t('Agregar página')} disabled={busy||page!==pages-1}
+     onPress={()=>pagesAction('add')} style={ui.addPage}><Plus size={24} color={C.ink}/></Press>}
    </ScrollView>}
    {!structured&&current&&!current.locked&&!preview&&<View style={ui.floating}>
     <IconButton icon={Copy} label={t('Duplicar')} onPress={()=>layer('copy')}/>
     <IconButton icon={Trash2} label={t('Eliminar')} onPress={()=>layer('delete')}/>
    </View>}
   </View>
-  {!preview&&<ScrollView horizontal style={{flexGrow:0}} contentContainerStyle={ui.row}>
-  {!grid&&!current?.text&&localItems(board,page).some(p=>p.booth)&&<Action label={current?'Repetir toma':'Tomar cuatro fotos'} run={()=>shoot(true)}/>}
-  {!grid&&<Action label="Texto" run={()=>{reset();write(true);}}/>}
-  <Action label="Diseño y tamaño" run={()=>explore(true)}/>
-  {grid&&<Action label="Agregar fotos" run={()=>void pick()}/>}
-  {months.length>0&&<Txt>{months.filter(p=>p.photo).length} de {months.length} fotos</Txt>}
-  {Array.from({length:pages},(_,i)=><Action key={i} label={String(i+1)} run={()=>{if(!swap)reset();jump(i);}}/>)}
- </ScrollView>}
+  {!preview&&<View style={ui.swipe} {...gestures(()=>{if(!swap)reset();})}
+   accessible accessibilityRole="adjustable" accessibilityLabel={t('Páginas')}
+   accessibilityValue={{min:1,max:pages,now:page+1}}
+   accessibilityActions={[{name:'increment'},{name:'decrement'}]}
+   onAccessibilityAction={e=>{if(!swap)reset();jump(Math.max(0,Math.min(pages-1,page+(e.nativeEvent.actionName==='increment'?1:-1))));}}/>}
  {!!board.spare?.length&&!preview&&<Tray photos={board.spare} use={i=>{
   const next=placeSpare(canvas,page,i,index);
   if(next)commit(next);else showToast('Selecciona una foto');
  }}/>}
- <View style={ui.info}>
-   <Txt size={12} color={C.muted}>{w*scale} × {h*scale} px · JPG {pages>1?t('{current} de {total}',{current:page+1,total:pages}):''}</Txt>
-   {!preview&&page===pages-1&&<Action label="+ Agregar página" run={()=>pagesAction('add')}/>}
-   {!preview&&<IconButton icon={Ellipsis} label={t('Más opciones')} onPress={()=>menu(true)}/>}
-  </View>
+ {preview&&<View style={ui.info}>
+   <Txt size={12} color={C.muted}>{w*scale} × {h*scale} px · JPG {t('{current} de {total}',{current:page+1,total:pages})}</Txt>
+  </View>}
   {preview?<ExportReview board={board} scale={scale} setScale={setScale} busy={busy} saved={earlier?.saved??0}
    save={()=>void save()} complete={i=>{show(false);jump(i);}}/>:
   <View style={ui.panel}>
@@ -315,7 +321,11 @@ function Workspace(){
    }}/>}
    {tab==='Marco'&&current&&<Frames selected={current.frame} close={()=>{if(!current.photo)reset();else tool('Fotos');}} pick={frame=>{patch(reframe(current,frame));if(!current.photo)reset();else tool('Fotos');}}/>}
   </View>}
-  {manage&&<PageMenu page={page} pages={pages} menu={menu} pagesAction={pagesAction}/>}
+  <PageMenu visible={manage} page={page} pages={pages} menu={menu} pagesAction={pagesAction} actions={[
+   ...(manage&&!grid&&!current?.text&&localItems(board,page).some(p=>p.booth)?[{label:current?'Repetir toma':'Tomar cuatro fotos',run:()=>shoot(true)}]:[]),
+   ...(!grid?[{label:'Texto',run:()=>{reset();write(true);}}]:[{label:'Agregar fotos',run:()=>void pick()}]),
+   {label:'Diseño y tamaño',run:()=>explore(true)},
+  ]}/>
   {tab==='Fondo'&&<BackgroundSheet ratio={w/h} pages={pages} initial={backdrop(board,page).value} continuous={!board.overrides?.[page]}
    close={reset} own={adoptPicture} apply={(value,all)=>{commit(paintBackground(board,page,value,all));reset();}}
    track={track} fail={fail}/>}

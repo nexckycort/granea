@@ -17,8 +17,8 @@ async function tapStarting(text){
 async function collages(){
  await tap('Collages');
  await find(template);
- await tap('Crear o abrir proyecto');
- await find('Explorar plantillas');
+ await tap('Recientes');
+ await find('Recientes',true);
  await wait(1500);
 }
 async function remove(name){
@@ -29,9 +29,26 @@ async function remove(name){
 
 await collages();
 assert.equal(count(card),0,'Delete earlier projects made from '+template+' first');
-run('back');
+await tap('Todas');
 await tapStarting('3:4');
 await tap(template);
+await tap('Agregar página');
+await wait(600);
+async function swipePage(from,to){
+ const {x,y,width,height}=(await find('Páginas')).rect;
+ const row=String(Math.round(y+height/2));
+ run('swipe',String(Math.round(x+width*from)),row,String(Math.round(x+width*to)),row);
+ await wait(600);
+}
+await swipePage(.2,.8);
+await tap('Más opciones');
+await find('Mover a la derecha');
+run('back');
+await wait(500);
+await swipePage(.8,.2);
+await find('Agregar página');
+await tap('Deshacer');
+await wait(500);
 await tap('Agregar foto');
 await tap('Retrato.jpg');
 await find('Seleccionar foto');
@@ -69,6 +86,6 @@ run('back');
 await find('Abrir proyecto · '+template+' · Copia');
 await remove(template+' · Copia');
 assert.equal(count('Abrir proyecto · '+template+' · Copia'),0);
-run('back');
+await tap('Todas');
 await find('Collages');
 console.log('Android kept the collage through a process death, exported a copy at 3x and deleted both projects');
