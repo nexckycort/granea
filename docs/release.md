@@ -60,3 +60,7 @@ Run **Mobile release build** from `main` for Android, iOS or both. GitHub runs `
 Once all selected builds pass, GitHub sends the AAB to Google Play internal testing and the IPA to TestFlight directly. Public release and review are separate store actions.
 
 If an upload fails, check the destination for the build number before retrying. Run **Submit mobile build** on `main` with the platform and the numeric GitHub Actions run ID of the original release. The retry downloads the verified artifact without rebuilding it.
+
+## 2026 Recap home banner
+
+Set the boolean flag `recap-2026-banner` in Granea’s Nexo environment to `false` to hide the promotion above the camera roll. Set it to `true` to restore it. The SDK reads cached flags, fetches them at startup and refreshes when the app returns to the foreground. The banner defaults to visible. The template remains available in Collages.

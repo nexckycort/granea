@@ -1,11 +1,13 @@
+import {useFlag,useNexo} from '@nexckycort/nexo/react';
+import {recapBannerFlag,recapBannerDefault} from './recap-banner';
 import {router} from 'expo-router';
 import {depthOf} from '../lens/depth';
 import {LibraryPhoto} from './library-photo';
 import {SectionBar,SectionLinks,SelectAll} from './section-bar';
 import {coverFrame} from './roll-order';
-import {useLayoutEffect,useRef} from 'react';
+import {useEffect,useLayoutEffect,useRef} from 'react';
 import Animated,{useAnimatedStyle,useSharedValue,withDelay,withTiming} from 'react-native-reanimated';
-import {FlatList,Image,StyleSheet,Text,useWindowDimensions,View} from 'react-native';
+import {AppState,FlatList,Image,StyleSheet,Text,useWindowDimensions,View} from 'react-native';
 import {ArrowUpRight,CheckSquare,SettingsIcon} from 'lucide-react-native';
 import Svg,{Defs,LinearGradient,Rect,Stop} from 'react-native-svg';
 import {PhotoRender} from '../render/engine';
@@ -37,6 +39,14 @@ export function Roll({shown,actions,photos,browser,open:openPhoto,settings,add}:
  const w=(width-24)/3;
  const lead=coverFrame(photos);
  const selecting=shown&&browser.selection;
+ const nexo=useNexo();
+ const banner=useFlag(recapBannerFlag,recapBannerDefault);
+ useEffect(()=>{
+  const listener=AppState.addEventListener('change',state=>{
+   if(state==='active')void nexo.refresh();
+  });
+  return ()=>listener.remove();
+ },[nexo]);
  const list=useRef<FlatList<Photo>>(null);
  // New photos go to the top, so the roll returns there to show them.
  const newest=photos[0]?.id,amount=useRef(photos.length);
@@ -71,7 +81,7 @@ export function Roll({shown,actions,photos,browser,open:openPhoto,settings,add}:
     <IconButton icon={SettingsIcon} label={t('Configuración')} onPress={settings}/>
    </TabHeader>
   </View>
-  {!selecting&&<Press accessibilityRole="button" onPress={()=>router.push({pathname:'/collage',params:{recap:'1'}})} style={{margin:14,borderRadius:18,backgroundColor:C.raised,padding:16,flexDirection:'row',alignItems:'center'}}>
+  {banner&&!selecting&&<Press accessibilityRole="button" onPress={()=>router.push({pathname:'/collage',params:{recap:'1'}})} style={{margin:14,borderRadius:18,backgroundColor:C.raised,padding:16,flexDirection:'row',alignItems:'center'}}>
    <View style={{flex:1,gap:5}}><Txt color={C.amber} size={10} weight="600">NUEVA PLANTILLA</Txt><Text style={[styles.title,{fontSize:24}]}>Crea tu collage del 2026</Text><Txt size={13}>Usar plantilla ↗</Txt></View>
    {[images.coast,images.flowers].map((source,i)=><View key={i} style={{padding:4,paddingBottom:13,backgroundColor:'#fffefa',marginLeft:-10,transform:[{rotate:i?'9deg':'-8deg'}]}}><Image source={source} style={{width:50,height:54}}/></View>)}
   </Press>}

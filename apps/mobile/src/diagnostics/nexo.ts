@@ -36,7 +36,7 @@ export const nexo=createNexo({
  },
  storage:createKeyFiles(fileAt),
  reportErrors:publicKey?savedChoice():false,
- // Granea has no remote flags, so it needs neither an identifier for the installation nor a periodic request.
+ // Refresh on startup and foreground without tracking installations or polling.
  anonymousId:false,
  refreshIntervalMs:0,
  fetch:(input,init)=>fetch(input,typeof input==='string'&&typeof init?.body==='string'?{...init,body:scrubBody(input,init.body)}:init),
