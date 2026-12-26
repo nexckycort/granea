@@ -131,11 +131,11 @@ function sweep({projects,unreadable}:Awaited<ReturnType<typeof readAll>>){
  for(const file of folder(collageFiles).list())if(file instanceof File&&!used.has(file.name))remove(file);
 }
 
-export function listCollages(kind:CollageKind){
+export function listCollages(kind?:CollageKind){
  return enqueue(async()=>{
   const all=await readAll();
   sweep(all);
-  const entries=all.projects.filter(({project})=>project.kind===kind).sort((a,b)=>b.project.updated-a.project.updated);
+  const entries=all.projects.filter(({project})=>!kind||project.kind===kind).sort((a,b)=>b.project.updated-a.project.updated);
   return {entries,unreadable:all.unreadable};
  });
 }

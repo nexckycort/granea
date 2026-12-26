@@ -8,7 +8,7 @@ import {Roll} from './roll';
 import {RecipeLibrary} from '../presets/recipe-library';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { Circle, Crop, Droplets, Focus, Frame, LayoutGrid, Images, Plus, RotateCcw, ScanLine, SettingsIcon, Triangle, type LucideIcon } from 'lucide-react-native';
+import { Circle, Crop, Droplets, Focus, Frame, Images, Plus, RotateCcw, ScanLine, SettingsIcon, Triangle, type LucideIcon } from 'lucide-react-native';
 import { C } from '../theme/theme';
 import { type Edit, type Photo, type Recipe } from '../editor/model';
 import type { Origin } from '../editor/flight';
@@ -23,7 +23,7 @@ import { TabHeader } from '../components/ui/tab-header';
 import { IconButton, Txt, s } from '../components/ui/ui';
 import { PhotoLibrary } from './photo-library';
 
-const toolItems:{name:string;panel:Panel;icon:LucideIcon}[]=[{name:'Layout',panel:null,icon:LayoutGrid},{name:'Collages',panel:null,icon:Images},{name:'Recortar',panel:'Recortar',icon:Crop},{name:'Rotar',panel:'Recortar',icon:RotateCcw},{name:'Perspectiva',panel:'Perspectiva',icon:ScanLine},{name:'Enderezar',panel:'Recortar',icon:Focus},{name:'Grano',panel:'Grano',icon:Circle},{name:'Viñeta',panel:'Viñeta',icon:Frame},{name:'Nitidez',panel:'Detalles',icon:Triangle},{name:'Desenfoque',panel:'Detalles',icon:Droplets}];
+const toolItems:{name:string;panel:Panel;icon:LucideIcon}[]=[{name:'Collages',panel:null,icon:Images},{name:'Recortar',panel:'Recortar',icon:Crop},{name:'Rotar',panel:'Recortar',icon:RotateCcw},{name:'Perspectiva',panel:'Perspectiva',icon:ScanLine},{name:'Enderezar',panel:'Recortar',icon:Focus},{name:'Grano',panel:'Grano',icon:Circle},{name:'Viñeta',panel:'Viñeta',icon:Frame},{name:'Nitidez',panel:'Detalles',icon:Triangle},{name:'Desenfoque',panel:'Detalles',icon:Droplets}];
 
 type LibraryScreenProps = {
   db: Library;
@@ -81,8 +81,8 @@ function Tools({photos,open,add,camera,choose}:{photos:Photo[];add:()=>void;came
   <Press accessibilityRole="button" scale={.98} onPress={()=>setMemories(true)} style={styles.memories}><Images color={C.sand}/><Txt>{t('Recuerdos')}</Txt></Press>
   {memories&&<Memories photos={photos} close={()=>setMemories(false)} open={p=>open(p.id)}
    add={()=>{setMemories(false);add();}} camera={()=>{setMemories(false);camera();}}/>}
-  {toolItems.map(({name,panel,icon:Icon})=><Press key={name} accessibilityRole="button" style={[styles.tool,{width:(width-42)/2}]}
-   onPress={()=>{if(panel)choose(panel);else router.push(name==='Layout'?'/layout-grid':'/collage');}}>
+  {toolItems.map(({name,panel,icon:Icon})=><Press key={name} accessibilityRole="button" style={[styles.tool,{width:name==="Collages"?width-32:(width-42)/2}]}
+   onPress={()=>{if(panel)choose(panel);else router.push('/collage');}}>
    <Icon size={29} strokeWidth={1.5} color={C.sand}/><Txt>{t(name)}</Txt>
   </Press>)}
  </ScrollView>;

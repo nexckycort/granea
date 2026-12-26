@@ -39,4 +39,7 @@ export const templateSpecs:readonly TemplateSpec[]=[
  {name:'Instantáneas en ruta',pages:3,frame:1,prints:[
   [.12,.1,.56,.46,-5],[.72,.46,.56,.46,4],[1.24,.08,.54,.44,-3],[1.74,.46,.56,.46,5],[2.3,.12,.56,.46,-4],
  ]},
+ {name:'2026 Recap',frame:1,pages:3,prints:Array.from({length:12},(_,i)=>[
+  .055+i%6*.5,.052+Math.floor(i/6)*.5,.39,.396,[-3,2,-1,3,-2,1,2,-2,3,-1,2,-3][i],
+ ] as const)},
 ];

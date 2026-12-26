@@ -1,3 +1,4 @@
+import {captionFace} from './caption-font';
 import {renderFile,withRenderedImage} from '../render/engine';
 import {cropSize,defaults,uid,type Photo} from '../editor/model';
 import {withSource} from './photo-source';
@@ -101,6 +102,7 @@ const pageSize=(project:Project|Board)=>'ratio' in project?dimensions[project.ra
 /** Draws in page units under one transform, so borders, shadows, gaps and cuts grow together with the photos. */
 async function renderPage(surface:SkSurface,project:Project|Board,page:number,scale:number,load:Load){
  const [width]=pageSize(project);
+ const face="items" in project&&project.items.some(p=>p.text)?await captionFace():undefined;
  const canvas=surface.getCanvas();
  canvas.save();
  try{
@@ -112,7 +114,13 @@ async function renderPage(surface:SkSurface,project:Project|Board,page:number,sc
    const radius=Math.hypot(slot.width,slot.height)/2;
    if(slot.x+slot.width/2+radius<0||slot.x+slot.width/2-radius>width)continue;
    const photo=slot.photo;
-   if(!photo)continue;
+   if(!photo){
+    if('frame' in slot&&(slot.month!==undefined||slot.text)){
+     canvas.save();canvas.translate(slot.x,slot.y);canvas.rotate(slot.angle,slot.width/2,slot.height/2);
+     drawPrint(canvas,slot,null,face);canvas.restore();
+    }
+    continue;
+   }
    // One decoded photo at a time. Several originals together would not fit on a small phone.
    // oxlint-disable-next-line no-await-in-loop
    await load(photo,'frame' in slot?windowBox(slot):aperture(slot),image=>{

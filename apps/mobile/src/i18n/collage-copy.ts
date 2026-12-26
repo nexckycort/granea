@@ -18,4 +18,5 @@ export const collageCopy:Readonly<Record<string,string>>={
  'Recorrido':'Journey',
  'Resumen del mes':'Month recap',
  'Instantáneas en ruta':'Instants on the road',
+ '2026 Recap':'2026 Year in Review',
 };

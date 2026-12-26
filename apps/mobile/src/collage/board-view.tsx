@@ -1,5 +1,7 @@
-import {Canvas,Picture,createPicture} from '@shopify/react-native-skia';
-import {memo,useMemo,useRef} from 'react';
+import {captionFace} from './caption-font';
+import {reportError} from '../lib/report-error';
+import {Canvas,Picture,createPicture,type SkTypeface} from '@shopify/react-native-skia';
+import {memo,useMemo,useRef,useState,useEffect} from 'react';
 import {StyleSheet,View,type GestureResponderEvent} from 'react-native';
 import {Press} from '../components/ui/press';
 import {Plus,RotateCw} from 'lucide-react-native';
@@ -13,16 +15,18 @@ import {backdrop,windowBox,dimensions,type Print,type Board} from './composition
 
 export const PrintArt=memo(function PrintArt({item,scale,clip}:{item:Print;scale:number;clip?:number}){
  const image=useSharedImage(item.photo?.preview);
- const {width,height,frame,photo}=item;
+ const {width,height,frame,month,text,photo}=item;
+ const [face,setFace]=useState<SkTypeface>();
+ useEffect(()=>{if(text)void captionFace().then(setFace,error=>reportError("collage",error));},[text]);
  const offset=clip?item.x:0;
  const picture=useMemo(()=>createPicture(canvas=>{
   canvas.scale(scale,scale);canvas.translate(offset,0);
-  drawPrint(canvas,{width,height,frame,photo,x:0,y:0,angle:0},image);
- },{width:clip??width*scale,height:height*scale}),[clip,offset,image,scale,width,height,frame,photo]);
+  if(!text||face)drawPrint(canvas,{width,height,frame,month,text,photo,x:0,y:0,angle:0},image,face);
+ },{width:clip??width*scale,height:height*scale}),[face,clip,offset,image,scale,width,height,frame,month,text,photo]);
  return <Canvas pointerEvents="none" style={StyleSheet.absoluteFill}><Picture picture={picture}/></Canvas>;
 });
 
-type Props={board:Board;width:number;selected?:number;choose?:(index:number)=>void;start?:(index:number)=>void;move?:(item:Print,first:boolean,index:number)=>void;/** Lets the fingers frame the selected photo instead of moving its print. */frame?:(framing:Framing)=>void};
+type Props={swapping?:boolean;board:Board;width:number;selected?:number;choose?:(index:number)=>void;start?:(index:number)=>void;move?:(item:Print,first:boolean,index:number)=>void;/** Lets the fingers frame the selected photo instead of moving its print. */frame?:(framing:Framing)=>void};
 function Piece({item,scale,selected,press,move,start,frame,id}:{frame?:Props['frame'];item:Print;scale:number;selected:boolean;press?:()=>void;move?:Props['move'];start?:Props['start'];id:number}){
  const t=useTranslation();
  const drag=useRef<{x:number;y:number;item:Print;first:boolean} | null>(null);
@@ -32,7 +36,7 @@ function Piece({item,scale,selected,press,move,start,frame,id}:{frame?:Props['fr
    onStartShouldSetResponder:()=>true,
    onResponderTerminationRequest:()=>false,
    onResponderRelease:()=>{drag.current=null;},onResponderTerminate:()=>{drag.current=null;},
-   onResponderGrant:(e:GestureResponderEvent)=>{start?.(id);drag.current={x:e.nativeEvent.pageX,y:e.nativeEvent.pageY,item,first:true};},
+   onResponderGrant:(e:GestureResponderEvent)=>{start?.(id);drag.current={x:e.nativeEvent.pageX,y:e.nativeEvent.pageY,item,first:true};return true;},
    onResponderMove:(e:GestureResponderEvent)=>{
     const start=drag.current;
     if(!start||!move||item.locked)return;
@@ -61,7 +65,7 @@ function Piece({item,scale,selected,press,move,start,frame,id}:{frame?:Props['fr
   <PrintArt item={item} scale={scale}/>
   {move&&<View style={StyleSheet.absoluteFill} {...gestures('drag')}/>}
   {press&&<Press accessibilityRole="button" accessibilityLabel={t(item.photo?'Seleccionar foto':'Agregar foto')} onPress={item.locked?()=>{start?.(id);}:press} style={[styles.hit,move&&{left:x,right:x,top:y,bottom,borderRadius:item.frame===12?w/2:0}]}>
-   {!item.photo&&<View style={styles.plus}><Plus color={C.paper} size={20}/></View>}
+   {!item.photo&&!item.text&&<View style={styles.plus}><Plus color={C.paper} size={20}/></View>}
   </Press>}
   {selected&&frame&&item.photo&&!item.locked&&<FrameTouch photo={item.photo} box={box} scale={scale} angle={item.angle} most={3} onChange={frame} onTap={press}/>}
   {selected&&<View style={styles.border} pointerEvents="box-none" >
@@ -70,7 +74,7 @@ function Piece({item,scale,selected,press,move,start,frame,id}:{frame?:Props['fr
   </View>}
  </View>;
 }
-export function BoardView({board,width,selected,choose,move,start,frame}:Props){
+export function BoardView({board,width,selected,choose,move,start,frame,swapping}:Props){
  const [w,h]=dimensions[board.ratio],scale=width/w;
  return <View style={{width:width*board.pages,height:h*scale,backgroundColor:C.paper,overflow:'hidden'}}>
   {Array.from({length:board.pages},(_,page)=>{
@@ -79,7 +83,8 @@ export function BoardView({board,width,selected,choose,move,start,frame}:Props){
     {value.photo&&<PrintArt item={print} scale={scale} clip={width}/>}
    </View>:null;
   })}
-  {board.items.map((item,i)=>!item.photo&&!choose?null:<Piece id={i} start={start} key={i} item={item} scale={scale} selected={selected===i} press={choose?()=>choose(i):undefined} move={move} frame={frame}/>)}
+  {board.items.map((item,i)=>!item.photo&&!item.text&&item.month===undefined&&!choose?null:<Piece id={i} start={start} key={i} item={item} scale={scale} selected={selected===i} press={choose?()=>choose(i):undefined} move={move} frame={frame}/>)}
+  {swapping&&selected!==undefined&&choose&&<Drop board={board} index={selected} scale={scale} choose={choose}/>}
   {choose&&Array.from({length:board.pages-1},(_,i)=><View key={i} pointerEvents="none" style={{position:'absolute',left:width*(i+1),height:'100%',width:1,backgroundColor:'#17151270'}}/>)}
  </View>;
 }
@@ -90,3 +95,16 @@ const styles=StyleSheet.create({
  handle:{position:'absolute',width:24,height:24,borderRadius:12,alignItems:'center',justifyContent:'center'},
  dot:{width:11,height:11,borderRadius:6,backgroundColor:C.paper,borderColor:C.black,borderWidth:1},
 });
+
+function Drop({board,index,scale,choose}:{board:Board;index:number;scale:number;choose:(i:number)=>void}){
+ const start=useRef({x:0,y:0});
+ const p=board.items[index];
+ return <View style={{position:'absolute',left:p.x*scale,top:p.y*scale,width:p.width*scale,height:p.height*scale}}
+  onStartShouldSetResponder={()=>true} onResponderTerminationRequest={()=>false}
+  onResponderGrant={({nativeEvent:e})=>{start.current={x:e.pageX,y:e.pageY};return true;}}
+  onResponderRelease={({nativeEvent:e})=>{
+   const x=p.x+p.width/2+(e.pageX-start.current.x)/scale,y=p.y+p.height/2+(e.pageY-start.current.y)/scale;
+   const target=board.items.findIndex((q,i)=>i!==index&&!q.text&&x>=q.x&&x<=q.x+q.width&&y>=q.y&&y<=q.y+q.height);
+   if(target>=0)choose(target);
+  }}/>;
+}

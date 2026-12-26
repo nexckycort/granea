@@ -209,7 +209,7 @@ export function LibraryHome() {
       >
         <ScrollView>
         <Group>
-          {selected.length>=2&&<Row icon={LayoutGrid} title={t('Crear Layout')} onPress={()=>{
+          {selected.length>=2&&<Row icon={LayoutGrid} title={t('Collages')} onPress={()=>{
             closeSheet('batchMenu');
             router.push({pathname:'/layout-grid',params:{ids:JSON.stringify(selected)}});
             finishSelection();

@@ -3,7 +3,7 @@ import {cache,disk,documents,failure,fakeFileSystem,put} from './fixtures/fake-f
 import {Skia,decode,paint,pixels} from './fixtures/retouch-skia';
 import type {SkImage} from '@shopify/react-native-skia';
 import {freshEdit,type Photo} from '../src/editor/model';
-import {templateBoard,type Board} from '../src/collage/composition';
+import {recap,templateBoard,type Board} from '../src/collage/composition';
 import type {Picture} from '../src/collage/layout';
 import {foundArea,newMask} from '../src/masks/mask-model';
 import type {CollageProject} from '../src/collage/project-codec';
@@ -209,4 +209,22 @@ test('a collage photo keeps its detected mask after the library file is gone',as
  const saved=area&&'raster' in area?area.raster:'';
  expect(saved.startsWith(folder)).toBe(true);
  expect(disk.get(saved)?.text).toBe('area');
+});
+
+test('incomplete Recap exports all month labels and no plus controls',async()=>{
+ const board=templateBoard(recap,'4:5');
+ board.items[0].photo=await files.adoptPicture(fromLibrary('january'));
+ await saveCollage(board,{scale:1,onPage:()=>{}});
+ expect(gallery).toHaveLength(3);
+ for(const [page,image] of gallery.entries()){
+  const data=pixels(image);
+  for(const item of board.items.filter(p=>Math.floor(p.x/1080)===page)){
+   const x=Math.round(item.x%1080+item.width/2),y=Math.round(item.y+item.height/2);
+   if(!item.photo)expect(data[(1080*y+x)*4]).toBe(170);
+   let ink=0;
+   for(let j=y+210;j<y+254;j++)for(let i=x-90;i<x+90;i++)if(data[(1080*j+i)*4]<70)ink++;
+   expect(ink).toBeGreaterThan(50);
+  }
+  image.dispose();
+ }
 });

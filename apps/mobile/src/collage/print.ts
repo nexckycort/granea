@@ -1,8 +1,9 @@
-import {ClipOp,FilterMode,MipmapMode,Skia,type SkCanvas,type SkImage} from '@shopify/react-native-skia';
+import {ClipOp,FilterMode,MipmapMode,Skia,type SkCanvas,type SkTypeface,type SkImage} from '@shopify/react-native-skia';
 import {dimensions,windowBox,type Board,type Print} from './composition';
+import {months,lettering} from './lettering';
 import {crop} from './layout';
 
-export function drawPrint(canvas:SkCanvas,item:Print,image?:SkImage|null){
+export function drawPrint(canvas:SkCanvas,item:Print,image?:SkImage|null,face?:SkTypeface){
  const {width:w,height:h,frame:f,photo}=item;
  const m=Math.min(w,h);
  const paint=Skia.Paint();
@@ -13,6 +14,17 @@ export function drawPrint(canvas:SkCanvas,item:Print,image?:SkImage|null){
  canvas.save();
  try{
   paint.setAntiAlias(true);
+  if(item.text){
+   const font=Skia.Font(face);
+   try{
+    font.setSize(h*.72);
+    font.setSize(h*.72*Math.min(1,w/Math.max(1,font.measureText(item.text).width)));
+    paint.setColor(Skia.Color('#211e1a'));
+    canvas.drawText(item.text,(w-font.measureText(item.text).width)/2,h*.75,paint,font);
+   }finally{font.dispose();}
+   return;
+  }
+  if(item.month!==undefined&&f)rect(m*.009,m*.014,w,h,'#442d1917');
   if(f){
    const color=f===10?'#191817':f===11?'#402619':f===6?'#f3e2bd':f===8?'#d6bf99':'#fffefa';
    if(f===9||f===8){
@@ -27,13 +39,17 @@ export function drawPrint(canvas:SkCanvas,item:Print,image?:SkImage|null){
     }finally{path.dispose();}
    }
    rect(0,0,w,h,color);
-   if(f===7||f===8)for(let i=0;i<500;i++){
+   if(f===7||f===8||item.month!==undefined)for(let i=0;i<(item.month===undefined?500:100);i++){
     const x=(i*.61803%1)*w,y=(i*.37371%1)*h;
     rect(x,y,m*.012,m*.004,i%2?'#68442125':'#c8ad822e');
    }
    if(f===11)for(let i=0;i<12;i++)for(const y of [.025,.935])rect((i+.23)*w/12,y*h,w*.044,h*.04,'#edcf96');
   }
   const box=windowBox(item);
+  if(item.month!==undefined){
+   canvas.save();canvas.translate(0,box.y+box.height);
+   lettering(canvas,months[item.month],w,h-box.y-box.height);canvas.restore();
+  }
   if(f===12){
    const path=Skia.PathBuilder.Make();
    try{path.addCircle(w/2,h/2,box.width/2);const shape=path.detach();try{canvas.clipPath(shape,ClipOp.Intersect,true);}finally{shape.dispose();}}finally{path.dispose();}
