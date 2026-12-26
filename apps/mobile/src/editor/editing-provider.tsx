@@ -12,6 +12,7 @@ import {
 import { type Panel } from '../editor/editor';
 import { type Edit } from '../editor/model';
 import { useCatalog } from '../library/catalog-provider';
+import { createPhotoFinder } from '../library/find-photo';
 import { useFaceScans } from '../makeup/use-face-scans';
 import { useDepthScans } from '../lens/use-depth-scans';
 function useEditingState() {
@@ -50,7 +51,8 @@ function useEditingState() {
       [setDB],
     ),
   );
-  const active = current === null ? undefined : db.photos.find((p) => p.id === current);
+  const [find] = useState(createPhotoFinder);
+  const active = current === null ? undefined : find(db.photos, current);
   const openPhoto = (id: string, panel?: Panel, from?: Origin) => {
     change(s=>({current:id,origin:flies?from:undefined,initialPanel:panel,editorVersion:s.editorVersion+1}));
     router.navigate('/editor');
