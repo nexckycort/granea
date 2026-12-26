@@ -98,7 +98,7 @@ export function SavedCollages({kind,disabled=false,open,reuse,empty}:{empty?:Rea
  if(!list.entries.length&&!list.unreadable)return empty?<View style={styles.empty}>{empty}</View>:null;
  if(empty)return <FlatList key={columns} numColumns={columns} data={list.entries} keyExtractor={entry=>entry.id}
   contentContainerStyle={styles.grid} columnWrapperStyle={columns>1?styles.columns:undefined}
-  ListHeaderComponent={list.unreadable>0?<Txt size={13} color={C.danger}>{t('Hay proyectos que no se pudieron leer. Se conservaron sus archivos.')}</Txt>:null}
+  ListHeaderComponent={list.unreadable>0?<Txt size={13} color={C.danger}>{t('Hay proyectos que no se pudieron leer. Se conservaron sus archivos.')}</Txt>:undefined}
   initialNumToRender={6} windowSize={3} renderItem={({item})=><Card entry={item} disabled={disabled||busy} {...stable}/>}/>;
  return <View style={styles.section}>
   <Txt color={C.muted}>{t('Proyectos')}</Txt>
