@@ -1,23 +1,14 @@
 import {useFlag,useNexo} from '@nexckycort/nexo/react';
 import {recapBannerFlag,recapBannerDefault} from './recap-banner';
-import {router} from 'expo-router';
-import {depthOf} from '../lens/depth';
-import {LibraryPhoto} from './library-photo';
-import {SectionBar,SectionLinks,SelectAll} from './section-bar';
+import {photoKey,usePhotoCells} from './photo-cells';
+import {RollHeader} from './roll-header';
 import {coverFrame} from './roll-order';
-import {useEffect,useLayoutEffect,useRef} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef} from 'react';
 import Animated,{useAnimatedStyle,useSharedValue,withDelay,withTiming} from 'react-native-reanimated';
-import {AppState,FlatList,Image,StyleSheet,Text,useWindowDimensions,View} from 'react-native';
-import {ArrowUpRight,CheckSquare,SettingsIcon} from 'lucide-react-native';
-import Svg,{Defs,LinearGradient,Rect,Stop} from 'react-native-svg';
-import {PhotoRender} from '../render/engine';
-import {images} from '../lib/images';
-import {useTranslation} from '../i18n/language-provider';
+import {AppState,FlatList,StyleSheet,useWindowDimensions} from 'react-native';
+import {useLatest} from '../lib/use-latest';
 import {C} from '../theme/theme';
 import {dur} from '../components/ui/motion';
-import {Press} from '../components/ui/press';
-import {TabHeader} from '../components/ui/tab-header';
-import {IconButton,Txt} from '../components/ui/ui';
 import {SelectionBar} from './selection-bar';
 import type {Origin} from '../editor/flight';
 import type {Photo} from '../editor/model';
@@ -33,11 +24,11 @@ type Props={
 };
 
 export function Roll({shown,actions,photos,browser,open:openPhoto,settings,add}:Props){
- const t=useTranslation();
  const {width,height}=useWindowDimensions();
  const h=Math.min(530,Math.round(height*.49));
  const w=(width-24)/3;
- const lead=coverFrame(photos);
+ // The library replaces the list on every edit or import, so the cover follows them and nothing else.
+ const lead=useMemo(()=>coverFrame(photos),[photos]);
  const selecting=shown&&browser.selection;
  const nexo=useNexo();
  const banner=useFlag(recapBannerFlag,recapBannerDefault);
@@ -60,48 +51,28 @@ export function Roll({shown,actions,photos,browser,open:openPhoto,settings,add}:
  const visible=useAnimatedStyle(()=>({opacity:drawn.get()}));
  // The styles panel opens by itself only on a photo without edits.
  const open=(photo:Photo,from?:Origin)=>openPhoto(photo.id,photo.history.length>1?undefined:'Filtros',from);
- const batch=()=>browser.startSelection();
- const header=<>
-  <View style={{height:h}}>
-   <Press scale={1} dim={.9} accessibilityRole="button" accessibilityLabel={lead?t('Continuar'):t('Importar')} onPress={()=>lead?open(lead):add()} style={StyleSheet.absoluteFill}>
-    {lead?<PhotoRender uri={lead.preview} placeholder={lead.thumb} edit={lead.edit} depth={depthOf(lead)} width={width} height={h} sourceW={lead.width} sourceH={lead.height}/>:<Image source={images.cover} style={[StyleSheet.absoluteFill,{width,height:h}]}/>}
-    <Svg width={width} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
-     <Defs><LinearGradient id="veil" x1="0" y1="0" x2="0%" y2="100%">
-      <Stop offset="0" stopColor={C.black} stopOpacity=".62"/><Stop offset="36%" stopColor={C.black} stopOpacity=".02"/>
-      <Stop offset="58%" stopColor={C.black} stopOpacity=".02"/><Stop offset="1" stopColor={C.black} stopOpacity=".82"/>
-     </LinearGradient></Defs><Rect width="100%" height="100%" fill="url(#veil)"/>
-    </Svg>
-    <View style={{position:'absolute',left:18,right:18,bottom:15}}>
-     <Txt size={10} color={C.amber} weight="600" style={{letterSpacing:2}}>{(lead?(lead.history.length>1?t('Última edición'):t('Última foto')):t('Fotos')).toUpperCase()}</Txt>
-     <View style={styles.row}><Text adjustsFontSizeToFit numberOfLines={1} style={styles.title}>{lead?t('Continuar'):t('Importar')}</Text><ArrowUpRight size={30} color={C.paper}/></View>
-    </View>
-   </Press>
-   <TabHeader>
-    {lead&&!selecting?<IconButton icon={CheckSquare} label={t('Seleccionar fotos')} onPress={batch}/>:null}
-    <IconButton icon={SettingsIcon} label={t('Configuración')} onPress={settings}/>
-   </TabHeader>
-  </View>
-  {banner&&!selecting&&<Press accessibilityRole="button" onPress={()=>router.push({pathname:'/collage',params:{recap:'1'}})} style={{margin:14,borderRadius:18,backgroundColor:C.raised,padding:16,flexDirection:'row',alignItems:'center'}}>
-   <View style={{flex:1,gap:5}}><Txt color={C.amber} size={10} weight="600">NUEVA PLANTILLA</Txt><Text style={[styles.title,{fontSize:24}]}>Crea tu collage del 2026</Text><Txt size={13}>Usar plantilla ↗</Txt></View>
-   {[images.coast,images.flowers].map((source,i)=><View key={i} style={{padding:4,paddingBottom:13,backgroundColor:'#fffefa',marginLeft:-10,transform:[{rotate:i?'9deg':'-8deg'}]}}><Image source={source} style={{width:50,height:54}}/></View>)}
-  </Press>}
-  <SectionBar title={t('Carrete')}>
-   {selecting?<SelectAll onPress={()=>browser.setSelected(photos.map(p=>p.id))}/>:<SectionLinks current="Recientes" open={browser.setSection}/>}
-  </SectionBar>
- </>;
+ const {selectionToggle,setSelected,setSection,startSelection}=browser;
+ const latest=useLatest({photos,lead,selecting,open,add,settings});
+ const resume=useCallback(()=>{const now=latest.current;if(now.lead)now.open(now.lead);else now.add();},[latest]);
+ const selectAll=useCallback(()=>setSelected(latest.current.photos.map(p=>p.id)),[latest,setSelected]);
+ const openSettings=useCallback(()=>latest.current.settings(),[latest]);
+ // The same element while nothing in it changes, so marking a photo does not draw the cover again.
+ const header=useMemo(()=><RollHeader lead={lead} width={width} height={h} selecting={selecting} banner={banner}
+  resume={resume} startSelection={startSelection} selectAll={selectAll} settings={openSettings} setSection={setSection}/>,
+  [lead,width,h,selecting,banner,resume,startSelection,selectAll,openSettings,setSection]);
+ const cell=usePhotoCells({width:w,selecting,marked:selecting?browser.selectedIds:unmarked,
+  press:(photo,from)=>selecting?selectionToggle(photo.id):open(photo,from),select:photo=>selectionToggle(photo.id)});
  function edit(photo:Photo){browser.finishSelection();open(photo);}
  return <Animated.View style={[styles.roll,visible]} pointerEvents={shown?'auto':'none'}
   importantForAccessibility={shown?'auto':'no-hide-descendants'} accessibilityElementsHidden={!shown}>
-  <FlatList ref={list} data={photos} keyExtractor={p=>p.id} numColumns={3} ListHeaderComponent={header}
-   columnWrapperStyle={{paddingHorizontal:8,gap:4}} initialNumToRender={9} maxToRenderPerBatch={6} windowSize={5}
-   renderItem={({item,index})=><LibraryPhoto photo={item} index={index} width={w} selecting={selecting} checked={selecting&&browser.selectedIds.has(item.id)}
-    press={from=>selecting?browser.selectionToggle(item.id):open(item,from)} select={()=>browser.selectionToggle(item.id)}/>}/>
+  <FlatList ref={list} data={photos} keyExtractor={photoKey} numColumns={3} ListHeaderComponent={header}
+   columnWrapperStyle={styles.columns} initialNumToRender={9} maxToRenderPerBatch={6} windowSize={5} renderItem={cell}/>
   {selecting&&<SelectionBar count={browser.selected.length} cancel={browser.finishSelection} actions={actions}
    edit={()=>{const photo=photos.find(p=>browser.selectedIds.has(p.id));if(photo)edit(photo);}}/>}
  </Animated.View>;
 }
+const unmarked:ReadonlySet<string>=new Set();
 const styles=StyleSheet.create({
  roll:{flex:1,backgroundColor:C.paper},
- row:{flexDirection:'row',alignItems:'center'},
- title:{fontFamily:'InstrumentSerif_400Regular_Italic',color:C.paper,fontSize:54,flexShrink:1,letterSpacing:-1.6},
+ columns:{paddingHorizontal:8,gap:4},
 });

@@ -1,9 +1,9 @@
 import {expect,test} from 'bun:test';
 import {translators} from '../src/i18n/copy';
 import {freshEdit,type Photo} from '../src/editor/model';
-import {collections} from '../src/memories/groups';
+import {categories,collections} from '../src/memories/groups';
 import {arrange,pageLayout,pageWidth,yearFormats,yearPageHeight} from '../src/memories/year-layout';
-import {maxPicks,monthCounts,photosPerPage,removePhoto,replacements,selectYear,swapPhoto,yearPages,yearToReview} from '../src/memories/year-review';
+import {maxPicks,monthCounts,photosPerPage,removePhoto,replacements,selectYear,suggestedYear,swapPhoto,yearPages,yearToReview} from '../src/memories/year-review';
 import {yearWords} from '../src/memories/year-words';
 
 const now=new Date(2026,6,1);
@@ -135,4 +135,22 @@ test('the closing page tells a finished year from the current one',()=>{
  expect(yearWords('2025',even,monthCounts(even),'es',translators.es,now).stats).toEqual(['12 fotos · 12 meses']);
  expect(yearWords('2025',[...even,photos[0]!],monthCounts([...even,photos[0]!]),'es',translators.es,now).stats[1]).toBe('Más fotos en agosto');
  expect(words('2025').month(7)).toBe('agosto');
+});
+
+test('the suggested year comes from the groups on screen, without grouping the library again',()=>{
+ const library=[
+  photo('a',new Date(2026,0,2)),photo('b',new Date(2025,11,30)),photo('c',new Date(2025,11,1)),photo('d',new Date(2025,2,9)),
+  photo('e',new Date(2023,5,5)),photo('undated',null),photo('sample',new Date(2024,4,4),{sample:true}),photo('broken',null,{takenAt:Number.NaN,created:Number.NaN}),
+ ];
+ const libraries=[library,library.slice(1),library.filter(item=>item.id!=='b'&&item.id!=='c'&&item.id!=='d'),[library[6]!],[]];
+ for(const photos of libraries)for(const today of [now,new Date(2026,0,3),new Date(2026,1,28),new Date(2027,0,1),new Date(2024,0,1)]){
+  const expected=yearToReview(collections(photos,'Tu año',today).map(group=>group.id),today);
+  expect(suggestedYear(collections(photos,'Por mes',today),'Por mes',today)).toBe(expected);
+  expect(suggestedYear(collections(photos,'Tu año',today),'Tu año',today)).toBe(expected);
+ }
+ // Reading a photo here would be the second pass this avoids.
+ const sealed=(id:string)=>({id,get photos():Photo[]{throw new Error('photos read');}});
+ expect(suggestedYear(['2026-01','2025-12','2025-03'].map(sealed),'Por mes',new Date(2026,0,3))).toBe('2025');
+ expect(suggestedYear(['2026','2025'].map(sealed),'Tu año',new Date(2026,0,3))).toBe('2025');
+ for(const category of categories)if(category!=='Por mes'&&category!=='Tu año')expect(suggestedYear([sealed('2026-01')],category,now)).toBeUndefined();
 });
