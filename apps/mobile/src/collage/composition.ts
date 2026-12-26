@@ -68,17 +68,31 @@ export function arrange(board:Board):Board{
  return {...board,items:boxes.map((r,i)=>({...board.items[i],x:board.margin+r.x*a,y:board.margin+r.y*b,width:r.width*a-gap,height:r.height*b-gap}))};
 }
 export function changePage(board:Board,page:number,action:'add'|'copy'|'remove'|'left'|'right'){
+ if((action==='add'||action==='copy')&&board.pages>=1000)return board;
  const [w]=dimensions[board.ratio];
+ if(action==='add'){
+  // Keep the actual layout, including manual adjustments. A print spanning a cut
+  // must not cover an existing page. Captions and pictures belong to the original.
+  const frames=board.items.filter(item=>!item.text&&item.x>=page*w-1e-6&&item.x+item.width<=(page+1)*w+1e-6);
+  const items=page===board.pages-1?[...board.items]:board.items.map(item=>
+   item.x+item.width/2>=(page+1)*w?{...item,x:item.x+w}:item);
+  if(frames.length)for(const item of frames)items.push({...item,x:item.x+w,photo:undefined,locked:false});
+  else items.push(...template(0,board.ratio,page+1));
+  const layouts=board.layouts?.slice();
+  layouts?.splice(page+1,0,board.layouts?.[page]??null);
+  const overrides=board.overrides?.slice();
+  if(overrides&&page<overrides.length)overrides.splice(page+1,0,overrides[page]);
+  return {...board,items,layouts,overrides,pages:board.pages+1};
+ }
  const order=Array.from({length:board.pages},(_,i)=>i);
  if(action==='remove'&&order.length>1)order.splice(page,1);
- if(action==='copy'||action==='add')order.splice(page+1,0,action==='copy'?page:-1);
+ if(action==='copy')order.splice(page+1,0,page);
  const target=page+(action==='left'?-1:1);
  if((action==='left'||action==='right')&&order[target]!==undefined)[order[page],order[target]]=[target,page];
  const items=board.items.flatMap(item=>{
   const home=Math.min(board.pages-1,Math.max(0,Math.floor((item.x+item.width/2)/w)));
   return order.flatMap((p,i)=>p===home?[{...item,x:item.x+(i-home)*w}]:[]);
  });
- if(action==='add')items.push(...template(board.design===recap||board.design===annual?0:board.design,board.ratio,page+1));
  return {...board,items,layouts:board.layouts&&order.map(i=>board.layouts?.[i]??null),pages:order.length,overrides:board.overrides&&order.map(i=>board.overrides?.[i])};
 }
 export function windowBox({width:w,height:h,frame:f,month}:Print){

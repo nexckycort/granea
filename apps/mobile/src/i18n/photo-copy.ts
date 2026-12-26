@@ -34,7 +34,7 @@ export const photoTranslations: Readonly<Record<string, string>> = {
   "Zoom": "Zoom",
   "Separación": "Spacing",
   "Margen exterior": "Outer margin",
-  "+ Agregar página": "+ Add page",
+  "Agregar página": "Add page",
   "Mover a la izquierda": "Move left",
   "Mover a la derecha": "Move right",
   "Selecciona otra foto": "Select another photo",

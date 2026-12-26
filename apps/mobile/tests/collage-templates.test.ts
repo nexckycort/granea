@@ -1,6 +1,6 @@
 import {expect,test} from 'bun:test';
-import {addPhotos,localItems,resize} from '../src/collage/designs';
-import {annual,months,changePage,dimensions,onPage,ratios,template,templateBoard,templates} from '../src/collage/composition';
+import {addPhotos,localItems,resize,gridBoard,redesign,space} from '../src/collage/designs';
+import {annual,months,paintBackground,changePage,dimensions,onPage,ratios,template,templateBoard,templates} from '../src/collage/composition';
 import {translators} from '../src/i18n/copy';
 
 test('the templates of saved projects keep their position and geometry',()=>{
@@ -86,4 +86,44 @@ test('2026 mes a mes keeps a separate cover and four photos per month at every s
    }
   }
  }
+});
+
+test('adding after December keeps the four slots without repeating the month or its photos',()=>{
+ const board=templateBoard(annual,'4:5');
+ const added=changePage(board,12,'add');
+ expect(added.pages).toBe(14);
+ expect(added.layouts?.[13]).toEqual(board.layouts?.[12]);
+ expect(localItems(added,13)).toHaveLength(4);
+ expect(added.items.filter(p=>p.text)).toHaveLength(13);
+ expect(localItems(added,13).every(p=>!p.photo)).toBe(true);
+});
+
+test('adding repeats the actual last grid, spacing and local paper after redesign',()=>{
+ const grid=space(gridBoard(4,'4:5'),0,{design:2,gap:12,margin:20});
+ const mixed=redesign(templateBoard(annual,'4:5'),12,grid);
+ const photo={uri:'photo',preview:'preview',zoom:1,horizontal:0,vertical:0};
+ const board=paintBackground(addPhotos(mixed,12,[photo],mixed.items.findIndex(p=>p===localItems(mixed,12)[0])).next,12,{color:'#123456'},false);
+ const next=changePage(board,12,'add');
+ expect(next.layouts?.[13]).toEqual({design:2,gap:12,margin:20});
+ expect(next.overrides?.[13]).toEqual({color:'#123456'});
+ expect(localItems(next,13)).toEqual(localItems(board,12).map(p=>({...p,x:p.x+1080,photo:undefined,locked:false})));
+ expect(next.items.filter(p=>p.photo)).toHaveLength(1);
+ expect(changePage(next,13,'add').pages).toBe(15);
+});
+
+test('adding repeats custom free collage frames while duplicating also keeps the photos',()=>{
+ const board=templateBoard(3,'4:5');
+ const frame=board.items[0];
+ board.items[0]={...frame,angle:7,frame:3,photo:{uri:'source',preview:'preview',zoom:1,horizontal:0,vertical:0}};
+ const next=changePage(board,0,'add');
+ expect(localItems(next,1)).toHaveLength(3);
+ expect(localItems(next,1)[0]).toMatchObject({angle:7,frame:3,x:frame.x+1080});
+ expect(localItems(next,1)[0].photo).toBeUndefined();
+ expect(localItems(changePage(board,0,'copy'),1)[0].photo).toEqual(board.items[0].photo);
+});
+
+test('the swipe strip snaps, cancels and reveals the add button on the last page',()=>{
+ const result=Bun.spawnSync([process.execPath,import.meta.dir+'/tools/page-scroll.mjs']);
+ expect(result.stderr.toString()).toBe('');
+ expect(result.exitCode).toBe(0);
 });
