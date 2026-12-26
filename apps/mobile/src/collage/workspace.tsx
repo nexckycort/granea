@@ -19,7 +19,8 @@ import {ArrowLeft,Undo2,Redo2,Check,Copy,Trash2,Ellipsis} from 'lucide-react-nat
 import {Button,Chips,Control,IconButton,Segments,Title,Txt,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
-import {templateBoard,recap,positionPrint,backdrop,paintBackground,changePage,dimensions,onPage,reframe,templates,type Board,type Print} from './composition';
+import {routedBoard,type TemplateRoute} from './template-route';
+import {positionPrint,backdrop,paintBackground,changePage,dimensions,onPage,reframe,templates,type Board,type Print} from './composition';
 import {BoardView} from './board-view';
 import {Designs,Frames} from './choices';
 import {adoptPicture,withoutMissing,type SavedCollage} from './project-files';
@@ -45,8 +46,9 @@ function Workspace(){
  const [writing,write]=useState(false);
  const [browse,explore]=useState(false);
  const t=useTranslation();
- const {ids,recap:direct}=useLocalSearchParams<{ids?:string;recap?:string}>();
- const [board,set]=useState<Board|undefined>(()=>direct?templateBoard(recap,'4:5'):undefined);
+ const params=useLocalSearchParams<TemplateRoute>();
+ const {ids}=params;
+ const [board,set]=useState(()=>routedBoard(params));
  const [past,undo]=useState<Board[]>([]),[future,redo]=useState<Board[]>([]);
  const [index,select]=useState<number>();
  const [tab,tool]=useState<Tool>('Fotos');
@@ -74,12 +76,12 @@ function Workspace(){
  const started=useRef(false);
  useEffect(()=>{
   if(started.current)return;
-  if(direct){started.current=true;project.start('2026 Recap');return;}
-  if(!ids)return;
+  if(board){started.current=true;project.start(board.layouts?'Cuadrículas':templates[board.design]);return;}
+  if(!ids){started.current=true;return;}
   started.current=true;
   const photos=routedPhotos(db.photos,ids);
   if(photos.length>=2)void pick(undefined,photos);
- },[direct,ids,db.photos]);
+ },[board,ids,db.photos]);
  useEffect(()=>{
   const temp=files.current;
   return ()=>{for(const uri of temp){try{new File(uri).delete();}catch{}}};
@@ -121,6 +123,7 @@ function Workspace(){
   if(!board){router.back();return;}
   if(index!==undefined){select(undefined);exchange(false);tool(structured?'Diseño':'Fotos');return;}
   const leave=()=>{
+   if(params.kind){router.back();return;}
    offset.current=0;resume.current=undefined;
    set(undefined);undo([]);redo([]);go(0);setScale(defaultScale);tool(structured?'Diseño':'Fotos');
   };
@@ -131,7 +134,7 @@ function Workspace(){
     {text:t('Cancelar'),style:'cancel'},{text:t('Salir sin guardar'),style:'destructive',onPress:()=>{discard();leave();}},
    ]);
   }).finally(()=>wait(false));
- },[camera,edit,setScale,browse,board,busy,close,discard,editing,index,preview,structured,t]);
+ },[camera,edit,setScale,browse,board,busy,close,discard,editing,index,preview,structured,t,params.kind]);
  useFocusEffect(useCallback(()=>{
   const listener=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true;});
   return ()=>listener.remove();

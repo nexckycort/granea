@@ -6,10 +6,9 @@ import {router} from 'expo-router';
 import {LibraryNav} from './library-nav';
 import {Roll} from './roll';
 import {RecipeLibrary} from '../presets/recipe-library';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { Circle, Crop, Droplets, Focus, Frame, Images, Plus, RotateCcw, ScanLine, SettingsIcon, Triangle, type LucideIcon } from 'lucide-react-native';
-import { C } from '../theme/theme';
+import {Images,Plus,SettingsIcon} from 'lucide-react-native';
 import { type Edit, type Photo, type Recipe } from '../editor/model';
 import type { Origin } from '../editor/flight';
 import { type Panel } from '../editor/editor';
@@ -18,12 +17,11 @@ import { type Library } from './storage';
 import type { LibraryBrowser } from './use-library-browser';
 import { Appear } from '../components/ui/appear';
 import { dur, fadeOut } from '../components/ui/motion';
-import { Press } from '../components/ui/press';
+import {TemplatesScreen} from '../collage/templates-screen';
+import {templateParams} from '../collage/template-route';
 import { TabHeader } from '../components/ui/tab-header';
-import { IconButton, Txt, s } from '../components/ui/ui';
+import { IconButton, s } from '../components/ui/ui';
 import { PhotoLibrary } from './photo-library';
-
-const toolItems:{name:string;panel:Panel;icon:LucideIcon}[]=[{name:'Collages',panel:null,icon:Images},{name:'Recortar',panel:'Recortar',icon:Crop},{name:'Rotar',panel:'Recortar',icon:RotateCcw},{name:'Perspectiva',panel:'Perspectiva',icon:ScanLine},{name:'Enderezar',panel:'Recortar',icon:Focus},{name:'Grano',panel:'Grano',icon:Circle},{name:'Viñeta',panel:'Viñeta',icon:Frame},{name:'Nitidez',panel:'Detalles',icon:Triangle},{name:'Desenfoque',panel:'Detalles',icon:Droplets}];
 
 type LibraryScreenProps = {
   db: Library;
@@ -49,6 +47,7 @@ export function LibraryScreen(props: LibraryScreenProps) {
  const t = useTranslation();
  const { db, browser, active, setImportMenu, setBatchMenu, openSettings, openPhoto } = props;
  const { tab, setTab, section, album, selection, recipeFor, chooseTool } = browser;
+ const [memories,setMemories]=useState(false);
  const [locked,setLocked]=useState(false);
  const rolling=tab==='Fotos'&&section==='Recientes'&&!album&&!recipeFor&&!chooseTool;
  // A preset starts from an edited photo: the last one open, or one the user picks and styles now.
@@ -65,7 +64,16 @@ export function LibraryScreen(props: LibraryScreenProps) {
      :tab==='Presets'?<><TabHeader title={t(tab)}><IconButton icon={Plus} label={t('Crear preset')} onPress={createPreset}/></TabHeader>
       <RecipeLibrary recipes={db.recipes} onChange={props.setRecipes} onRemove={props.removeRecipe} onApply={browser.choosePhotosForRecipe}/></>
      :tab==='Cámara'?<CameraScreen onLock={setLocked}/>
-     :<><TabHeader title={t(tab)}><IconButton icon={SettingsIcon} label={t('Configuración')} onPress={openSettings}/></TabHeader><Tools photos={db.photos} open={openPhoto} add={()=>setImportMenu(true)} camera={()=>setTab('Cámara')} choose={browser.choosePhotoForTool}/></>}
+     :<>
+      <TabHeader title={t(tab)}>
+       <IconButton icon={Images} label={t('Recuerdos')} onPress={()=>setMemories(true)}/>
+       <IconButton icon={SettingsIcon} label={t('Configuración')} onPress={openSettings}/>
+      </TabHeader>
+      <TemplatesScreen disabled={false} selection={[]} projects={()=>router.push('/collage')}
+       begin={board=>router.push({pathname:'/collage',params:templateParams(board)})}/>
+      {memories&&<Memories photos={db.photos} close={()=>setMemories(false)} open={p=>openPhoto(p.id)}
+       add={()=>{setMemories(false);setImportMenu(true);}} camera={()=>{setMemories(false);setTab('Cámara');}}/>}
+     </>}
     </Appear>
    </Animated.View>}
   </View>
@@ -73,24 +81,4 @@ export function LibraryScreen(props: LibraryScreenProps) {
  </View>;
 }
 
-function Tools({photos,open,add,camera,choose}:{photos:Photo[];add:()=>void;camera:()=>void;open:(id:string)=>void;choose:(panel:NonNullable<Panel>)=>void}){
- const t=useTranslation();
- const {width}=useWindowDimensions();
- const [memories,setMemories]=useState(false);
- return <ScrollView contentContainerStyle={styles.tools}>
-  <Press accessibilityRole="button" scale={.98} onPress={()=>setMemories(true)} style={styles.memories}><Images color={C.sand}/><Txt>{t('Recuerdos')}</Txt></Press>
-  {memories&&<Memories photos={photos} close={()=>setMemories(false)} open={p=>open(p.id)}
-   add={()=>{setMemories(false);add();}} camera={()=>{setMemories(false);camera();}}/>}
-  {toolItems.map(({name,panel,icon:Icon})=><Press key={name} accessibilityRole="button" style={[styles.tool,{width:name==="Collages"?width-32:(width-42)/2}]}
-   onPress={()=>{if(panel)choose(panel);else router.push('/collage');}}>
-   <Icon size={29} strokeWidth={1.5} color={C.sand}/><Txt>{t(name)}</Txt>
-  </Press>)}
- </ScrollView>;
-}
-
-const styles=StyleSheet.create({
- views:{flex:1,overflow:'hidden'},
- tools:{padding:16,flexDirection:'row',flexWrap:'wrap',gap:10},
- memories:{width:'100%',padding:18,backgroundColor:C.surface,borderRadius:13,flexDirection:'row',alignItems:'center',gap:12},
- tool:{paddingVertical:26,borderRadius:13,borderColor:C.line,borderWidth:1,backgroundColor:C.surface,alignItems:'center',gap:10},
-});
+const styles=StyleSheet.create({views:{flex:1,overflow:'hidden'}});

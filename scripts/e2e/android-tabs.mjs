@@ -12,7 +12,7 @@ run('back');
 await find('Continuar');
 
 // The samples are not the user's memories.
-await tap('Herramientas');
+await tap('Collages');
 await tap('Recuerdos');
 await find('Aún no hay recuerdos');
 await find('Importar fotos');

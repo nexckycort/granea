@@ -15,10 +15,10 @@ async function tapStarting(text){
  }
 }
 async function collages(){
- await tap('Herramientas');
  await tap('Collages');
  await find(template);
- // The list of projects loads after the templates.
+ await tap('Crear o abrir proyecto');
+ await find('Explorar plantillas');
  await wait(1500);
 }
 async function remove(name){
@@ -29,8 +29,9 @@ async function remove(name){
 
 await collages();
 assert.equal(count(card),0,'Delete earlier projects made from '+template+' first');
-await tap(template);
+run('back');
 await tapStarting('3:4');
+await tap(template);
 await tap('Agregar foto');
 await tap('Retrato.jpg');
 await find('Seleccionar foto');
@@ -69,5 +70,5 @@ await find('Abrir proyecto · '+template+' · Copia');
 await remove(template+' · Copia');
 assert.equal(count('Abrir proyecto · '+template+' · Copia'),0);
 run('back');
-await find('Herramientas');
+await find('Collages');
 console.log('Android kept the collage through a process death, exported a copy at 3x and deleted both projects');
