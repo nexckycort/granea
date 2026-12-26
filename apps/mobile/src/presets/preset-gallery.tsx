@@ -4,12 +4,14 @@ import React,{memo,useEffect,useCallback,useMemo,useState} from 'react';
 import {FlatList,ScrollView,StyleSheet,View} from 'react-native';
 import {PhotoRender} from '../render/engine';
 import {Dial} from '../editor/darkroom';
-import {builtInRecipes,categories,freshEdit,presets,scaleRecipe,type Edit,type Photo,type Recipe} from '../editor/model';
+import {categories,type Edit,type Photo,type Recipe} from '../editor/model';
 import type {Face} from '../makeup/face';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
 import {Plus} from 'lucide-react-native';
 import {usePresetImport} from './use-preset-import';
+import {galleryItems,isFavoriteItem,visibleItems,type PresetItem as Item} from './preset-lists';
+import {useLatest} from '../lib/use-latest';
 import {Appear} from '../components/ui/appear';
 import {haptic} from '../components/ui/haptics';
 import {Indicator,useIndicator} from '../components/ui/indicator';
@@ -17,8 +19,6 @@ import {FavoriteBadge} from '../components/ui/favorite-badge';
 import {Press} from '../components/ui/press';
 import {IconButton,Title,Txt} from '../components/ui/ui';
 
-type Item={id:string;name:string;category:string;edit:Edit;recipe?:Recipe};
-const stock:Item[]=presets.map(preset=>({...preset,edit:{...freshEdit(),filter:preset.id,intensity:100}}));
 const keyFor=(item:Item)=>item.id;
 const styles=StyleSheet.create({
  list:{flexGrow:0},
@@ -47,6 +47,34 @@ const PresetThumbnail=memo(function PresetThumbnail({item,size,uri,fallback,face
  </Press>;
 });
 
+const CategoryTabs=memo(function CategoryTabs({category,own,onChange}:{category:string;/** How many presets the user has. */own:number;onChange:(category:string)=>void}){
+ const t=useTranslation();
+ const line=useIndicator(category,9);
+ return <ScrollView horizontal key={own} showsHorizontalScrollIndicator={false} style={{flex:1}}>
+  {['Todos','Favoritos',...(own?['Mis presets']:[]),...categories.slice(1),'Granea'].map(label=>
+   <Press accessibilityRole="tab" accessibilityState={{selected:category===label}} key={label} onLayout={line.measure(label)} style={{minHeight:44,justifyContent:'center',paddingHorizontal:9}} onPress={()=>{haptic('tick');onChange(label);}}>
+    <Txt weight="600" size={11} color={label===category?C.amber:C.muted} style={{letterSpacing:1}}>{t(label).toUpperCase()}</Txt>
+   </Press>)}
+  <Indicator style={line.style} bottom={6}/>
+ </ScrollView>;
+});
+
+/** The row of samples. It takes nothing that changes while the intensity is dragged, so the drag leaves it alone. */
+const PresetStrip=memo(function PresetStrip({category,own,items,ids,current,size,uri,fallback,face,depth,width,height,onSelect,toggle}:{
+ category:string;own:number;items:Item[];ids:string[]|undefined;current:string;size:number;uri:string;fallback:string;face?:Face|null;depth?:PhotoDepth;width:number;height:number;
+ onSelect:(item:Item)=>void;toggle:(item:Item)=>void;
+}){
+ const t=useTranslation();
+ const renderItem=useCallback(({item}:{item:Item})=><PresetThumbnail item={item} size={size} uri={uri} fallback={fallback} face={face} depth={depth} width={width} height={height}
+  selected={item.id===current} onSelect={onSelect} favorite={isFavoriteItem(item,ids)} toggle={toggle}/>,[size,uri,fallback,face,depth,width,height,current,onSelect,ids,toggle]);
+ const layout=useCallback((_:unknown,index:number)=>({length:size+16,offset:index*(size+16),index}),[size]);
+ return <Appear key={category}><FlatList key={category+':'+own} horizontal data={items} keyExtractor={keyFor} style={styles.list}
+  ListEmptyComponent={<View style={{height:100,width:280,justifyContent:'center',padding:12}}><Txt color={C.muted}>{t('Mantén pulsado un preset para añadirlo a favoritos.')}</Txt></View>}
+  initialScrollIndex={items.length?Math.max(0,items.findIndex(item=>item.id===current)):undefined}
+  initialNumToRender={6} maxToRenderPerBatch={4} windowSize={3} showsHorizontalScrollIndicator={false}
+  getItemLayout={layout} renderItem={renderItem}/></Appear>;
+});
+
 export function PresetGallery({ready,size,photo,edit,recipes,onRecipes,onFilter,onRecipe,onIntensity}:{
  /** False while the editor is still arriving. Rendering the samples then would drop frames of its transition. */
  ready:boolean;size:number;photo:Photo;edit:Edit;recipes:Recipe[];onRecipes:(recipes:Recipe[])=>void;onFilter:(id:string)=>void;onRecipe:(recipe:Recipe)=>void;onIntensity:(value:number)=>void;
@@ -60,26 +88,28 @@ export function PresetGallery({ready,size,photo,edit,recipes,onRecipes,onFilter,
   loadPresetFavorites().then(value=>{if(live)setIds(value);}).catch(error=>console.warn(error));
   return ()=>{live=false;};
  },[]);
- const favorite=useCallback((item:Item)=>!!item.recipe?.favorite||!!ids?.includes(item.id),[ids]);
+ // Read when a preset is held, so marking a favorite gives the other samples the same callback and they are not drawn again.
+ const latest=useLatest({ids,recipes,onRecipes});
  const toggle=useCallback((item:Item)=>{
-  if(item.recipe&&recipes.includes(item.recipe)){
-   onRecipes(recipes.map(r=>r===item.recipe?{...r,favorite:!r.favorite}:r));
+  const now=latest.current;
+  if(item.recipe&&now.recipes.includes(item.recipe)){
+   now.onRecipes(now.recipes.map(r=>r===item.recipe?{...r,favorite:!r.favorite}:r));
   }else{
-   if(!ids)return;
-   const next=ids.includes(item.id)?ids.filter(id=>id!==item.id):[...ids,item.id];
+   if(!now.ids)return;
+   const next=now.ids.includes(item.id)?now.ids.filter(id=>id!==item.id):[...now.ids,item.id];
    setIds(next);
    savePresetFavorites(next).catch(error=>console.warn(error));
   }
   haptic('hold');
- },[ids,recipes,onRecipes]);
+ },[latest]);
  type Choice={id:string;recipe:Recipe;strength:number};
  const [choice,choose]=useState<{kind:'filter'}|{kind:'recipe';value:Choice}>({kind:'filter'});
  const selection=choice.kind==='recipe'?choice.value:undefined;
  const setSelection=useCallback((value?:Choice)=>choose(value?{kind:'recipe',value}:{kind:'filter'}),[]);
- const available=useMemo(()=>[...stock,...[...recipes.map(recipe=>({recipe,category:'Mis presets'})),...builtInRecipes.map(recipe=>({recipe,category:'Granea'}))].map(({recipe,category})=>({
-  id:'recipe:'+recipe.id,name:recipe.name,category,recipe,edit:scaleRecipe(recipe.edit,recipe.strength??100),
- }))],[recipes]);
- const visible=useMemo(()=>available.filter(item=>category==='Favoritos'?favorite(item):category==='Todos'||item.category===category||item.id==='Original'),[available,category,favorite]);
+ const available=useMemo(()=>galleryItems(recipes),[recipes]);
+ // Only the list of favorites depends on them, so marking one elsewhere keeps the same list.
+ const listed=category==='Favoritos'?ids:undefined;
+ const visible=useMemo(()=>visibleItems(available,category,listed),[available,category,listed]);
  const select=useCallback((item:Item)=>{
   haptic('tick');
   if(item.recipe){setSelection({id:item.id,recipe:item.recipe,strength:item.recipe.strength??100});onRecipe(item.recipe);}
@@ -87,26 +117,13 @@ export function PresetGallery({ready,size,photo,edit,recipes,onRecipes,onFilter,
  },[onFilter,onRecipe,setSelection]);
  const current=selection?.id??edit.filter;
  const uri=photo.thumb??photo.preview,depth=depthOf(photo);
- const renderItem=useCallback(({item}:{item:Item})=><PresetThumbnail item={item} size={size} uri={uri} fallback={photo.preview} face={photo.face} depth={depth} width={photo.width} height={photo.height}
-  selected={item.id===current} onSelect={select} favorite={favorite(item)} toggle={toggle}/>,[size,uri,photo.preview,photo.face,depth,photo.width,photo.height,current,select,favorite,toggle]);
- const layout=(_:unknown,index:number)=>({length:size+16,offset:index*(size+16),index});
- const line=useIndicator(category,9);
  return <>
   <View style={{flexDirection:'row',alignItems:'center'}}>
-   <ScrollView horizontal key={recipes.length} showsHorizontalScrollIndicator={false} style={{flex:1}}>
-    {['Todos','Favoritos',...(recipes.length?['Mis presets']:[]),...categories.slice(1),'Granea'].map(label=>
-     <Press accessibilityRole="tab" accessibilityState={{selected:category===label}} key={label} onLayout={line.measure(label)} style={{minHeight:44,justifyContent:'center',paddingHorizontal:9}} onPress={()=>{haptic('tick');setCategory(label);}}>
-      <Txt weight="600" size={11} color={label===category?C.amber:C.muted} style={{letterSpacing:1}}>{t(label).toUpperCase()}</Txt>
-     </Press>)}
-    <Indicator style={line.style} bottom={6}/>
-   </ScrollView>
+   <CategoryTabs category={category} own={recipes.length} onChange={setCategory}/>
    <IconButton icon={Plus} label={t('Importar preset')} disabled={busy} onPress={()=>void importRecipe()} color={C.amber}/>
   </View>
-  <View style={{minHeight:size+37}}>{ready&&<Appear key={category}><FlatList key={category+':'+recipes.length} horizontal data={visible} keyExtractor={keyFor} style={styles.list}
-   ListEmptyComponent={<View style={{height:100,width:280,justifyContent:'center',padding:12}}><Txt color={C.muted}>{t('Mantén pulsado un preset para añadirlo a favoritos.')}</Txt></View>}
-   initialScrollIndex={visible.length?Math.max(0,visible.findIndex(item=>item.id===current)):undefined}
-   initialNumToRender={6} maxToRenderPerBatch={4} windowSize={3} showsHorizontalScrollIndicator={false}
-   getItemLayout={layout} renderItem={renderItem}/></Appear>}</View>
+  <View style={{minHeight:size+37}}>{ready&&<PresetStrip category={category} own={recipes.length} items={visible} ids={ids} current={current} size={size}
+   uri={uri} fallback={photo.preview} face={photo.face} depth={depth} width={photo.width} height={photo.height} onSelect={select} toggle={toggle}/>}</View>
   <Dial disabled={current==='Original'} value={selection?.strength??edit.intensity} onChange={strength=>{
    if(selection){setSelection({...selection,strength});onRecipe({...selection.recipe,strength});}
    else onIntensity(strength);

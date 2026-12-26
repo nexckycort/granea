@@ -110,3 +110,5 @@ Bun covers chronological placement, page-specific grids, resizing, project reloa
 1. Combine both sources, remove and reorder photos, then browse all five categories and sizes. Start Recap and exchange a spare with January. Select Intercambiar and drag January to February. Check that the labels stay put. Undo, redo, rotate a frame and reopen the saved project.
 2. Open the banner, fill one month and try both choices in the incomplete export warning. Check three ordered images with labels and no plus buttons.
 3. Reopen each legacy project. Add a grid, a strip and a free page. Take four shots, retake one, add text, span a cut, duplicate, move and delete pages. Resize the carousel and compare the exported cuts with the preview. Repeat in both themes.
+
+[Gallery and thumbnail checks](gallery-coverage.md)

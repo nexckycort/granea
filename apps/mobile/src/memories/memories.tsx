@@ -19,7 +19,7 @@ import {categories,collections,layout,pageCapacity,pageHeight,type Category,type
 import {FormatPicker} from './format-picker';
 import {GroupStrip} from './group-strip';
 import {background,saveMemory} from './save';
-import {yearToReview,type Selection} from './year-review';
+import {suggestedYear,type Selection} from './year-review';
 import {YearReview} from './year-screen';
 import {reportError} from '../lib/report-error';
 
@@ -38,7 +38,7 @@ export function Memories({photos,close,open,add,camera}:Props){
  const [busy,setBusy]=useState(false);
  const onSaving:Saving=cancel=>{saving.current=cancel;setBusy(!!cancel);};
  const groups=useMemo(()=>collections(photos,category,today),[photos,category,today]);
- const suggested=useMemo(()=>yearToReview(collections(photos,'Tu año',today).map(group=>group.id),today),[photos,today]);
+ const suggested=useMemo(()=>suggestedYear(groups,category,today),[groups,category,today]);
  const group=groups.find(g=>g.id===id)??(category==='Tu año'?groups.find(g=>g.id===suggested):undefined)??groups[0];
  const undated=useMemo(()=>groups.some(({photos:items})=>items.some(photo=>photo.takenAt===null)),[groups]);
  function dismiss(){if(saving.current)saving.current();else close();}

@@ -26,7 +26,7 @@ test('a wheel rounds to the closest stop and clamps elastic scrolling',()=>{
 });
 
 test('the native cover gradient receives ordered, parseable SVG offsets',async()=>{
- const source=await Bun.file(new URL('../src/library/roll.tsx',import.meta.url)).text();
+ const source=await Bun.file(new URL('../src/library/roll-header.tsx',import.meta.url)).text();
  const offsets=[...source.matchAll(/<Stop offset="([^"]+)"/g)].map(match=>match[1]);
  expect(offsets).toEqual(['0','36%','58%','1']);
 });

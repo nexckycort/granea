@@ -1,11 +1,8 @@
-import {useState} from 'react';
-import {CameraScreen} from '../camera/camera-screen';
-import {Memories} from '../memories/memories';
+import {lazy,Suspense,useState} from 'react';
 import {useLibraryBack} from './use-library-back';
 import {router} from 'expo-router';
 import {LibraryNav} from './library-nav';
 import {Roll} from './roll';
-import {RecipeLibrary} from '../presets/recipe-library';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import {Images,Plus,SettingsIcon} from 'lucide-react-native';
@@ -17,11 +14,16 @@ import { type Library } from './storage';
 import type { LibraryBrowser } from './use-library-browser';
 import { Appear } from '../components/ui/appear';
 import { dur, fadeOut } from '../components/ui/motion';
-import {TemplatesScreen} from '../collage/templates-screen';
 import {templateParams} from '../collage/template-route';
 import { TabHeader } from '../components/ui/tab-header';
 import { IconButton, s } from '../components/ui/ui';
 import { PhotoLibrary } from './photo-library';
+
+// The app opens on the roll. The other tabs load their modules when first shown, so starting does not evaluate the camera, the collages, the memories or the presets.
+const CameraScreen=lazy(async()=>({default:(await import('../camera/camera-screen')).CameraScreen}));
+const Memories=lazy(async()=>({default:(await import('../memories/memories')).Memories}));
+const RecipeLibrary=lazy(async()=>({default:(await import('../presets/recipe-library')).RecipeLibrary}));
+const TemplatesScreen=lazy(async()=>({default:(await import('../collage/templates-screen')).TemplatesScreen}));
 
 type LibraryScreenProps = {
   db: Library;
@@ -62,17 +64,17 @@ export function LibraryScreen(props: LibraryScreenProps) {
      {tab==='Fotos'?<PhotoLibrary db={db} browser={browser} copied={props.copied} openPhoto={openPhoto} openSettings={openSettings} createAlbum={props.createAlbum}
       importPhotos={()=>setImportMenu(true)} showActions={()=>setBatchMenu(true)} applyRecipe={props.applyRecipe} copyEdit={props.copyEdit} pasteEdit={props.pasteEdit} chooseGroups={props.chooseGroups}/>
      :tab==='Presets'?<><TabHeader title={t(tab)}><IconButton icon={Plus} label={t('Crear preset')} onPress={createPreset}/></TabHeader>
-      <RecipeLibrary recipes={db.recipes} onChange={props.setRecipes} onRemove={props.removeRecipe} onApply={browser.choosePhotosForRecipe}/></>
-     :tab==='Cámara'?<CameraScreen back={browser.leaveCamera} onLock={setLocked}/>
+      <Suspense fallback={null}><RecipeLibrary recipes={db.recipes} onChange={props.setRecipes} onRemove={props.removeRecipe} onApply={browser.choosePhotosForRecipe}/></Suspense></>
+     :tab==='Cámara'?<Suspense fallback={null}><CameraScreen back={browser.leaveCamera} onLock={setLocked}/></Suspense>
      :<>
       <TabHeader title={t(tab)}>
        <IconButton icon={Images} label={t('Recuerdos')} onPress={()=>setMemories(true)}/>
        <IconButton icon={SettingsIcon} label={t('Configuración')} onPress={openSettings}/>
       </TabHeader>
-      <TemplatesScreen disabled={false} selection={[]} projects={()=>router.push('/collage')}
-       begin={board=>router.push({pathname:'/collage',params:templateParams(board)})}/>
-      {memories&&<Memories photos={db.photos} close={()=>setMemories(false)} open={p=>openPhoto(p.id)}
-       add={()=>{setMemories(false);setImportMenu(true);}} camera={()=>{setMemories(false);setTab('Cámara');}}/>}
+      <Suspense fallback={null}><TemplatesScreen disabled={false} selection={[]} projects={()=>router.push('/collage')}
+       begin={board=>router.push({pathname:'/collage',params:templateParams(board)})}/></Suspense>
+      {memories&&<Suspense fallback={null}><Memories photos={db.photos} close={()=>setMemories(false)} open={p=>openPhoto(p.id)}
+       add={()=>{setMemories(false);setImportMenu(true);}} camera={()=>{setMemories(false);setTab('Cámara');}}/></Suspense>}
      </>}
     </Appear>
    </Animated.View>}

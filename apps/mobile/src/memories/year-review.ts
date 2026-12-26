@@ -1,5 +1,6 @@
 import type {Photo} from '../editor/model';
 import {captureDate} from '../library/capture-date';
+import type {Category,Memory} from './groups';
 
 /** The cover may repeat one of the picks, like the cover of a magazine. Both can be empty once the user removes photos. */
 export type Selection={cover?:string;picks:readonly string[]};
@@ -22,6 +23,21 @@ const lastEdit=(photo:Photo)=>photo.history.at(-1)?.time??0;
 export function yearToReview(years:readonly string[],now:Date){
  const previous=String(now.getFullYear()-1);
  return now.getMonth()<2&&years.includes(previous)?previous:years[0];
+}
+
+/**
+ * The year the shortcut of “Por mes” opens and “Tu año” starts on, read from the groups already on screen.
+ * Months and years come in the same order and leave out the same photos, so neither needs another pass over the library.
+ */
+export function suggestedYear(groups:readonly Memory[],category:Category,now:Date){
+ if(category==='Tu año')return yearToReview(groups.map(group=>group.id),now);
+ if(category!=='Por mes')return undefined;
+ const years:string[]=[];
+ for(const {id} of groups){
+  const year=id.slice(0,id.lastIndexOf('-'));
+  if(years.at(-1)!==year)years.push(year);
+ }
+ return yearToReview(years,now);
 }
 
 export function monthCounts(photos:readonly Photo[]){

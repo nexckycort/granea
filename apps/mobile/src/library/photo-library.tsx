@@ -3,7 +3,7 @@ import {FlatList,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {ArrowLeft,CheckSquare,ClipboardPaste,Copy,Plus,SettingsIcon,X} from 'lucide-react-native';
 import {AlbumList} from './album-list';
 import {EmptyPhotos} from './empty-photos';
-import {LibraryPhoto} from './library-photo';
+import {photoKey,usePhotoCells} from './photo-cells';
 import {SectionBar,SectionLinks,SelectAll} from './section-bar';
 import {SelectionBar} from './selection-bar';
 import {TabHeader} from '../components/ui/tab-header';
@@ -51,6 +51,7 @@ export function PhotoLibrary({db,browser,copied,openPhoto,openSettings,createAlb
   return t(section==='Recientes'?'Carrete':section);
  }
  const back=album&&!selection&&!chooseTool;
+ const cell=usePhotoCells({width:(width-24)/3,selecting:selection,marked:selectedIds,press,select:chooseTool?undefined:p=>selectionToggle(p.id)});
  return <>
   <TabHeader>
    {chooseTool?<IconButton icon={X} label={t('Cancelar herramienta')} onPress={finishSelection}/>
@@ -65,10 +66,8 @@ export function PhotoLibrary({db,browser,copied,openPhoto,openSettings,createAlb
     </>}
    </SectionBar>
    {showAlbums?<AlbumList db={db} width={width} open={setAlbum} create={createAlbum}/>
-    :showing.length?<FlatList data={showing} keyExtractor={p=>p.id} numColumns={3} columnWrapperStyle={styles.columns}
-     initialNumToRender={12} maxToRenderPerBatch={9} windowSize={5} showsVerticalScrollIndicator={false}
-     renderItem={({item,index})=><LibraryPhoto photo={item} index={index} width={(width-24)/3} selecting={selection} checked={selectedIds.has(item.id)}
-      press={from=>press(item,from)} select={chooseTool?undefined:()=>selectionToggle(item.id)}/>}/>
+    :showing.length?<FlatList data={showing} keyExtractor={photoKey} numColumns={3} columnWrapperStyle={styles.columns}
+     initialNumToRender={12} maxToRenderPerBatch={9} windowSize={5} showsVerticalScrollIndicator={false} renderItem={cell}/>
     :<EmptyPhotos kind={album?'album':section==='Favoritas'?'favorites':'library'} add={importPhotos}/>}
   </View>
   {selection&&<SelectionBar count={selected.length} cancel={finishSelection} actions={showActions}
