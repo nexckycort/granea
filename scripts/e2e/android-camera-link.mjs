@@ -8,8 +8,8 @@ const back=()=>snapshot().some(node=>node.label==='Volver');
 await find('Continuar');
 link();
 await find('Capturar foto');
-await find('Cámara',true);
-assert.ok(!back(),'The camera opened as a page over the library');
+await find('Volver');
+assert.ok(!snapshot().some(node=>node.label==='Collages'),'Tab bar visible in camera');
 run('back');
 
 // Over an open photo it must not close the editor, which could hold unsaved changes.

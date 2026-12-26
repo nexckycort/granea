@@ -1,6 +1,6 @@
 import {ClipOp,FilterMode,MipmapMode,Skia,type SkCanvas,type SkTypeface,type SkImage} from '@shopify/react-native-skia';
-import {dimensions,windowBox,type Board,type Print} from './composition';
-import {months,lettering} from './lettering';
+import {months,dimensions,windowBox,type Board,type Print} from './composition';
+import {lettering} from './lettering';
 import {crop} from './layout';
 
 export function drawPrint(canvas:SkCanvas,item:Print,image?:SkImage|null,face?:SkTypeface){
@@ -14,6 +14,10 @@ export function drawPrint(canvas:SkCanvas,item:Print,image?:SkImage|null,face?:S
  canvas.save();
  try{
   paint.setAntiAlias(true);
+  if(item.text&&item.serif){
+   if(face)lettering(canvas,face,item.text,w,h,item.text!=='2026');
+   return;
+  }
   if(item.text){
    const font=Skia.Font(face);
    try{
@@ -48,7 +52,7 @@ export function drawPrint(canvas:SkCanvas,item:Print,image?:SkImage|null,face?:S
   const box=windowBox(item);
   if(item.month!==undefined){
    canvas.save();canvas.translate(0,box.y+box.height);
-   lettering(canvas,months[item.month],w,h-box.y-box.height);canvas.restore();
+   if(face)lettering(canvas,face,months[item.month].toUpperCase(),w,h-box.y-box.height,false);canvas.restore();
   }
   if(f===12){
    const path=Skia.PathBuilder.Make();
@@ -63,7 +67,7 @@ export function drawPrint(canvas:SkCanvas,item:Print,image?:SkImage|null,face?:S
 }
 
 /** Draws every page of a board side by side. One canvas per board keeps a screen full of small previews light. */
-export function drawBoard(canvas:SkCanvas,board:Board,image:(index:number)=>SkImage|null){
+export function drawBoard(canvas:SkCanvas,board:Board,image:(index:number)=>SkImage|null,face?:SkTypeface){
  const [w,h]=dimensions[board.ratio];
  canvas.save();
  try{
@@ -73,7 +77,7 @@ export function drawBoard(canvas:SkCanvas,board:Board,image:(index:number)=>SkIm
    try{
     canvas.translate(item.x,item.y);
     canvas.rotate(item.angle,item.width/2,item.height/2);
-    drawPrint(canvas,item,image(index));
+    drawPrint(canvas,item,image(index),face);
    }finally{canvas.restore();}
   }
  }finally{canvas.restore();}

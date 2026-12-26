@@ -63,7 +63,7 @@ export function LibraryScreen(props: LibraryScreenProps) {
       importPhotos={()=>setImportMenu(true)} showActions={()=>setBatchMenu(true)} applyRecipe={props.applyRecipe} copyEdit={props.copyEdit} pasteEdit={props.pasteEdit} chooseGroups={props.chooseGroups}/>
      :tab==='Presets'?<><TabHeader title={t(tab)}><IconButton icon={Plus} label={t('Crear preset')} onPress={createPreset}/></TabHeader>
       <RecipeLibrary recipes={db.recipes} onChange={props.setRecipes} onRemove={props.removeRecipe} onApply={browser.choosePhotosForRecipe}/></>
-     :tab==='Cámara'?<CameraScreen onLock={setLocked}/>
+     :tab==='Cámara'?<CameraScreen back={browser.leaveCamera} onLock={setLocked}/>
      :<>
       <TabHeader title={t(tab)}>
        <IconButton icon={Images} label={t('Recuerdos')} onPress={()=>setMemories(true)}/>
@@ -77,7 +77,7 @@ export function LibraryScreen(props: LibraryScreenProps) {
     </Appear>
    </Animated.View>}
   </View>
-  {!selection&&<LibraryNav active={tab} locked={locked} add={()=>setImportMenu(true)} onChange={setTab}/>}
+  {!selection&&tab!=='Cámara'&&<LibraryNav active={tab} locked={locked} add={()=>setImportMenu(true)} onChange={setTab}/>}
  </View>;
 }
 

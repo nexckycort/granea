@@ -29,5 +29,5 @@ await find('Half Frame',true);
 await tap('Volver');
 await find('Capturar foto');
 await drive('Una foto',false);
-await tap('Fotos');
+await tap('Volver');
 await find('Continuar');

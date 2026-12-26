@@ -102,7 +102,8 @@ const pageSize=(project:Project|Board)=>'ratio' in project?dimensions[project.ra
 /** Draws in page units under one transform, so borders, shadows, gaps and cuts grow together with the photos. */
 async function renderPage(surface:SkSurface,project:Project|Board,page:number,scale:number,load:Load){
  const [width]=pageSize(project);
- const face="items" in project&&project.items.some(p=>p.text)?await captionFace():undefined;
+ const face="items" in project&&project.items.some(p=>p.text&&!p.serif)?await captionFace():undefined;
+ const serif='items' in project&&project.items.some(p=>p.serif||p.month!==undefined)?await captionFace(true):undefined;
  const canvas=surface.getCanvas();
  canvas.save();
  try{
@@ -117,7 +118,7 @@ async function renderPage(surface:SkSurface,project:Project|Board,page:number,sc
    if(!photo){
     if('frame' in slot&&(slot.month!==undefined||slot.text)){
      canvas.save();canvas.translate(slot.x,slot.y);canvas.rotate(slot.angle,slot.width/2,slot.height/2);
-     drawPrint(canvas,slot,null,face);canvas.restore();
+     drawPrint(canvas,slot,null,slot.serif||slot.month!==undefined?serif:face);canvas.restore();
     }
     continue;
    }
@@ -128,7 +129,7 @@ async function renderPage(surface:SkSurface,project:Project|Board,page:number,sc
      canvas.save();
      canvas.translate(slot.x,slot.y);
      canvas.rotate(slot.angle,slot.width/2,slot.height/2);
-     drawPrint(canvas,slot,image);
+     drawPrint(canvas,slot,image,serif);
      canvas.restore();
     }else draw(canvas,slot,photo,image);
     surface.flush();

@@ -1,5 +1,6 @@
 import {expect,test} from 'bun:test';
-import {changePage,dimensions,onPage,ratios,template,templateBoard,templates} from '../src/collage/composition';
+import {addPhotos,localItems,resize} from '../src/collage/designs';
+import {annual,months,changePage,dimensions,onPage,ratios,template,templateBoard,templates} from '../src/collage/composition';
 import {translators} from '../src/i18n/copy';
 
 test('the templates of saved projects keep their position and geometry',()=>{
@@ -64,4 +65,25 @@ test('carousels carry photos across every cut, and an added page never overlaps 
   }
   expect(template(design,'3:4',board.pages).length).toBeGreaterThan(0);
  });
+});
+
+test('2026 mes a mes keeps a separate cover and four photos per month at every size',()=>{
+ const board=templateBoard(annual,'4:5');
+ const photos=Array.from({length:49},(_,i)=>({uri:String(i),preview:String(i),zoom:1,horizontal:0,vertical:0}));
+ const filled=addPhotos(board,0,photos).next;
+ expect(filled.spare).toEqual(photos.slice(48));
+ expect(filled.pages).toBe(13);
+ expect(filled.items.filter(p=>p.text).map(p=>p.text)).toEqual(['2026',...months]);
+ for(const ratio of ratios){
+  const next=resize(filled,ratio),[w,h]=dimensions[ratio];
+  for(let page=1;page<=12;page++){
+   const items=localItems(next,page);
+   expect(items.map(p=>p.photo?.uri)).toEqual(photos.slice((page-1)*4,page*4).map(p=>p.uri));
+   expect(items.map(p=>[p.x-(page*w),p.y])).toEqual([[0,0],[w/2,0],[0,h/2],[w/2,h/2]]);
+   for(const p of items){
+    expect(p.width).toBe(w/2);
+    expect(p.height).toBe(h/2);
+   }
+  }
+ }
 });

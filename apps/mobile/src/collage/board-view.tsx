@@ -15,18 +15,18 @@ import {backdrop,windowBox,dimensions,type Print,type Board} from './composition
 
 export const PrintArt=memo(function PrintArt({item,scale,clip}:{item:Print;scale:number;clip?:number}){
  const image=useSharedImage(item.photo?.preview);
- const {width,height,frame,month,text,photo}=item;
+ const {width,height,frame,month,serif,text,photo}=item;
  const [face,setFace]=useState<SkTypeface>();
- useEffect(()=>{if(text)void captionFace().then(setFace,error=>reportError("collage",error));},[text]);
+ useEffect(()=>{if(text||month!==undefined)void captionFace(!!serif||month!==undefined).then(setFace,error=>reportError("collage",error));},[text,serif,month]);
  const offset=clip?item.x:0;
  const picture=useMemo(()=>createPicture(canvas=>{
   canvas.scale(scale,scale);canvas.translate(offset,0);
-  if(!text||face)drawPrint(canvas,{width,height,frame,month,text,photo,x:0,y:0,angle:0},image,face);
- },{width:clip??width*scale,height:height*scale}),[face,clip,offset,image,scale,width,height,frame,month,text,photo]);
+  if(!text||face)drawPrint(canvas,{width,height,frame,month,serif,text,photo,x:0,y:0,angle:0},image,face);
+ },{width:clip??width*scale,height:height*scale}),[face,clip,offset,image,scale,width,height,frame,month,serif,text,photo]);
  return <Canvas pointerEvents="none" style={StyleSheet.absoluteFill}><Picture picture={picture}/></Canvas>;
 });
 
-type Props={swapping?:boolean;board:Board;width:number;selected?:number;choose?:(index:number)=>void;start?:(index:number)=>void;move?:(item:Print,first:boolean,index:number)=>void;/** Lets the fingers frame the selected photo instead of moving its print. */frame?:(framing:Framing)=>void};
+type Props={page?:number;swapping?:boolean;board:Board;width:number;selected?:number;choose?:(index:number)=>void;start?:(index:number)=>void;move?:(item:Print,first:boolean,index:number)=>void;/** Lets the fingers frame the selected photo instead of moving its print. */frame?:(framing:Framing)=>void};
 function Piece({item,scale,selected,press,move,start,frame,id}:{frame?:Props['frame'];item:Print;scale:number;selected:boolean;press?:()=>void;move?:Props['move'];start?:Props['start'];id:number}){
  const t=useTranslation();
  const drag=useRef<{x:number;y:number;item:Print;first:boolean} | null>(null);
@@ -61,7 +61,7 @@ function Piece({item,scale,selected,press,move,start,frame,id}:{frame?:Props['fr
  const x=Math.min(w*.29,Math.max(12,box.x*scale));
  const y=Math.min(h*.29,Math.max(12,box.y*scale));
  const bottom=Math.min(h*.35,Math.max(12,h-(box.y+box.height)*scale));
- return <View pointerEvents="box-none"  style={{position:'absolute',width:w,height:h,left:item.x*scale,top:item.y*scale,transform:[{rotate:item.angle+'deg'}]}}>
+ return <View pointerEvents={item.serif?"none":"box-none"}  style={{position:'absolute',width:w,height:h,left:item.x*scale,top:item.y*scale,transform:[{rotate:item.angle+'deg'}]}}>
   <PrintArt item={item} scale={scale}/>
   {move&&<View style={StyleSheet.absoluteFill} {...gestures('drag')}/>}
   {press&&<Press accessibilityRole="button" accessibilityLabel={t(item.photo?'Seleccionar foto':'Agregar foto')} onPress={item.locked?()=>{start?.(id);}:press} style={[styles.hit,move&&{left:x,right:x,top:y,bottom,borderRadius:item.frame===12?w/2:0}]}>
@@ -74,7 +74,7 @@ function Piece({item,scale,selected,press,move,start,frame,id}:{frame?:Props['fr
   </View>}
  </View>;
 }
-export function BoardView({board,width,selected,choose,move,start,frame,swapping}:Props){
+export function BoardView({board,width,page,selected,choose,move,start,frame,swapping}:Props){
  const [w,h]=dimensions[board.ratio],scale=width/w;
  return <View style={{width:width*board.pages,height:h*scale,backgroundColor:C.paper,overflow:'hidden'}}>
   {Array.from({length:board.pages},(_,page)=>{
@@ -83,7 +83,15 @@ export function BoardView({board,width,selected,choose,move,start,frame,swapping
     {value.photo&&<PrintArt item={print} scale={scale} clip={width}/>}
    </View>:null;
   })}
-  {board.items.map((item,i)=>!item.photo&&!item.text&&item.month===undefined&&!choose?null:<Piece id={i} start={start} key={i} item={item} scale={scale} selected={selected===i} press={choose?()=>choose(i):undefined} move={move} frame={frame}/>)}
+  {board.items.map((item,i)=>{
+   if(!item.photo&&!item.text&&item.month===undefined&&!choose)return null;
+   // Keep nearby pages mounted, including rotated prints across their cuts.
+   if(page!==undefined&&board.pages>5){
+    const distance=Math.abs(item.x+item.width/2-(page+.5)*w);
+    if(distance>2*w+Math.hypot(item.width,item.height)/2)return null;
+   }
+   return <Piece id={i} start={start} key={i} item={item} scale={scale} selected={selected===i} press={choose?()=>choose(i):undefined} move={move} frame={frame}/>;
+  })}
   {swapping&&selected!==undefined&&choose&&<Drop board={board} index={selected} scale={scale} choose={choose}/>}
   {choose&&Array.from({length:board.pages-1},(_,i)=><View key={i} pointerEvents="none" style={{position:'absolute',left:width*(i+1),height:'100%',width:1,backgroundColor:'#17151270'}}/>)}
  </View>;

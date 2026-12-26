@@ -69,5 +69,15 @@ render().choosePhotoForTool('Filtros');
 assert.equal(press().tab,'Presets');
 assert.equal(press().tab,'Fotos');
 assert.equal(back(),false);
+// A second camera shortcut must keep the original return tab.
+for(const tab of ['Fotos','Presets','Collages']){
+ render().setTab(tab);
+ render().setTab('Cámara');
+ render().setTab('Cámara');
+ assert.equal(press().tab,tab);
+ render().setTab('Cámara');
+ render().leaveCamera();
+ assert.equal(render().tab,tab);
+}
 cleanup();
 assert.equal(back,undefined);

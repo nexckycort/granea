@@ -6,10 +6,12 @@ export type Ratio=typeof ratios[number];
 export const dimensions:Record<Ratio,[number,number]>={'4:5':[1080,1350],'3:4':[1080,1440],'9:16':[1080,1920],'1:1':[1080,1080],'21:9':[2520,1080]};
 export const templates=templateSpecs.map(({name})=>name);
 export const styles=['Sin marco','Clásico','Cuadrado','Vertical','Wide','Mini','Crema','Papel','Desgastado','Irregular','Película negra','Negativo','Circular'];
-export type Print=Box&{booth?:boolean;text?:string;month?:number;locked?:boolean;angle:number;frame:number;photo?:Picture};
+export type Print=Box&{serif?:boolean;booth?:boolean;text?:string;month?:number;locked?:boolean;angle:number;frame:number;photo?:Picture};
 export type Background={color:string;photo?:Picture};
 export type Board={spare?:Picture[];layouts?:(Grid|null)[];background?:Background;overrides?:(Background|undefined)[];ratio:Ratio;pages:number;items:Print[];design:number;gap:number;margin:number};
 export type Grid={design:number;gap:number;margin:number};
+export const annual=templates.indexOf('2026 mes a mes');
+export const months='Enero Febrero Marzo Abril Mayo Junio Julio Agosto Septiembre Octubre Noviembre Diciembre'.split(' ');
 export const recap=templates.indexOf('2026 Recap');
 type Cell=typeof templateSpecs[number]['prints'][number];
 function place(design:number,ratio:Ratio,cells:readonly Cell[],page:number):Print[]{
@@ -26,6 +28,16 @@ export function template(design:number,ratio:Ratio,page=0):Print[]{
 /** A new board with every page of a template. Its previews are drawn from this same board. */
 export function templateBoard(design:number,ratio:Ratio):Board{
  const {prints,pages=1}=templateSpecs[design];
+ if(design===annual){
+  const [w,h]=dimensions[ratio];
+  const items=place(design,ratio,prints,0);
+  for(const [page,text] of ['2026',...months].entries()){
+   const width=w*(page?.52:.84),height=h*(page?.105:.38);
+   items.push({text,serif:true,x:(page+.5)*w-width/2,y:(h-height)/2,width,height,angle:page?2:0,frame:0});
+  }
+  return {design,ratio,pages,items,gap:0,margin:0,background:{color:'#f6f1e7'},
+   layouts:Array.from({length:pages},(_,i)=>i?{design:1,gap:0,margin:0}:null)};
+ }
  return {...(design===recap?{background:{color:"#f6f1e7"}}:{}),design,ratio,pages,items:place(design,ratio,prints,0),gap:0,margin:0};
 }
 export function grids(n:number){
@@ -66,7 +78,7 @@ export function changePage(board:Board,page:number,action:'add'|'copy'|'remove'|
   const home=Math.min(board.pages-1,Math.max(0,Math.floor((item.x+item.width/2)/w)));
   return order.flatMap((p,i)=>p===home?[{...item,x:item.x+(i-home)*w}]:[]);
  });
- if(action==='add')items.push(...template(board.design===recap?0:board.design,board.ratio,page+1));
+ if(action==='add')items.push(...template(board.design===recap||board.design===annual?0:board.design,board.ratio,page+1));
  return {...board,items,layouts:board.layouts&&order.map(i=>board.layouts?.[i]??null),pages:order.length,overrides:board.overrides&&order.map(i=>board.overrides?.[i])};
 }
 export function windowBox({width:w,height:h,frame:f,month}:Print){

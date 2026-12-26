@@ -10,7 +10,11 @@ export const isLibraryTab=(value:string):value is LibraryTab=>(libraryTabs as re
 
 /** Navigation and selection state of the library, shared by the library screen and the app sheets. */
 export function useLibraryBrowser(){
- const [tab,changeTab]=useState<LibraryTab>('Fotos');
+ const [navigation,navigate]=useState<{tab:LibraryTab;previous:Exclude<LibraryTab,'Cámara'>}>({tab:'Fotos',previous:'Fotos'});
+ const {tab,previous}=navigation;
+ const changeTab=useCallback((next:LibraryTab)=>navigate(state=>({
+  tab:next,previous:state.tab==='Cámara'?state.previous:state.tab,
+ })),[]);
  const [section,setSection]=useState('Recientes');
  const [album,setAlbum]=useState<string|null>(null);
  const [mode,dispatch]=useReducer(photoSelection,{kind:'browse'});
@@ -23,8 +27,9 @@ export function useLibraryBrowser(){
  const setSelected=useCallback((ids:string[]|((previous:string[])=>string[]))=>dispatch({type:'replace',ids}),[]);
  const startSelection=useCallback(()=>dispatch({type:'start'}),[]);
  const finishSelection=useCallback(()=>dispatch({type:'finish'}),[]);
- const setTab=useCallback((tab:LibraryTab)=>{changeTab(tab);dispatch({type:'finish'});},[]);
- const showRecent=useCallback(()=>{changeTab('Fotos');setSection('Recientes');setAlbum(null);},[]);
+ const setTab=useCallback((tab:LibraryTab)=>{changeTab(tab);dispatch({type:'finish'});},[changeTab]);
+ const leaveCamera=useCallback(()=>setTab(previous),[setTab,previous]);
+ const showRecent=useCallback(()=>{changeTab('Fotos');setSection('Recientes');setAlbum(null);},[changeTab]);
  const choosePhotosForRecipe=useCallback((recipe:Recipe)=>{
   showRecent();dispatch({type:'start',recipe});
  },[showRecent]);
@@ -32,7 +37,7 @@ export function useLibraryBrowser(){
   showRecent();dispatch({type:'tool',panel});
  },[showRecent]);
  return {
-  tab,setTab,section,setSection,album,setAlbum,selected,selectedIds,setSelected,selection,startSelection,
+  tab,setTab,leaveCamera,section,setSection,album,setAlbum,selected,selectedIds,setSelected,selection,startSelection,
   recipeFor,chooseTool,choosePhotoForTool,selectionToggle,finishSelection,choosePhotosForRecipe,
  };
 }

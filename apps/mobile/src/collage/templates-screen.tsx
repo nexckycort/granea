@@ -1,4 +1,6 @@
-import {Canvas,Picture,createPicture,type SkImage} from '@shopify/react-native-skia';
+import {captionFace} from './caption-font';
+import {reportError} from '../lib/report-error';
+import {Canvas,Picture,createPicture,type SkTypeface,type SkImage} from '@shopify/react-native-skia';
 
 import {useEffect,useMemo,useState} from 'react';
 import {ScrollView,FlatList,StyleSheet,View,useWindowDimensions} from 'react-native';
@@ -10,7 +12,7 @@ import {useSharedImage} from '../lib/image-cache';
 import {images} from '../lib/images';
 import {C} from '../theme/theme';
 import {Ratios} from './choices';
-import {grids,recap,type Ratio,dimensions,templateBoard,templates,type Board} from './composition';
+import {annual,grids,recap,type Ratio,dimensions,templateBoard,templates,type Board} from './composition';
 import {drawBoard} from './print';
 import type {SavedCollage} from './project-files';
 import {SavedCollages} from './saved-collages';
@@ -44,11 +46,14 @@ import {Tray} from './tray';
 
 function Example({board,width,photos}:{board:Board;width:number;photos:readonly (SkImage|null)[]}){
  const [w,h]=dimensions[board.ratio],scale=width/(w*board.pages),height=h*scale;
+ const [face,setFace]=useState<SkTypeface>();
+ const serif=board.design===annual||board.design===recap;
+ useEffect(()=>{if(serif)void captionFace(true).then(setFace,error=>reportError('collage',error));},[serif]);
  const picture=useMemo(()=>createPicture(canvas=>{
   canvas.scale(scale,scale);
   const photo={uri:'',preview:'',zoom:1,horizontal:0,vertical:0};
-  drawBoard(canvas,fill(board,board.items.map(()=>photo)),i=>photos[i%photos.length]??null);
- },{width,height}),[board,photos,scale,width,height]);
+  drawBoard(canvas,fill(board,board.items.map(()=>photo)),i=>photos[i%photos.length]??null,face);
+ },{width,height}),[face,board,photos,scale,width,height]);
  return <Canvas pointerEvents="none" style={{width,height,backgroundColor:board.background?.color??C.paper}}><Picture picture={picture}/></Canvas>;
 }
 const categories=['Todas','Destacados','Cuadrículas','Collages','Carruseles','Fotomatón'] as const;
@@ -62,7 +67,7 @@ export function TemplatesScreen({disabled,begin,open,selection,change,add,initia
  const [a,b,c,d]=[useExample(0),useExample(1),useExample(2),useExample(3)];
  const photos=useMemo(()=>[a,b,c,d],[a,b,c,d]);
  const grid=category==='Cuadrículas',count=selection.length||4;
- const data=category==='Todas'?rows:grid?grids(count).map((_,i)=>[i]):category==='Destacados'?[[recap],[2,4]]:category==='Fotomatón'?[[5]]:rows.filter(row=>single(row[0])===(category==='Collages'));
+ const data=category==='Todas'?rows:grid?grids(count).map((_,i)=>[i]):category==='Destacados'?[[recap],[annual],[2,4]]:category==='Fotomatón'?[[5]]:rows.filter(row=>single(row[0])===(category==='Collages'));
  return <View style={s.screen}>{projects?<View style={ui.actions}><Button secondary onPress={projects}>{t('Crear o abrir proyecto')}</Button></View>:<Header title="Collages" back={()=>browse&&open?show(false):back()}/>}
  {!browse&&open?<ScrollView contentContainerStyle={ui.list}>
   <Title>Seleccionar fotos · {selection.length}</Title>
@@ -80,17 +85,19 @@ export function TemplatesScreen({disabled,begin,open,selection,change,add,initia
  <FlatList key={category} data={data} keyExtractor={row=>String(row[0])} contentContainerStyle={ui.list} initialNumToRender={2} windowSize={3}
  renderItem={({item:row})=><View style={ui.row}>{row.map(i=>{
   const board=grid?gridBoard(count,ratio,i):templateBoard(i,ratio);
+  const countPhotos=board.items.filter(p=>!p.text).length;
+  const sample=i===annual&&!grid?{...board,pages:2,items:board.items.filter(p=>p.x<dimensions[ratio][0]*2)}:board;
   const width=board.pages>1?space:(space-12)/2;
   const name=grid?'Diseño '+(i+1):templates[i];
   return <Press key={i} accessibilityLabel={name} accessibilityRole="button" disabled={disabled} onPress={()=>begin(fill(board,selection))} style={[ui.card,{width}]}>
    <View pointerEvents="none" style={ui.cover}>
-    {selection.length?<BoardView board={fill(board,selection)} width={width/board.pages} choose={()=>{}}/>:<Example board={board} width={width} photos={photos}/>}
-    {Array.from({length:board.pages-1},(_,j)=><View key={j} style={[ui.cut,{left:width*(j+1)/board.pages}]}/>)}
+    {selection.length?<BoardView board={fill(sample,selection)} width={width/sample.pages} choose={()=>{}}/>:<Example board={sample} width={width} photos={photos}/>}
+    {Array.from({length:sample.pages-1},(_,j)=><View key={j} style={[ui.cut,{left:width*(j+1)/sample.pages}]}/>)}
    </View>
-   {!grid&&i===recap&&<Txt color={C.amber}>Nueva</Txt>}
+   {!grid&&(i===recap||i===annual)&&<Txt color={C.amber}>Nueva</Txt>}
    <Title size={17}>{name}</Title>
    {!grid&&i===recap&&<Txt>12 meses, 12 recuerdos.</Txt>}
-   <Txt size={12} color={C.muted}>{t(board.items.length===1?'{count} foto':'{count} fotos',{count:board.items.length})} · {t(board.pages===1?'{count} página':'{count} páginas',{count:board.pages})}</Txt>
+   <Txt size={12} color={C.muted}>{t(countPhotos===1?'{count} foto':'{count} fotos',{count:countPhotos})} · {t(board.pages===1?'{count} página':'{count} páginas',{count:board.pages})}</Txt>
   </Press>;
  })}</View>}/>
  </>}

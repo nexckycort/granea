@@ -42,4 +42,5 @@ export const templateSpecs:readonly TemplateSpec[]=[
  {name:'2026 Recap',frame:1,pages:3,prints:Array.from({length:12},(_,i)=>[
   .055+i%6*.5,.052+Math.floor(i/6)*.5,.39,.396,[-3,2,-1,3,-2,1,2,-2,3,-1,2,-3][i],
  ] as const)},
+ {name:'2026 mes a mes',pages:13,frame:0,prints:Array.from({length:12},(_,i)=>cells(2,2,i+1,0,0)).flat()},
 ];
