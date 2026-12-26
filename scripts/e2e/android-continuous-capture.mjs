@@ -49,7 +49,7 @@ await tap('Cámara');
 await find('Capturar foto');
 await shoot(4);
 // Leaving the camera does not stop the queue.
-await tap('Fotos');
+await tap('Volver');
 await until('the other four photos',()=>added().length===8&&queued()===0);
 await wait(3000);
 const photos=added();

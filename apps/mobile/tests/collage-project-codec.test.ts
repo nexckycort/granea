@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {recap,changePage,arrange,template,templateBoard,type Board} from '../src/collage/composition';
+import {annual,recap,changePage,arrange,template,templateBoard,type Board} from '../src/collage/composition';
 import {IncompatibleProject,collageFiles,decodeProject,encodeProject,projectFiles,type CollageProject} from '../src/collage/project-codec';
 import {defaultFraming} from '../src/composition/composition';
 import {freshEdit,type Photo} from '../src/editor/model';
@@ -122,4 +122,12 @@ test('Recap preserves month order after a layer move and exchanges the reserve w
  expect(swapped.items[11].month).toBe(0);
  expect(swapped.items[11].photo).toBe(edited);
  expect(swapped.spare).toEqual([picked]);
+});
+
+test('monthly labels follow their grids through page moves, save and reopen',()=>{
+ const board=changePage(fill(templateBoard(annual,'9:16'),[edited,picked]),1,'right');
+ const restored=decodeProject(encodeProject({...project,board}),root).board;
+ expect(restored.items.filter(p=>p.serif).sort((a,b)=>a.x-b.x).slice(0,3).map(p=>p.text)).toEqual(['2026','Febrero','Enero']);
+ expect(localItems(restored,2)[0].photo?.zoom).toBe(edited.zoom);
+ expect(restored.layouts).toEqual(board.layouts);
 });

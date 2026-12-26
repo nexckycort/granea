@@ -6,7 +6,9 @@ export function gridBoard(count:number,ratio:Ratio,design=0):Board{
  return {...arrange({items,ratio,design,gap:0,margin:0,pages:1}),design:0,layouts:[{design,gap:0,margin:0}]};
 }
 export function fill(board:Board,photos:Picture[]):Board{
- return {...board,spare:photos.slice(board.items.length),items:board.items.map((item,i)=>({...item,photo:photos[i]}))};
+ let i=0;
+ const items=board.items.map(item=>item.text?item:{...item,photo:photos[i++]});
+ return {...board,items,spare:photos.slice(i)};
 }
 export function home(board:Board,p:Print){
  return Math.max(0,Math.min(board.pages-1,Math.floor((p.x+p.width/2)/dimensions[board.ratio][0])));
@@ -41,7 +43,7 @@ export function redesign(board:Board,page:number,target:Board){
  const overrides=Array.from({length:base.pages},(_,i)=>base.overrides?.[i]);
  overrides.splice(page,1,...Array.from({length:target.pages},()=>overrides[page]??target.background));
  return {...base,layouts,overrides,design:target.design,pages:base.pages+shift,spare:filled.spare,
-  items:[...base.items.filter(p=>p.text||home(base,p)!==page).map(p=>home(base,p)>page?{...p,x:p.x+w*shift}:p),...filled.items.map(p=>({...p,x:p.x+w*page}))]};
+  items:[...base.items.filter(p=>(p.text&&!p.serif)||home(base,p)!==page).map(p=>home(base,p)>page?{...p,x:p.x+w*shift}:p),...filled.items.map(p=>({...p,x:p.x+w*page}))]};
 }
 
 export function addPhotos(board:Board,page:number,photos:Picture[],target?:number){
@@ -49,15 +51,17 @@ export function addPhotos(board:Board,page:number,photos:Picture[],target?:numbe
  const [w,h]=dimensions[board.ratio];
  let selected=target;
  const months=items.some(p=>p.month!==undefined&&home(board,p)===page);
+ const labeled=new Set(items.filter(p=>p.serif).map(p=>home(board,p)));
+ const calendar=labeled.has(page);
  if(target!==undefined){
   const old=items[target].photo;
   if(old)spare.push(old);
   items[target]={...items[target],photo:photos[0]};
  }else for(const photo of photos){
-  const empty=months?items.reduce((best,p,i)=>p.month!==undefined&&!p.photo&&p.month<(items[best]?.month??12)?i:best,-1)
+  const empty=calendar?items.findIndex(p=>!p.text&&!p.photo&&home(board,p)>=page&&board.layouts?.[home(board,p)]&&labeled.has(home(board,p))):months?items.reduce((best,p,i)=>p.month!==undefined&&!p.photo&&p.month<(items[best]?.month??12)?i:best,-1)
    :items.findIndex(p=>!p.text&&!p.photo&&home(board,p)===page);
   if(empty>=0){items[empty]={...items[empty],photo};selected=empty;}
-  else if(months)spare.push(photo);
+  else if(months||calendar)spare.push(photo);
   else{
    const delta=(items.length%5)*38;
    items.push({x:page*w+155+delta,y:h*.22+delta,width:600,height:680,angle:0,frame:grid?0:1,photo});
@@ -65,7 +69,7 @@ export function addPhotos(board:Board,page:number,photos:Picture[],target?:numbe
   }
  }
  const next={...board,items,spare};
- return {next:grid?space(next,page,grid):next,selected};
+ return {next:grid&&!calendar?space(next,page,grid):next,selected:calendar&&target===undefined?undefined:selected};
 }
 
 export function placeSpare(board:Board,page:number,i:number,index?:number){

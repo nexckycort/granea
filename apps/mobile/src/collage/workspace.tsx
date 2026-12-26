@@ -76,7 +76,7 @@ function Workspace(){
  const started=useRef(false);
  useEffect(()=>{
   if(started.current)return;
-  if(board){started.current=true;project.start(board.layouts?'Cuadrículas':templates[board.design]);return;}
+  if(board){started.current=true;project.start(board.layouts?.[0]?'Cuadrículas':templates[board.design]);return;}
   if(!ids){started.current=true;return;}
   started.current=true;
   const photos=routedPhotos(db.photos,ids);
@@ -200,7 +200,7 @@ function Workspace(){
   void pick(index,undefined,undefined,photos);
  }}/>;
  if(!board)return <View style={s.screen}><TemplatesScreen disabled={busy} selection={selection} change={collect} add={()=>void pick()} back={back} open={open} begin={next=>{
-  project.start(next.layouts?'Cuadrículas':templates[next.design]);collect([]);set(next);
+  project.start(next.layouts?.[0]?'Cuadrículas':templates[next.design]);collect([]);set(next);
  }}/>{picker.sheet}</View>;
  if(browse)return <TemplatesScreen disabled={busy} initial={board.ratio} applySize={ratio=>{commit(resize(board,ratio));reset();explore(false);}} back={back} selection={localItems(board,page).flatMap(p=>p.photo?[p.photo]:[]).concat(board.spare??[])} begin={next=>{
   commit(redesign(board,page,next));reset();explore(false);
@@ -257,10 +257,7 @@ function Workspace(){
   <View style={ui.stage} onLayout={e=>measure(e.nativeEvent.layout)}>
    {width>0&&<ScrollView horizontal ref={list} key={width}
     scrollEnabled={preview&&pages>1} decelerationRate="fast" showsHorizontalScrollIndicator={false}
-    scrollEventThrottle={32} onScroll={e=>{offset.current=e.nativeEvent.contentOffset.x/width;}}
-
-    onScrollEndDrag={e=>go(Math.max(0,Math.min(pages-1,Math.round(e.nativeEvent.contentOffset.x/width))))}
-    onMomentumScrollEnd={e=>go(Math.max(0,Math.min(pages-1,Math.round(e.nativeEvent.contentOffset.x/width))))}
+    scrollEventThrottle={32} onScroll={e=>{offset.current=e.nativeEvent.contentOffset.x/width;if(preview)go(Math.max(0,Math.min(pages-1,Math.round(offset.current))));}}
     contentContainerStyle={{alignItems:'center',paddingHorizontal:(area.width-width)/2}}>
     <View onStartShouldSetResponder={()=>!preview}
      onResponderGrant={e=>{pan.current=e.nativeEvent.pageX+offset.current*width;reset();return true;}}
@@ -270,7 +267,7 @@ function Workspace(){
       list.current?.scrollTo({x,animated:false});
       go(Math.round(x/width));
      }}>
-    <BoardView board={board} width={width} selected={index} swapping={swap} choose={preview?undefined:choose} frame={tab==='Encuadre'&&!preview&&!swap?framing=>crop(framing,'frame'):undefined}
+    <BoardView page={page} board={board} width={width} selected={index} swapping={swap} choose={preview?undefined:choose} frame={tab==='Encuadre'&&!preview&&!swap?framing=>crop(framing,'frame'):undefined}
      start={i=>{select(i);tool('Fotos');}}
      move={structured||preview?undefined:(item,first,id)=>{
       const moved=positionPrint(board,item);

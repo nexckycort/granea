@@ -3,7 +3,7 @@ import {cache,disk,documents,failure,fakeFileSystem,put} from './fixtures/fake-f
 import {Skia,decode,paint,pixels} from './fixtures/retouch-skia';
 import type {SkImage} from '@shopify/react-native-skia';
 import {freshEdit,type Photo} from '../src/editor/model';
-import {recap,templateBoard,type Board} from '../src/collage/composition';
+import {annual,recap,templateBoard,type Board} from '../src/collage/composition';
 import type {Picture} from '../src/collage/layout';
 import {foundArea,newMask} from '../src/masks/mask-model';
 import type {CollageProject} from '../src/collage/project-codec';
@@ -29,6 +29,10 @@ await mock.module('../src/render/engine',()=>({
 const encoder=Object.getPrototypeOf(paint(1,1,()=>[0,0,0])) as {encodeToBytes:()=>Uint8Array};
 const encode=encoder.encodeToBytes;
 encoder.encodeToBytes=function(){return encode.call(this);};
+const fontData=Skia.Data.fromBytes(await Bun.file(import.meta.dir+'/../node_modules/@expo-google-fonts/instrument-serif/400Regular/InstrumentSerif_400Regular.ttf').bytes());
+const serif=Skia.Typeface.MakeFreeTypeFaceFromData(fontData);
+fontData.dispose();
+await mock.module('../src/collage/caption-font',()=>({captionFace:()=>Promise.resolve(serif)}));
 const files=await import('../src/collage/project-files');
 const {saveCollage}=await import('../src/collage/save');
 
@@ -225,6 +229,26 @@ test('incomplete Recap exports all month labels and no plus controls',async()=>{
    for(let j=y+210;j<y+254;j++)for(let i=x-90;i<x+90;i++)if(data[(1080*j+i)*4]<70)ink++;
    expect(ink).toBeGreaterThan(50);
   }
+  image.dispose();
+ }
+});
+
+test('the monthly cover and January export centered serif lettering over paper and photos',async()=>{
+ const original=templateBoard(annual,'1:1');
+ const photo=await files.adoptPicture(fromLibrary('winter'));
+ const items=original.items.filter(p=>p.x<2160).map(p=>p.text?p:{...p,photo});
+ await saveCollage({...original,pages:2,items},{scale:1,onPage:()=>{}});
+ expect(gallery).toHaveLength(2);
+ for(const image of gallery){
+  const data=pixels(image);
+  let dark=0,paper=0;
+  for(let y=500;y<580;y++)for(let x=470;x<610;x++){
+   const i=(y*1080+x)*4;
+   if(data[i]<80&&data[i+2]<80)dark++;
+   if(data[i]>220&&data[i+2]>180)paper++;
+  }
+  expect(dark).toBeGreaterThan(50);
+  expect(paper).toBeGreaterThan(100);
   image.dispose();
  }
 });

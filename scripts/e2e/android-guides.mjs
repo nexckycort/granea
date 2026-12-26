@@ -30,6 +30,6 @@ await find('Nivel',true);
 for(const label of changes)await tap(label);
 await tap('Cerrar');
 await find('Capturar foto');
-await tap('Fotos');
+await tap('Volver');
 await find('Continuar');
 console.log('Level, grid and fisheye survived sustained preview');

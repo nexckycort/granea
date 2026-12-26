@@ -15,7 +15,8 @@ mock.module('react',()=>({
  useEffect:fn=>{const i=cursor++;if(!slots[i]){slots[i]=true;cleanups.push(fn());}},
 }));
 let focused=true,modal=false;
-mock.module('expo-router',()=>({useIsFocused:()=>focused}));
+const routes=[];
+mock.module('expo-router',()=>({router:{push:path=>routes.push(path)},useIsFocused:()=>focused}));
 mock.module('../../src/components/ui/dialog',()=>({useModalOpen:()=>modal,showDialog(){}}));
 mock.module('../../src/lib/use-latest',()=>({useLatest:value=>{const i=cursor++;const ref=slots[i]??={};ref.current=value;return ref;}}));
 mock.module('expo-file-system',()=>realFileSystem);
@@ -59,9 +60,13 @@ const roll={id:'roll-1',size:24,used:0};
 
 // Ordinary photos and bursts leave the viewfinder alone and offer the last one.
 assert.equal(render().openLast,undefined);
+assert.equal(render().latest,undefined);
 assert.equal(await press(['a','b','c'],{roll,drive:'Ráfaga ×3',dateStamp:true}),true);
 assert.deepEqual(await developed(),[]);
 assert.ok(db.photos.every(photo=>photo.albumId===roll.id&&photo.edit.stamp));
+assert.equal(render().latest.id,'a');
+render().openCaptures();
+assert.deepEqual(routes,['/captures']);
 render().openLast();
 assert.deepEqual(await developed(),[['a']]);
 
@@ -118,10 +123,12 @@ assert.equal(folders().length,before);
 blocked=false;
 
 // Photos picked from the gallery still open, and wait for the camera to finish with its own.
+const latestCapture=render().latest.id;
 const look={profile:'field',exposure:0,temperature:0};
 await render().onPick([{uri:shoot('t').uri,width:800,height:600}],look);
 assert.deepEqual(await developed(),[['t']]);
 assert.equal(db.photos[0].created,1000);
+assert.equal(render().latest.id,latestCapture);
 
 // Each photo gets the light where it was found in it. A photo that cannot be read keeps the fixed place.
 const light={kind:'prism',amount:40,variant:1};

@@ -10,7 +10,7 @@ await tap('Cambiar cámara');
 await ready();
 await tap('Cambiar cámara');
 await ready();
-await tap('Fotos');
+await tap('Volver');
 await find('Continuar');
 await tap('Cámara');
 await ready();

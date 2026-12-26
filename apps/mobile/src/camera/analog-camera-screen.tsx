@@ -15,13 +15,15 @@ import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from 're
 import {useFocusEffect} from 'expo-router';
 import { showDialog, Modal } from '../components/ui/dialog';
 import * as ImagePicker from 'expo-image-picker';
-import {TabHeader} from '../components/ui/tab-header';
+import type {Photo} from '../editor/model';
+import {Press} from '../components/ui/press';
+import {Thumbnail} from '../library/thumbnail';
 import {ImageIcon,Maximize2,Minimize2,SlidersHorizontal} from 'lucide-react-native';
 import {cameras,captureFormats,captureOptions,defaultCameraPreferences as defaults,type CameraLook,type CameraPreferences,type CaptureOptions} from './analog-camera';
 import {formatLabel,formatSteps,isScreenFormat,screenFormat} from './capture-format';
 import {loadCameraPreferences,saveCameraPreferences} from '../library/storage';
 import {C} from '../theme/theme';
-import {Chips,Control,Group,Header,IconButton,Segments,Sheet,ToggleRow,Txt,s} from '../components/ui/ui';
+import {Button,Chips,Control,Group,Header,IconButton,Segments,Sheet,ToggleRow,Txt,s} from '../components/ui/ui';
 import {useSavePreferences} from './use-save-preferences';
 import {useTranslation} from '../i18n/language-provider';
 import {reportError} from '../lib/report-error';
@@ -29,8 +31,9 @@ import {reportError} from '../lib/report-error';
 const profileFormat='Del perfil';
 type Asset=ImagePicker.ImagePickerAsset;
 
-export function AnalogCameraScreen({back,onLock,onUse,onCapture,onPick,openLast,developing}:{
- developing:boolean;back?:()=>void;onLock?:(locked:boolean)=>void;
+export function AnalogCameraScreen({back,onLock,onUse,onCapture,onPick,openLast,developing,latest,openCaptures}:{
+ latest?:Photo;openCaptures:()=>void;
+ developing:boolean;back:()=>void;onLock?:(locked:boolean)=>void;
  /** Called when the user goes on using the camera. */onUse:()=>void;
  /** Stores one press of the shutter, to be developed later. Resolves to false if it was not accepted. */
  onCapture:(assets:Asset[],shot:{prefs:CameraPreferences;seed:number;created:number})=>Promise<boolean>;
@@ -52,6 +55,7 @@ export function AnalogCameraScreen({back,onLock,onUse,onCapture,onPick,openLast,
  const [source,setSource]=useState<{kind:'idle'|'picking'}|{kind:'importing';count:number}>({kind:'idle'});
  const busy=source.kind!=='idle';
  const importCount=source.kind==='importing'?source.count:0;
+ const pickAfterClose=useRef(false);
  const [settings,setSettings]=useState(false);
  const [seed]=useState(()=>Math.floor(Math.random()*0x100000000));
  const change=(patch:Gear)=>setPrefs(p=>({...p,...patch}));
@@ -116,12 +120,15 @@ export function AnalogCameraScreen({back,onLock,onUse,onCapture,onPick,openLast,
   else await saveCameraPreferences(count(await loadCameraPreferences()));
  }
  const cameraSettings=(controls:React.ReactNode)=>(
-  <Sheet visible={settings} title={t('Ajustes de cámara')} onClose={()=>setSettings(false)}>
+  <Sheet visible={settings} title={t('Ajustes de cámara')} onDismiss={()=>{
+   if(pickAfterClose.current){pickAfterClose.current=false;void acquire();}
+  }} onClose={()=>setSettings(false)}>
    <ScrollView contentContainerStyle={{gap:12}}>
     <View style={{gap:4}}>
      <Txt size={17} color={finders[profile.id].accent}>{t(profile.name)}</Txt>
      <Txt size={14} color={C.ink}>{t(profile.tip)}</Txt>
     </View>
+    <Button secondary disabled={locked} onPress={()=>{pickAfterClose.current=true;setSettings(false);}}>{t('Importar')}</Button>
     <Txt size={13} color={C.muted}>{t('Formato')}</Txt>
     <Chips items={[profileFormat,...formats.map(formatLabel)]} value={prefs.format?formatLabel(prefs.format):profileFormat}
      onChange={label=>setPrefs(value=>({...value,format:formats.find(format=>formatLabel(format)===label)}))}/>
@@ -164,7 +171,7 @@ export function AnalogCameraScreen({back,onLock,onUse,onCapture,onPick,openLast,
  return <View style={s.screen} onLayout={({nativeEvent:{layout:{width,height}}})=>setArea({width,height})}>
   <View pointerEvents="box-none" style={full?styles.over:undefined} onLayout={event=>setHeaderHeight(event.nativeEvent.layout.height)}>
    <View pointerEvents="box-none">
-    {back?<Header title={title} back={locked?undefined:back} right={minimalButton}/>:<TabHeader title={title}>{minimalButton}</TabHeader>}
+    <Header title={title} back={locked?undefined:back} right={minimalButton}/>
     <View pointerEvents="box-none" style={styles.status}><DevelopStatus openLast={locked?undefined:openLast}/></View>
    </View>
    {lab.rolls.length>0&&<ScrollView horizontal style={{flexGrow:0}}><PendingRolls rolls={lab.rolls} onPress={lab.ask}/></ScrollView>}
@@ -174,7 +181,9 @@ export function AnalogCameraScreen({back,onLock,onUse,onCapture,onPick,openLast,
     quick={{on:!!prefs.fast,change:fast=>setPrefs(p=>({...p,fast}))}}
     minimal={prefs.minimal} top={full?headerHeight:0} onAdjust={patch=>setPrefs(p=>({...p,...patch}))}
     formats={{selected:prefs.format,shown:prefs.format??profile.crop,steps,change:format=>setPrefs(p=>({...p,format}))}}
-    leading={<IconButton icon={ImageIcon} label={t('Elegir foto')} disabled={busy} onPress={()=>void acquire()}/>}
+    leading={<Press accessibilityRole="button" accessibilityLabel={t('Fotos tomadas')} disabled={locked} onPress={openCaptures} style={styles.captures}>
+     {latest?<Thumbnail key={latest.id} photo={latest} style={StyleSheet.absoluteFill}/>:<ImageIcon size={24} color={C.ink}/>}
+    </Press>}
     trailing={<IconButton icon={SlidersHorizontal} label={t('Ajustes de cámara')} color={settings?C.amber:C.ink} onPress={()=>setSettings(true)}/>}
     finderId={prefs.hideGuide?undefined:profile.id} deck={deck}/>}
   </View>
@@ -188,6 +197,7 @@ export function AnalogCameraScreen({back,onLock,onUse,onCapture,onPick,openLast,
 }
 
 const styles=StyleSheet.create({
+ captures:{width:44,height:44,borderRadius:10,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:C.raised},
  deck:{width:'100%',alignItems:'center'},
  format:{letterSpacing:1},
  // Beside the button of the header, so nothing moves when it comes and goes.

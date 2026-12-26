@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict';
 import {find,run,snapshot,tap} from './device.mjs';
 
-// The camera is a tab: the bar stays, it is the selected one, and Back returns to the roll.
+// Both back controls leave the immersive camera.
 await tap('Cámara');
 await find('Tu cámara de película');
-await find('Cámara',true);
-assert.ok(!snapshot().some(node=>node.label==='Volver'),'The camera opened as a page');
+await find('Volver');
+assert.ok(!snapshot().some(node=>node.label==='Presets'),'The tab bar is still visible');
 run('back');
 await find('Continuar');
 
@@ -20,6 +20,8 @@ assert.ok(!snapshot().some(node=>node.label==='Guardar página'),'Sample photos 
 await tap('Rollos');
 await tap('Abrir la cámara');
 await find('Tu cámara de película');
+await tap('Volver');
+await find('Collages',true);
 await tap('Fotos');
 await find('Continuar');
 console.log('Camera tab, permission notice and empty memories passed');

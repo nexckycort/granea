@@ -74,7 +74,7 @@ export function encodeProject(project:CollageProject){
  const saved={
   layouts:board.layouts,spare:board.spare?.map(picture),ratio:board.ratio,pages:board.pages,design:board.design,gap:board.gap,margin:board.margin,
   background:background(board.background),overrides:board.overrides&&Array.from(board.overrides,background),
-  items:board.items.map(({x,y,width,height,angle,frame,booth,text,month,locked,photo})=>({x,y,width,height,angle,frame,booth,text,month,locked,photo:photo&&picture(photo)})),
+  items:board.items.map(({x,y,width,height,angle,frame,serif,booth,text,month,locked,photo})=>({x,y,width,height,angle,frame,serif,booth,text,month,locked,photo:photo&&picture(photo)})),
  };
  const photos=Array.from(sources,([photo,id])=>({...mapPhotoFiles(photo,storedFile),id,thumb:undefined,albumId:undefined}));
  const library:unknown=photos.length?JSON.parse(encodeLibrary({...blank,photos})):undefined;
@@ -123,7 +123,7 @@ export function decodeProject(raw:string,documentRoot:string):CollageProject{
   if(!range(x,-1e6,1e6)||!range(y,-1e6,1e6)||!range(width,1,1e6)||!range(height,1,1e6)||!range(angle,-360,360)||!count(frame,0,styles.length-1))throw invalid();
   if(item.text!==undefined&&(typeof item.text!=='string'||!item.text.length||item.text.length>100))throw invalid();
   if(item.month!==undefined&&!count(item.month,0,11))throw invalid();
-  return {x,y,width,height,angle,frame,...(item.booth===true?{booth:true}:{}),...(typeof item.text==="string"?{text:item.text}:{}),...(item.month!==undefined?{month:item.month}:{}),...(item.locked===true?{locked:true}:{}),...(item.photo===undefined?{}:{photo:picture(item.photo)})};
+  return {x,y,width,height,angle,frame,...(item.serif===true?{serif:true}:{}),...(item.booth===true?{booth:true}:{}),...(typeof item.text==="string"?{text:item.text}:{}),...(item.month!==undefined?{month:item.month}:{}),...(item.locked===true?{locked:true}:{}),...(item.photo===undefined?{}:{photo:picture(item.photo)})};
  }
  const {board,name,updated,cover}=value;
  const kind=value.kind==='layout'||value.kind==='free'?value.kind:undefined;

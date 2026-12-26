@@ -12,5 +12,5 @@ await find('Píxel de bolsillo');
 assert.ok(!snapshot().some(n=>n.label==='Campo 35'));
 await tap('Cerrar');
 await find('Capturar foto');
-await tap('Fotos');
+await tap('Volver');
 await find('Continuar');
