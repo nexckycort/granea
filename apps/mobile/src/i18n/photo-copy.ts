@@ -62,6 +62,8 @@ export const photoTranslations: Readonly<Record<string, string>> = {
   "Revelado importado": "Imported development settings",
   "Recorte y orientación": "Crop and orientation",
   "Pegar ajustes": "Paste settings",
+  "Seleccionar todos": "Select all",
+  "Desmarcar todos": "Deselect all",
   "Solo se reemplazan los grupos marcados, incluso si están en cero.": "Only checked groups are replaced, including zero values.",
   "Aplicar a una foto": "Apply to one photo",
   "Aplicar a {count} fotos": "Apply to {count} photos",

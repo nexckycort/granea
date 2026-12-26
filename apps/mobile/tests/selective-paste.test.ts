@@ -27,3 +27,8 @@ test('camera search matches format, scene and unaccented names in any order',()=
  assert.ok(matchesCamera('sol costa','Costa azul','bajo el sol'));
  assert.ok(!matchesCamera('ccd playa','Plata 400','35 mm'));
 });
+
+test('paste options open with all groups selected and allow partial, full and empty selections',()=>{
+ const result=Bun.spawnSync([process.execPath,import.meta.dir+'/tools/paste-options.mjs']);
+ assert.equal(result.exitCode,0,result.stderr.toString());
+});
