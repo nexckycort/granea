@@ -1,5 +1,5 @@
 import {View} from 'react-native';
-import {Bookmark,Camera,ImageIcon,Plus,SlidersHorizontal} from 'lucide-react-native';
+import {Bookmark,Camera,ImageIcon,Plus,LayoutGrid} from 'lucide-react-native';
 import {Appear} from '../components/ui/appear';
 import {dur} from '../components/ui/motion';
 import {TabBar} from '../components/ui/ui';
@@ -11,7 +11,7 @@ const tabs=[
  {name:'Presets',icon:Bookmark},
  {name:'Importar',icon:Plus,action:'primary' as const},
  {name:'Cámara',icon:Camera},
- {name:'Herramientas',icon:SlidersHorizontal},
+ {name:'Collages',icon:LayoutGrid},
 ];
 
 type Props={

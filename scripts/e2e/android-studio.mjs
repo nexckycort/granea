@@ -16,7 +16,7 @@ for(const [tool,control] of [
 }
 await tap('Volver');
 await find('Continuar');
-await tap('Herramientas');
+await tap('Collages');
 await tap('Recuerdos');
 await find('Hoja de contactos');
 run('back');

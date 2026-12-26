@@ -17,7 +17,7 @@ async function until(what,check){
 }
 const isYear=label=>label.startsWith(year+', ');
 
-await tap('Herramientas');
+await tap('Collages');
 await tap('Recuerdos');
 await until('the shortcut to the review',label=>/^Tu \d{4} en fotos/.test(label));
 await tap('Tu año');
@@ -51,7 +51,7 @@ await find(`Guardar ${pages} páginas`);
 // Photos keep their date after a restart.
 run('close',process.env.GRANEA_PACKAGE??'cc.evuo.granea');
 run('open',process.env.GRANEA_PACKAGE??'cc.evuo.granea');
-await tap('Herramientas');
+await tap('Collages');
 await tap('Recuerdos');
 await tap('Tu año');
 await until(year+' after a restart',isYear);

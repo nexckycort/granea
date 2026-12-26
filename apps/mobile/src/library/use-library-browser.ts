@@ -4,7 +4,7 @@ import type {Panel} from '../editor/editor-categories';
 import type {Recipe} from '../editor/model';
 
 const none:string[]=[];
-const libraryTabs=['Fotos','Presets','Cámara','Herramientas'] as const;
+const libraryTabs=['Fotos','Presets','Cámara','Collages'] as const;
 export type LibraryTab=typeof libraryTabs[number];
 export const isLibraryTab=(value:string):value is LibraryTab=>(libraryTabs as readonly string[]).includes(value);
 

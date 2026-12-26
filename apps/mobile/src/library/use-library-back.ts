@@ -13,7 +13,7 @@ export function useLibraryBack(browser:LibraryBrowser){
     if(recipeFor){setTab('Presets');}
    }else if(chooseTool){
     finishSelection();
-    setTab('Herramientas');
+    setTab('Presets');
    }else if(album)setAlbum(null);
    else if(section!=='Recientes')setSection('Recientes');
    else return false;

@@ -81,7 +81,7 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Temporizador": "Timer",
   "Fotos": "Photos",
   "Presets": "Presets",
-  "Herramientas": "Tools",
+  "Crear o abrir proyecto": "Create or open project",
   "Recortar": "Crop",
   "Rotar": "Rotate",
   "Perspectiva": "Perspective",

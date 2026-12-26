@@ -66,7 +66,7 @@ assert.equal(render().tab,'Cámara');
 assert.equal(press().tab,'Fotos');
 assert.equal(back(),false);
 render().choosePhotoForTool('Filtros');
-assert.equal(press().tab,'Herramientas');
+assert.equal(press().tab,'Presets');
 assert.equal(press().tab,'Fotos');
 assert.equal(back(),false);
 cleanup();
