@@ -1,4 +1,4 @@
-import {arrange,dimensions,grids,type Board,type Grid,type Print,type Ratio} from './composition';
+import {onPage,arrange,dimensions,grids,type Board,type Grid,type Print,type Ratio} from './composition';
 import type {Picture} from './layout';
 
 export function gridBoard(count:number,ratio:Ratio,design=0):Board{
@@ -53,15 +53,25 @@ export function addPhotos(board:Board,page:number,photos:Picture[],target?:numbe
  const months=items.some(p=>p.month!==undefined&&home(board,p)===page);
  const labeled=new Set(items.filter(p=>p.serif).map(p=>home(board,p)));
  const calendar=labeled.has(page);
+ // A panorama may have its centre on the next page. Fill the visible opening first,
+ // then follow the template order instead of stacking the rest over the first page.
+ const available=items.flatMap((item,i)=>!item.text&&!item.photo&&item.month===undefined&&!labeled.has(home(board,item))?[i]:[]);
+ const openings=available.filter(i=>onPage(items[i],board.ratio,page));
+ const batch=photos.length>1&&board.pages>1&&!months&&!calendar&&available.length>0;
+ if(batch){
+  const visible=new Set(openings);
+  for(const i of available)if(!visible.has(i))openings.push(i);
+ }
+ let cursor=0;
  if(target!==undefined){
   const old=items[target].photo;
   if(old)spare.push(old);
   items[target]={...items[target],photo:photos[0]};
  }else for(const photo of photos){
   const empty=calendar?items.findIndex(p=>!p.text&&!p.photo&&home(board,p)>=page&&board.layouts?.[home(board,p)]&&labeled.has(home(board,p))):months?items.reduce((best,p,i)=>p.month!==undefined&&!p.photo&&p.month<(items[best]?.month??12)?i:best,-1)
-   :items.findIndex(p=>!p.text&&!p.photo&&home(board,p)===page);
+   :(openings[cursor++]??-1);
   if(empty>=0){items[empty]={...items[empty],photo};selected=empty;}
-  else if(months||calendar)spare.push(photo);
+  else if(months||calendar||batch)spare.push(photo);
   else{
    const delta=(items.length%5)*38;
    items.push({x:page*w+155+delta,y:h*.22+delta,width:600,height:680,angle:0,frame:grid?0:1,photo});
@@ -69,7 +79,7 @@ export function addPhotos(board:Board,page:number,photos:Picture[],target?:numbe
   }
  }
  const next={...board,items,spare};
- return {next:grid&&!calendar?space(next,page,grid):next,selected:calendar&&target===undefined?undefined:selected};
+ return {next:grid&&!calendar?space(next,page,grid):next,selected:target===undefined&&(calendar||batch||months)?undefined:selected};
 }
 
 export function placeSpare(board:Board,page:number,i:number,index?:number){

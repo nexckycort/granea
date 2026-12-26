@@ -14,8 +14,8 @@ import {listCollages,removeCollage,saveCover,writeCollage,type SavedCollage} fro
 import {renderCover} from './save';
 
 const cardWidth=112,coverHeight=150;
-type Actions={open:(entry:SavedCollage)=>void;copy:(entry:SavedCollage)=>void;remove:(entry:SavedCollage)=>void};
-const Card=memo(function Card({entry,disabled,open,copy,remove}:Actions&{entry:SavedCollage;disabled:boolean}){
+type Actions={reuse:(entry:SavedCollage)=>void;open:(entry:SavedCollage)=>void;copy:(entry:SavedCollage)=>void;remove:(entry:SavedCollage)=>void};
+const Card=memo(function Card({entry,disabled,open,copy,remove,reuse}:Actions&{entry:SavedCollage;disabled:boolean}){
  const t=useTranslation();
  const {name,updated,board,cover}=entry.project;
  const [w,h]=dimensions[board.ratio],scale=Math.min(cardWidth/w,coverHeight/h);
@@ -29,6 +29,9 @@ const Card=memo(function Card({entry,disabled,open,copy,remove}:Actions&{entry:S
    <Txt size={13} lines={1}>{name}</Txt>
    <Txt size={11} color={C.muted} lines={2}>{date} · {pages}</Txt>
   </Press>
+  <Press accessibilityRole="button" disabled={disabled} onPress={()=>reuse(entry)} style={{minHeight:44,justifyContent:'center'}}>
+   <Txt size={13} color={C.amber}>{t('Usar diseño')} ↗</Txt>
+  </Press>
   <View style={styles.actions}>
    <IconButton icon={Copy} size={18} disabled={disabled} label={t('Duplicar proyecto')+' · '+name} onPress={()=>copy(entry)}/>
    <IconButton icon={Trash2} size={18} color={C.danger} disabled={disabled} label={t('Eliminar proyecto')+' · '+name} onPress={()=>remove(entry)}/>
@@ -37,7 +40,7 @@ const Card=memo(function Card({entry,disabled,open,copy,remove}:Actions&{entry:S
 });
 
 /** Saved boards newest first. Renders nothing until there is one. */
-export function SavedCollages({kind,disabled=false,open}:{kind?:CollageKind;disabled?:boolean;open:(entry:SavedCollage)=>void}){
+export function SavedCollages({kind,disabled=false,open,reuse}:{reuse:Actions['reuse'];kind?:CollageKind;disabled?:boolean;open:(entry:SavedCollage)=>void}){
  const t=useTranslation();
  const translate=useLatest(t);
  const [list,setList]=useState<Awaited<ReturnType<typeof listCollages>>>();
@@ -85,9 +88,9 @@ export function SavedCollages({kind,disabled=false,open}:{kind?:CollageKind;disa
    setList(old=>old&&{...old,entries:old.entries.filter(entry=>entry.id!==id)});
   })},
  ]);
- const actions=useLatest({open,copy,remove});
+ const actions=useLatest({open,copy,remove,reuse});
  const [stable]=useState<Actions>(()=>({
-  open:entry=>actions.current.open(entry),copy:entry=>actions.current.copy(entry),remove:entry=>actions.current.remove(entry),
+  reuse:entry=>actions.current.reuse(entry),open:entry=>actions.current.open(entry),copy:entry=>actions.current.copy(entry),remove:entry=>actions.current.remove(entry),
  }));
  if(!list||(!list.entries.length&&!list.unreadable))return null;
  return <View style={styles.section}>

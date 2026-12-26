@@ -43,4 +43,13 @@ export const templateSpecs:readonly TemplateSpec[]=[
   .055+i%6*.5,.052+Math.floor(i/6)*.5,.39,.396,[-3,2,-1,3,-2,1,2,-2,3,-1,2,-3][i],
  ] as const)},
  {name:'2026 mes a mes',pages:13,frame:0,prints:Array.from({length:12},(_,i)=>cells(2,2,i+1,0,0)).flat()},
+ {name:'Horizonte doble',pages:2,frame:0,prints:[[0,0,2,1]]},
+ {name:'Horizonte triple',pages:3,frame:0,prints:[[0,0,3,1]]},
+ {name:'Diario de viaje',pages:3,frame:7,prints:[
+  [.06,.09,.59,.65,-4],[.59,.48,.74,.43,4],[1.23,.08,.51,.51,-3],
+  [1.71,.32,.6,.58,5],[2.36,.07,.55,.44,2],[2.46,.54,.42,.38,-4],
+ ]},
+ {name:'Entre escenas',pages:3,frame:0,prints:[
+  [0,0,.68,1],[.68,0,.64,.5],[.68,.5,.64,.5],[1.32,0,1.08,1],[2.4,0,.6,1],
+ ]},
 ];

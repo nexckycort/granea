@@ -3,7 +3,7 @@ import {cache,disk,documents,failure,fakeFileSystem,put} from './fixtures/fake-f
 import {Skia,decode,paint,pixels} from './fixtures/retouch-skia';
 import type {SkImage} from '@shopify/react-native-skia';
 import {freshEdit,type Photo} from '../src/editor/model';
-import {annual,recap,templateBoard,type Board} from '../src/collage/composition';
+import {annual,recap,templates,templateBoard,type Board} from '../src/collage/composition';
 import type {Picture} from '../src/collage/layout';
 import {foundArea,newMask} from '../src/masks/mask-model';
 import type {CollageProject} from '../src/collage/project-codec';
@@ -249,6 +249,28 @@ test('the monthly cover and January export centered serif lettering over paper a
   }
   expect(dark).toBeGreaterThan(50);
   expect(paper).toBeGreaterThan(100);
+  image.dispose();
+ }
+});
+
+test('a failed panorama resumes at the cut without repeating a page or leaving a blank seam',async()=>{
+ const picture=await files.adoptPicture(fromLibrary('panorama'));
+ const board=fill(templateBoard(templates.indexOf('Horizonte doble'),'1:1'),[picture]);
+ const progress:number[]=[];
+ try{
+  await saveCollage(board,{scale:1,onPage:n=>{progress.push(n);failure.write=true;}});
+  throw new Error('Expected the second write to fail');
+ }catch(error){expect(String(error)).toContain('disk full');}
+ finally{failure.write=false;}
+ expect(progress).toEqual([1]);
+ await saveCollage(board,{scale:1,resume:{saved:progress[0],scale:1},onPage:n=>progress.push(n)});
+ expect(progress).toEqual([1,2]);
+ expect(gallery).toHaveLength(2);
+ for(const [i,image] of gallery.entries()){
+  const data=pixels(image);
+  let green=0;
+  for(let y=0;y<1080;y++)green=Math.max(green,data[(y*1080+(i?0:1079))*4+1]);
+  expect(green).toBeLessThan(60);
   image.dispose();
  }
 });
