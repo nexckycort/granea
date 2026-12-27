@@ -3,6 +3,7 @@ import Constants from 'expo-constants';
 import {Directory,File,Paths} from 'expo-file-system';
 import {Platform} from 'react-native';
 import {sendErrorsTo} from '../lib/report-error';
+import {watchFlags} from './flag-freshness';
 import {createKeyFiles} from './key-files';
 import {scrubBody} from './scrub';
 
@@ -31,6 +32,8 @@ function savedChoice(){
 /** Without a key, as in development and in other people's builds, it makes no requests and stores nothing. */
 const publicKey=process.env.EXPO_PUBLIC_NEXO_KEY as string|undefined;
 
+const flags=watchFlags();
+
 export const nexo=createNexo({
  endpoint,
  publicKey,
@@ -44,8 +47,13 @@ export const nexo=createNexo({
  // Refresh on startup and foreground without tracking installations or polling.
  anonymousId:false,
  refreshIntervalMs:0,
- fetch:(input,init)=>fetch(input,typeof input==='string'&&typeof init?.body==='string'?{...init,body:scrubBody(input,init.body)}:init),
+ fetch:async(input,init)=>flags.passing(input,await fetch(input,typeof input==='string'&&typeof init?.body==='string'?{...init,body:scrubBody(input,init.body)}:init)),
 });
+
+/** For returns to the foreground, which also follow every picker, share sheet and permission dialog. */
+export function refreshStaleFlags(){
+ if(flags.stale())void nexo.refresh();
+}
 
 sendErrorsTo((error,area)=>nexo.captureException(error,{tags:{area}}));
 

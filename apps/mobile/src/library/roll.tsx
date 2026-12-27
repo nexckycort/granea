@@ -1,4 +1,5 @@
-import {useFlag,useNexo} from '@nexckycort/nexo/react';
+import {useFlag} from '@nexckycort/nexo/react';
+import {refreshStaleFlags} from '../diagnostics/nexo';
 import {recapBannerFlag,recapBannerDefault} from './recap-banner';
 import {photoKey,usePhotoCells} from './photo-cells';
 import {RollHeader} from './roll-header';
@@ -30,14 +31,13 @@ export function Roll({shown,actions,photos,browser,open:openPhoto,settings,add}:
  // The library replaces the list on every edit or import, so the cover follows them and nothing else.
  const lead=useMemo(()=>coverFrame(photos),[photos]);
  const selecting=shown&&browser.selection;
- const nexo=useNexo();
  const banner=useFlag(recapBannerFlag,recapBannerDefault);
  useEffect(()=>{
   const listener=AppState.addEventListener('change',state=>{
-   if(state==='active')void nexo.refresh();
+   if(state==='active')refreshStaleFlags();
   });
   return ()=>listener.remove();
- },[nexo]);
+ },[]);
  const list=useRef<FlatList<Photo>>(null);
  // New photos go to the top, so the roll returns there to show them.
  const newest=photos[0]?.id,amount=useRef(photos.length);
