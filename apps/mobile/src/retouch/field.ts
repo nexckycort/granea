@@ -56,12 +56,17 @@ export function distanceInside(mask:Uint8Array,cols:number,rows:number){
 
 /** Half-size copy. Colors come from known cells only, so the object does not leak into them. */
 export function shrinkField({cols,rows,rgb,hole}:Field):Field{
- const w=cols>>1,h=rows>>1;
+ const w=Math.ceil(cols/2),h=Math.ceil(rows/2);
  const output:Field={cols:w,rows:h,rgb:new Float32Array(w*h*3),hole:new Uint8Array(w*h)};
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const cells=[0,1,cols,cols+1].map(step=>y*2*cols+x*2+step);
+  const first=y*2*cols+x*2,cells=[first];
+  if(x*2+1<cols)cells.push(first+1);
+  if(y*2+1<rows){
+   cells.push(first+cols);
+   if(x*2+1<cols)cells.push(first+cols+1);
+  }
   const known=cells.filter(i=>!hole[i]);
-  output.hole[y*w+x]=known.length<4?1:0;
+  output.hole[y*w+x]=known.length<cells.length?1:0;
   const from=known.length?known:cells;
   for(let c=0;c<3;c++)output.rgb[(y*w+x)*3+c]=from.reduce((sum,i)=>sum+rgb[i*3+c]!,0)/from.length;
  }

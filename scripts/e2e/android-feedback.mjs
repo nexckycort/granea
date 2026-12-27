@@ -1,19 +1,20 @@
 // Spanish QA phone with a network connection and a build that has a Nexo development key.
 // Sends one message to the development environment and leaves error reports turned on.
 import assert from 'node:assert/strict';
-import {find,run,snapshot,tap,wait} from './device.mjs';
+import {appId,find,run,tap} from './device.mjs';
 
-const reports=()=>snapshot().find(node=>node.label==='Enviar informes de errores');
+const reports='Enviar informes de errores';
 
 await tap('Configuración');
 await find('Reportar un error');
-await tap('Enviar informes de errores');
-await wait(500);
-run('back');
+await find(reports,true);
+await tap(reports);
+run('close',appId);
+run('open',appId);
 await tap('Configuración');
-await find('Enviar informes de errores');
-assert.notEqual(reports()?.checked,true,'The choice was lost on leaving Settings');
-await tap('Enviar informes de errores');
+assert.equal((await find(reports)).checked,false,'The choice was lost on restart');
+await tap(reports);
+await find(reports,true);
 await tap('Pedir una función');
 const message=await find('Me gustaría poder…');
 run('fill','@'+message.ref,'Prueba automática');

@@ -4,7 +4,7 @@ export const invalidPreset='Este archivo no es un preset de Lightroom.';
 const depthLimit=32;
 const nodeLimit=20000;
 /** Local adjustments can hold thousands of brush dabs; they are scanned for active values instead of being kept. */
-export const maskKeys=/BasedCorrections$|^RetouchAreas$|^RetouchInfo$|^MaskGroupBasedCorrections$/;
+export const maskKeys=/BasedCorrections$|^RetouchAreas$|^RetouchInfo$/;
 const attribute=/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 
 export const localName=(name:string)=>name.slice(name.indexOf(':')+1);

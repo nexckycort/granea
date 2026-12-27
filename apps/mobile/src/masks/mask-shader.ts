@@ -1,5 +1,5 @@
 import {fitEdge} from '../cutout/cutout-model';
-import {isShape,maskLimit,rasterAreas,shapeKinds,type LocalMask} from './mask-model';
+import {isShape,maskLimit,shapeKinds,type LocalMask} from './mask-model';
 
 /** Long edge of the areas, on disk and as a texture. Distances interpolate, so edges stay smooth in large exports. */
 export const areaEdge=512;
@@ -34,7 +34,6 @@ export function maskUniforms(masks:readonly LocalMask[]|undefined,sourceW:number
 
 export type MaskKind='none'|'shapes'|'areas';
 export const maskKind=(values:Record<string,number[]>):MaskKind=>!('maskShape' in values)?'none':'maskGrid' in values?'areas':'shapes';
-export const maskTiles=(masks:readonly LocalMask[]|undefined)=>rasterAreas(masks).length>3?2:1;
 
 export const maskDeclarations=(kind:MaskKind)=>kind==='none'?'':`
 uniform float4 maskShape[${maskLimit}]; // kind, then center and radius, or softness, shift and slot

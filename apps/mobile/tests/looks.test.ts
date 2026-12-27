@@ -1,8 +1,6 @@
 import {createHash} from 'node:crypto';
-import {createRequire} from 'node:module';
-import path from 'node:path';
 import {expect,test} from 'bun:test';
-import CanvasKitInit from 'canvaskit-wasm';
+import {createCanvasKit} from './fixtures/canvaskit';
 import {colombiaLooks} from '../src/editor/colombia-looks';
 import {decodeEdit} from '../src/editor/edit-codec';
 import {applyPhotoRecipe,bands,categories,clamp,effective,freshEdit,line,pastedEdit,presets,recipeNumericKeys,type Edit,type Photo,type Recipe} from '../src/editor/model';
@@ -99,8 +97,7 @@ test('a look survives saving, preset files, QR codes, pasting and batches',()=>{
  }
 });
 
-const require=createRequire(import.meta.url);
-const ck=await CanvasKitInit({locateFile:file=>path.join(path.dirname(require.resolve('canvaskit-wasm')),file)});
+const ck=await createCanvasKit();
 const effect=ck.RuntimeEffect.Make(singleSampleSource)!;
 const skin=[[245,214,190],[224,172,136],[190,130,95],[141,85,54],[92,56,38]];
 const scene=[...skin,[120,150,200],[60,110,120],[70,100,45],[150,160,60],[200,60,50],[24,24,26],[90,90,90],[160,160,160],[235,235,235]];

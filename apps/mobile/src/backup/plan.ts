@@ -5,7 +5,7 @@ import {blank,mapEdit,referencedFiles,resolvePath,storedPath,type Library} from 
 import {decodeNegative,encodeNegative,negativeKey} from '../raw/raw-model';
 import {dataFile,folders,inFolder,safePath} from './manifest';
 import {freeId,mergeAlbums,mergeLibrary,relation,samePreset} from './merge-library';
-import {renameStrings,sameValue} from './same';
+import {renamePhotoIds,sameValue} from './same';
 
 export type Mode='merge'|'replace';
 export type Move={from:string;to:string};
@@ -98,7 +98,7 @@ export async function planRestore({mode,backup,device,root,identical,check=()=>{
  const albumOf=(photo:Photo)=>photo.albumId===undefined?undefined:albums.ids.get(photo.albumId);
  const newer=new Map<string,{photo:Photo;albumId?:string}>();
  const claimed=new Set<string>();
- /** Old names of ids and paths next to the ones they get on this device. */
+ /** Photo ids that changed on this device. */
  const names=new Map<string,string>();
  /** The originals each original of the backup became, for the negatives linked to them by name. */
  const originals=new Map<string,Set<string>>();
@@ -179,7 +179,7 @@ export async function planRestore({mode,backup,device,root,identical,check=()=>{
  }
 
  for(const path of referencedFiles({...blank,photos:[...added,...[...newer.values()].map(item=>item.photo)],recipes}))used.add(path);
- for(const [path,{to}] of places)if(to!==path)names.set(path,to);
+ const photoId=(id:string)=>names.get(id)??id;
 
  /** Adds a text file under a name nothing else uses, or replaces the old one when the whole library is replaced. */
  function write(to:string,text:string,over=false){
@@ -216,7 +216,8 @@ export async function planRestore({mode,backup,device,root,identical,check=()=>{
   check();
   let draft;
   try{draft=decodeDraft(await backup.read(path));}catch{summary.conflicts++;continue;}
-  const saved=renameStrings(draft,new Map([...names].filter(([from])=>!from.includes('/'))));
+  const saved={...draft,photo:photoId(draft.photo),pair:draft.pair&&photoId(draft.pair),
+   layers:draft.layers.map(layer=>layer.kind==='sticker'?{...layer,photo:photoId(layer.photo)}:layer)};
   for(let n=0;;n++){
    const base=folders.projects+'/'+id+(n?'r'+n:''),to=base+'.json';
    const here=[to,base+'.bak'].find(item=>device.files.has(item));
@@ -243,7 +244,7 @@ export async function planRestore({mode,backup,device,root,identical,check=()=>{
    let renamed=text;
    try{
     const value:unknown=JSON.parse(text);
-    const next=renameStrings(value,names);
+    const next=renamePhotoIds(path,value,photoId);
     if(!sameValue(value,next))renamed=JSON.stringify(next);
    }catch{}
    if(renamed!==text){

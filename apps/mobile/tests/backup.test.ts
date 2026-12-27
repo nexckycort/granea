@@ -5,7 +5,7 @@ import {backupName,createBackup,type Workshop} from '../src/backup/create.ts';
 import {backupErrorMessage,Cancelled,formatBytes,isCancelled,SpaceProblem} from '../src/backup/errors.ts';
 import {dataFile,decodeManifest,encodeManifest,safePath,type Manifest} from '../src/backup/manifest.ts';
 import {freeId,interleave,mergeAlbums,mergeSettings,relation} from '../src/backup/merge-library.ts';
-import {renameStrings,sameValue} from '../src/backup/same.ts';
+import {renamePhotoIds,sameValue} from '../src/backup/same.ts';
 import {defaults,freshEdit,type Photo} from '../src/editor/model.ts';
 import {translators} from '../src/i18n/copy.ts';
 import {commitLibrary} from '../src/library/commit.ts';
@@ -78,11 +78,15 @@ test('ids, albums, settings and order merge without losing the device side',()=>
  expect(interleave([at('a',9),at('b',2),at('c',5)],[at('x',10),at('y',4),at('z',1)]).map(item=>item.id)).toEqual(['x','a','y','b','c','z']);
 });
 
-test('values compare as saved JSON does and only whole strings are renamed',()=>{
+test('values compare as saved JSON does and only photo references are renamed',()=>{
  expect(sameValue({a:1,b:undefined},{a:1})).toBe(true);
  expect(sameValue({a:[1,{b:2}]},{a:[1,{b:3}]})).toBe(false);
  expect(sameValue([],{})).toBe(false);
- expect(renameStrings({photo:'a',list:['a','ab',1,null]},new Map([['a','b']]))).toEqual({photo:'b',list:['b','ab',1,null]});
+ const rename=(id:string)=>id==='a'?'b':id;
+ const data={name:'a',photos:['a','ab'],original:['a'],developed:['ab']};
+ expect(renamePhotoIds('granea-collages/one/data.json',data,rename)).toEqual({...data,photos:['b','ab']});
+ expect(renamePhotoIds('granea-rolls/one/copies.json',data,rename)).toEqual({...data,original:['b']});
+ expect(renamePhotoIds('granea-rolls/one/shot.json',data,rename)).toEqual(data);
 });
 
 test('a backup takes what the library needs, not leftovers, and counts what is missing',()=>{

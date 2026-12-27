@@ -1,5 +1,5 @@
 import type {Offsets} from './erase';
-import {cellsOf,distanceInside,shrinkField,type Field} from './field';
+import {cellsOf,distanceInside,holeBounds,shrinkField,type Field} from './field';
 import {assignShifts,copyable,featuresOf,pause,seamCosts,type Shift} from './shifts';
 
 /** RGBA copy of the same area with `scale` pixels per cell, used to line up copies between cells. */
@@ -34,13 +34,9 @@ export async function rebuildHole(field:Field,detail:Detail,cancelled:()=>boolea
  for(const p of cells){const shift=shifts[labels[p]];dx[p]=shift.x;dy[p]=shift.y;}
  return {dx,dy};
 }
-function longestSide({cols,rows,hole}:Field){
- let left=cols,right=0,top=rows,bottom=0;
- for(const p of cellsOf(hole)){
-  const x=p%cols,y=p/cols|0;
-  left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
- }
- return Math.max(right-left,bottom-top)+1;
+function longestSide(field:Field){
+ const bounds=holeBounds(field);
+ return bounds?Math.max(bounds.right-bounds.left,bounds.bottom-bounds.top)+1:0;
 }
 
 /** Moves each copy by less than a coarse cell so lines meet exactly on both sides of the hole. */

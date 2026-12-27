@@ -7,7 +7,6 @@ import {newLens,type Lens} from '../src/lens/lens';
 import type {DepthMap} from '../src/lens/depth';
 import {photoArea,photoShare} from '../src/frames/film-geometry';
 import {fitsSpatialBudget,type EffectLayer} from '../src/layers/layers';
-import type {SkImage} from '@shopify/react-native-skia';
 
 const {makeDepthTexture}=await import('../src/lens/depth-image');
 const {refineDepth}=await import('../src/lens/depth-refine');
@@ -80,7 +79,7 @@ test('blurred layers stay small on a 50 MP export, and every stage reads only fi
 });
 
 test('an export refuses to leave the blur out, and a preview shows the photo while it is measured',()=>{
- const input={image:scene as SkImage,edit:{...freshEdit(),...settings({})},width:W,height:H,sourceW:288,sourceH:216};
+ const input={image:scene,edit:{...freshEdit(),...settings({})},width:W,height:H,sourceW:288,sourceH:216};
  expect(()=>photoStages(input)).toThrow('profundidad');
  expect(photoStages({...input,preview:{}}).stages.some(stage=>stage.small)).toBe(false);
 });
@@ -122,7 +121,7 @@ test('a lens, a glow, a film and its border fit together, and the border only ma
 },120_000);
 
 test('sliders of the film reuse the finished lens blur',()=>{
- const input={image:scene as SkImage,depth:makeDepthTexture(ahead,.86),width:W,height:H,sourceW:288,sourceH:216},base={...freshEdit(),...settings({})};
+ const input={image:scene,depth:makeDepthTexture(ahead,.86),width:W,height:H,sourceW:288,sourceH:216},base={...freshEdit(),...settings({})};
  const one=photoStages({...input,edit:{...base,layers}}).stages,two=photoStages({...input,edit:{...base,layers:layers.map(layer=>layer.type==='film-stock'?{...layer,amount:1}:layer)}}).stages;
  const changed=one.map((stage,index)=>stage.inputs.some((value,i)=>value!==two[index].inputs[i]));
  expect(changed.slice(0,-1)).not.toContain(true);

@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import {createRequire} from 'node:module';
-import path from 'node:path';
 import {test} from 'bun:test';
-import CanvasKitInit from 'canvaskit-wasm';
+import {createCanvasKit} from './fixtures/canvaskit';
 import {freshEdit,type Edit} from '../src/editor/model.ts';
 import {lightKinds} from '../src/camera/viewfinder-look';
 import {lightId} from '../src/layers/layer-lights';
@@ -15,8 +13,7 @@ import {frontalFace} from './fixtures/face.ts';
 import {eyesActive,neutralEyes,lenses,eyeTools,type EyeEdit} from '../src/makeup/eye-tools';
 import {pickFace,type Face} from '../src/makeup/face.ts';
 
-const require=createRequire(import.meta.url);
-const CK=await CanvasKitInit({locateFile:file=>path.join(path.dirname(require.resolve('canvaskit-wasm')),file)});
+const CK=await createCanvasKit();
 const fx=CK.RuntimeEffect.Make(shaderSource)!;
 const singleFx=CK.RuntimeEffect.Make(singleSampleSource)!;
 const cosmeticsFx=CK.RuntimeEffect.Make(cosmeticsSource)!;

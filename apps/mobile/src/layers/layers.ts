@@ -69,7 +69,6 @@ export type EffectId = typeof effects[number]['id'];
 export type EffectLayer = {id:string; type:EffectId; amount:number; intensity:number; enabled:boolean; radius?:number; threshold?:number; angle?:number; lut?:CubeLut; film?:FilmId; grading?:LayerGrading; /** Text on the edge of a film. */ label?:string}&LightSettings;
 export const layerLimit = 24;
 
-/** Each spatial layer re-evaluates every layer below it, so the per-pixel cost is the product of their sample counts. */
 /** Every spatial layer reads the finished image below it once per sample, so the per-pixel cost is a sum. */
 export function spatialCost(layers:EffectLayer[]){
  return layers.reduce((cost,layer)=>{

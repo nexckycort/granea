@@ -6,7 +6,6 @@ export const retouchCopy:Readonly<Record<string,string>>={
   "Suavizar": "Smooth",
   "Ojeras": "Under-eyes",
   "Dientes": "Teeth",
-  "Cabello": "Hair",
   "Toca una imperfección. La textura se toma de una zona limpia cercana.": "Tap a blemish. Texture comes from a clean area nearby.",
   "Pinta para copiar desde el origen marcado.": "Paint to copy from the marked source.",
   "Cubre el objeto completo, con su sombra, y pulsa Borrar.": "Cover the whole object and its shadow, then tap Erase.",

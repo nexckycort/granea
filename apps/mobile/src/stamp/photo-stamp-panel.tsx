@@ -14,10 +14,7 @@ export function PhotoStampPanel({stamp,captured,onChange}:{stamp?:PhotoStamp;cap
   <TextInput cursorColor={C.amber} selectionColor={C.amber} accessibilityLabel={t('Texto de la foto')} placeholder={t('Texto')} placeholderTextColor={C.muted}
    value={value.text} maxLength={60} style={s.textInput}
    onChangeText={text=>onChange({...value,text:text.replace(/[\r\n]/g,' ')})}/>
-  <Chips items={[...stampPositions]} value={value.position} onChange={position=>{
-   const selected=stampPositions.find(item=>item===position);
-   if(selected)onChange({...value,position:selected});
-  }}/>
+  <Chips items={stampPositions} value={value.position} onChange={position=>onChange({...value,position})}/>
   <Chips items={fonts} value={value.font??'Inter'} onChange={font=>onChange({...value,font})}/>
   <Chips items={inks} value={value.ink??'Classic'} onChange={ink=>onChange({...value,ink})}/>
   {value.date&&<Chips items={dates} value={value.format??dates[0]} onChange={format=>onChange({...value,format})}/>}

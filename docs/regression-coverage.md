@@ -112,3 +112,5 @@ Bun covers chronological placement, page-specific grids, resizing, project reloa
 3. Reopen each legacy project. Add a grid, a strip and a free page. Take four shots, retake one, add text, span a cut, duplicate, move and delete pages. Resize the carousel and compare the exported cuts with the preview. Repeat in both themes.
 
 [Gallery and thumbnail checks](gallery-coverage.md)
+
+[Recovery, privacy and import scenarios](recovery-qa.md) need isolated debug builds. Device checks pending.

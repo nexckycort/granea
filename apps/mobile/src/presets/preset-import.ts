@@ -9,18 +9,8 @@ export {mergeReports} from './lightroom-preset';
 const textLimit=8*1024*1024;
 const dngLimit=64*1024*1024;
 
-/** Reads a picked preset file and removes the picker's cache copy afterwards. */
-export async function importPresetFile(asset:{uri:string;name:string}):Promise<{recipe:Recipe;report?:ImportReport}>{
- const file=new File(asset.uri);
- try{return await readPreset(file,asset.name);}
- finally{
-  try{if(file.exists)file.delete();}catch{
-   // The picker's cache copy is temporary; failing to delete it early is harmless.
-  }
- }
-}
-
-async function readPreset(file:File,fileName:string):Promise<{recipe:Recipe;report?:ImportReport}>{
+export async function importPresetFile({uri,name:fileName}:{uri:string;name:string}):Promise<{recipe:Recipe;report?:ImportReport}>{
+ const file=new File(uri);
  const name=fileName.replace(/\.[^.]+$/,'');
  if(/\.dng$/i.test(fileName)){
   if(file.size>dngLimit)throw new Error('El archivo de preset es demasiado grande.');

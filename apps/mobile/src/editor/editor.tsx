@@ -56,7 +56,6 @@ import {IconButton,Button,Chips,Group,Row,Sheet} from '../components/ui/ui';
 import { useTranslation } from '../i18n/language-provider';
 import {EditorNav,PanelTitle} from './editor-nav';
 import {categoryOf,type Panel} from './editor-categories';
-export type {Panel} from './editor-categories';
 const exposureLabel=(v:number)=>(v/50).toFixed(2);
 const lightControls:{name:string;k:NumKey}[]=[{name:'Exposición',k:'exposure'},{name:'Contraste',k:'contrast'},{name:'Altas luces',k:'highlights'},{name:'Sombras',k:'shadows'},{name:'Blancos',k:'whites'},{name:'Negros',k:'blacks'}];
 
@@ -146,7 +145,7 @@ export function Editor({flight,arrived=true,focused,photo,onSave,onBack,onExport
   if(panel==='Color'||panel==='HSL')return sliderBody(<>{panel==='Color'?<>{control('temperature','Temperatura')}{control('tint','Matiz')}{control('vibrance','Intensidad')}{control('saturation','Saturación')}</>:<HslPanel edit={edit} change={change} band={band} setBand={setBand}/>}</>);
   if(panel==='Curvas')return <Curves edit={edit} set={change}/>;
   if(panel==='Detalles')return <DetailPanel edit={edit} change={change}/>;
-  if(panel==='Película'||panel==='Grano'||panel==='Viñeta')return sliderBody(<>{control('grain','Grano',0)}{control('fade','Desvanecer',0)}{control('vignette','Viñeta',0)}</>);
+  if(panel==='Película')return sliderBody(<>{control('grain','Grano',0)}{control('fade','Desvanecer',0)}{control('vignette','Viñeta',0)}</>);
   if(panel==='Recortar'||panel==='Perspectiva')return sliderBody(<><Chips items={crops.items} value={crops.value} onChange={label=>change({crop:crops.crop(label)})}/>{control('straighten','Enderezar',-45,45,v=>v.toFixed(0)+'°')}{control('perspective','Perspectiva',-45,45)}<View style={{flexDirection:'row',justifyContent:'space-around'}}><IconButton icon={RotateCcw} label={t('Rotar 90 grados')} onPress={()=>change({rotation:(edit.rotation+90)%360})}/><IconButton icon={FlipHorizontal2} label={t('Voltear')} onPress={()=>change({flip:!edit.flip})}/><IconButton icon={Undo2} label={t('Restablecer recorte')} onPress={()=>change({rotation:0,flip:false,crop:'Libre',straighten:0,perspective:0})}/></View></>);
   if(panel==='Lente')return <LensPanel edit={edit} depth={lens.depth} change={change} retry={lens.retry}/>;
   if(panel==='Máscaras')return <MaskPanel masks={masks}/>;
@@ -155,7 +154,6 @@ export function Editor({flight,arrived=true,focused,photo,onSave,onBack,onExport
  const category=categoryOf(panel);
  // The mask and brush overlays use touches on the photo, so hold-to-compare stays off there.
  const previewTouch=compare!=='split'&&!masks.touching&&!(panel==='Composición'&&painting);
- const filmPanel=panel==='Grano'||panel==='Viñeta';
  return <View style={{flex:1}} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setSize(v=>v.width===width&&v.height===height?v:{width,height});}} {...draft.touches}>
  <Animated.View style={[{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:9,height:barHeight},chrome]}><IconButton icon={ArrowLeft} label={t('Volver')} onPress={focused?onBack:back}/><View style={{flexDirection:'row',gap:3}}><IconButton haptic="tap" icon={Undo2} label={t('Deshacer')} onPress={undo} disabled={panel?!draft.canUndo:history.length<2}/><IconButton haptic="tap" icon={Redo2} label={t('Rehacer')} onPress={redoIt} disabled={panel?!draft.canRedo:!redo.length}/></View><View style={{flexDirection:'row',alignItems:'center'}}>{focused?<Button onPress={()=>onExport(savePhoto())}>{t('Listo')}</Button>:<><IconButton icon={FlaskConical} label={t('Laboratorio')} onPress={()=>{commit();setStudio(true);}}/><QuickExport savePhoto={savePhoto} options={onExport}/><IconButton icon={Ellipsis} label={t('Más opciones')} onPress={()=>setMenu(true)}/></>}</View></Animated.View>
  <View style={{flex:1}}>
@@ -175,7 +173,7 @@ export function Editor({flight,arrived=true,focused,photo,onSave,onBack,onExport
  <EditHud message={hud.message}/>
  <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill,{overflow:'hidden'},chrome]}>
  {!panel&&<Appear delay={dur.exit} style={overlay.compare}><IconButton icon={Eye} label={t('Ver original')} color={compare==='before'?C.sand:C.muted} onPress={()=>setCompare(c=>c==='before'?'off':'before')}/><IconButton icon={SplitSquareHorizontal} label={t('Comparar antes y después')} color={compare==='split'?C.sand:C.muted} onPress={()=>setCompare(c=>c==='split'?'off':'split')}/></Appear>}
- <LayoutAnimationConfig skipEntering skipExiting>{panel?<Animated.View entering={enterPanel} exiting={exitPanel} style={[overlay.panel,{height:panelH}]}><PanelTitle title={t(category?.name==='Presets'?'Estilos':category?.name??panel)} cancel={cancel} commit={commit}/>{category&&category.panels.length>1&&<View style={{paddingBottom:6}}><Chips items={category.panels.filter(item=>item!=='Lente'||lens.supported)} value={filmPanel?'Película':panel} onChange={next=>open(next as Panel)}/></View>}<Appear key={panel} rise={10} style={{flex:1}}>{panelBody()}</Appear></Animated.View>:null}</LayoutAnimationConfig>
+ <LayoutAnimationConfig skipEntering skipExiting>{panel?<Animated.View entering={enterPanel} exiting={exitPanel} style={[overlay.panel,{height:panelH}]}><PanelTitle title={t(category?.name==='Presets'?'Estilos':category?.name??panel)} cancel={cancel} commit={commit}/>{category&&category.panels.length>1&&<View style={{paddingBottom:6}}><Chips items={category.panels.filter(item=>item!=='Lente'||lens.supported)} value={panel} onChange={next=>open(next)}/></View>}<Appear key={panel} rise={10} style={{flex:1}}>{panelBody()}</Appear></Animated.View>:null}</LayoutAnimationConfig>
  </Animated.View>
  </View>
  {studio&&<Studio photo={currentPhoto} close={()=>setStudio(false)} apply={(next,name)=>{

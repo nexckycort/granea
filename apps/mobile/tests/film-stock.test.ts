@@ -107,7 +107,7 @@ test('push and pull stay whole and inside what each film allows',()=>{
 test('a layer stores the film and its development, and unknown films are dropped',()=>{
  const [layer,...rest]=validateLayers([{...stock('Neón 800',7),table:[1,2,3],lut:{size:2}},{...stock('Kodachrome 64'),id:'b'},{...stock(undefined),id:'c'},{...stock(3),id:'d'}]);
  assert.deepEqual(rest,[]);
- assert.deepEqual(layer,{...stock('Neón 800',2)} as unknown as EffectLayer);
+ assert.deepEqual(layer,stock('Neón 800',2));
  assert.ok(JSON.stringify(layer).length<120);
  assert.deepEqual(layerPasses([layer!],10,10),[{kind:'film',film:'Neón 800',push:2,strength:100}]);
  assert.equal(filmPush('Guacamaya 50',-2),0);
@@ -117,7 +117,7 @@ test('a layer stores the film and its development, and unknown films are dropped
 
 test('version 15 libraries open unchanged and version 16 keeps films in photos, history and presets',()=>{
  assert.equal(libraryVersion,16);
- const classic=['Sol 100','Cine 800','Plata 320','Digi 2003','Digi 2007'].map((film,index)=>makeNegative(photo(String(index)),{profile:'field',seed:4,exposure:0,temperature:0,film:film as 'Sol 100'}));
+ const classic=(['Sol 100','Cine 800','Plata 320','Digi 2003','Digi 2007'] as const).map((film,index)=>makeNegative(photo(String(index)),{profile:'field',seed:4,exposure:0,temperature:0,film}));
  const {library:before,dropped}=decodeLibrary(JSON.stringify({...blank,version:15,photos:classic}),'file:///documents/');
  assert.equal(dropped,0);
  assert.deepEqual(before.photos.map(item=>[item.edit.layers,item.cameraLook]),classic.map(item=>[item.edit.layers,item.cameraLook]));

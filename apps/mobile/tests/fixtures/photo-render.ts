@@ -1,4 +1,3 @@
-import './retouch-skia';
 import {Skia,paint,pixels} from './retouch-skia';
 import type {SkImage} from '@shopify/react-native-skia';
 import {freshEdit,type Edit} from '../../src/editor/model';
@@ -6,7 +5,7 @@ import type {DepthTexture} from '../../src/lens/depth-image';
 
 const {photoStages}=await import('../../src/render/compose');
 const {makeHazeTexture}=await import('../../src/render/haze-texture');
-export {makeHazeTexture,paint,pixels,photoStages};
+export {paint,pixels,photoStages};
 
 type Window={x:number;y:number;width:number;height:number};
 /**

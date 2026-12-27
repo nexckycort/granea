@@ -1,24 +1,11 @@
 // Use the bundled portrait on a Spanish test library. Leaves the photo unedited.
 // Dragging each slider must change the photo, and canceling must bring it back.
 import assert from 'node:assert/strict';
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
-import {createRequire} from 'node:module';
-import {tmpdir} from 'node:os';
-import path from 'node:path';
 import {find,openPhoto,run,snapshot,tap,wait} from './device.mjs';
-
-const mobile=createRequire(new URL('../../apps/mobile/package.json',import.meta.url));
-const wasm=path.dirname(mobile.resolve('canvaskit-wasm'));
-const CK=await mobile('canvaskit-wasm')({locateFile:file=>path.join(wasm,file)});
-const dir=mkdtempSync(path.join(tmpdir(),'granea-e2e-'));
-const file=path.join(dir,'screen.png');
+import {screen,disposeScreens} from './screen.mjs';
 
 function photo(){
- run('screenshot',file);
- const image=CK.MakeImageFromEncoded(readFileSync(file));
- const width=image.width(),height=image.height();
- const pixels=image.readPixels(0,0,{width,height,colorType:CK.ColorType.RGBA_8888,alphaType:CK.AlphaType.Unpremul,colorSpace:CK.ColorSpace.SRGB});
- image.delete();
+ const {width,height,pixels}=screen();
  // The middle of the area above the panel holds only the photo.
  const levels=[];
  for(let y=Math.round(height*.15);y<height*.4;y++)for(let x=Math.round(width*.35);x<width*.65;x++)levels.push(pixels[(y*width+x)*4+1]);
@@ -67,5 +54,5 @@ try{
  await tap('Cancelar ajustes');
  await tap('Volver');
  await find('Cámara');
-}finally{rmSync(dir,{recursive:true,force:true});}
+}finally{disposeScreens();}
 console.log('Dehaze and noise reduction changed the photo, and undo and cancel restored it');

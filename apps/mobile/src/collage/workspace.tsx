@@ -39,11 +39,9 @@ import {useCollageProject} from './use-collage-project';
 
 import {reportError} from '../lib/report-error';
 
-export function LayoutScreen(){return <Workspace/>;}
-export function FreeScreen(){return <Workspace/>;}
 const tools=['Fotos','Marco','Fondo'] as const;
 type Tool=typeof tools[number]|'Posición'|'Encuadre'|'Espaciado'|'Diseño';
-function Workspace(){
+export function Workspace(){
  const [selection,collect]=useState<Picture[]>([]);
  const [camera,shoot]=useState(false);
  const [writing,write]=useState(false);

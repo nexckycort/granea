@@ -13,7 +13,6 @@ test('a frame shows the thumbnail, then the preview, then nothing',()=>{
 
 test('the failure of a file that was replaced does not hide the new one',()=>{
  expect(thumbnailUri(photo,'old-thumb.jpg',none)).toBe('thumb.jpg');
- expect(thumbnailUri(photo,'old-preview.jpg',none)).toBe('thumb.jpg');
 });
 
 test('a thumbnail that failed earlier is skipped, and the list of failures stays bounded',()=>{

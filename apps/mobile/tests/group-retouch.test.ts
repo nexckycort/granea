@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import {createRequire} from 'node:module';
-import path from 'node:path';
 import {test} from 'bun:test';
-import CanvasKitInit from 'canvaskit-wasm';
+import {createCanvasKit} from './fixtures/canvaskit';
 import {addStep,freshEdit,pastePhotoEdit,photoRecipeEdit,type Edit,type Photo} from '../src/editor/model';
 import {panelHistory,startPanel} from '../src/editor/panel-history';
 import {recoverySnapshot} from '../src/editor/recovery';
@@ -14,8 +12,7 @@ import {cosmeticsSource,groupCosmeticsSource,groupShaderSource,makeupShaderSourc
 import {eyeSharpness,personRetouch,setPersonRetouch,shareableEdit} from '../src/makeup/person-edit';
 import {frontalFace} from './fixtures/face';
 
-const require=createRequire(import.meta.url);
-const CK=await CanvasKitInit({locateFile:file=>path.join(path.dirname(require.resolve('canvaskit-wasm')),file)});
+const CK=await createCanvasKit();
 const sources=new Map([makeupShaderSource,cosmeticsSource,groupShaderSource,groupCosmeticsSource]
  .map(source=>[source,CK.RuntimeEffect.Make(source,error=>{throw new Error(error);})!]));
 const photoFx=CK.RuntimeEffect.Make(`

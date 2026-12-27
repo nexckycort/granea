@@ -5,7 +5,7 @@ import {heic,jpeg,tiff} from '../fixtures/dated-files';
 
 // Decoding and saving a photo loses its metadata, as the native encoder does.
 const encoded=jpeg().toString('latin1');
-mock.module('react-native',()=>({Image:{getSize:(_uri,done)=>done(4000,3000)}}));
+mock.module('react-native',()=>({Image:{getSize:(uri,done)=>done(uri.endsWith('large.heic')?60000:4000,3000)}}));
 mock.module('@react-native-async-storage/async-storage',()=>({default:{}}));
 mock.module('../../src/lib/asset-file',()=>({assetFile:()=>assert.fail('no samples here')}));
 mock.module('../../src/lib/images',()=>({images:{}}));
@@ -17,7 +17,7 @@ mock.module('expo-image-manipulator',()=>({SaveFormat:{JPEG:'jpeg'},ImageManipul
  resize(){},release(){},
  renderAsync(){
   assert.ok(disk.has(uri));
-  return Promise.resolve({width:4000,height:3000,release(){},saveAsync({compress}){qualities.push(compress);const saved=cache+'render-'+ ++renders+'.jpg';put(saved,encoded);return Promise.resolve({uri:saved});}});
+  return Promise.resolve({width:uri.endsWith('wrong.heic')?60000:4000,height:3000,release(){},saveAsync({compress}){qualities.push(compress);const saved=cache+'render-'+ ++renders+'.jpg';put(saved,encoded);return Promise.resolve({uri:saved});}});
  },
 })}}));
 const {importOne}=await import('../../src/library/storage');
@@ -32,6 +32,14 @@ const t=key=>key;
 const taken=Date.UTC(2019,6,14,16,30,5);
 const exif=tiff('2019:07:14 18:30:05',{offset:'+02:00'});
 const pick=(name,bytes)=>{const uri=cache+'ImagePicker/'+name;put(uri,bytes.toString('latin1'));return {uri,name,width:4000,height:3000};};
+
+const large=pick('large.heic',heic(exif));
+await assert.rejects(importOne({uri:large.uri,name:large.name},t),/150 MP/);
+assert.equal(renders,0);
+const wrong=pick('wrong.heic',heic(exif));
+await assert.rejects(importOne(wrong,t),/150 MP/);
+assert.equal([...disk.keys()].some(uri=>uri.startsWith(documents)),false);
+assert.ok(disk.has(wrong.uri));
 
 // Picker and files: a copied JPEG and a HEIC that is encoded again.
 const before=Date.now();

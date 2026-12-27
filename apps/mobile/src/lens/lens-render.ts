@@ -1,4 +1,5 @@
-import {FilterMode,MipmapMode,Skia,TileMode,processUniforms,type SkImage,type SkRuntimeEffect,type SkShader} from '@shopify/react-native-skia';
+import {FilterMode,MipmapMode,Skia,TileMode,processUniforms,type SkImage,type SkShader} from '@shopify/react-native-skia';
+import {runtimeCache} from '../render/runtime-cache';
 import type {Own,Stage} from '../render/compose';
 import type {DepthTexture} from './depth-image';
 import {nearnessAt} from './depth';
@@ -6,18 +7,9 @@ import type {Lens} from './lens';
 import {apertureSamples,fillSpread,focusUniform,reaches,workSize} from './lens-math';
 import {edgeSource,fillSource,gatherSource,joinSamples,joinSource,lightScale,lightsSource,range,spillSource,veilSource} from './lens-shader';
 
-const effects=new Map<string,SkRuntimeEffect|null>();
-function effectFor(source:string){
- let effect=effects.get(source);
- if(effect===undefined){
-  effect=Skia.RuntimeEffect.Make(source);
-  effects.set(source,effect);
- }
- if(!effect)throw new Error('No se pudo aplicar el desenfoque de lente.');
- return effect;
-}
+const effects=runtimeCache();
 const run=(own:Own,source:string,values:Parameters<typeof processUniforms>[1],children:SkShader[])=>{
- const effect=effectFor(source);
+ const effect=effects.required(source,'No se pudo aplicar el desenfoque de lente.');
  return own(effect.makeShaderWithChildren(processUniforms(effect,values),children));
 };
 
