@@ -1,5 +1,5 @@
 // Renders the real touch layer with a small hook host and sends it finger events.
-import {mock} from 'bun:test';
+import {jest,mock} from 'bun:test';
 import assert from 'node:assert/strict';
 import {beginRender,useRef,useState} from './hook-state.mjs';
 mock.module('react',()=>({useState,useRef,useEffect(){},useImperativeHandle(){}}));
@@ -36,7 +36,8 @@ const event=(...touches)=>({nativeEvent:{locationX:20,locationY:30,pageX:touches
 const press=()=>render().touch.onResponderGrant(event([100,300]));
 const move=(...touches)=>render().touch.onResponderMove(event(...touches));
 const release=()=>render().touch.onResponderRelease();
-const wait=()=>new Promise(resolve=>setTimeout(resolve,holdDelay+30));
+jest.useFakeTimers();
+const wait=()=>jest.advanceTimersByTimeAsync(holdDelay);
 
 press();release();
 await wait();

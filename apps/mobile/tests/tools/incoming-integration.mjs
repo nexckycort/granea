@@ -1,5 +1,5 @@
 // Runs IncomingPhotos and ImportFlow together with a small React and router, from the native delivery to the screen it lands on.
-import {mock} from 'bun:test';
+import {jest,mock} from 'bun:test';
 import assert from 'node:assert/strict';
 import {cache,disk,fakeFileSystem,put} from '../fixtures/fake-files.ts';
 
@@ -68,6 +68,7 @@ mock.module('../../src/import/imports-provider',()=>({useImports:()=>({
 
 const {IncomingPhotos}=await import('../../src/import/incoming-photos.tsx');
 const {ImportFlow}=await import('../../src/import/import-flow.tsx');
+jest.useFakeTimers();
 const watcher=[];
 let flow;
 const render=(component,own)=>{slots=own;cursor=0;component();for(const run of effects.splice(0))run();};
@@ -76,8 +77,8 @@ async function settle(){
  for(let i=0;i<8;i++){
   render(IncomingPhotos,watcher);
   if(path!=='/import')flow=undefined;
-  else if(!flow){flow=[];render(ImportFlow,flow);await Bun.sleep(620);}
-  await Bun.sleep(1);
+  else if(!flow){flow=[];render(ImportFlow,flow);await jest.advanceTimersByTimeAsync(620);}
+  await jest.advanceTimersByTimeAsync(1);
  }
 }
 let count=0;

@@ -1,7 +1,7 @@
 import {checkDials} from './camera-dials.mjs';
 // Isolate native mocks from other Bun suites. Render the real camera component
 // with a small hook host and inspect the props sent to both native views.
-import {mock} from 'bun:test';
+import {jest,mock} from 'bun:test';
 import assert from 'node:assert/strict';
 const state=[];
 let cursor=0;
@@ -326,14 +326,15 @@ flashes.length=0;
 device.hasFlash=false;
 device.position='back';
 assert.equal(render(shooting).labels['Activar flash'],undefined);
+jest.useFakeTimers();
 async function shootSelfie(leave){
  mount();
  render(shooting).skia.onStarted();
  render(shooting).labels['Capturar foto'].onPress();
- await new Promise(resolve=>setTimeout(resolve,50));
+ await jest.advanceTimersByTimeAsync(50);
  if(leave)for(const listener of appListeners)listener('background');
  const during=brightness;
- await new Promise(resolve=>setTimeout(resolve,900));
+ await jest.advanceTimersByTimeAsync(900);
  return during;
 }
 device.position='front';
@@ -353,6 +354,7 @@ flashes.length=0;
 device.hasFlash=true;
 assert.equal(await shootSelfie(),.4);
 assert.deepEqual(flashes,[['on',.4]]);
+jest.useRealTimers();
 
 // Back to an Android camera with a flash.
 platform.OS='android';

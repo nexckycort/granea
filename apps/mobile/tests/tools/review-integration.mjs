@@ -1,4 +1,4 @@
-import {mock,setSystemTime} from 'bun:test';
+import {jest,mock,setSystemTime} from 'bun:test';
 import assert from 'node:assert/strict';
 
 const day=24*60*60*1000;
@@ -61,7 +61,8 @@ mock.module('../../src/export/export-motion-gif',()=>({exportMotionGif:async()=>
 const {usePhotoExport}=await import('../../src/export/use-photo-export.ts');
 const {askForReview,noteExport,openStorePage}=await import('../../src/review/review.ts');
 const photo={id:'a',name:'a'};
-const settle=()=>new Promise(resolve=>setTimeout(resolve,800));
+jest.useFakeTimers();
+const settle=()=>jest.advanceTimersByTimeAsync(800);
 const saved=()=>JSON.parse(stored.get('granea.review.1')??'null');
 async function exportOnce(share=false){
  await usePhotoExport().exportPhotos([photo],share);
@@ -130,7 +131,7 @@ assert.equal(saved().exports,1,'damaged data starts over');
 assert.equal(requests,2);
 
 // These counts are below the prompt threshold, so only the serial queue needs to drain.
-const drain=()=>new Promise(resolve=>setImmediate(resolve));
+const drain=()=>jest.advanceTimersByTimeAsync(0);
 reads=writes=0;
 askForReview();
 await drain();

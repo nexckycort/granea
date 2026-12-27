@@ -1,4 +1,4 @@
-import {mock} from 'bun:test';
+import {jest,mock} from 'bun:test';
 import assert from 'node:assert/strict';
 
 const slots=[];
@@ -43,23 +43,25 @@ function draw(photo,author='author'){
 }
 async function finish(photo){
  comparisons.get(photo).resolve({uri:photo});
- await Bun.sleep(0);
+ await jest.advanceTimersByTimeAsync(0);
  draw(photo);
- await Bun.sleep(400);
+ await jest.advanceTimersByTimeAsync(400);
  assert.equal(draw(photo).uri,photo+'-author');
 }
+jest.useFakeTimers();
 draw('A');
 await finish('A');
 assert.equal(draw('B').uri,undefined);
 assert.equal(draw('B').preview,undefined);
 comparisons.get('B').reject(new Error('decode failed'));
-await Bun.sleep(0);
+await jest.advanceTimersByTimeAsync(0);
 assert.equal(draw('B').error,'decode failed');
 assert.equal(draw('B').uri,undefined);
 draw('C');
 draw('D');
 await finish('D');
 comparisons.get('C').resolve({uri:'C'});
-await Bun.sleep(0);
+await jest.advanceTimersByTimeAsync(0);
 assert.equal(draw('D').uri,'D-author');
 assert.equal(draw('D','updated').uri,undefined);
+jest.useRealTimers();
