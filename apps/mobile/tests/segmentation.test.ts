@@ -1,15 +1,13 @@
 import {expect,test} from 'bun:test';
 import {existsSync,readFileSync} from 'node:fs';
-import {createRequire} from 'node:module';
 import path from 'node:path';
-import CanvasKitInit from 'canvaskit-wasm';
+import {createCanvasKit} from './fixtures/canvaskit';
 import {convincing,readPlanes,type ConfidenceMask} from '../src/cutout/confidence';
 import {baseOf,fitEdge,noEdits,sideOf,targets,togglePoint,type Base,type Point} from '../src/cutout/cutout-model';
 import type {Raster} from '../src/cutout/mask-math';
 import {maskEdge,segmentation} from '../src/cutout/segment';
 
-const require=createRequire(import.meta.url);
-const CK=await CanvasKitInit({locateFile:file=>path.join(path.dirname(require.resolve('canvaskit-wasm')),file)});
+const CK=await createCanvasKit();
 
 function decode(file:string):Raster{
  const image=CK.MakeImageFromEncoded(readFileSync(path.join(import.meta.dir,file)))!;

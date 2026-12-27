@@ -75,11 +75,18 @@ export async function settleRestore(disk:Disk,host:Host,library:Library){
  const journal=raw===null?null:decodeJournal(raw);
  // Nothing leaves the restore folder before the journal is complete.
  if(!journal){await disk.remove([restoreFolder]);return 'nothing' as const;}
- let commit:unknown;
- try{commit=JSON.parse(await disk.read(commitFile)??'null');}catch{}
- const {key,saved}=isObject(commit)?commit:{};
+ // Only an absent marker proves the commit never started. A failed read must leave the journal intact.
+ const marker=await disk.read(commitFile);
+ let committed=false;
+ if(marker!==null){
+  const commit:unknown=JSON.parse(marker);
+  if(!isObject(commit))throw new BackupProblem(damaged);
+  if(commit.saved===true)committed=true;
+  else if(typeof commit.key==='string'&&commit.key)committed=commit.key===await host.savedKey();
+  else throw new BackupProblem(damaged);
+ }
  const restored=new Set(journal.photos);
- if(saved===true||(key!==undefined&&key===await host.savedKey())||library.photos.some(photo=>restored.has(photo.id))){
+ if(committed||library.photos.some(photo=>restored.has(photo.id))){
   await finish(disk,host,journal,library);
   return 'finished' as const;
  }
@@ -92,7 +99,7 @@ export async function settleRestore(disk:Disk,host:Host,library:Library){
  * the first one is always compared with the file it describes.
  */
 export type Commit=(build:(current:Library)=>Library,before:(next:Library)=>Promise<void>,after:()=>Promise<void>)=>Promise<Library>;
-export type RestoreResult=Plan['summary']&{dropped:number};
+export type RestoreResult=(Plan['summary']&{kind:'finished';dropped:number})|{kind:'pending';error:unknown};
 export type RestoreStep={phase:'extracting'|'comparing';fraction:number}|{phase:'saving'};
 
 /**
@@ -143,8 +150,8 @@ export async function restoreBackup({disk,host,manifest,mode,extract,library,com
    next=>disk.write(commitFile,JSON.stringify({key:contentKey(encodeLibrary(next))})),
    ()=>disk.write(commitFile,JSON.stringify({saved:true})));
   // The library is safe. If the rest fails, the next launch completes it.
-  try{await finish(disk,host,record,saved);}catch(error){console.warn('Granea: could not finish the restore',error);}
-  return {...plan.summary,dropped:decoded.dropped};
+  try{await finish(disk,host,record,saved);}catch(error){return {kind:'pending',error};}
+  return {kind:'finished',...plan.summary,dropped:decoded.dropped};
  }catch(error){
   try{
    if(journal)await rollBack(disk,journal,library());

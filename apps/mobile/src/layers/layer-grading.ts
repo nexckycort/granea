@@ -1,4 +1,5 @@
-import {bands,clamp,freshEdit,line,type Channel,type ColorBand,type Edit} from '../editor/model';
+import {bands,freshEdit,line,type Channel,type ColorBand,type Edit} from '../editor/model';
+import {bounded} from '../lib/validate';
 import type {EffectLayer} from './layers';
 
 export const gradingEffects=[
@@ -10,12 +11,8 @@ export const gradingEffects=[
 const channels:Channel[]=['RGB','R','G','B'];
 const asRecord=(value:unknown)=>value&&typeof value==='object'?value as Record<string,unknown>:{};
 
-function number(value:unknown,min:number,max:number,fallback:number){
- return typeof value==='number'&&Number.isFinite(value)?clamp(value,min,max):fallback;
-}
-
 function curve(input:unknown){
- return line.map((neutral,index)=>number(Array.isArray(input)?input[index]:undefined,0,1,neutral));
+ return line.map((neutral,index)=>bounded(Array.isArray(input)?input[index]:undefined,0,1,neutral));
 }
 
 export function validateGrading(value:unknown){
@@ -28,7 +25,7 @@ export function validateGrading(value:unknown){
   hsl:Object.fromEntries(bands.map(band=>{
    const selected=hsl[band];
    const values=Array.isArray(selected)?selected:[];
-   return [band,[0,1,2].map(index=>number(values[index],-100,100,0))];
+   return [band,[0,1,2].map(index=>bounded(values[index],-100,100,0))];
   })) as Record<ColorBand,[number,number,number]>,
  };
 }

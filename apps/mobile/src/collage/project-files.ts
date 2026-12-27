@@ -115,22 +115,34 @@ async function readAll(){
   if(entry instanceof File&&match)ids.add(match[1]);
  }
  const projects:SavedCollage[]=[];
+ const backupFiles=new Set<string>();
+ let canSweep=true;
  let unreadable=0;
  for(const id of ids){
   // Limit concurrent file reads on phones with a large project collection.
   // oxlint-disable-next-line no-await-in-loop
   try{projects.push(await read(id));}
-  catch{unreadable++;}
+  catch{unreadable++;continue;}
+  // The next open may fall back to this revision if the primary becomes unreadable.
+  const backup=projectFile(id,'bak');
+  if(backup.exists){
+   try{
+    // Keep only paths while reading one project at a time.
+    // oxlint-disable-next-line no-await-in-loop
+    const previous=decodeProject(await backup.text(),Paths.document.uri);
+    for(const uri of projectFiles(previous))backupFiles.add(baseName(uri));
+   }catch{canSweep=false;}
+  }
  }
- return {projects,unreadable};
+ return {projects,unreadable,backupFiles,canSweep};
 }
 
 /** Deletes the copies that no project uses. An unreadable project may need any of them, so it stops the cleanup. */
-function sweep({projects,unreadable}:Awaited<ReturnType<typeof readAll>>){
- if(unreadable)return;
+function sweep({projects,unreadable,backupFiles,canSweep}:Awaited<ReturnType<typeof readAll>>){
+ if(unreadable||!canSweep)return;
  // Names are compared because the system can report the same folder under two paths.
  const used=new Set([...claimed,...projects.flatMap(({project})=>[...projectFiles(project)])].map(baseName));
- for(const file of folder(collageFiles).list())if(file instanceof File&&!used.has(file.name))remove(file);
+ for(const file of folder(collageFiles).list())if(file instanceof File&&!used.has(file.name)&&!backupFiles.has(file.name))remove(file);
 }
 
 export function listCollages(kind?:CollageKind){

@@ -1,7 +1,7 @@
 import {InstrumentSerif_400Regular} from '@expo-google-fonts/instrument-serif/400Regular';
 import {InstrumentSerif_400Regular_Italic} from '@expo-google-fonts/instrument-serif/400Regular_Italic';
 import React from 'react';
-import {Skia,Text,useFont,type SkCanvas} from '@shopify/react-native-skia';
+import {Skia,Text,useFont,type SkCanvas,type SkFont,type SkPaint,type SkTypeface} from '@shopify/react-native-skia';
 import {Inter_400Regular} from '@expo-google-fonts/inter/400Regular';
 import {photoArea} from '../frames/film-geometry';
 import {assetFile} from '../lib/asset-file';
@@ -35,17 +35,19 @@ export async function preparePhotoStamp(stamp:PhotoStamp,width:number,height:num
  if(!text)return;
  const fontFile=await assetFile(typeface(stamp));
  const data=Skia.Data.fromBytes(await new File(fontFile.uri).bytes());
- const face=Skia.Typeface.MakeFreeTypeFaceFromData(data);
- if(!face){data.dispose();throw new Error('No se pudo cargar la fuente del texto.');}
- const area=photoArea(share,width,height);
- const size=Math.min(area.width,area.height)*.025;
- const font=Skia.Font(face,size);
- const paint=Skia.Paint();
- const {x,y,color}=placeStamp(stamp,area,font.measureText(text).width,size);
- paint.setColor(Skia.Color(color));
- paint.setAntiAlias(true);
- return {
-  draw(canvas:SkCanvas){canvas.drawText(text,x,y,paint,font);},
-  dispose(){paint.dispose();font.dispose();face.dispose();data.dispose();},
- };
+ let face:SkTypeface|null=null,font:SkFont|undefined,paint:SkPaint|undefined;
+ function dispose(){paint?.dispose();font?.dispose();face?.dispose();data.dispose();}
+ try{
+  face=Skia.Typeface.MakeFreeTypeFaceFromData(data);
+  if(!face)throw new Error('No se pudo cargar la fuente del texto.');
+  const area=photoArea(share,width,height);
+  const size=Math.min(area.width,area.height)*.025;
+  font=Skia.Font(face,size);
+  paint=Skia.Paint();
+  const {x,y,color}=placeStamp(stamp,area,font.measureText(text).width,size);
+  paint.setColor(Skia.Color(color));
+  paint.setAntiAlias(true);
+  const ink=paint,type=font;
+  return {draw(canvas:SkCanvas){canvas.drawText(text,x,y,ink,type);},dispose};
+ }catch(error){dispose();throw error;}
 }

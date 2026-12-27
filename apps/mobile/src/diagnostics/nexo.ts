@@ -16,9 +16,14 @@ const fileAt=(name:string)=>{
  return new File(directory,name);
 };
 const preference=()=>fileAt('error-reports.txt');
+const disabled=()=>fileAt('error-reports-disabled');
 
 function savedChoice(){
- try{const file=preference();return !file.exists||file.textSync().trim()!=='off';}
+ try{
+  if(disabled().exists)return false;
+  const file=preference();
+  return !file.exists||file.textSync().trim()==='on';
+ }
  // Without a readable choice, nothing is sent.
  catch{return false;}
 }
@@ -44,7 +49,20 @@ export const nexo=createNexo({
 
 sendErrorsTo((error,area)=>nexo.captureException(error,{tags:{area}}));
 
-export async function setErrorReports(enabled:boolean){
- nexo.setErrorReporting(enabled);
- await preference().write(enabled?'on':'off');
+export function setErrorReports(enabled:boolean){
+ // Stop immediately, but only enable reporting after the choice is durable.
+ if(!enabled)nexo.setErrorReporting(false);
+ const file=preference();
+ try{file.writeSync(enabled?'on':'off');}
+ catch(error){
+  if(enabled)throw error;
+  // A full disk can still have room for an empty file. Never truncate an existing opt-out.
+  const marker=disabled();
+  if(!marker.exists)marker.create();
+ }
+ if(enabled){
+  const marker=disabled();
+  if(marker.exists)marker.delete();
+  nexo.setErrorReporting(true);
+ }
 }

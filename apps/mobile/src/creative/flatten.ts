@@ -1,4 +1,5 @@
 import {ClipOp,FilterMode,ImageFormat,MipmapMode,PaintStyle,Skia,type SkCanvas} from '@shopify/react-native-skia';
+import {decodeFile} from '../render/decode-file';
 import {File,Paths} from 'expo-file-system';
 import {uid,type Photo} from '../editor/model';
 import {assetFile} from '../lib/asset-file';
@@ -39,10 +40,8 @@ async function draw(canvas:SkCanvas,photo:Photo,box:Box,round=false,angle=0){
  const edge=Math.ceil(Math.max(box.width,box.height));
  const file=new File(await renderFile(photo,photo.edit,{format:'PNG',size:'Original',quality:100,info:false,haptics:false,signature:false},undefined,round?2048:edge));
  try{
-  const data=Skia.Data.fromBytes(await file.bytes());
+  const image=await decodeFile(file,'No se pudo crear el collage.');
   try{
-   const image=Skia.Image.MakeImageFromEncoded(data);
-   if(!image)throw new Error('No se pudo crear el collage.');
    canvas.save();
    try{
     const {x,y,width,height}=box;
@@ -51,8 +50,8 @@ async function draw(canvas:SkCanvas,photo:Photo,box:Box,round=false,angle=0){
     const source=round?Skia.XYWHRect((w-Math.min(w,h))/2,(h-Math.min(w,h))/2,Math.min(w,h),Math.min(w,h)):Skia.XYWHRect(0,0,w,h);
     if(round)canvas.clipRRect(Skia.RRectXY(box,width/2,height/2),ClipOp.Intersect,true);
     canvas.drawImageRectOptions(image,source,box,FilterMode.Linear,MipmapMode.None);
-   }finally{canvas.restore();image.dispose();}
-  }finally{data.dispose();}
+   }finally{canvas.restore();}
+  }finally{image.dispose();}
  }finally{file.delete();}
 }
 

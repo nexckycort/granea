@@ -90,7 +90,7 @@ export function useLibrary(t:Translate){
  useEffect(()=>{
   if(status!=='ready')return undefined;
   const watcher=watchCheckpoints(()=>latest.current,value=>{
-   if(!held.current&&latest.current!==superseded.current)void persister.save(value);
+   if(!held.current&&latest.current!==superseded.current)void persister.checkpoint(value);
   });
   checkpoints.current=watcher;
   let active=true;

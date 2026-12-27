@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 
 assert.equal(process.env.GRANEA_CLEAR_DATA,'yes','Set GRANEA_CLEAR_DATA=yes to let this script delete the data of the app');
-const {appId,find,openPhoto,run,snapshot,tap,wait}=await import('./device.mjs');
+const {appId,find,openPhoto,openTool,run,snapshot,tap,wait}=await import('./device.mjs');
 const photo=process.env.GRANEA_PHOTO??'Retrato.jpg';
 const adb=(...args)=>execFileSync('adb',['shell',...args],{encoding:'utf8'});
 
@@ -45,11 +45,7 @@ async function leave(){
 }
 async function openCrop(){
  await openPhoto(photo);
- if(!snapshot().some(node=>node.label==='Recorte')){
-  const {x,y,width,height}=(await find('Efectos')).rect;
-  run('swipe',String(Math.round(x+width/2)),String(Math.round(y+height/2)),'60',String(Math.round(y+height/2)));
- }
- await tap('Recorte');
+ await openTool('Recorte',60);
 }
 async function restore(file){
  await tap('Elegir archivo');

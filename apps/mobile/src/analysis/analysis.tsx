@@ -12,7 +12,6 @@ import {C} from '../theme/theme';
 import {levelHorizon} from './horizon';
 import {sample} from './sample';
 import {automatic,matchColor,measure,neutralize,type Sample,type Stats} from './statistics';
-export {autoEdit} from './sample';
 
 function Histogram({stats}:{stats:Stats}){
  const t=useTranslation();

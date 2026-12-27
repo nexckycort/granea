@@ -1,19 +1,14 @@
 // Use a dedicated Spanish QA library with an unedited bundled portrait.
 // A real cold restart must retain a draft and then respect explicit cancellation.
-import {openPhoto,run,find,tap,snapshot,wait} from './device.mjs';
+import {appId,openPhoto,openTool,run,find,tap,wait} from './device.mjs';
 
 async function openCrop(){
  await openPhoto('Retrato.jpg');
- await find('Exportar');
- if(!snapshot().some(n=>n.label==='Recorte')){
-  const {x,y,width,height}=(await find('Efectos')).rect;
-  run('swipe',String(Math.round(x+width/2)),String(Math.round(y+height/2)),'60',String(Math.round(y+height/2)));
- }
- await tap('Recorte');
+ await openTool('Recorte',60);
 }
 function restart(){
- run('close','cc.evuo.granea');
- run('open','cc.evuo.granea');
+ run('close',appId);
+ run('open',appId);
 }
 await openCrop();
 await find('Libre',true);

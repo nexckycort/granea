@@ -8,7 +8,6 @@ const ready:ReviewState={exports:5,since:now-2*day};
 test('the store dialog follows saved exports, versions, and errors through the export screen',()=>{
  const result=Bun.spawnSync([process.execPath,import.meta.dir+'/tools/review-integration.mjs']);
  if(result.exitCode!==0)throw new Error(result.stderr.toString());
- expect(result.exitCode).toBe(0);
 },30000);
 
 test('asks after several exports over more than one day',()=>{

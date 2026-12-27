@@ -10,7 +10,7 @@ import {TabHeader} from '../components/ui/tab-header';
 import {Button,IconButton,Txt} from '../components/ui/ui';
 import {builtInRecipes,type Photo,type Recipe} from '../editor/model';
 import type {Origin} from '../editor/flight';
-import type {Panel} from '../editor/editor';
+import type {Panel} from '../editor/editor-categories';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
 import type {Library} from './storage';

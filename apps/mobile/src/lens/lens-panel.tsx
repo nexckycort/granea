@@ -1,7 +1,7 @@
-import {useState,type ReactNode} from 'react';
-import {ActivityIndicator,ScrollView,StyleSheet,View} from 'react-native';
+import {useState} from 'react';
+import {ScrollView,StyleSheet,View} from 'react-native';
 import {Crosshair,RotateCcw,SlidersHorizontal,Trash2,X} from 'lucide-react-native';
-import {Button,Chips,Control,Txt} from '../components/ui/ui';
+import {Button,Chips,Control,Notice,Txt} from '../components/ui/ui';
 import type {Edit} from '../editor/model';
 import {useTranslation} from '../i18n/language-provider';
 import {fitsSpatialBudget} from '../layers/layers';
@@ -65,17 +65,8 @@ function Settings({lens,onChange}:{lens:Lens;onChange:(lens:Lens)=>void}){
  </>;
 }
 
-function Notice({text,busy,children}:{text:string;busy?:boolean;children?:ReactNode}){
- return <ScrollView contentContainerStyle={styles.notice}>
-  {busy&&<ActivityIndicator color={C.amber}/>}
-  <View accessible accessibilityLiveRegion="polite"><Txt size={14}>{text}</Txt></View>
-  {children}
- </ScrollView>;
-}
-
 const styles=StyleSheet.create({
  content:{gap:4,paddingBottom:12},
- notice:{gap:12,paddingVertical:12},
  actions:{flexDirection:'row',gap:8,paddingTop:6},
  grow:{flex:1},
 });

@@ -7,7 +7,7 @@
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/app.tsbuildinfo && tsc --noEmit -p tests --incremental --tsBuildInfoFile node_modules/.cache/tsc/tests.tsbuildinfo",
     "doctor": "bun x expo-doctor",
     "test": "bun test tests"
   },

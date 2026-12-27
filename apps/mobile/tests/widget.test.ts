@@ -135,11 +135,12 @@ test('a photo deleted right after the app starts does not wait for the first upd
 });
 
 test('a photo deleted while it is being rendered never reaches the widget',async()=>{
- const {phone:device,sync}=phone();
+ const {phone:device,sync,log}=phone();
  const photos=roll(3);
  device.onRender=item=>{if(item.id==='p2')sync.saved(photos.filter(({id})=>id!=='p2'));};
  sync.saved(photos);
  await settled();
+ expect(log.publishes.flat()).not.toContain('p2');
  expect(device.stored?.photos.map(({id})=>id)).toEqual(['p1','p0']);
  expect(device.files.size).toBe(2);
 });

@@ -9,10 +9,12 @@ export function sameValue(a:unknown,b:unknown):boolean{
  return true;
 }
 
-/** Replaces strings that are exactly a renamed id or path, wherever they are in the data. */
-export function renameStrings(value:unknown,names:ReadonlyMap<string,string>):unknown{
- if(typeof value==='string')return names.get(value)??value;
- if(Array.isArray(value))return value.map((item:unknown)=>renameStrings(item,names));
- if(isObject(value))return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,renameStrings(item,names)]));
+/** Only these lists refer to library ids. Current collage boards have their own local photo ids. */
+export function renamePhotoIds(path:string,value:unknown,rename:(id:string)=>string):unknown{
+ const ids=(list:unknown):unknown=>Array.isArray(list)?list.map((id:unknown)=>typeof id==='string'?rename(id):id):list;
+ if(path.startsWith('granea-rolls/')&&path.endsWith('/developed.json'))return ids(value);
+ if(!isObject(value))return value;
+ if(path.startsWith('granea-rolls/')&&path.endsWith('/copies.json'))return {...value,original:ids(value.original),developed:ids(value.developed)};
+ if(path.startsWith('granea-collages/')&&path.endsWith('/data.json'))return {...value,photos:ids(value.photos)};
  return value;
 }

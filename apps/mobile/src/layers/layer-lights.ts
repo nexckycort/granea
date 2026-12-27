@@ -3,7 +3,6 @@ import {finite} from '../lib/validate';
 
 /** `prism` already names a spatial effect, so the layers of camera lights carry a prefix. */
 export type LightId=`light-${LightKind}`;
-export type Placement={x:number;y:number};
 /** Where the light of a layer sits. Without `x` and `y`, the variant decides. */
 export type LightSettings={variant?:number;x?:number;y?:number};
 

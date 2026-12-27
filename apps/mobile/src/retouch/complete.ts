@@ -1,7 +1,8 @@
+import {withResources} from '../render/resources';
 import {AlphaType,type SkImage} from '@shopify/react-native-skia';
 import {chooseSources,colorTexture,guideTexture,makeLevels,settleOffsets,startMatches,type Matches,type Offsets} from './erase';
 import {distanceInside,type Field} from './field';
-import {makeImage,pixelsOf,runShader,withResources} from './raster';
+import {makeImage,pixelsOf,runShader} from './raster';
 
 const patchSearch=(radius:number)=>`
 uniform shader target;

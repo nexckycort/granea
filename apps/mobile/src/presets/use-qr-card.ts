@@ -23,22 +23,24 @@ function encode(recipe:Recipe,author:string):Encoded{
 export function useQrCard(recipe:Recipe,author:string,photo:string|undefined){
  const t=useTranslation();
  const encoded=useMemo(()=>encode(recipe,author),[recipe,author]);
- const [comparison,setComparison]=useState<Comparison>();
- const [card,setCard]=useState<{encoded:Encoded;comparison:Comparison;uri:string}>();
- const [error,setError]=useState<string>();
+ const source=useMemo(()=>({recipe,photo}),[recipe,photo]);
+ const [render,setRender]=useState<{source:typeof source}&({value:Comparison;error?:undefined}|{value?:undefined;error:string})>();
+ const current=render?.source===source?render:undefined;
+ const comparison=current?.value;
+ const [card,setCard]=useState<{encoded:Encoded;comparison:Comparison}&({uri:string;error?:undefined}|{uri?:undefined;error:string})>();
 
  useEffect(()=>{
   const controller=new AbortController();
   void (async()=>{
-   const look=encode(recipe,'');
+   const look=encode(source.recipe,'');
    if(look.error!==undefined)return;
    try{
-    const next=await renderComparison(photo??(await assetFile(images.portrait)).uri,look.recipe,controller.signal);
-    if(!controller.signal.aborted){setError(undefined);setComparison(next);}
-   }catch(reason){if(!controller.signal.aborted)setError(message(reason));}
+    const next=await renderComparison(source.photo??(await assetFile(images.portrait)).uri,look.recipe,controller.signal);
+    if(!controller.signal.aborted)setRender({source,value:next});
+   }catch(reason){if(!controller.signal.aborted)setRender({source,error:message(reason)});}
   })();
   return()=>controller.abort();
- },[recipe,photo]);
+ },[source]);
 
  useEffect(()=>{
   if(!comparison||encoded.error!==undefined)return;
@@ -49,10 +51,12 @@ export function useQrCard(recipe:Recipe,author:string,photo:string|undefined){
     name:encoded.recipe.name,author:name?t('Por {author}',{author:name}):'',before:t('Antes'),after:t('Después'),
    }).then(uri=>{
     if(active)setCard({encoded,comparison,uri});
-   },(reason:unknown)=>{if(active)setError(message(reason));});
+   },(reason:unknown)=>{if(active)setCard({encoded,comparison,error:message(reason)});});
   },typingDelay);
   return()=>{active=false;clearTimeout(timer);};
  },[encoded,comparison,t]);
 
- return {preview:card?.uri,uri:card?.encoded===encoded&&card.comparison===comparison?card.uri:undefined,error:encoded.error??error};
+ const shown=card?.comparison===comparison?card:undefined;
+ const ready=shown?.encoded===encoded?shown:undefined;
+ return {preview:shown?.uri,uri:ready?.uri,error:encoded.error??current?.error??ready?.error};
 }

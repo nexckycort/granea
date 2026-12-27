@@ -10,18 +10,25 @@ struct BackupFiles {
   /// Regular files below the given folders. Links are never followed.
   func list(_ folders: [String]) throws -> [ArchiveFile] {
     var found: [ArchiveFile] = []
-    func visit(_ path: String) {
+    func visit(_ path: String, optional: Bool = false) throws {
       let url = root.appendingPathComponent(path)
-      guard let type = (try? manager.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType else { return }
+      let attributes: [FileAttributeKey: Any]
+      do {
+        attributes = try manager.attributesOfItem(atPath: url.path)
+      } catch let error as CocoaError where optional && error.code == .fileReadNoSuchFile {
+        return
+      }
+      guard let type = attributes[.type] as? FileAttributeType else { throw BackupError.access }
       if type == .typeDirectory {
-        for name in ((try? manager.contentsOfDirectory(atPath: url.path)) ?? []).sorted() { visit(path + "/" + name) }
-      } else if type == .typeRegular, let size = BackupArchive.size(of: url) {
-        found.append(ArchiveFile(path: path, size: size))
+        for name in try manager.contentsOfDirectory(atPath: url.path).sorted() { try visit(path + "/" + name) }
+      } else if type == .typeRegular {
+        guard let size = attributes[.size] as? NSNumber else { throw BackupError.access }
+        found.append(ArchiveFile(path: path, size: size.int64Value))
       }
     }
     for folder in folders {
       _ = try file(folder)
-      visit(folder)
+      try visit(folder, optional: true)
     }
     return found
   }

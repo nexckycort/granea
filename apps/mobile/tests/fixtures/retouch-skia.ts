@@ -2,13 +2,13 @@ import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {mock} from 'bun:test';
-import CanvasKitInit from 'canvaskit-wasm';
+import {createCanvasKit} from './canvaskit';
 import type {SkImage,Skia as SkiaApi} from '@shopify/react-native-skia';
 
 // Loads the real renderer with the web build of React Native Skia, so tests cover the same calls,
 // shaders and masks that the app makes, without a device.
 const require=createRequire(import.meta.url);
-const CK=await CanvasKitInit({locateFile:file=>path.join(path.dirname(require.resolve('canvaskit-wasm')),file)});
+const CK=await createCanvasKit();
 const entry=path.dirname(require.resolve('@shopify/react-native-skia'));
 const {JsiSkApi}=await import(path.join(entry,'skia/web/JsiSkia.js')) as {JsiSkApi:(kit:typeof CK)=>typeof SkiaApi};
 const types=await import(path.join(entry,'skia/types/index.js')) as Record<string,unknown>;

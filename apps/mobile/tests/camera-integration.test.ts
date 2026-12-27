@@ -1,10 +1,9 @@
-import {test,expect} from 'bun:test';
+import {test} from 'bun:test';
 
 // Each harness mocks different native modules and needs its own module registry.
 function integration(name:string,...args:string[]){
  const result=Bun.spawnSync([process.execPath,import.meta.dir+'/tools/'+name+'-integration.mjs',...args]);
  if(result.exitCode!==0)throw new Error(result.stderr.toString());
- expect(result.exitCode).toBe(0);
 }
 
 test('camera only forwards user controls to a started foreground session',()=>integration('camera'));

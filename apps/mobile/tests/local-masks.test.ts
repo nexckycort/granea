@@ -6,7 +6,7 @@ import {groupNames,pasteSelected} from '../src/editor/selective-paste';
 import {version} from '../src/editor/versions';
 import {hasTranslation} from '../src/i18n/copy';
 import {masksCopy} from '../src/i18n/masks-copy';
-import {blank,decodeLibrary,encodeLibrary,libraryVersion,orphanFiles,referencedFiles,type Library} from '../src/library/library-codec';
+import {blank,decodeLibrary,encodeLibrary,orphanFiles,referencedFiles,type Library} from '../src/library/library-codec';
 import {shareableEdit} from '../src/makeup/person-edit';
 import {createAreaCache} from '../src/masks/area-cache';
 import {addMask,addStroke,compactStroke,duplicateMask,editMasks,foundArea,maskLabels,maskLimit,maxPathPoints,maxStrokes,moveMask,newArea,newMask,patchMask,rasterAreas,removeMask,type LocalMask,type RasterArea} from '../src/masks/mask-model';
@@ -37,7 +37,6 @@ test('versions 10 and 11 turn the single mask into the same one-item list in eve
   const again=decodeLibrary(encodeLibrary(library),root);
   expect(again).toEqual({library,dropped:0});
  }
- expect(libraryVersion).toBe(libraryVersion);
  expect(decodeEdit({mask:'x'})?.masks).toBeUndefined();
  expect(decodeLibrary(JSON.stringify({...blank,version:10,photos:[{...photo(freshEdit()),history:[],edit:old('x')}]}),root).dropped).toBe(1);
 });

@@ -1,3 +1,4 @@
+import {bounded,isObject} from '../lib/validate';
 export const toneNodes=17;
 export type Triple=[number,number,number];
 /** `master` is applied preserving hue, as Lightroom does, and then each channel curve on its own. */
@@ -32,54 +33,51 @@ export type Develop={
 
 export const neutralDevelop=():Develop=>({amount:100,texture:0,clarity:0,dehaze:0,noise:{luminance:0,color:0}});
 
-const isObject=(value:unknown):value is Record<string,unknown>=>typeof value==='object'&&value!==null&&!Array.isArray(value);
-const num=(value:unknown,low:number,high:number,fallback:number)=>
- typeof value==='number'&&Number.isFinite(value)?Math.min(high,Math.max(low,value)):fallback;
-const pair=(value:unknown):[number,number]=>Array.isArray(value)?[num(value[0],-100,100,0),num(value[1],-100,100,0)]:[0,0];
-const triple=(value:unknown):Triple=>Array.isArray(value)?[num(value[0],0,360,0),num(value[1],0,100,0),num(value[2],-100,100,0)]:[0,0,0];
+const pair=(value:unknown):[number,number]=>Array.isArray(value)?[bounded(value[0],-100,100,0),bounded(value[1],-100,100,0)]:[0,0];
+const triple=(value:unknown):Triple=>Array.isArray(value)?[bounded(value[0],0,360,0),bounded(value[1],0,100,0),bounded(value[2],-100,100,0)]:[0,0,0];
 function samples(value:unknown){
  if(!Array.isArray(value)||value.length!==toneNodes)return undefined;
- return value.map((point,index)=>num(point,0,1,index/(toneNodes-1)));
+ return value.map((point,index)=>bounded(point,0,1,index/(toneNodes-1)));
 }
 
 export function validateDevelop(value:unknown):Develop|undefined{
  if(!isObject(value))return undefined;
  const develop:Develop={
-  amount:num(value.amount,0,100,100),
-  texture:num(value.texture,-100,100,0),clarity:num(value.clarity,-100,100,0),dehaze:num(value.dehaze,-100,100,0),
-  noise:{luminance:num(isObject(value.noise)?value.noise.luminance:0,0,100,0),color:num(isObject(value.noise)?value.noise.color:0,0,100,0)},
+  amount:bounded(value.amount,0,100,100),
+  texture:bounded(value.texture,-100,100,0),clarity:bounded(value.clarity,-100,100,0),dehaze:bounded(value.dehaze,-100,100,0),
+  noise:{luminance:bounded(isObject(value.noise)?value.noise.luminance:0,0,100,0),color:bounded(isObject(value.noise)?value.noise.color:0,0,100,0)},
  };
  if(isObject(value.tone)){
   const r=samples(value.tone.r),g=samples(value.tone.g),b=samples(value.tone.b);
   const master=samples(value.tone.master)??Array.from({length:toneNodes},(_,index)=>index/(toneNodes-1));
   if(r&&g&&b)develop.tone={master,r,g,b};
  }
- if(Array.isArray(value.balance)&&value.balance.length===3)develop.balance=value.balance.map(gain=>num(gain,.05,8,1)) as Triple;
+ if(Array.isArray(value.balance)&&value.balance.length===3)develop.balance=value.balance.map(gain=>bounded(gain,.05,8,1)) as Triple;
  if(isObject(value.grade)){
   const grade=value.grade;
   develop.grade={shadow:triple(grade.shadow),midtone:triple(grade.midtone),highlight:triple(grade.highlight),global:triple(grade.global),
-   blending:num(grade.blending,0,100,100),balance:num(grade.balance,-100,100,0)};
+   blending:bounded(grade.blending,0,100,100),balance:bounded(grade.balance,-100,100,0)};
  }
  if(isObject(value.calibration)){
   const calibration=value.calibration;
-  develop.calibration={shadowTint:num(calibration.shadowTint,-100,100,0),red:pair(calibration.red),green:pair(calibration.green),blue:pair(calibration.blue)};
+  develop.calibration={shadowTint:bounded(calibration.shadowTint,-100,100,0),red:pair(calibration.red),green:pair(calibration.green),blue:pair(calibration.blue)};
  }
- if(Array.isArray(value.hsl)&&value.hsl.length===24)develop.hsl=value.hsl.map(entry=>num(entry,-100,100,0));
+ if(Array.isArray(value.hsl)&&value.hsl.length===24)develop.hsl=value.hsl.map(entry=>bounded(entry,-100,100,0));
  if(value.warmHsl===true&&develop.hsl)develop.warmHsl=true;
- if(isObject(value.presence))develop.presence={vibrance:num(value.presence.vibrance,-100,100,0),saturation:num(value.presence.saturation,-100,100,0)};
- if(Array.isArray(value.mixer)&&value.mixer.length===8)develop.mixer=value.mixer.map(weight=>num(weight,-200,300,0));
+ if(isObject(value.presence))develop.presence={vibrance:bounded(value.presence.vibrance,-100,100,0),saturation:bounded(value.presence.saturation,-100,100,0)};
+ if(Array.isArray(value.mixer)&&value.mixer.length===8)develop.mixer=value.mixer.map(weight=>bounded(weight,-200,300,0));
  if(isObject(value.sharpen)){
   const sharpen=value.sharpen;
-  develop.sharpen={amount:num(sharpen.amount,0,150,0),radius:num(sharpen.radius,.5,3,1),detail:num(sharpen.detail,0,100,25),masking:num(sharpen.masking,0,100,0)};
+  develop.sharpen={amount:bounded(sharpen.amount,0,150,0),radius:bounded(sharpen.radius,.5,3,1),detail:bounded(sharpen.detail,0,100,25),masking:bounded(sharpen.masking,0,100,0)};
  }
  if(isObject(value.vignette)){
   const vignette=value.vignette;
-  develop.vignette={amount:num(vignette.amount,-100,100,0),midpoint:num(vignette.midpoint,0,100,50),roundness:num(vignette.roundness,-100,100,0),
-   feather:num(vignette.feather,0,100,50),highlights:num(vignette.highlights,0,100,0)};
+  develop.vignette={amount:bounded(vignette.amount,-100,100,0),midpoint:bounded(vignette.midpoint,0,100,50),roundness:bounded(vignette.roundness,-100,100,0),
+   feather:bounded(vignette.feather,0,100,50),highlights:bounded(vignette.highlights,0,100,0)};
  }
  if(isObject(value.grain)){
   const grain=value.grain;
-  develop.grain={amount:num(grain.amount,0,100,0),size:num(grain.size,0,100,25),roughness:num(grain.roughness,0,100,50)};
+  develop.grain={amount:bounded(grain.amount,0,100,0),size:bounded(grain.size,0,100,25),roughness:bounded(grain.roughness,0,100,50)};
  }
  return develop;
 }

@@ -1,8 +1,6 @@
 import {filmShare} from '../frames/film-geometry';
 import {cropSize,type Edit,type Settings} from '../editor/model';
 
-export type ExportSettings=Settings & {signature?:boolean};
-
 /**
  * What every supported phone can hold. An export needs a texture of the photo, plus 3 bytes per pixel for a JPEG.
  * Effects that render in steps, the signature, HEIF, and HDR hold the whole photo, which takes 8 bytes per pixel.

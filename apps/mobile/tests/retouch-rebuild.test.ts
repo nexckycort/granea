@@ -1,4 +1,5 @@
 import {expect,test} from 'bun:test';
+import {rebuildHole} from '../src/retouch/rebuild';
 import {createCut} from '../src/retouch/cut';
 import {assignShifts} from '../src/retouch/shifts';
 import {decodeOffset,encodeOffset} from '../src/retouch/membrane';
@@ -18,6 +19,19 @@ function level(data:Uint8Array,width:number,x:number,y:number,channel=1,size=4){
  for(let j=0;j<size;j++)for(let i=0;i<size;i++)sum+=data[((y+j)*width+x+i)*4+channel]!;
  return sum/size/size;
 }
+
+for(const transpose of [false,true])test('rebuild reaches an isolated cell on the last '+(transpose?'row':'column'),async()=>{
+ const cols=101,rows=101,count=cols*rows;
+ const index=(x:number,y:number)=>transpose?x*cols+y:y*cols+x;
+ const hole=new Uint8Array(count);
+ for(let y=20;y<80;y++)hole[index(60,y)]=1;
+ const edge=index(100,50);
+ hole[edge]=1;
+ const result=await rebuildHole({cols,rows,hole,rgb:new Float32Array(count*3)},
+  {cols,rows,scale:1,pixels:new Uint8Array(count*4)},()=>false);
+ expect(result).toBeDefined();
+ expect(Math.hypot(result!.dx[edge],result!.dy[edge])).toBeGreaterThan(0);
+});
 
 test('a cut separates the two sides at the weakest link',()=>{
  const cut=createCut(4,8);

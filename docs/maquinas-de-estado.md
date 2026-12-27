@@ -41,7 +41,7 @@ Los números siguen el inventario original. Algunos flujos comparten una transic
 | 35 | [Aplicación en editor](../apps/mobile/src/presets/preset-gallery.tsx) | El tipo seleccionado decide si la intensidad modifica una receta o un filtro. |
 | 36 | [Importar preset](../apps/mobile/src/presets/use-preset-import.ts) | Selector y lectura comparten bloqueo desde el primer toque hasta finalizar. |
 | 37 | [Firma](../apps/mobile/src/signature/signature-ui.tsx) | La tinta calculada solo se aplica a la geometría muestreada. |
-| 38 | [Proyecto de collage](../apps/mobile/src/collage/welcome.tsx) | Carga de ejemplos con resolución, fallo y descarte al salir. |
+| 38 | [Proyecto de collage](../apps/mobile/src/collage/use-collage-project.ts) | Apertura y guardado del proyecto activo. |
 | 39 | [Edición de collage](../apps/mobile/src/collage/collage-screen.tsx) | Cambiar página limpia la celda activa. La cabina conserva su plan. |
 | 40 | [Salida de collage](../apps/mobile/src/collage/collage-screen.tsx) | Vista previa y cabina se excluyen. Añadir y guardar se distinguen por operación. |
 | 41 | [Preparar exportación](../apps/mobile/src/export/export-queue-provider.tsx) | La cola conserva el orden, elimina duplicados y evita abrir una exportación vacía. |

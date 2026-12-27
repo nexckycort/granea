@@ -6,13 +6,10 @@ import {pointKinds,specializeLayerShader} from '../src/layers/layer-shader.ts';
 import {layerPasses,layerUniforms,validateLayers} from '../src/layers/layers.ts';
 import {test} from 'bun:test';
 import assert from 'node:assert/strict';
-import CanvasKitInit from 'canvaskit-wasm';
-import {createRequire} from 'node:module';
-import path from 'node:path';
+import {createCanvasKit} from './fixtures/canvaskit';
 import {shaderSource,uniforms} from '../src/render/shader.ts';
 import {freshEdit,type Edit} from '../src/editor/model.ts';
-const require=createRequire(import.meta.url);
-const CK=await CanvasKitInit({locateFile:file=>path.join(path.dirname(require.resolve('canvaskit-wasm')),file)});
+const CK=await createCanvasKit();
 const fx=CK.RuntimeEffect.Make(shaderSource);
 test('SkSL compiles and every declared uniform is supplied',()=>{
  assert.ok(fx);const u=uniforms(freshEdit(),4,4,4,4);
