@@ -12,8 +12,31 @@ concurrency:
   group: quality-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Together these jobs run everything in `pnpm run check`.
 jobs:
-  check:
+  static:
     uses: ./.github/workflows/check.yml
     with:
-      split-mobile-tests: true
+      command: pnpm run lint && pnpm run tc && pnpm run test:lint && pnpm -r --filter '!@granea/mobile' --if-present run test
+
+  mobile-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    uses: ./.github/workflows/check.yml
+    with:
+      command: pnpm --filter @granea/mobile run test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  check:
+    needs: [static, mobile-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do test "$result" = success; done
