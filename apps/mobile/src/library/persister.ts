@@ -6,15 +6,26 @@ export function createPersister(store:(value:Library,rotate:boolean)=>Promise<vo
  let rotate=true;
  let latest:Library|null=null;
  let writing:Promise<Library|null>|null=null;
+ let committed:Library|null=null;
+ let backupMatches=false;
  const drain=async()=>{
-  let committed:Library|null=null;
   while(latest){
    const value=latest;latest=null;
-   try{await store(value,rotate);rotate=true;committed=value;}
-   catch(error){
+   const previous=committed,rotating=rotate;
+   // A rejected write may already have replaced the file.
+   committed=null;
+   backupMatches=false;
+   rotate=true;
+   try{
+    await store(value,rotating);
+    committed=value;
+    // Rotation copies the previous file, so it takes two writes to cover both files.
+    backupMatches=rotating&&rotate&&previous===value;
+   }catch(error){
+    if(!rotating)rotate=false;
     reportError('library-save',error);
     onError(error);
-    if(!latest){latest=value;committed=null;break;}
+    if(!latest){latest=value;break;}
    }
   }
   writing=null;
@@ -22,8 +33,12 @@ export function createPersister(store:(value:Library,rotate:boolean)=>Promise<vo
  };
  const save=(value:Library)=>{latest=value;writing??=drain();return writing;};
  return {
-  protectBackup(){rotate=false;},
+  protectBackup(){rotate=false;backupMatches=false;},
   save,
+  checkpoint(value:Library){
+   if(!writing&&!latest&&backupMatches&&committed===value)return Promise.resolve(null);
+   return save(value);
+  },
   async saveAndSweep(value:Library,sweep:(saved:Library)=>void){
    const saved=await save(value);
    if(saved===value)sweep(saved);
