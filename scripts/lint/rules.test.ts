@@ -14,7 +14,10 @@ const oxlint=join(root,'node_modules/.bin/oxlint');
 function lint(files:Record<string,string>,rule:string){
  const dir=mkdtempSync(join(tmpdir(),'granea-lint-'));
  try{
-  writeFileSync(join(dir,'.oxlintrc.json'),readFileSync(join(root,'.oxlintrc.json')));
+  // Import restrictions only inspect syntax. Avoid starting the TypeScript backend for these fixtures.
+  const config=JSON.parse(readFileSync(join(root,'.oxlintrc.json'),'utf8'));
+  if(rule==='no-restricted-imports')config.options.typeAware=false;
+  writeFileSync(join(dir,'.oxlintrc.json'),JSON.stringify(config));
   // The type-aware backend is resolved from the linted project's node_modules.
   symlinkSync(join(root,'node_modules'),join(dir,'node_modules'));
   writeFileSync(join(dir,'tsconfig.json'),JSON.stringify({compilerOptions:{strict:true,target:'ES2022',lib:['ES2022'],module:'ESNext',moduleResolution:'Bundler',noEmit:true,skipLibCheck:true,types:[]},include:['**/*.ts','**/*.tsx']}));
