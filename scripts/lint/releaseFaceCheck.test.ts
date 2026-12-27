@@ -1,7 +1,7 @@
 import {expect,test} from 'bun:test';
 import {existsSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {emulators,extra,faceCheckResult,tag} from '../release/check-face-detection.ts';
+import {emulators,extra,faceCheckArgs,faceCheckResult,tag} from '../release/check-face-detection.ts';
 
 const root=join(import.meta.dir,'../..');
 
@@ -31,4 +31,13 @@ test('the app answers the release face check with the names the script waits for
  // The check must stay inert: nothing from the intent but the flag, and no component of its own.
  expect(module.match(/\.intent\b/g)?.length).toBe(1);
  expect(readFileSync(join(root,'apps/mobile/modules/granea-face-landmarks/android/src/main/AndroidManifest.xml'),'utf8').trim()).toBe('<manifest />');
+});
+
+test('the release APK can be passed alone or on either side of the emulator selector',()=>{
+ expect(faceCheckArgs(['app.apk'])).toEqual({apk:'app.apk',requested:undefined});
+ const explicit={apk:'app.apk',requested:'emulator-5554'};
+ expect(faceCheckArgs(['app.apk','--serial',explicit.requested])).toEqual(explicit);
+ expect(faceCheckArgs(['--serial',explicit.requested,'app.apk'])).toEqual(explicit);
+ expect(faceCheckArgs(['app.apk','--serial'])).toBeUndefined();
+ expect(faceCheckArgs(['--serial',explicit.requested])).toBeUndefined();
 });

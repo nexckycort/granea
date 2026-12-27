@@ -1,4 +1,7 @@
 ---
+import { getImage } from 'astro:assets'
+import piel from '../photos/piel.jpg'
+import ruta from '../photos/ruta.jpg'
 import SiteFooter from '../components/SiteFooter.astro'
 import SiteHeader from '../components/SiteHeader.astro'
 import Layout from '../layouts/Layout.astro'
@@ -7,6 +10,23 @@ import { APP_STORE_URL, PLAY_STORE_URL } from '../site'
 const title = 'Granea — Cámara y editor de fotos para iPhone y Android'
 const description =
   'Explora el color de la película con Granea. Cámara analógica, presets de Lightroom y revelado local. Gratis, sin cuentas ni marcas de agua.'
+async function galleryPreview(src: ImageMetadata, fallback: string) {
+  const image = await getImage({ src, widths: [240, 360, 480, 720, 960], format: 'webp' })
+  return { src: fallback, original: src.src, srcset: image.srcSet.attribute + ', ' + fallback + ' 640w' }
+}
+const [studio, desert] = await Promise.all([
+  galleryPreview(piel, '/photos/piel-640.webp'),
+  galleryPreview(ruta, '/photos/ruta-640.webp'),
+])
+
+// The hero and section backgrounds already load the first three originals.
+const photos = [
+  { src: '/photos/sol.jpg', title: 'Retrato con margarita' },
+  { src: '/photos/mar.jpg', title: 'Ola al amanecer' },
+  { src: '/photos/sierra.jpg', title: 'Montañas al atardecer' },
+  { ...studio, title: 'Retrato de estudio' },
+  { ...desert, title: 'Ruta del desierto' },
+]
 const tools = [
   {
     img: 'presets',
@@ -82,11 +102,25 @@ const tools = [
             Elige otra escena para probar el mismo revelado. En Granea puedes guardarlo como preset y aplicarlo a toda una serie.
           </p>
         </div>
-        <div class='photos'></div>
+        <div class='photos'>
+          {
+            photos.map((photo) => (
+              <button data-original={'original' in photo ? photo.original : photo.src} aria-label={`Probar con ${photo.title}`}>
+                <img
+                  src={photo.src}
+                  srcset={'srcset' in photo ? photo.srcset : undefined}
+                  sizes={'srcset' in photo ? '(max-width: 760px) calc(44.7vw - 5px), 17.2vw' : undefined}
+                  loading='lazy'
+                  alt={photo.title}
+                />
+              </button>
+            ))
+          }
+        </div>
       </section>
       <section id='estudio'>
         <div class='phone'>
-          <img src='/screens/presets.png' loading='lazy' alt='Presets en la aplicación Granea' id='screen' />
+          <img src='/screens/presets.webp' loading='lazy' alt='Presets en la aplicación Granea' id='screen' />
         </div>
         <div class='tools'>
           <h2>Dentro de <em>Granea.</em></h2>

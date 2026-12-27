@@ -14,6 +14,10 @@ import {reportError} from '../lib/report-error';
 type Source = 'recent' | 'photos' | 'google' | 'camera';
 /** `received` marks photos sent by another app, which open on their own once imported. */
 export type PendingItem = ImportItem & Partial<Pick<ReceivedPhoto, 'received'>>;
+function pickedPhoto({ uri, fileName, width, height }: ImagePicker.ImagePickerAsset): ImportItem {
+  return { uri, name: fileName ?? undefined, width, height };
+}
+
 function useImportsState() {
   const t = useTranslation();
   const err = (error: unknown) =>
@@ -46,16 +50,7 @@ function useImportsState() {
           base64: false,
         });
         const takenAt = Date.now();
-        if (!r.canceled)
-          confirm(
-            r.assets.map((a) => ({
-              uri: a.uri,
-              name: a.fileName ?? undefined,
-              width: a.width,
-              height: a.height,
-              takenAt,
-            })),
-          );
+        if (!r.canceled) confirm(r.assets.map(asset => ({ ...pickedPhoto(asset), takenAt })));
       } else if (source === 'google') {
         const google = requireOptionalNativeModule<{pickPhotos?(): Promise<ImportItem[] | null>}>('GraneaIncoming');
         const items = await google?.pickPhotos?.();
@@ -72,15 +67,7 @@ function useImportsState() {
           quality: 1,
           selectionLimit: 0,
         });
-        if (!r.canceled)
-          confirm(
-            r.assets.map((a) => ({
-              uri: a.uri,
-              name: a.fileName ?? undefined,
-              width: a.width,
-              height: a.height,
-            })),
-          );
+        if (!r.canceled) confirm(r.assets.map(pickedPhoto));
       }
     } catch (e) {
       reportError('import', e);

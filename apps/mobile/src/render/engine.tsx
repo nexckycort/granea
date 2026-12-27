@@ -1,7 +1,8 @@
+import type {FrameResources} from './frame-resources';
 import {drawSignature} from '../signature/draw';
 import {SignedPreview} from '../signature/signature-ui';
 import {gradingEdit} from '../layers/layer-grading';
-import {checkExportSignal,type ExportSettings,photoExportPlan} from '../export/export-plan';
+import {checkExportSignal,photoExportPlan} from '../export/export-plan';
 import {fileType,formatSize} from '../export/export-format';
 import {gainMapEdit,sameShape} from '../export/gain-map-edit';
 import {exportPixelLimit,extractGainMap,writeHdrJpeg,writeHeif} from '../export/photo-encoder';
@@ -24,7 +25,7 @@ import React, {useMemo} from 'react';
 import {ActivityIndicator, AppState, Image, PixelRatio, View} from 'react-native';
 import {Canvas, Fill, Group, Picture, Rect, Shader, ImageShader, Skia, FilterMode, MipmapMode, ImageFormat, type SkImage} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
-import {freshEdit,clamp,uid,type Edit,type Photo} from '../editor/model';
+import {freshEdit,clamp,uid,type Edit,type Photo,type Settings} from '../editor/model';
 import {useImageResult} from '../lib/image-cache';
 import {useTranslation} from '../i18n/language-provider';
 import {Txt} from '../components/ui/ui';
@@ -35,6 +36,7 @@ import {loadMaskTexture,useMaskTexture} from '../masks/mask-texture';
 import {uniforms} from './shader';
 import {photoStages} from './compose';
 import {compositionEffect,editEffect,layerEffect,lutEffect} from './effects';
+import {decodeFile} from './decode-file';
 import {createExportBuffer} from './export-buffer';
 import {createRowEncoder} from './row-encoder';
 import {assemble,renderTiles} from './tiles';
@@ -147,19 +149,6 @@ const collect=()=>(globalThis as {gc?:()=>void}).gc?.();
 const exportBuffer=createExportBuffer(()=>{collect();Skia.Surface.purgeCaches();},collect);
 AppState.addEventListener('change',state=>{if(state!=='active')exportBuffer.drop();});
 
-/** Decoded sources shared by several renders of one photo. The owner disposes them with disposeImages. */
-export type DecodedImages=Map<string,SkImage>;
-export function disposeImages(images:DecodedImages){for(const image of images.values())image.dispose();images.clear();}
-
-async function decodeFile(uri:string,error:string){
- const data=Skia.Data.fromBytes(await new File(uri).bytes());
- try{
-  const image=Skia.Image.MakeImageFromEncoded(data);
-  if(!image)throw new Error(error);
-  return image;
- }finally{data.dispose();}
-}
-
 const enqueue=createQueue();
 /** Renders share the tile surface and the pixel buffer, so they run one at a time. */
 export const exportFile=(...args:Parameters<typeof encodeFile>)=>enqueue(()=>encodeFile(...args));
@@ -168,21 +157,21 @@ export const renderFile=async(...args:Parameters<typeof encodeFile>)=>(await exp
 const newFile=(extension:string)=>new File(Paths.cache,'granea-'+uid()+extension);
 
 /**
- * Renders an edit into a cache file. Sources are decoded per call unless a shared `images` cache is given,
+ * Renders an edit into a cache file. Sources are decoded per call unless a shared frame cache is given,
  * which lets frame sequences decode each photo once. `hdr` tells whether the file kept the HDR of the photo.
  */
-async function encodeFile(photo:Photo,edit:Edit,settings:ExportSettings,signal?:AbortSignal,maxEdge?:number,images?:DecodedImages){
+async function encodeFile(photo:Photo,edit:Edit,settings:Settings,signal?:AbortSignal,maxEdge?:number,frames?:FrameResources){
  const {format}=settings,quality=clamp(settings.quality,1,100);
  const out=newFile(fileType(format).extension);
  if(format==='HEIF'){
-  await render(photo,edit,settings,signal,maxEdge,images,{pixels:(rgba,width,height)=>writeHeif(out.uri,quality,rgba,width,height)});
+  await render(photo,edit,settings,signal,maxEdge,frames,{pixels:(rgba,width,height)=>writeHeif(out.uri,quality,rgba,width,height)});
   return {uri:out.uri,hdr:false};
  }
  const gainMap=settings.keepHdr&&format==='JPEG'&&!settings.signature?await renderGainMap(photo,edit,signal):undefined;
  try{
   const encoder=(width:number,height:number)=>createRowEncoder(width,height,format,quality);
   // Without a gain map the photo is written by the usual path, never as an HDR file.
-  const encoded=await render(photo,edit,settings,signal,maxEdge,images,!gainMap?{encoder}:{pixels:async(rgba,width,height)=>{
+  const encoded=await render(photo,edit,settings,signal,maxEdge,frames,!gainMap?{encoder}:{pixels:async(rgba,width,height)=>{
    if(await writeHdrJpeg(out.uri,quality,gainMap.uri,rgba,width,height))return null;
    const rows=encoder(width,height);
    try{rows.encodeRows(rgba,height);return rows.finish();}finally{rows.dispose();}
@@ -199,7 +188,7 @@ async function renderGainMap(photo:Photo,edit:Edit,signal?:AbortSignal){
  const original=newFile('.png');
  try{
   if(!await extractGainMap(photo.uri,original.uri))return;
-  const settings:ExportSettings={format:'PNG',size:'Original',quality:100,info:false,haptics:false};
+  const settings:Settings={format:'PNG',size:'Original',quality:100,info:false,haptics:false};
   const encoded=await render({...photo,uri:original.uri,face:null},moved,settings,signal,undefined,undefined,{
    image:image=>image.encodeToBytes(ImageFormat.PNG,100),
    accepts:source=>sameShape(source,photo),
@@ -241,7 +230,7 @@ type Output<T>=({encoder:(width:number,height:number)=>RowEncoder<T>}|{image:(im
  buffer?:(size:number)=>Uint8Array;
 };
 
-async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:AbortSignal|undefined,maxEdge:number|undefined,images:DecodedImages|undefined,output:Output<T>){
+async function render<T>(photo:Photo,edit:Edit,settings:Settings,signal:AbortSignal|undefined,maxEdge:number|undefined,frames:FrameResources|undefined,output:Output<T>){
  const resources:{dispose():void}[]=[];
  function own<T extends {dispose():void}>(resource:T):T{
   resources.push(resource);
@@ -253,10 +242,10 @@ async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:Ab
  try{
   checkExportSignal(signal);
   const decode=async(uri:string,error:string)=>{
-   const cached=images?.get(uri);
+   const cached=frames?.images.get(uri);
    if(cached)return cached;
-   const image=await decodeFile(uri,error);
-   if(images)images.set(uri,image);else sources.push(image);
+   const image=await decodeFile(new File(uri),error);
+   if(frames)frames.images.set(uri,image);else sources.push(image);
    return image;
   };
   const image=await decode(photo.uri,'Formato de imagen no compatible. Importa un JPEG o PNG.');
@@ -280,8 +269,12 @@ async function render<T>(photo:Photo,edit:Edit,settings:ExportSettings,signal:Ab
     release();
     continue;
    }
-   const stamp=last&&edit.stamp?await preparePhotoStamp(edit.stamp,width,height,filmShare(edit.layers)):undefined;
-   if(stamp)own(stamp);
+   let stamp;
+   if(last&&edit.stamp){
+    const share=filmShare(edit.layers);
+    stamp=frames?await frames.prepareStamp(edit.stamp,width,height,share):await preparePhotoStamp(edit.stamp,width,height,share);
+    if(stamp&&!frames)own(stamp);
+   }
    const take=output.buffer??((size:number)=>exportBuffer.take(size));
    if(last&&'encoder' in output){
     const encoder=own(output.encoder(width,height));

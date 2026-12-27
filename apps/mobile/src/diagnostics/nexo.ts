@@ -3,6 +3,7 @@ import Constants from 'expo-constants';
 import {Directory,File,Paths} from 'expo-file-system';
 import {Platform} from 'react-native';
 import {sendErrorsTo} from '../lib/report-error';
+import {watchFlags} from './flag-freshness';
 import {createKeyFiles} from './key-files';
 import {scrubBody} from './scrub';
 
@@ -16,15 +17,22 @@ const fileAt=(name:string)=>{
  return new File(directory,name);
 };
 const preference=()=>fileAt('error-reports.txt');
+const disabled=()=>fileAt('error-reports-disabled');
 
 function savedChoice(){
- try{const file=preference();return !file.exists||file.textSync().trim()!=='off';}
+ try{
+  if(disabled().exists)return false;
+  const file=preference();
+  return !file.exists||file.textSync().trim()==='on';
+ }
  // Without a readable choice, nothing is sent.
  catch{return false;}
 }
 
 /** Without a key, as in development and in other people's builds, it makes no requests and stores nothing. */
 const publicKey=process.env.EXPO_PUBLIC_NEXO_KEY as string|undefined;
+
+const flags=watchFlags();
 
 export const nexo=createNexo({
  endpoint,
@@ -39,12 +47,30 @@ export const nexo=createNexo({
  // Refresh on startup and foreground without tracking installations or polling.
  anonymousId:false,
  refreshIntervalMs:0,
- fetch:(input,init)=>fetch(input,typeof input==='string'&&typeof init?.body==='string'?{...init,body:scrubBody(input,init.body)}:init),
+ fetch:async(input,init)=>flags.passing(input,await fetch(input,typeof input==='string'&&typeof init?.body==='string'?{...init,body:scrubBody(input,init.body)}:init)),
 });
+
+/** For returns to the foreground, which also follow every picker, share sheet and permission dialog. */
+export function refreshStaleFlags(){
+ if(flags.stale())void nexo.refresh();
+}
 
 sendErrorsTo((error,area)=>nexo.captureException(error,{tags:{area}}));
 
-export async function setErrorReports(enabled:boolean){
- nexo.setErrorReporting(enabled);
- await preference().write(enabled?'on':'off');
+export function setErrorReports(enabled:boolean){
+ // Stop immediately, but only enable reporting after the choice is durable.
+ if(!enabled)nexo.setErrorReporting(false);
+ const file=preference();
+ try{file.writeSync(enabled?'on':'off');}
+ catch(error){
+  if(enabled)throw error;
+  // A full disk can still have room for an empty file. Never truncate an existing opt-out.
+  const marker=disabled();
+  if(!marker.exists)marker.create();
+ }
+ if(enabled){
+  const marker=disabled();
+  if(marker.exists)marker.delete();
+  nexo.setErrorReporting(true);
+ }
 }

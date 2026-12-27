@@ -1,4 +1,5 @@
 import {AlphaType,ColorType,FilterMode,ImageFormat,MipmapMode,PaintStyle,Skia,StrokeCap,TileMode,processUniforms,type SkCanvas,type SkImage,type SkSurface} from '@shopify/react-native-skia';
+import {decodeFile} from '../render/decode-file';
 import {File,Paths} from 'expo-file-system';
 import {checkExportSignal,copyTile,exportTiles,photoExportPlan,tileEdge} from '../export/export-plan';
 import {defaults,freshEdit,uid,type Edit,type Photo,type Settings} from '../editor/model';
@@ -39,14 +40,7 @@ function imageFrom(pixels:Uint8Array,size:Size){
 /** Renders the photo with its saved edits to a cache file, which the caller deletes. */
 const editedFile=async(photo:Photo,size:Settings['size'],signal?:AbortSignal,edge?:number)=>
  new File(await renderFile(photo,photo.edit,{...defaults,format:'JPEG',quality:98,size,signature:false},signal,edge));
-export async function decode(file:File){
- const data=Skia.Data.fromBytes(await file.bytes());
- try{
-  const image=Skia.Image.MakeImageFromEncoded(data);
-  if(!image)throw new Error('No se pudo preparar el recorte.');
-  return image;
- }finally{data.dispose();}
-}
+export const decode=(file:File)=>decodeFile(file,'No se pudo preparar el recorte.');
 async function decodeEdited(photo:Photo,size:Settings['size'],signal?:AbortSignal,edge?:number){
  const file=await editedFile(photo,size,signal,edge);
  try{return await decode(file);}finally{file.delete();}

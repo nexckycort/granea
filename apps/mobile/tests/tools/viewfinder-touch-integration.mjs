@@ -1,17 +1,7 @@
 // Renders the real touch layer with a small hook host and sends it finger events.
 import {mock} from 'bun:test';
 import assert from 'node:assert/strict';
-const state=[];
-let cursor=0;
-const useState=initial=>{
- const i=cursor++;
- if(!(i in state))state[i]=typeof initial==='function'?initial():initial;
- return [state[i],next=>{state[i]=next;}];
-};
-const useRef=current=>useState(()=>({current}))[0];
-const jsx=(type,props)=>({type,props});
-mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx,Fragment:'fragment'}));
-mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx,Fragment:'fragment'}));
+import {beginRender,useRef,useState} from './hook-state.mjs';
 mock.module('react',()=>({useState,useRef,useEffect(){},useImperativeHandle(){}}));
 mock.module('react-native',()=>({View:'view',StyleSheet:{create:x=>x}}));
 mock.module('react-native-reanimated',()=>({default:{View:'animated'},useAnimatedStyle:()=>({}),useSharedValue:()=>({get:()=>0,set(){}}),
@@ -29,7 +19,7 @@ const steps=['9:16','2:3','3:4','1:1','3:2'];
 let selected,zoom=1;
 const focused=[],changes=[];
 function render(){
- cursor=0;
+ beginRender();
  const views={};
  const visit=item=>{
   if(Array.isArray(item))return item.forEach(visit);

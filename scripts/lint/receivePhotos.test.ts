@@ -49,5 +49,7 @@ test('Granea refuses files by path and files served by its own providers',()=>{
  expect(copier).toContain('uri.scheme != ContentResolver.SCHEME_CONTENT');
  expect(copier).toContain('provider?.packageName == context.packageName');
  // Checked before anything is opened.
- expect(copier.indexOf('requireForeign(uri)')).toBeLessThan(copier.indexOf('write(uri, target)'));
+ const check=copier.indexOf('requireForeign(uri)');
+ expect(check).toBeGreaterThanOrEqual(0);
+ expect(check).toBeLessThan(copier.indexOf('write(uri, target)'));
 });

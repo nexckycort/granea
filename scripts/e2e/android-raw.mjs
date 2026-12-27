@@ -1,6 +1,6 @@
 // Spanish QA library. Import a Bayer CR2 or the DNG from make-dng.mjs first. Adds one developed copy.
 import assert from 'node:assert/strict';
-import {find,run,snapshot,tap} from './device.mjs';
+import {appId,find,run,snapshot,tap} from './device.mjs';
 
 async function openRaw(){
  await tap('Continuar');
@@ -38,8 +38,8 @@ await find('Exportar');
 await tap('Volver');
 
 // The copy keeps the RAW file, with the settings it was developed with.
-run('close','cc.evuo.granea');
-run('open','cc.evuo.granea');
+run('close',appId);
+run('open',appId);
 await openRaw();
 await find('Personalizado');
 assert.ok(shows(/\+\d\.\d EV/),'Settings survived a restart');

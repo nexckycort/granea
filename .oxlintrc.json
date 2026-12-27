@@ -105,8 +105,7 @@
     },
     {
       "files": [
-        "apps/mobile/src/**",
-        "apps/mobile/App.tsx"
+        "apps/mobile/src/**"
       ],
       "rules": {
         "typescript/no-explicit-any": "error",
@@ -122,14 +121,12 @@
         "**/*.test.ts"
       ],
       "rules": {
-        "eslint/no-restricted-properties": "off",
-        "eslint/no-restricted-globals": "off"
+        "eslint/no-restricted-properties": "off"
       }
     },
     {
       "files": [
-        "apps/mobile/src/**",
-        "apps/mobile/App.tsx"
+        "apps/mobile/src/**"
       ],
       "rules": {
         "eslint/no-restricted-imports": [

@@ -6,6 +6,7 @@ const stored=new Map();
 let failing=false;
 const guard=()=>{if(failing)throw new Error('disk');};
 mock.module('@react-native-async-storage/async-storage',()=>({default:{
+ multiGet:async names=>{guard();return names.map(name=>[name,stored.get(name)??null]);},
  getItem:async name=>{guard();return stored.get(name)??null;},
  setItem:async(name,value)=>{guard();stored.set(name,value);},
 }}));

@@ -176,10 +176,12 @@ export async function importOne(item:ImportItem,t:Translate,parentId?:string):Pr
   // Checked before any decoding, which a photo above the limit could not survive on a small phone.
   let dim=item.width&&item.height?validSize({width:item.width,height:item.height}):undefined;
   const reencode=async(name:string)=>{
-   const rendered=await renderJpeg(item.uri,new File(d,id+name+'.jpg'),undefined,originalQuality);
+   if(!dim)validSize(await getSize(item.uri));
+   const destination=track(new File(d,id+name+'.jpg'));
+   const rendered=await renderJpeg(item.uri,destination,undefined,originalQuality);
    // Re-encoding applies the EXIF rotation, so the size the picker reported may be swapped.
    dim=validSize(rendered);
-   return track(rendered.file);
+   return rendered.file;
   };
   if(/^(jpe?g|png|webp)$/.test(ext)){
    original=track(new File(d,id+'.'+ext));
@@ -254,7 +256,9 @@ export function removeOrphanFiles(library:Library){
 
 const cameraKey='granea.analog-camera.1';
 export async function loadCameraPreferences(){
- const raw=await AsyncStorage.getItem(cameraKey);
+ return parseCameraPreferences(await AsyncStorage.getItem(cameraKey));
+}
+function parseCameraPreferences(raw:string|null){
  if(!raw)return defaultCameraPreferences;
  try{return decodeCameraPreferences(JSON.parse(raw));}catch{return defaultCameraPreferences;}
 }
@@ -284,7 +288,9 @@ export async function starterLibrary(t:Translate,active:()=>boolean):Promise<Lib
 
 const presetKey='granea.favoritePresets';
 export async function loadPresetFavorites(){
- const raw=await AsyncStorage.getItem(presetKey);
+ return parsePresetFavorites(await AsyncStorage.getItem(presetKey));
+}
+function parsePresetFavorites(raw:string|null){
  if(!raw)return [];
  const ids:unknown=JSON.parse(raw);
  return Array.isArray(ids)?ids.filter((id:unknown):id is string=>typeof id==='string'):[];
@@ -306,13 +312,21 @@ export function saveLanguageChoice(value:LanguageChoice){
 }
 
 const galleryAlbumKey='granea.galleryAlbum';
-export const loadGalleryAlbum=async()=>await AsyncStorage.getItem(galleryAlbumKey)==='true';
+const parseGalleryAlbum=(raw:string|null)=>raw==='true';
+export const loadGalleryAlbum=async()=>parseGalleryAlbum(await AsyncStorage.getItem(galleryAlbumKey));
 export const saveGalleryAlbum=(on:boolean)=>AsyncStorage.setItem(galleryAlbumKey,String(on));
 
 /** The preferences kept outside the library, for a backup. Add new ones here and in `applyPreferences`. */
 export async function readPreferences(){
- const camera=await AsyncStorage.getItem(cameraKey),language=await AsyncStorage.getItem(languageKey),album=await AsyncStorage.getItem(galleryAlbumKey);
- return JSON.stringify({version:1,...(camera?{camera:await loadCameraPreferences()}:{}),...(language?{language:decodeLanguageChoice(language)}:{}),...(album?{galleryAlbum:album==='true'}:{}),presetFavorites:await loadPresetFavorites()});
+ const values=new Map(await AsyncStorage.multiGet([cameraKey,languageKey,galleryAlbumKey,presetKey]));
+ const camera=values.get(cameraKey),language=values.get(languageKey),album=values.get(galleryAlbumKey);
+ return JSON.stringify({
+  version:1,
+  ...(camera?{camera:parseCameraPreferences(camera)}:{}),
+  ...(language?{language:decodeLanguageChoice(language)}:{}),
+  ...(album?{galleryAlbum:parseGalleryAlbum(album)}:{}),
+  presetFavorites:parsePresetFavorites(values.get(presetKey)??null),
+ });
 }
 /** Without `replace`, the choices already made on this device win. */
 export async function applyPreferences(raw:string,replace:boolean){

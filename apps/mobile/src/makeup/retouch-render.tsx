@@ -1,17 +1,11 @@
 import {useEffect,useMemo,type ReactNode} from 'react';
 import {AlphaType,ColorType,FilterMode,ImageShader,MipmapMode,Shader,Skia,TileMode,processUniforms,type SkShader} from '@shopify/react-native-skia';
+import {runtimeCache} from '../render/runtime-cache';
 import type {RetouchPlan} from './makeup-shader';
 
-type Table=NonNullable<RetouchPlan['table']>;
-const effects=new Map<string,ReturnType<typeof Skia.RuntimeEffect.Make>>();
-function effectFor(source:string){
- const cached=effects.get(source);
- if(cached!==undefined)return cached;
- const effect=Skia.RuntimeEffect.Make(source);
- effects.set(source,effect);
- return effect;
-}
+const {optional:retouchEffect}=runtimeCache();
 
+type Table=NonNullable<RetouchPlan['table']>;
 function makeTable({bytes,width,height}:Table){
  const data=Skia.Data.fromBytes(bytes);
  try{return Skia.Image.MakeImage({width,height,colorType:ColorType.RGBA_8888,alphaType:AlphaType.Opaque},data,width*4);}
@@ -23,7 +17,7 @@ export function RetouchShader({plan,children}:{plan:RetouchPlan;children:ReactNo
  const {table}=plan;
  const texture=useMemo(()=>table?makeTable(table):null,[table]);
  useEffect(()=>()=>texture?.dispose(),[texture]);
- const effect=effectFor(plan.source);
+ const effect=retouchEffect(plan.source);
  if(!effect||(table&&!texture))return <>{children}</>;
  return <Shader source={effect} uniforms={plan.uniforms}>
   {children}
@@ -33,7 +27,7 @@ export function RetouchShader({plan,children}:{plan:RetouchPlan;children:ReactNo
 
 /** The same plan for an export, where failing is better than saving a photo without its retouching. */
 export function retouchShader(plan:RetouchPlan,photo:SkShader,own:<T extends {dispose():void}>(resource:T)=>T){
- const effect=effectFor(plan.source);
+ const effect=retouchEffect(plan.source);
  const texture=plan.table?makeTable(plan.table):undefined;
  if(texture)own(texture);
  if(!effect||texture===null)throw new Error('No se pudo iniciar el maquillaje.');

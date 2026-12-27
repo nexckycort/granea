@@ -9,7 +9,7 @@ import {Button,Chips,Control,IconButton,Txt,s} from '../components/ui/ui';
 import type {Photo} from '../editor/model';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
-import {withHairDetection,type HairSelector} from './hair-mask';
+import {withHairDetection} from './hair-mask';
 import {HairPanel,type HairBrush} from './hair-panel';
 import {adjustable,tools,type Point,type Stroke,type Tool} from './model';
 import {Stage} from './stage';
@@ -25,12 +25,8 @@ const hints:Record<Tool,string>={
  Cabello:'Selecciona el cabello y corrige los bordes con el pincel, o píntalo a mano.',
 };
 
-/**
- * Full-screen retouching of a photo. `save` receives a new temporary file with every pixel of the
- * original size, and the screen closes when it resolves. The original file is only read. `selectHair`
- * replaces the built-in hair selection, for example with an on-device model.
- */
-export function Retouch({photo,close,save,selectHair=withHairDetection(({width,height})=>detectHair(photo.preview,{width,height}))}:{photo:Photo;close:()=>void;save:(uri:string)=>Promise<void>;selectHair?:HairSelector}){
+/** Save receives a temporary copy. The original file is only read. */
+export function Retouch({photo,close,save}:{photo:Photo;close:()=>void;save:(uri:string)=>Promise<void>}){
  const t=useTranslation();
  const retouch=useRetouch(photo,error=>showDialog(t('No se pudo completar el retoque.'),error instanceof Error&&error.message?t(error.message):undefined));
  const {image,base,work,settings,adjust}=retouch;
@@ -114,7 +110,10 @@ export function Retouch({photo,close,save,selectHair=withHairDetection(({width,h
      onChange={size=>{setSizing(true);adjust(tool,{size});}}/>
     {adjustable(tool)&&<Control name={t('Intensidad')} min={5} max={100} resetValue={60} value={current.amount} format={value=>Math.round(value)+' %'} onChange={amount=>adjust(tool,{amount})}/>}
     {tool==='Cabello'&&<HairPanel settings={current} selected={retouch.hairSelected} brush={hairBrush} onBrush={setHairBrush}
-     onSelect={()=>{setHairBrush('Añadir');void retouch.selectHair(selectHair);}} onChange={change=>adjust(tool,change)}/>}
+     onSelect={()=>{
+      setHairBrush('Añadir');
+      void retouch.selectHair(withHairDetection(({width,height})=>detectHair(photo.preview,{width,height})));
+     }} onChange={change=>adjust(tool,change)}/>}
     {tool==='Clonar'&&source&&<Button secondary icon={Crosshair} disabled={picking} onPress={()=>setPicking(true)}>{t('Elegir otro origen')}</Button>}
     {tool==='Borrar'&&pending.length>0&&<View style={styles.row}>
      <Button secondary style={styles.half} onPress={()=>setPending([])}>{t('Limpiar')}</Button>

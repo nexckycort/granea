@@ -1,7 +1,6 @@
-import {createRequire} from 'node:module';
-import path from 'node:path';
 import {expect,test} from 'bun:test';
-import CanvasKitInit,{type Shader} from 'canvaskit-wasm';
+import {createCanvasKit} from './fixtures/canvaskit';
+import type {Shader} from 'canvaskit-wasm';
 import {freshEdit,type Edit} from '../src/editor/model';
 import {photoMapper} from '../src/masks/mask-geometry';
 import {foundArea,maskLimit,newArea,newMask,shapeKinds,type LocalMask,type MaskTone} from '../src/masks/mask-model';
@@ -9,8 +8,7 @@ import {packAreas,turnBack} from '../src/masks/mask-raster';
 import {areaSize} from '../src/masks/mask-shader';
 import {editShaderSource,editVariant,shaderSource,singleSampleSource,uniforms} from '../src/render/shader';
 
-const require=createRequire(import.meta.url);
-const CK=await CanvasKitInit({locateFile:file=>path.join(path.dirname(require.resolve('canvaskit-wasm')),file)});
+const CK=await createCanvasKit();
 const compile=(source:string)=>CK.RuntimeEffect.Make(source,error=>{throw new Error(error);})!;
 /** Every place of the photo has its own color: red grows to the right and green downwards. */
 const gradient=compile('uniform float2 size;half4 main(float2 p){float2 uv=p/size;return half4(uv.x,uv.y,.4+.3*uv.x*uv.y,1.);}');

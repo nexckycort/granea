@@ -6,6 +6,7 @@ import {backdrop,dimensions,onPage,windowBox,type Board} from './composition';
 import {defaultScale,openSurface,photoEdge,type Scale} from './resolution';
 import {drawPrint} from './print';
 import {BlurStyle,ClipOp,FilterMode,ImageFormat,MipmapMode,Skia,type SkCanvas,type SkImage,type SkSurface} from '@shopify/react-native-skia';
+import {decodeFile} from '../render/decode-file';
 import {File,Paths} from 'expo-file-system';
 import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
@@ -77,12 +78,8 @@ type Draw=(image:SkImage)=>void;
 type Load=(photo:Picture,box:Box,draw:Draw)=>Promise<void>;
 
 async function withFile(file:File,use:Draw){
- const data=Skia.Data.fromBytes(await file.bytes());
- try{
-  const image=Skia.Image.MakeImageFromEncoded(data);
-  if(!image)throw new Error('No se pudo crear el collage.');
-  try{use(image);}finally{image.dispose();}
- }finally{data.dispose();}
+ const image=await decodeFile(file,'No se pudo crear el collage.');
+ try{use(image);}finally{image.dispose();}
 }
 /** Renders the photo from its original with the pixels that its opening needs at this scale. */
 const originals=(scale:Scale):Load=>async(photo,box,use)=>{

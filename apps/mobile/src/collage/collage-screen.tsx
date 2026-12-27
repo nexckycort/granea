@@ -3,18 +3,17 @@ import {failureActions} from '../lib/permissions';
 import type {BoothPlan} from './sequence';
 import {Booth} from './booth';
 import {router,useFocusEffect} from 'expo-router';
-import {Eye,Images,Plus} from 'lucide-react-native';
+import {Eye,Images} from 'lucide-react-native';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import { ActivityIndicator, BackHandler, FlatList, StyleSheet, View } from 'react-native';
-import {Press} from '../components/ui/press';
+import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
 import {showToast} from '../components/ui/toast';
 import {haptic} from '../components/ui/haptics';
 import {File} from 'expo-file-system';
-import {Button,Chips,Control,Header,IconButton,Segments,Txt,s} from '../components/ui/ui';
+import {Button,Chips,Control,Header,IconButton,Segments,s} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
-import {capacity,changeDesign,designs,frames,insert,pageCount,pageHeight,slots,start,type Picture,type Project} from './layout';
+import {changeDesign,designs,frames,insert,pageHeight,start,type Picture,type Project} from './layout';
 import {Paper} from './paper';
 import {defaultScale,type Scale} from './resolution';
 import {pickPictures,saveCollage} from './save';
@@ -42,20 +41,12 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
  const pending=started?.saved??0;
  const [job,setJob]=useState<'idle'|'adding'|'saving'>('idle');
  const busy=job!=='idle';
- const [page,go]=useState(0);
- const setPage=(next:number)=>{go(next);select(undefined);};
  const [area,setArea]=useState({width:0,height:0});
- const list=useRef<FlatList<number>>(null);
  const files=useRef(new Set<string>());
- const total=pageCount(project);
- const multiple=project.format!=='Post';
  const height=pageHeight(project.format);
- const width=Math.floor(Math.min(area.width*(total>1?.87:.93),area.height*1080/height));
+ const width=Math.floor(Math.min(area.width*.93,area.height*1080/height));
  const photo=selected===undefined?null:project.photos[selected];
  const count=project.photos.filter(Boolean).length;
- const pageNumbers=Array.from({length:total},(_,i)=>i);
- const isEmpty=(i:number)=>!slots(project,i).some(slot=>project.photos[slot.index]);
- const empty=pageNumbers.find(isEmpty);
  const back=useCallback(()=>{
   if(busy)return;
   if(booth)setBooth(undefined);
@@ -74,22 +65,14 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
   const cache=files.current;
   return ()=>{for(const uri of cache){try{new File(uri).delete();}catch{}}};
  },[]);
- useEffect(()=>{
-  if(width>0)list.current?.scrollToOffset({offset:page*width,animated:false});
- },[width,page,total,booth]);
  async function add(index?:number){
   if(busy)return;
   setJob('adding');
   try{
-   const items=await pickPictures(index!==undefined?1:multiple?0:9-count,uri=>files.current.add(uri));
+   const items=await pickPictures(index!==undefined?1:9-count,uri=>files.current.add(uri));
    if(!items.length)return;
-   const next=insert(project,items,index);
-   setProject(next);
+   setProject(insert(project,items,index));
    select(undefined);
-   if(index===undefined){
-    const first=next.photos.indexOf(items[0]);
-    setPage(multiple?Math.floor(first/capacity(next.design)):0);
-   }
   }catch(error){reportError('collage-import',error);showDialog(t('No se pudieron importar fotos'));}
   finally{setJob('idle');}
  }
@@ -111,8 +94,9 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
   }finally{setJob('idle');}
  }
  const enterPreview=()=>{
-  if(empty!==undefined){setPage(empty);haptic('warn');showToast(t('Agrega una foto en cada página.'));return;}
-  select(undefined);setPreview(true);
+  select(undefined);
+  if(!count){haptic('warn');showToast(t('Agrega una foto en cada página.'));return;}
+  setPreview(true);
  };
  if(booth)return <Booth plan={booth} project={project} close={()=>setBooth(undefined)} finish={photos=>{
   for(const item of photos){files.current.add(item.uri);files.current.add(item.preview);}
@@ -129,33 +113,16 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
   <Header title={preview?t('Vista previa'):t('Collages')} back={back}
    right={busy?<ActivityIndicator color={C.amber}/>:!preview?<IconButton icon={Eye} label={t('Vista previa')} onPress={enterPreview}/>:null}/>
   <View style={styles.stage} onLayout={e=>setArea(e.nativeEvent.layout)}>
-   {width>0?<FlatList horizontal ref={list} key={width+'-'+String(preview)} data={pageNumbers}
-    style={{height:width*height/1080,flexGrow:0,width:preview?width:area.width,alignSelf:'center'}} contentContainerStyle={{paddingHorizontal:preview?0:(area.width-width)/2}}
-    showsHorizontalScrollIndicator={false} snapToInterval={width} decelerationRate="fast"
-    initialScrollIndex={page} initialNumToRender={2} windowSize={3} removeClippedSubviews={false}
-    getItemLayout={(_,i)=>({index:i,length:width,offset:i*width})}
-    onMomentumScrollEnd={e=>{setPage(Math.max(0,Math.min(total-1,Math.round(e.nativeEvent.contentOffset.x/width))));select(undefined);}}
-    renderItem={({item})=><View>
-     <Paper page={item} project={project} width={width} selected={selected} onFrame={preview?undefined:adjust} onSlot={preview?undefined:index=>{
-      if(!project.photos[index]){void add(index);return;}
-      setTab('Fotos');select(index);
-     }}/>
-     {!preview&&item>0?<View pointerEvents="none" style={styles.cut}/>:null}
-    </View>}/>:null}
+   {width>0?<Paper key={width+'-'+String(preview)} page={0} project={project} width={width} selected={selected} onFrame={preview?undefined:adjust} onSlot={preview?undefined:index=>{
+    if(!project.photos[index]){void add(index);return;}
+    setTab('Fotos');select(index);
+   }}/>:null}
   </View>
-  {multiple?<View style={styles.counter}>
-   <Txt color={C.muted}>{t('{current} de {total}',{current:page+1,total})}</Txt>
-   {!preview?<Press accessibilityRole="button" style={styles.action} onPress={()=>{
-    setProject({...project,pages:total+1});setPage(total);select(undefined);setTab('Fotos');
-   }}><Plus color={C.amber} size={17}/><Txt color={C.amber}>{t('Página')}</Txt></Press>:null}
-   {!preview&&total>1&&page===total-1&&isEmpty(page)&&(project.format==='Historia'||total>2)?
-    <Press onPress={()=>{setProject({...project,pages:total-1});setPage(total-2);}}><Txt>{t('Quitar página')}</Txt></Press>:null}
-  </View>:null}
   <View style={styles.footer}>
    {preview?<Button disabled={busy} onPress={()=>void save()}>{pending?t('Reintentar pendientes'):t('Exportar')}</Button>:<>
-    {project.design==='Fotomatón'&&tab==='Fotos'&&isEmpty(page)?<Button secondary onPress={()=>setBooth({index:page*4,shots:4})}>{t('Tomar cuatro fotos')}</Button>:null}
+    {project.design==='Fotomatón'&&tab==='Fotos'&&!count?<Button secondary onPress={()=>setBooth({index:0,shots:4})}>{t('Tomar cuatro fotos')}</Button>:null}
     {tab==='Diseño'?<View><Chips items={designs} value={project.design} onChange={design=>{
-     const next=changeDesign(project,design);setProject(next);setPage(Math.min(page,pageCount(next)-1));
+     setProject(changeDesign(project,design));select(undefined);
     }}/></View>:tab==='Marco'?<Segments items={frames} value={frames[Number(project.framed)]} onChange={value=>setProject({...project,framed:value===frames[1]})}/>
     :photo?<View>
      {project.design==='Fotomatón'&&selected!==undefined?<Button secondary onPress={()=>setBooth({index:selected,shots:1})}>{t('Repetir toma')}</Button>:null}
@@ -166,16 +133,14 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
       <Button secondary onPress={()=>void add(selected)}>{t('Reemplazar')}</Button>
       <Button onPress={()=>select(undefined)}>{t('Listo')}</Button>
      </View>
-    </View>:<Button icon={Images} disabled={busy||(!multiple&&count>=9)} onPress={()=>void add()}>{t('Agregar fotos')}</Button>}
+    </View>:<Button icon={Images} disabled={busy||count>=9} onPress={()=>void add()}>{t('Agregar fotos')}</Button>}
     <Segments underline items={tabs} value={tab} onChange={value=>{select(undefined);setTab(value);}}/>
    </>}
   </View>
  </View>;
 }
 const styles=StyleSheet.create({
- stage:{flex:1,justifyContent:'center',overflow:'hidden'},
- cut:{position:'absolute',left:0,top:0,bottom:0,width:1,backgroundColor:C.bg},
+ stage:{flex:1,justifyContent:'center',alignItems:'center',overflow:'hidden'},
  counter:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:18,minHeight:46},
- action:{flexDirection:'row',alignItems:'center',gap:4,minHeight:44},
  footer:{padding:16,gap:10},
 });

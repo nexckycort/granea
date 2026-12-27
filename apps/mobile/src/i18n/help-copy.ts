@@ -20,6 +20,5 @@ export const helpCopy:Readonly<Record<string,string>>={
  'Se enviará cuando tengas conexión.':'It will be sent when you are online.',
  'Algo salió mal':'Something went wrong',
  'Tus fotos siguen guardadas. Vuelve a intentarlo y, si se repite, cierra Granea y ábrela de nuevo.':'Your photos are still saved. Try again. If it keeps happening, close Granea and open it again.',
- 'Reintentar':'Try again',
  'Granea no tiene cuentas ni anuncios. Tus fotos se guardan en este dispositivo y no se envían. Si algo falla, se envía un informe técnico que puedes desactivar en Configuración.':'Granea has no accounts or ads. Your photos are stored on this device and are never sent. If something fails, a technical report is sent, and you can turn that off in Settings.',
 };

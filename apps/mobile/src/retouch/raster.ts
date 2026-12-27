@@ -1,13 +1,8 @@
 import {AlphaType,BlendMode,BlurStyle,ColorType,FilterMode,ImageFormat,MipmapMode,PaintStyle,Skia,StrokeCap,StrokeJoin,TileMode,type SkCanvas,type SkImage,type SkRuntimeEffect,type SkShader,type SkSurface} from '@shopify/react-native-skia';
 import {clip,grow,operationBounds,scaled,type Box,type Grid,type HairMask,type Operation,type Stroke} from './model';
 import {cloneSource,hairSource,hairUniforms,patchSource,teethSource,toneSource} from './shaders';
+import {withResources,type Own} from '../render/resources';
 
-type Own=<T extends {dispose():void}>(resource:T)=>T;
-export function withResources<T>(run:(own:Own)=>T){
- const resources:{dispose():void}[]=[];
- try{return run(resource=>{resources.push(resource);return resource;});}
- finally{for(const resource of resources.reverse())resource.dispose();}
-}
 const rect=(box:Box)=>Skia.XYWHRect(box.x,box.y,box.width,box.height);
 
 // Surfaces stay alive until the garbage collector finds their canvas, so the small ones are reused.
@@ -154,15 +149,12 @@ export function applyOperation({surface,canvas}:Workspace,width:number,height:nu
  const area=operationBounds(operation,width,height);
  if(!area.width||!area.height)return;
  withResources(own=>{
-  const placed=(image:SkImage,x:number,y:number,scaleX=1,scaleY=1,filter=FilterMode.Nearest)=>{
-   const matrix=own(Skia.Matrix());
-   matrix.translate(x,y);matrix.scale(scaleX,scaleY);
-   return own(own(image).makeShaderOptions(TileMode.Clamp,TileMode.Clamp,filter,MipmapMode.None,matrix));
-  };
   const ratio=Math.min(1,scratchEdge/Math.max(area.width,area.height));
   const cols=Math.max(1,Math.round(area.width*ratio)),rows=Math.max(1,Math.round(area.height*ratio));
-  const mask=placed(maskImage(operation.strokes,area,width,height,cols,rows,operation.kind==='patch',operation.kind==='hair'?operation.selection:undefined),
-   area.x,area.y,area.width/cols,area.height/rows,FilterMode.Linear);
+  const matrix=own(Skia.Matrix());
+  matrix.translate(area.x,area.y);matrix.scale(area.width/cols,area.height/rows);
+  const maskBitmap=own(maskImage(operation.strokes,area,width,height,cols,rows,operation.kind==='patch',operation.kind==='hair'?operation.selection:undefined));
+  const mask=own(maskBitmap.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None,matrix));
   const program=prepare(operation,width,height,own);
   const replace=own(Skia.Paint());
   replace.setBlendMode(BlendMode.Src);

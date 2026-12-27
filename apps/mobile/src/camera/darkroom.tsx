@@ -13,8 +13,8 @@ import {C} from '../theme/theme';
 import {cameras,type CameraId} from './analog-camera';
 import {isFilmId} from '../film/stocks';
 import {FilmControls} from '../film/film-controls';
-import {filmName,stocks} from './film';
-import {redevelopAlbum,redevelop,startingLook,undevelopedEdit,type Development,type Film} from './redevelop';
+import {filmName,stocks,type Stock} from './film';
+import {redevelopAlbum,redevelop,startingLook,undevelopedEdit,type Development} from './redevelop';
 
 const views=['Revelado','Dividido','Original'] as const;
 const tabs=['Cámara','Película'] as const;
@@ -75,7 +75,7 @@ export function Darkroom({photo,close,apply,album}:{photo:Photo;album?:Album;clo
  const t=useTranslation();
  const look=useMemo(()=>startingLook(photo),[photo]);
  const [camera,setCamera]=useState<CameraId>(look.profile);
- const [film,setFilm]=useState<Film>(look.film??'Original');
+ const [film,setFilm]=useState<Stock>(look.film??'Original');
  const [development,setDevelopment]=useState<Development>({push:look.push,halation:look.halation});
  const [strength,setStrength]=useState(100);
  const [grid,setGrid]=useState(false);
@@ -84,7 +84,7 @@ export function Darkroom({photo,close,apply,album}:{photo:Photo;album?:Album;clo
  const [tab,setTab]=useState<typeof tabs[number]>('Cámara');
  const edit=useMemo(()=>redevelop(photo.edit,look,camera,film,strength,development),[photo.edit,look,camera,film,strength,development]);
  // Thumbnails show full strength and normal development without captions, so moving a control redraws only the preview.
- const sample=useCallback((profile:CameraId,stock:Film)=>({...redevelop(photo.edit,look,profile,stock,100,{}),stamp:undefined}),[photo.edit,look]);
+ const sample=useCallback((profile:CameraId,stock:Stock)=>({...redevelop(photo.edit,look,profile,stock,100,{}),stamp:undefined}),[photo.edit,look]);
  const cameraItems=useMemo(()=>cameras.map(({id,name})=>({id,name,edit:sample(id,film)})),[sample,film]);
  const filmItems=useMemo(()=>stocks.map(id=>({id,name:id,edit:sample(camera,id)})),[sample,camera]);
  function confirmAlbum(target:Album){

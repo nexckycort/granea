@@ -10,7 +10,6 @@ import {useTranslation} from '../i18n/language-provider';
 import {useLatest} from '../lib/use-latest';
 import {C} from '../theme/theme';
 import {dimensions} from './composition';
-import type {CollageKind} from './project-codec';
 import {listCollages,removeCollage,saveCover,writeCollage,type SavedCollage} from './project-files';
 import {renderCover} from './save';
 
@@ -41,7 +40,7 @@ const Card=memo(function Card({entry,disabled,open,copy,remove,reuse}:Actions&{e
 });
 
 /** Show recent projects as a grid, or as a horizontal shelf inside the photo picker. */
-export function SavedCollages({kind,disabled=false,open,reuse,empty}:{empty?:ReactNode;reuse:Actions['reuse'];kind?:CollageKind;disabled?:boolean;open:(entry:SavedCollage)=>void}){
+export function SavedCollages({disabled=false,open,reuse,empty}:{empty?:ReactNode;reuse:Actions['reuse'];disabled?:boolean;open:(entry:SavedCollage)=>void}){
  const t=useTranslation();
  const translate=useLatest(t);
  const columns=Math.max(1,Math.floor((useWindowDimensions().width-20)/(cardWidth+12)));
@@ -52,7 +51,7 @@ export function SavedCollages({kind,disabled=false,open,reuse,empty}:{empty?:Rea
   let active=true;
   // A saved project has no cover until someone looks at the list, so editing never waits for one.
   async function load(){
-   const result=await listCollages(kind);
+   const result=await listCollages();
    if(!active)return;
    setList(result);
    for(const entry of result.entries){
@@ -68,7 +67,7 @@ export function SavedCollages({kind,disabled=false,open,reuse,empty}:{empty?:Rea
   }
   load().catch(()=>{if(active)showDialog(translate.current('No se pudieron leer los proyectos.'));});
   return ()=>{active=false;};
- },[kind,translate]));
+ },[translate]));
  async function change(action:()=>Promise<void>){
   if(working.current)return;
   working.current=true;

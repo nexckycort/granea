@@ -101,6 +101,28 @@ test('photos are copied once, picker files are moved, and copies last until the 
  expect(disk.has(library.uri)).toBe(true);
 });
 
+test('a sweep keeps the previous photo until the backup is replaced',async()=>{
+ const save=async(name:string)=>{
+  const photo=await files.adoptPicture(fromLibrary(name));
+  await files.writeCollage({id:'one',project:project(fill(templateBoard(0,'3:4'),[photo]))});
+  await files.releaseFiles();
+ };
+ await save('first');
+ await save('second');
+ await files.listCollages();
+ const main=documents+'granea-collages/one.json';
+ const latest=disk.get(main)!.text;
+ put(main,'{');
+ const recovered=await files.readCollage('one');
+ expect(recovered.project.board.items[0].photo?.uri).toBe(folder+'first.jpg');
+ expect(files.withoutMissing(recovered.project.board).missing).toBe(0);
+ put(main,latest);
+ await save('third');
+ await files.listCollages();
+ expect(disk.has(folder+'first.jpg')).toBe(false);
+ expect(disk.has(folder+'second.jpg')).toBe(true);
+});
+
 test('a full disk keeps the previous version, and a cut write falls back to the backup',async()=>{
  const board=fill(templateBoard(0,'3:4'),[await files.adoptPicture(fromLibrary('beach'))]);
  const main=documents+'granea-collages/one.json';

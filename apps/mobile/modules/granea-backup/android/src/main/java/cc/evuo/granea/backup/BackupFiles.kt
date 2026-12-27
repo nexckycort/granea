@@ -1,7 +1,11 @@
 package cc.evuo.granea.backup
 
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
+import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.StandardCopyOption
 
 /** File operations inside one folder. Every path is relative to it and checked. */
@@ -11,12 +15,19 @@ class BackupFiles(private val root: File) {
   /** Regular files below the given folders. Links are never followed. */
   fun list(folders: List<String>): List<ArchiveFile> {
     val found = mutableListOf<ArchiveFile>()
-    fun visit(file: File, path: String) {
-      if (Files.isSymbolicLink(file.toPath())) return
-      if (file.isDirectory) file.listFiles()?.sortedBy { it.name }?.forEach { visit(it, path + "/" + it.name) }
-      else if (file.isFile) found.add(ArchiveFile(path, file.length()))
+    fun visit(file: File, path: String, optional: Boolean = false) {
+      val attributes = try {
+        Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+      } catch (error: NoSuchFileException) {
+        if (optional) return
+        throw error
+      }
+      if (attributes.isDirectory) {
+        val children = file.listFiles() ?: throw IOException("Could not list backup folder")
+        children.sortedBy { it.name }.forEach { visit(it, path + "/" + it.name) }
+      } else if (attributes.isRegularFile) found.add(ArchiveFile(path, attributes.size()))
     }
-    for (folder in folders) visit(file(folder), folder)
+    for (folder in folders) visit(file(folder), folder, optional = true)
     return found
   }
 

@@ -30,6 +30,7 @@ export const backupCopy:Readonly<Record<string,string>>={
   "Fotos: {count} · Tamaño: {size}": "Photos: {count} · Size: {size}",
   "Archivos que faltaban en tu biblioteca y no se copiaron: {count}": "Files missing from your library that were not copied: {count}",
   "Guarda el archivo fuera de este teléfono para poder recuperarlo si lo pierdes.": "Keep the file somewhere other than this phone so you can recover it if you lose the phone.",
+  "La biblioteca se guardó, pero la restauración no terminó. Vuelve a abrir Granea para reintentar los pasos pendientes.": "Your library was saved, but the restore did not finish. Reopen Granea to retry the remaining steps.",
   "Copia restaurada": "Backup restored",
   "Fotos restauradas: {count}": "Photos restored: {count}",
   "Fotos añadidas: {count}": "Photos added: {count}",

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 const stored=new Map(),key='granea.galleryAlbum';
 let storageFails=false;
 mock.module('@react-native-async-storage/async-storage',()=>({default:{
+ multiGet:async names=>{if(storageFails)throw new Error('disk');return names.map(name=>[name,stored.get(name)??null]);},
  getItem:async name=>{if(storageFails)throw new Error('disk');return stored.get(name)??null;},
  setItem:async(name,value)=>{stored.set(name,value);},
 }}));
@@ -152,6 +153,7 @@ await setGalleryAlbum(true);
 const backup=await readPreferences();
 assert.equal(JSON.parse(backup).galleryAlbum,true);
 await setGalleryAlbum(false);
+assert.equal(JSON.parse(await readPreferences()).galleryAlbum,false);
 await applyPreferences(backup,false);
 assert.equal(await loadGalleryAlbum(),false);
 await applyPreferences(backup,true);

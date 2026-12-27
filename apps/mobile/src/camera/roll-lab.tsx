@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
 import {Film} from 'lucide-react-native';
 import {Button,Txt} from '../components/ui/ui';
@@ -110,10 +110,6 @@ export function PendingRolls({rolls,onPress}:{rolls:PendingRoll[];onPress:(roll:
 
 /** Blocks the camera while photos are written. It is a view, because iOS can drop a modal opened as another one closes. */
 export function CameraBusy({children}:{children:string}){
- useEffect(()=>{
-  const subscription=BackHandler.addEventListener('hardwareBackPress',()=>true);
-  return()=>subscription.remove();
- },[]);
  return <View accessibilityViewIsModal style={styles.busy}><ActivityIndicator color={C.amber}/><Txt>{children}</Txt></View>;
 }
 

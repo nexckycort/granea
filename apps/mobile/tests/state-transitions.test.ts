@@ -3,7 +3,7 @@ import {expect,test} from 'bun:test';
 import {blank} from '../src/library/library-codec';
 import {createPersister} from '../src/library/persister';
 import {photoSelection} from '../src/library/photo-selection';
-import {builtInRecipes} from '../src/editor/model';
+import {builtInRecipes,freshEdit} from '../src/editor/model';
 
 test('long press replaces the tool and finishing cannot resurrect it',()=>{
  const tool=photoSelection({kind:'browse'},{type:'tool',panel:'Luz'});
@@ -66,4 +66,119 @@ test('recovery protects backup independently of onboarding',()=>{
  expect(completeWelcome(library)).toBe(library);
  expect(librarySession(library,false,1).persistence).toBe('protect-backup');
  expect(librarySession(library,false,0).persistence).toBe('checkpoint');
+});
+
+function libraryFiles(){
+ const files:{current?:typeof blank;backup?:typeof blank;fail:boolean;rotations:boolean[]}={fail:false,rotations:[]};
+ const writer=createPersister(async (value,rotate)=>{
+  files.rotations.push(rotate);
+  if(rotate&&files.current)files.backup=files.current;
+  files.current=value;
+  if(files.fail)throw new Error('failed after replacement');
+ },()=>{});
+ return {writer,files};
+}
+
+test('first launch creates a backup before skipping identical checkpoints',async()=>{
+ const {writer,files}=libraryFiles();
+ let swept=0;
+ await writer.saveAndSweep(blank,()=>swept++);
+ expect(files.backup).toBeUndefined();
+ await writer.checkpoint(blank);
+ expect(files.backup).toBe(blank);
+ await writer.checkpoint(blank);
+ expect(files.rotations).toHaveLength(2);
+ const copy={...blank};
+ await writer.checkpoint(copy);
+ expect(files.current).toBe(copy);
+ await writer.save(copy);
+ await writer.saveAndSweep(copy,()=>swept++);
+ expect(files.rotations).toHaveLength(5);
+ expect(swept).toBe(2);
+});
+
+test('a deletion reaches the backup on the next unchanged checkpoint',async()=>{
+ const {writer,files}=libraryFiles();
+ const photo={id:'p',uri:'p.jpg',preview:'preview.jpg',name:'p',width:1,height:1,created:1,favorite:false,edit:freshEdit(),history:[]};
+ const before={...blank,photos:[photo]};
+ await writer.save(before);
+ await writer.checkpoint(before);
+ await writer.checkpoint(blank);
+ expect(files.backup).toBe(before);
+ await writer.checkpoint(blank);
+ await writer.checkpoint(blank);
+ expect(files.current).toBe(blank);
+ expect(files.backup).toBe(blank);
+ expect(files.rotations).toHaveLength(4);
+});
+
+test('recovery protects the backup until a successful write and a later rotation',async()=>{
+ const {writer,files}=libraryFiles();
+ await writer.save(blank);
+ await writer.checkpoint(blank);
+ writer.protectBackup();
+ files.current=completeWelcome(blank);
+ files.fail=true;
+ expect(await writer.checkpoint(blank)).toBeNull();
+ files.fail=false;
+ await writer.checkpoint(blank);
+ await writer.checkpoint(blank);
+ await writer.checkpoint(blank);
+ expect(files.rotations).toEqual([true,true,false,false,true]);
+ expect(files.backup).toBe(blank);
+});
+
+test('returning to A while B writes supersedes any queued checkpoint',async()=>{
+ const writes:typeof blank[]=[];
+ const writer=createPersister(async value=>{writes.push(value);},()=>{});
+ await writer.save(blank);
+ const changed=completeWelcome(blank);
+ const pending=writer.checkpoint(changed);
+ const queued=writer.checkpoint({...changed});
+ await writer.checkpoint(blank);
+ expect(await pending).toBe(blank);
+ expect(await queued).toBe(blank);
+ expect(writes).toEqual([blank,changed,blank]);
+});
+
+test('a partial failure invalidates A even if the failed restore is abandoned',async()=>{
+ const changed=completeWelcome(blank);
+ const {writer,files}=libraryFiles();
+ await writer.save(blank);
+ await writer.checkpoint(blank);
+ files.fail=true;
+ expect(await writer.save(changed)).toBeNull();
+ writer.abandon(changed);
+ files.fail=false;
+ await writer.checkpoint(blank);
+ expect(files.current).toBe(blank);
+ expect(files.backup).toBe(changed);
+ await writer.checkpoint(blank);
+ expect(files.backup).toBe(blank);
+});
+
+test('a checkpoint replaces a failed pending write before a later flush',async()=>{
+ const changed=completeWelcome(blank);
+ const writes:typeof blank[]=[];
+ const writer=createPersister(async value=>{
+  writes.push(value);
+  if(value===changed)throw new Error('full');
+ },()=>{});
+ await writer.save(blank);
+ expect(await writer.checkpoint(changed)).toBeNull();
+ await writer.checkpoint(blank);
+ expect(await writer.flush()).toBeNull();
+ expect(writes).toEqual([blank,changed,blank]);
+});
+
+test('protection requested during a rotation applies to the next write',async()=>{
+ const {writer,files}=libraryFiles();
+ await writer.save(blank);
+ const rotating=writer.checkpoint(blank);
+ writer.protectBackup();
+ await rotating;
+ await writer.checkpoint(blank);
+ await writer.checkpoint(blank);
+ await writer.checkpoint(blank);
+ expect(files.rotations).toEqual([true,true,false,true]);
 });

@@ -1,17 +1,8 @@
 // Isolate native mocks from other Bun suites. Render the real wheel and press its cameras.
 import {mock} from 'bun:test';
 import assert from 'node:assert/strict';
-const jsx=(type,props)=>({type,props});
-const state=[];
-let cursor=0;
-const useState=initial=>{
- const i=cursor++;
- if(!(i in state))state[i]=typeof initial==='function'?initial():initial;
- return [state[i],next=>{state[i]=next;}];
-};
-mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx,Fragment:'fragment'}));
-mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx,Fragment:'fragment'}));
-mock.module('react',()=>({useState,useRef:current=>useState(()=>({current}))[0],useMemo:run=>run(),memo:type=>type}));
+import {beginRender,useRef,useState} from './hook-state.mjs';
+mock.module('react',()=>({useState,useRef,useMemo:run=>run(),memo:type=>type}));
 mock.module('react-native',()=>({FlatList:'list',StyleSheet:{create:x=>x},Text:'text',TextInput:'input',View:'view'}));
 mock.module('lucide-react-native',()=>({LayoutGrid:'grid',Heart:'heart'}));
 mock.module('../../src/lib/use-resource',()=>({useResource:()=>({kind:'loading'})}));
@@ -36,7 +27,7 @@ function all(item,match,found=[]){
  return found;
 }
 function render(){
- cursor=0;
+ beginRender();
  return CameraWheel({items:cameras,favorites,toggleFavorite,select:item=>chosen.push(item.id),look:{profile:first.id,seed:1,exposure:0,temperature:0}});
 }
 const button=label=>all(render(),item=>item.props.accessibilityLabel===label)[0].props;

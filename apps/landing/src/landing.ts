@@ -13,13 +13,7 @@ const phoneScreen = get<HTMLImageElement>('#screen')
 const context = canvas.getContext('2d')
 const grainContext = grain.getContext('2d')
 
-const photos = [
-  { file: 'sol', title: 'Retrato con margarita' },
-  { file: 'mar', title: 'Ola al amanecer' },
-  { file: 'sierra', title: 'Montañas al atardecer' },
-  { file: 'piel', title: 'Retrato de estudio' },
-  { file: 'ruta', title: 'Ruta del desierto' },
-]
+const photos = document.querySelectorAll<HTMLButtonElement>('.photos button')
 const looks = [
   { name: 'Original', filter: 'none' },
   { name: 'Solar', filter: 'sepia(.34) saturate(1.5) contrast(1.12) brightness(1.07)' },
@@ -28,10 +22,7 @@ const looks = [
   { name: 'Plata', filter: 'grayscale(1) contrast(1.18)' },
 ]
 const neutralAtOne = new Set(['brightness', 'contrast', 'saturate'])
-const photoUrl = (file: string) => `/photos/${file}.jpg`
-// The hero and the CSS backgrounds already download sol, mar and sierra in full, so a thumbnail would only add bytes.
-const withThumbnail = new Set(['piel', 'ruta'])
-const galleryUrl = (file: string) => (withThumbnail.has(file) ? `/photos/${file}-640.webp` : photoUrl(file))
+const photoUrl = (index: number) => photos[index]?.dataset.original ?? '/photos/sol.jpg'
 
 let look = 1
 let photo = 0
@@ -157,19 +148,11 @@ looks.forEach(({ name, filter }, i) => {
   get('.looks').append(button)
 })
 
-photos.forEach(({ file, title }, i) => {
-  const button = document.createElement('button')
-  const image = document.createElement('img')
-  image.alt = title
-  image.loading = 'lazy'
-  image.src = galleryUrl(file)
-  button.append(image)
-  button.setAttribute('aria-label', `Probar con ${title}`)
+photos.forEach((button, i) => {
   button.onclick = () => {
-    choose(photoUrl(file), i)
+    choose(photoUrl(i), i)
     get('#inicio').scrollIntoView()
   }
-  get('.photos').append(button)
 })
 
 mix.oninput = () => {
@@ -182,7 +165,7 @@ compare.onclick = () => {
 }
 get<HTMLButtonElement>('#next').onclick = () => {
   const next = (Math.max(photo, -1) + 1) % photos.length
-  choose(photoUrl(photos[next]?.file ?? 'sol'), next)
+  choose(photoUrl(next), next)
 }
 
 const fileInput = get<HTMLInputElement>('#file')
@@ -200,12 +183,12 @@ tools.forEach((details) => {
     tools.forEach((other) => {
       if (other !== details) other.open = false
     })
-    phoneScreen.src = `/screens/${details.dataset.img}.png`
+    phoneScreen.src = `/screens/${details.dataset.img}.webp`
     phoneScreen.alt = `${details.querySelector('summary')?.textContent ?? ''} en Granea`
   }
 })
 
 new ResizeObserver(draw).observe(canvas)
-choose(photoUrl('sol'), 0)
+choose(photoUrl(0), 0)
 refresh()
 export {}

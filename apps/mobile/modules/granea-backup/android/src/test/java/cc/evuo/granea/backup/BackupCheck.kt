@@ -125,6 +125,7 @@ private fun moving() {
   Files.createSymbolicLink(File(root, "photos/link").toPath(), File(root, "photos/b").toPath())
   Files.createSymbolicLink(File(root, "photos/loop").toPath(), root.toPath())
   check("list skips links", files.list(listOf("photos", "missing")).map { it.path } == listOf("photos/b", "photos/c"))
+  check("a failed inventory is not an empty folder", runCatching { files.list(listOf("photos/b/child")) }.isFailure)
   check("identical", files.identical("staging/a", "photos/c") && !files.identical("staging/a", "photos/b") && !files.identical("staging/a", "photos/x"))
   fails("keeps the destination", "ERR_BACKUP_CHANGED") { files.move(listOf("staging/a"), listOf("photos/b"), false) }
   check("untouched", File(root, "photos/b").readText() == "old")

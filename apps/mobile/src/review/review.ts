@@ -2,9 +2,11 @@ import Constants from 'expo-constants';
 import {AppState,Linking,Platform} from 'react-native';
 import {createQueue} from '../lib/serial';
 import {loadReviewState,saveReviewState} from '../library/storage';
-import {asked,countExport,shouldAsk} from './review-policy';
+import {asked,countExport,decodeReview,shouldAsk,type ReviewState} from './review-policy';
 
 const inOrder=createQueue();
+// Only the next dialog check can reuse a successful export's committed count.
+let pendingReview:ReviewState|undefined;
 /** Time for the export dialog to leave the screen, because the store draws its own over the app. */
 const settle=700;
 
@@ -16,8 +18,11 @@ function quietly(work:()=>Promise<void>){
 
 export function noteExport(saved:boolean){
  quietly(async()=>{
+  pendingReview=undefined;
   const now=Date.now();
-  await saveReviewState(countExport(await loadReviewState(now),saved,now));
+  const next=countExport(await loadReviewState(now),saved,now);
+  await saveReviewState(next);
+  if(saved)pendingReview=next;
  });
 }
 
@@ -27,8 +32,12 @@ export function noteExport(saved:boolean){
  */
 export function askForReview(){
  quietly(async()=>{
+  const committed=pendingReview;
+  pendingReview=undefined;
   const version=Constants.expoConfig?.version??'';
-  if(!shouldAsk(await loadReviewState(Date.now()),version,Date.now()))return;
+  const now=Date.now();
+  const state=committed?decodeReview(committed,now):await loadReviewState(now);
+  if(!shouldAsk(state,version,Date.now()))return;
   const store=await import('expo-store-review');
   if(!await store.isAvailableAsync())return;
   await new Promise(resolve=>setTimeout(resolve,settle));

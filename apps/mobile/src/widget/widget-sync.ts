@@ -68,7 +68,8 @@ export function createWidgetSync(host:WidgetHost,delay=calm){
    /** Whether something newer is already waiting for its own turn. */
    const superseded=()=>latest!==photos||language!==spoken||busy!==wasBusy||!host.active();
    const stored=await host.read();
-   const waiting=planWidget(photos,stored?.photos??[]).missing.filter(({file})=>!failed.has(file));
+   const plan=planWidget(photos,stored?.photos??[]);
+   const waiting=plan.missing.filter(({file})=>!failed.has(file));
    const rendered=new Map<string,string>();
    for(const {photo,file} of waiting.slice(0,batch)){
     if(superseded())break;
@@ -76,8 +77,9 @@ export function createWidgetSync(host:WidgetHost,delay=calm){
     catch(error){failed.add(file);host.report(error);}
     await host.pause();
    }
-   // Planned again, because a photo may have been deleted while it was being rendered.
-   const state={language,photos:planWidget(latest,stored?.photos??[]).entries(rendered)};
+   // A photo may have been deleted while it was being rendered.
+   const current=latest===photos?plan:planWidget(latest,stored?.photos??[]);
+   const state={language,photos:current.entries(rendered)};
    if(!rendered.size&&stored&&sameWidget(stored,state))shown=state.photos.map(({id})=>id);
    else if(!await publish(state,rendered))return;
    if(superseded()||waiting.length<=batch)return;

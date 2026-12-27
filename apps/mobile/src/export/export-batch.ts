@@ -6,11 +6,11 @@ import {requireGallery} from '../lib/permissions';
 import {exportFile} from '../render/engine';
 import {availableFormat,fileType} from './export-format';
 import {heifSupported} from './photo-encoder';
-import {checkExportSignal,type ExportSettings} from './export-plan';
-import type {Photo} from '../editor/model';
+import {checkExportSignal} from './export-plan';
+import type {Photo,Settings} from '../editor/model';
 
 export async function exportBatch({photos,settings:chosen,share,shareTitle,signal,onProgress,prepare,onSaved}:{
- photos:Photo[];settings:ExportSettings;share:boolean;shareTitle:string;signal:AbortSignal;onProgress:(complete:number)=>void;
+ photos:Photo[];settings:Settings;share:boolean;shareTitle:string;signal:AbortSignal;onProgress:(complete:number)=>void;
  /** Completes a photo before it is rendered, for example with its face landmarks. */
  prepare?:(photo:Photo)=>Promise<Photo>;
  /** Called once the gallery holds the copy, even when the batch stops right after. */

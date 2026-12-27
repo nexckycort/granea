@@ -8,7 +8,7 @@ import Animated from 'react-native-reanimated';
 import {Images,Plus,SettingsIcon} from 'lucide-react-native';
 import { type Edit, type Photo, type Recipe } from '../editor/model';
 import type { Origin } from '../editor/flight';
-import { type Panel } from '../editor/editor';
+import { type Panel } from '../editor/editor-categories';
 import { useTranslation } from '../i18n/language-provider';
 import { type Library } from './storage';
 import type { LibraryBrowser } from './use-library-browser';
