@@ -16,8 +16,10 @@ export { default as ChartColumn } from './node_modules/lucide-react-native/dist/
 export { default as ChartSpline } from './node_modules/lucide-react-native/dist/esm/icons/chart-spline.js';
 export { default as Check } from './node_modules/lucide-react-native/dist/esm/icons/check.js';
 export { default as CheckSquare } from './node_modules/lucide-react-native/dist/esm/icons/square-check-big.js';
+export { default as ChevronDown } from './node_modules/lucide-react-native/dist/esm/icons/chevron-down.js';
 export { default as ChevronLeft } from './node_modules/lucide-react-native/dist/esm/icons/chevron-left.js';
 export { default as ChevronRight } from './node_modules/lucide-react-native/dist/esm/icons/chevron-right.js';
+export { default as ChevronUp } from './node_modules/lucide-react-native/dist/esm/icons/chevron-up.js';
 export { default as CircleDashed } from './node_modules/lucide-react-native/dist/esm/icons/circle-dashed.js';
 export { default as ClipboardPaste } from './node_modules/lucide-react-native/dist/esm/icons/clipboard-paste.js';
 export { default as Cloud } from './node_modules/lucide-react-native/dist/esm/icons/cloud.js';
@@ -52,7 +54,6 @@ export { default as LayoutGrid } from './node_modules/lucide-react-native/dist/e
 export { default as Lightbulb } from './node_modules/lucide-react-native/dist/esm/icons/lightbulb.js';
 export { default as Maximize2 } from './node_modules/lucide-react-native/dist/esm/icons/maximize-2.js';
 export { default as Minimize2 } from './node_modules/lucide-react-native/dist/esm/icons/minimize-2.js';
-export { default as Minus } from './node_modules/lucide-react-native/dist/esm/icons/minus.js';
 export { default as Palette } from './node_modules/lucide-react-native/dist/esm/icons/palette.js';
 export { default as PanelsTopLeft } from './node_modules/lucide-react-native/dist/esm/icons/panels-top-left.js';
 export { default as Pencil } from './node_modules/lucide-react-native/dist/esm/icons/pencil.js';

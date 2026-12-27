@@ -1,6 +1,6 @@
 // Start on the Spanish QA roll with camera permission granted. Restore the previous format.
 import assert from 'node:assert/strict';
-import {find,run,snapshot,tap,wait} from './device.mjs';
+import {find,run,snapshot,tap,wait,tapWithValue} from './device.mjs';
 
 await tap('Cámara');
 await find('Capturar foto');
@@ -27,7 +27,7 @@ try{
  await tap('Pantalla completa');
  run('back');
  await wait(700);
- await tap('Luz');
+ await tapWithValue('Luz');
  const list=(await find('Velo cálido')).rect;
  assert.ok(list.height<shutter.height);
  assert.ok(Math.abs((await find('Capturar foto')).rect.y-shutter.y)<4);

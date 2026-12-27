@@ -4,7 +4,7 @@ import type {EffectId} from '../layers/layers';
 import {decodeViewfinderLook,shotLayers} from './shot-layers';
 import {filmKind} from '../frames/film-geometry';
 import {addStep,clamp,freshEdit,type Edit,type Photo} from '../editor/model';
-import {filmLayers,loadedFilm,optics,drives,type Gear,type Optics} from './film';
+import {stocks,type Stock,filmLayers,loadedFilm,optics,drives,type Gear,type Optics} from './film';
 import type {ViewfinderLook} from './viewfinder-look';
 import {bounded,isObject,oneOf} from '../lib/validate';
 import {timers,visibleLight} from './look-controls';
@@ -113,7 +113,7 @@ export function makeNegative(photo:Photo,{dateStamp,stampStyle,surprise,vary,...
  return {...addStep(photo,edit,camera?.name??'Cámara analógica'),cameraLook};
 }
 
-export type CameraPreferences=Gear&ViewfinderLook&{/** Leaves only the essential controls around the viewfinder. */minimal?:boolean;/** Trades some detail for a shorter wait, on cameras that can. */fast?:boolean;stampStyle?:StampStyle;hideGuide?:boolean;dateStamp?:boolean;surprise?:boolean;vary?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
+export type CameraPreferences=Gear&ViewfinderLook&{/** Leaves only the essential controls around the viewfinder. */minimal?:boolean;/** Trades some detail for a shorter wait, on cameras that can. */fast?:boolean;stampStyle?:StampStyle;hideGuide?:boolean;dateStamp?:boolean;surprise?:boolean;vary?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];favoriteFilms?:Stock[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
 export const defaultCameraPreferences:CameraPreferences={profile:'field',favorites:[],exposure:0,temperature:0,timer:0};
 
 /** With per-shot variation the seed comes from each photo, otherwise every shot matches the viewfinder. */
@@ -125,6 +125,7 @@ export function captureOptions(prefs:CameraPreferences,seed:number):CaptureOptio
 
 export function decodeCameraPreferences(value:unknown):CameraPreferences{
  if(!isObject(value))return defaultCameraPreferences;
+ const favorites:unknown[]=Array.isArray(value.favoriteFilms)?value.favoriteFilms:[];
  const id=(item:unknown)=>cameras.find(camera=>camera.id===item)?.id;
  return {
   ...optics(value),...decodeViewfinderLook(value),minimal:value.minimal===true,fast:value.fast===true,grid:value.grid===true,level:value.level===true,drive:oneOf(drives,value.drive,'Una foto'),
@@ -138,6 +139,7 @@ export function decodeCameraPreferences(value:unknown):CameraPreferences{
   keepOriginal:value.keepOriginal===true,keepDeveloped:value.keepDeveloped===true,
   signature:value.signature===true,
   profile:id(value.profile)??defaultCameraPreferences.profile,
+  ...(favorites.length?{favoriteFilms:stocks.filter(film=>favorites.includes(film))}:{}),
   favorites:Array.isArray(value.favorites)?value.favorites.flatMap((item:unknown)=>id(item)??[]):[],
   exposure:bounded(value.exposure,-50,50,0),
   temperature:bounded(value.temperature,-50,50,0),

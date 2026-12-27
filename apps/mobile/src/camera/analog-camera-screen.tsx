@@ -1,12 +1,13 @@
 import {useLatest} from '../lib/use-latest';
 import {useResource} from '../lib/use-resource';
 import {discardPicked} from '../lib/picked-files';
-import {CameraBody,GearSettings} from './gear';
+import {GearSettings} from './gear';
 import {DevelopStatus} from './develop-status';
 import {shots,type Gear} from './film';
 import {dates,inks,fonts} from '../stamp/photo-stamp';
 import {finders} from './finder';
 import {SignatureControl} from '../signature/signature-ui';
+import {FinderMenu} from './finder-menu';
 import {CameraWheel} from './camera-wheel';
 import {LivePhotoCamera} from './live-photo-camera';
 import {CameraBusy,PendingRolls,useRollLab} from './roll-lab';
@@ -163,11 +164,9 @@ export function AnalogCameraScreen({back,onLock,onUse,onCapture,onPick,openLast,
    <Txt color={accent}>{t(profile.name)}</Txt>
    <Txt color={accent} size={11} style={styles.format}>{formatName}</Txt>
   </View>
-  :<View style={styles.deck}>
-   <CameraBody gear={prefs} change={change} id={profile.id}/>
-   <View style={{width:'100%'}}><CameraWheel favorites={prefs.favorites} toggleFavorite={toggleFavorite} look={look} key={first.join(',')} items={ordered} select={item=>setPrefs(p=>({...p,profile:item.id}))}/></View>
-   <Txt color={accent} size={11} style={styles.format}>{formatName}</Txt>
-  </View>;
+  :<FinderMenu prefs={prefs} look={look} profile={profile} formats={steps} change={patch=>setPrefs(p=>({...p,...patch}))}>
+   <CameraWheel favorites={prefs.favorites} toggleFavorite={toggleFavorite} look={look} key={first.join(',')} items={ordered} select={item=>setPrefs(p=>({...p,profile:item.id}))}/>
+  </FinderMenu>;
  return <View style={s.screen} onLayout={({nativeEvent:{layout:{width,height}}})=>setArea({width,height})}>
   <View pointerEvents="box-none" style={full?styles.over:undefined} onLayout={event=>setHeaderHeight(event.nativeEvent.layout.height)}>
    <View pointerEvents="box-none">

@@ -1,8 +1,8 @@
 import {useEffect,useImperativeHandle,useRef,useState,type Ref} from 'react';
 import {StyleSheet,View,type GestureResponderEvent} from 'react-native';
-import Animated,{useAnimatedStyle,useSharedValue,withDelay,withSequence,withSpring,withTiming} from 'react-native-reanimated';
+import Animated,{useAnimatedStyle,useSharedValue,withDelay,withSequence,withTiming} from 'react-native-reanimated';
 import {haptic} from '../components/ui/haptics';
-import {dur,spring} from '../components/ui/motion';
+import {dur} from '../components/ui/motion';
 import {Txt} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 import {useLatest} from '../lib/use-latest';
@@ -55,8 +55,8 @@ export function ViewfinderTouch({focus,zoom,formats}:{
   focus({x,y});
   haptic('tick');
   setAt({x,y});
-  size.set(1.35);shown.set(1);
-  size.set(withSpring(1,spring.snappy));
+  size.set(1.12);shown.set(1);
+  size.set(withTiming(1,{duration:dur.fast}));
   shown.set(withDelay(750,withTiming(0,{duration:dur.base})));
  }
  function startHold(){

@@ -1,3 +1,4 @@
+import {checkDials} from './camera-dials.mjs';
 // Isolate native mocks from other Bun suites. Render the real camera component
 // with a small hook host and inspect the props sent to both native views.
 import {mock} from 'bun:test';
@@ -31,6 +32,7 @@ const jsx=(type,props)=>({type,props});
 mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
 mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 mock.module('react',()=>({...hooks,default:hooks}));
+mock.module('react-native-svg',()=>({default:'svg',Path:'path'}));
 mock.module('react-native',()=>({
 AppState:{currentState:'active',addEventListener:(_,listener)=>{appListeners.add(listener);return {remove:()=>appListeners.delete(listener)};}},Platform:platform,StyleSheet:{create:x=>x},
  useWindowDimensions:()=>({width:400,height:800}),ScrollView:'scroll',View:'view',Image:'image',Alert:{},
@@ -83,7 +85,6 @@ function render(extra={}){
   if(Array.isArray(item))return item.forEach(visit);
   if(typeof item==='string')views.texts.push(item);
   if(!item?.props)return;
-  // Components without state render in place, so their controls are found like the rest.
   if(typeof item.type==='function')return visit(item.type(item.props));
   const label=item.props.label??item.props.accessibilityLabel;
   if(label)views.labels[label]=item.props;
@@ -452,4 +453,7 @@ let late=0;
 render({onCapture:async()=>{late++;}}).labels['Capturar foto'].onPress();
 await tick();
 assert.equal(late,0);
+
+state.length=0;
+checkDials(()=>render({deck:'profiles'}),device);
 process.exit(0);

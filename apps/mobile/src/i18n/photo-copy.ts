@@ -1,4 +1,11 @@
 export const photoTranslations: Readonly<Record<string, string>> = {
+  "Películas":"Films",
+  "Kits":"Kits",
+  "Paisaje":"Landscape",
+  "Calle":"Street",
+  "Nocturna":"Night",
+  "Desliza para ajustar. Toca para restablecer.":"Swipe to adjust. Tap to reset.",
+  "Desliza para ajustar. Toca para elegir un aumento.":"Swipe to adjust. Tap to choose a zoom level.",
   "Crear Layout":"Create Layout",
   "Mi biblioteca":"My library",
   "Dispositivo":"Device",

@@ -1,3 +1,4 @@
+import {kits,loadKit} from '../src/camera/kits';
 import assert from 'node:assert/strict';
 import {expect,test} from 'bun:test';
 import {cameraEdit,cameras,decodeCameraPreferences,makeNegative} from '../src/camera/analog-camera';
@@ -101,4 +102,25 @@ test('the date stamp uses the day the photo was taken, not the day it was import
  const look={profile:'instant' as const,exposure:0,temperature:0,seed:1,dateStamp:true};
  expect(makeNegative({...base,takenAt:taken},look).edit.stamp?.date).toBe('2026-07-04');
  expect(makeNegative({...base,takenAt:null},look).edit.stamp?.date).toBe('2026-12-23');
+});
+
+test('camera preferences keep valid film favorites separately from camera profiles',()=>{
+ const saved=decodeCameraPreferences({favoriteFilms:['Piel 400','Piel 400',null,42,'field','Sol 100'],favorites:['field']});
+ assert.deepEqual(saved.favoriteFilms,['Sol 100','Piel 400']);
+ assert.deepEqual(saved.favorites,['field']);
+ assert.deepEqual(decodeCameraPreferences(JSON.parse(JSON.stringify(saved))).favoriteFilms,saved.favoriteFilms);
+ assert.equal(decodeCameraPreferences({favoriteFilms:'Piel 400'}).favoriteFilms,undefined);
+});
+
+test('kits load a fresh film without disturbing a roll or the chosen framing',()=>{
+ for(const kit of kits){
+  const previous={format:'2:3',grain:77,halation:99,push:1,roll:{id:'roll-1',used:4,size:24}};
+  const prefs=decodeCameraPreferences({...previous,...loadKit(kit)});
+  assert.equal(prefs.profile,kit.profile);
+  assert.equal(prefs.film,kit.film);
+  assert.equal(prefs.roll?.used,4);
+  assert.equal(prefs.format,'2:3');
+  assert.deepEqual([prefs.grain,prefs.halation,prefs.push],[undefined,undefined,undefined]);
+  assert.ok(cameraEdit({...prefs,seed:1}).layers?.some(layer=>layer.type==='film-stock'&&layer.film===kit.film));
+ }
 });

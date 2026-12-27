@@ -2,7 +2,7 @@
 // Needs a phone whose back camera zooms below 1×. ADB_SERIAL selects it when several are connected.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {find,snapshot,tap,wait} from './device.mjs';
+import {find,snapshot,tap,wait,tapWithValue} from './device.mjs';
 
 const serial=process.env.ADB_SERIAL;
 const dump=()=>execFileSync('adb',[...(serial?['-s',serial]:[]),'shell','dumpsys','media.camera'],{encoding:'utf8',maxBuffer:32000000});
@@ -11,6 +11,7 @@ const zoom=()=>Number(dump().match(/android\.control\.zoomRatio \([^\n]*\n\s*\[(
 
 await tap('Cámara');
 await find('Capturar foto');
+await tapWithValue('Ampliación');
 const wide=snapshot().map(node=>node.label).find(label=>/^0\.\d+×$/.test(label??''));
 assert.ok(wide,'This camera has no zoom below 1×');
 await tap(wide);

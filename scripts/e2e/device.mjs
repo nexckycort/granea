@@ -56,9 +56,16 @@ export async function openTool(label,endX){
  await tap(label);
 }
 
+// Android appends the current accessibility value to a dial or menu label.
+export async function tapWithValue(label){
+ const current=snapshot().find(node=>node.label?.startsWith(label+', '));
+ await tap(current?.label??label);
+}
+
 export async function searchCamera(query){
  await tap('Cámara');
  await find('Capturar foto');
+ await tapWithValue('Cámaras analógicas');
  await tap('Explorar cámaras');
  const input=await find('Nombre, formato o escena');
  run('press','@'+input.ref);
