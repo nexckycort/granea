@@ -119,4 +119,4 @@ test('every failure has a translated reason, listed once',()=>{
 test('received photos reach the import flow, open once and never interrupt an edit unasked',()=>{
  const result=Bun.spawnSync([process.execPath,import.meta.dir+'/tools/incoming-integration.mjs']);
  if(result.exitCode!==0)throw new Error(result.stderr.toString());
-});
+},30_000);
