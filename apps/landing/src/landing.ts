@@ -29,6 +29,9 @@ const looks = [
 ]
 const neutralAtOne = new Set(['brightness', 'contrast', 'saturate'])
 const photoUrl = (file: string) => `/photos/${file}.jpg`
+// The hero and the CSS backgrounds already download sol, mar and sierra in full, so a thumbnail would only add bytes.
+const withThumbnail = new Set(['piel', 'ruta'])
+const galleryUrl = (file: string) => (withThumbnail.has(file) ? `/photos/${file}-640.webp` : photoUrl(file))
 
 let look = 1
 let photo = 0
@@ -159,7 +162,7 @@ photos.forEach(({ file, title }, i) => {
   const image = document.createElement('img')
   image.alt = title
   image.loading = 'lazy'
-  image.src = photoUrl(file)
+  image.src = galleryUrl(file)
   button.append(image)
   button.setAttribute('aria-label', `Probar con ${title}`)
   button.onclick = () => {
