@@ -15,7 +15,12 @@ permissions:
   contents: read
 
 jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/check.yml
+
   build-ios:
+    needs: check
     if: github.ref == 'refs/heads/main' && (inputs.platform == 'all' || inputs.platform == 'ios')
     uses: ./.github/workflows/mobile-build.yml
     with:
@@ -37,6 +42,7 @@ jobs:
       ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
 
   build-android:
+    needs: check
     if: github.ref == 'refs/heads/main' && (inputs.platform == 'all' || inputs.platform == 'android')
     uses: ./.github/workflows/mobile-build.yml
     with:
