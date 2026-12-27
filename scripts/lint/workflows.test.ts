@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {readdirSync,readFileSync} from 'node:fs';
+import {existsSync,readdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
 const workflows=join(import.meta.dir,'../../.github/workflows');
@@ -42,4 +42,12 @@ test('each release submits its own artifact independently and Play uses OIDC',()
  const build=read('mobile-build');
  expect(build).toContain('git ls-files -z -- modules/');
  expect(build).toContain('check-android-artifact.ts');
+});
+
+test('the Android build cache is keyed on native inputs that exist, not on the run',()=>{
+ const key=readFileSync(join(workflows,'mobile-build.yml'),'utf8').match(/^\s*key: (android-native-.*)$/m)?.[1]??'';
+ expect(key).not.toContain('github.run');
+ const inputs=[...key.matchAll(/'(!?)([^']+)'/g)].filter(match=>!match[1]).map(match=>match[2].replace('/**',''));
+ expect(inputs).toContain('apps/mobile/modules');
+ expect(inputs.filter(path=>!existsSync(join(workflows,'../..',path)))).toEqual([]);
 });

@@ -87,7 +87,13 @@ jobs:
             echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
           } >> "$GITHUB_ENV"
           sudo apt-get update -qq && sudo apt-get install -y -qq ccache
+          # A version bump alone compiles nothing new. A new ccache can invalidate every object.
+          config=$(jq -cS 'del(.expo.version, .expo.ios)' app.json)
+          compiler=$(ccache --version)
+          echo "NATIVE_CONFIG=$(printf '%s\n' "$config" "$compiler" | sha256sum | cut -c1-16)" >> "$GITHUB_ENV"
 
+      # An exact hit skips the save. Only successful jobs save, so a failed build leaves no partial cache behind.
+      # Caches are immutable: raise v1 to discard a bad one.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: inputs.platform == 'android'
         with:
@@ -95,7 +101,7 @@ jobs:
             ${{ env.CACHE_DIR }}/gradle/caches
             ${{ env.CACHE_DIR }}/gradle/wrapper/dists
             ${{ env.CACHE_DIR }}/ccache
-          key: android-native-v1-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: android-native-v1-${{ runner.arch }}-${{ env.NATIVE_CONFIG }}-${{ hashFiles('apps/mobile/pnpm-lock.yaml', 'patches/**', 'apps/mobile/plugins/**', 'apps/mobile/modules/**', '!apps/mobile/modules/*/ios/**', '!apps/mobile/modules/*/ios-extension/**', 'apps/mobile/eas.json', '.github/workflows/mobile-build.yml') }}
           restore-keys: android-native-v1-${{ runner.arch }}-
 
       - name: Enable Gradle build caching and reset compiler statistics
