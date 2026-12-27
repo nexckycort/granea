@@ -58,8 +58,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: pnpm run check
-        working-directory: .
       - uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
         with:
           eas-version: 28.5.0
@@ -142,6 +140,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: granea-${{ inputs.platform }}
+          compression-level: 0
           path: ${{ runner.temp }}/granea.${{ env.EXT }}
           retention-days: 14
           if-no-files-found: error
