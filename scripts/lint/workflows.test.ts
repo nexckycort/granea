@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {readdirSync,readFileSync} from 'node:fs';
+import {existsSync,readdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
 const workflows=join(import.meta.dir,'../../.github/workflows');
@@ -57,4 +57,12 @@ test('Quality runs every step of the local check and requires every job',()=>{
  const jobs=[...quality.split('\njobs:\n')[1].matchAll(/^  ([\w-]+):$/gm)].map(match=>match[1]);
  expect(quality).toContain(`needs: [${jobs.filter(job=>job!=='check').join(', ')}]`);
  expect(quality).toContain('if: always()');
+});
+
+test('the Android build cache is keyed on native inputs that exist, not on the run',()=>{
+ const key=readFileSync(join(workflows,'mobile-build.yml'),'utf8').match(/^\s*key: (android-native-.*)$/m)?.[1]??'';
+ expect(key).not.toContain('github.run');
+ const inputs=[...key.matchAll(/'(!?)([^']+)'/g)].filter(match=>!match[1]).map(match=>match[2].replace('/**',''));
+ expect(inputs).toContain('apps/mobile/modules');
+ expect(inputs.filter(path=>!existsSync(join(workflows,'../..',path)))).toEqual([]);
 });
