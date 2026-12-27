@@ -99,7 +99,7 @@ For every new user-visible regression, reproduce the failure in a device flow an
 
 The rows for the viewfinder, lights, looks, photo details, album and widget are in [Camera, widget and lens coverage](regression-coverage-camera.md).
 
-The rows for export size, memory, HEIF and HDR are in [Export coverage](regression-coverage-export.md).
+Also: [Export coverage](regression-coverage-export.md) and [Painted mask coverage](regression-coverage-masks.md).
 
 ### Unified Collages and 2026 Recap
 
