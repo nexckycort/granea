@@ -10,6 +10,7 @@ allowBuilds:
   workerd: true
 
 catalog:
+  tsrs: 7.1.0-beta.tsrs5
   typescript: ~6.0.3
 
 patchedDependencies:
