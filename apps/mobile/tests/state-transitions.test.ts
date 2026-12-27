@@ -28,19 +28,19 @@ test('failed writes skip cleanup and keep backup protection until retry succeeds
  const writer=createPersister(async (_,rotate)=>{
   rotations.push(rotate);
   if(rotations.length===1)throw new Error('full');
- },error=>errors.push(error));
+ },error=>errors.push(error),()=>{});
  writer.protectBackup();
  await writer.saveAndSweep(blank,()=>swept++);
  expect(errors).toHaveLength(1);
  expect(swept).toBe(0);
  expect(await writer.flush()).toBe(blank);
  await writer.saveAndSweep(blank,()=>swept++);
- expect(rotations).toEqual([false,false,true]);
+ expect(rotations).toEqual([false,false]);
  expect(swept).toBe(1);
 });
 
 test('a superseded snapshot never drives orphan cleanup',async()=>{
- const writer=createPersister(async()=>{},()=>{});
+ const writer=createPersister(async()=>{},()=>{},()=>{});
  let swept=false;
  const initial=writer.saveAndSweep(blank,()=>{swept=true;});
  const newer={...blank};
@@ -69,13 +69,17 @@ test('recovery protects backup independently of onboarding',()=>{
 });
 
 function libraryFiles(){
- const files:{current?:typeof blank;backup?:typeof blank;fail:boolean;rotations:boolean[]}={fail:false,rotations:[]};
+ const files:{current?:typeof blank;backup?:typeof blank;fail:boolean;noSeal:boolean;rotations:boolean[];seals:number}={fail:false,noSeal:false,rotations:[],seals:0};
  const writer=createPersister(async (value,rotate)=>{
   files.rotations.push(rotate);
   if(rotate&&files.current)files.backup=files.current;
   files.current=value;
   if(files.fail)throw new Error('failed after replacement');
- },()=>{});
+ },()=>{},()=>{
+  if(files.noSeal)throw new Error('copy failed');
+  files.seals++;
+  files.backup=files.current;
+ });
  return {writer,files};
 }
 
@@ -87,13 +91,14 @@ test('first launch creates a backup before skipping identical checkpoints',async
  await writer.checkpoint(blank);
  expect(files.backup).toBe(blank);
  await writer.checkpoint(blank);
- expect(files.rotations).toHaveLength(2);
+ expect([files.rotations.length,files.seals]).toEqual([1,1]);
  const copy={...blank};
  await writer.checkpoint(copy);
  expect(files.current).toBe(copy);
  await writer.save(copy);
  await writer.saveAndSweep(copy,()=>swept++);
- expect(files.rotations).toHaveLength(5);
+ expect([files.rotations.length,files.seals]).toEqual([3,1]);
+ expect(files.backup).toBe(copy);
  expect(swept).toBe(2);
 });
 
@@ -109,7 +114,7 @@ test('a deletion reaches the backup on the next unchanged checkpoint',async()=>{
  await writer.checkpoint(blank);
  expect(files.current).toBe(blank);
  expect(files.backup).toBe(blank);
- expect(files.rotations).toHaveLength(4);
+ expect([files.rotations.length,files.seals]).toEqual([2,2]);
 });
 
 test('recovery protects the backup until a successful write and a later rotation',async()=>{
@@ -124,13 +129,13 @@ test('recovery protects the backup until a successful write and a later rotation
  await writer.checkpoint(blank);
  await writer.checkpoint(blank);
  await writer.checkpoint(blank);
- expect(files.rotations).toEqual([true,true,false,false,true]);
+ expect([files.rotations,files.seals]).toEqual([[true,false,false],2]);
  expect(files.backup).toBe(blank);
 });
 
 test('returning to A while B writes supersedes any queued checkpoint',async()=>{
  const writes:typeof blank[]=[];
- const writer=createPersister(async value=>{writes.push(value);},()=>{});
+ const writer=createPersister(async value=>{writes.push(value);},()=>{},()=>{});
  await writer.save(blank);
  const changed=completeWelcome(blank);
  const pending=writer.checkpoint(changed);
@@ -163,7 +168,7 @@ test('a checkpoint replaces a failed pending write before a later flush',async()
  const writer=createPersister(async value=>{
   writes.push(value);
   if(value===changed)throw new Error('full');
- },()=>{});
+ },()=>{},()=>{});
  await writer.save(blank);
  expect(await writer.checkpoint(changed)).toBeNull();
  await writer.checkpoint(blank);
@@ -174,11 +179,50 @@ test('a checkpoint replaces a failed pending write before a later flush',async()
 test('protection requested during a rotation applies to the next write',async()=>{
  const {writer,files}=libraryFiles();
  await writer.save(blank);
- const rotating=writer.checkpoint(blank);
+ const rotating=writer.save(blank);
  writer.protectBackup();
  await rotating;
  await writer.checkpoint(blank);
  await writer.checkpoint(blank);
  await writer.checkpoint(blank);
- expect(files.rotations).toEqual([true,true,false,true]);
+ expect([files.rotations,files.seals]).toEqual([[true,true,false],1]);
+});
+
+test('a library read from disk is swept without writing it, once the backup matches it',async()=>{
+ const {writer,files}=libraryFiles();
+ const older=completeWelcome(blank);
+ files.current=blank;files.backup=older;
+ writer.adopt(blank);
+ const seen:unknown[]=[];
+ await writer.saveAndSweep(blank,saved=>seen.push(saved,files.backup));
+ expect(seen).toEqual([blank,blank]);
+ await writer.checkpoint(blank);
+ expect([files.rotations,files.seals]).toEqual([[],1]);
+ // The first change is written, and keeps the previous library as the backup.
+ await writer.checkpoint(older);
+ expect([files.current,files.backup,files.rotations]).toEqual([older,blank,[true]]);
+});
+
+test('a backup that cannot be copied is written in full, and nothing is swept if that fails too',async()=>{
+ const {writer,files}=libraryFiles();
+ files.current=blank;files.noSeal=true;files.fail=true;
+ writer.adopt(blank);
+ let swept=0;
+ await writer.saveAndSweep(blank,()=>swept++);
+ expect([files.rotations,swept]).toEqual([[true],0]);
+ files.fail=false;
+ await writer.saveAndSweep(blank,()=>swept++);
+ expect([files.rotations.length,swept,files.seals]).toEqual([2,1,0]);
+});
+
+test('a library is not taken as saved after any write of the session',async()=>{
+ const {writer,files}=libraryFiles();
+ const changed=completeWelcome(blank);
+ const writing=writer.save(changed);
+ writer.adopt(blank);
+ await writing;
+ writer.adopt(blank);
+ await writer.checkpoint(blank);
+ expect(files.current).toBe(blank);
+ expect(files.rotations).toHaveLength(2);
 });

@@ -150,7 +150,8 @@ function legacySample({name,width,height}:Record<string,unknown>){
  return typeof name==='string'&&sampleNames.has(name)&&width===1080&&height===1350;
 }
 
-export type DecodedLibrary={library:Library;dropped:number};
+/** `current` tells that the text already has the format this build writes. */
+export type DecodedLibrary={library:Library;dropped:number;current:boolean};
 
 /** Validates every persisted record. Invalid records are dropped one by one instead of failing the whole library. */
 export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
@@ -243,7 +244,7 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
   };
  });
  const settings=isObject(data.settings)?data.settings:{};
- return {dropped,library:{
+ return {dropped,current:version===libraryVersion,library:{
   photos:photos.map(photo=>photo.albumId&&!albumIds.has(photo.albumId)?{...photo,albumId:undefined}:photo),
   albums,recipes,onboarded:data.onboarded===true||photos.length>0,
   settings:{
