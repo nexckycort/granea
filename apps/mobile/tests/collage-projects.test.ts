@@ -12,7 +12,11 @@ import type {CollageProject} from '../src/collage/project-codec';
 const gallery:SkImage[]=[],edges:number[]=[];
 await mock.module('expo-file-system',()=>fakeFileSystem);
 await mock.module('../src/lib/gallery',()=>({addToGallery:(uri:string)=>{gallery.push(decode(disk.get(uri)!.bytes!));return Promise.resolve();}}));
-await mock.module('expo-image-manipulator',()=>({ImageManipulator:{},SaveFormat:{JPEG:'jpeg'}}));
+const decoded:unknown[][]=[];
+await mock.module('expo-image-manipulator',()=>({SaveFormat:{JPEG:'jpeg'},ImageManipulator:{manipulate:(...request:unknown[])=>{
+ decoded.push(request);
+ return {release(){},renderAsync:()=>Promise.resolve({release(){},saveAsync:()=>Promise.resolve({uri:cache+'small.jpg'})})};
+}}}));
 await mock.module('expo-image-picker',()=>({}));
 await mock.module('../src/lib/permissions',()=>({requireGallery:()=>Promise.resolve()}));
 await mock.module('../src/render/engine',()=>({
@@ -34,7 +38,7 @@ const serif=Skia.Typeface.MakeFreeTypeFaceFromData(fontData);
 fontData.dispose();
 await mock.module('../src/collage/caption-font',()=>({captionFace:()=>Promise.resolve(serif)}));
 const files=await import('../src/collage/project-files');
-const {saveCollage}=await import('../src/collage/save');
+const {jpeg,saveCollage}=await import('../src/collage/save');
 
 const folder=documents+'granea-collages/files/';
 const stored=()=>[...disk.keys()].filter(uri=>uri.startsWith(folder)).map(uri=>uri.slice(folder.length)).sort();
@@ -295,4 +299,12 @@ test('a failed panorama resumes at the cut without repeating a page or leaving a
   expect(green).toBeLessThan(60);
   image.dispose();
  }
+});
+
+test('a device photo is reduced while it is decoded, and one that already fits is left whole',async()=>{
+ decoded.length=0;
+ await jpeg('large',960,3000,4000);
+ await jpeg('small',960,900,600);
+ await jpeg('unknown',960);
+ expect(decoded).toEqual([['large',{maxWidth:960,maxHeight:960}],['small',undefined],['unknown',undefined]]);
 });

@@ -17,9 +17,9 @@ import {C} from '../theme/theme';
 import {aperture,crop,filename,pageCount,pageHeight,visibleSlots,type Box,type Picture,type Project,type Slot} from './layout';
 
 export async function jpeg(uri:string,edge:number,width=0,height=0){
- const context=ImageManipulator.manipulate(uri);
+ // Reduced while decoding, so a large original is never held whole.
+ const context=ImageManipulator.manipulate(uri,Math.max(width,height)>edge?{maxWidth:edge,maxHeight:edge}:undefined);
  try{
-  if(Math.max(width,height)>edge)context.resize(width>height?{width:edge}:{height:edge});
   const image=await context.renderAsync();
   try{return await image.saveAsync({format:SaveFormat.JPEG,compress:.98});}
   finally{image.release();}

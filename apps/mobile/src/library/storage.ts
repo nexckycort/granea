@@ -2,7 +2,7 @@ import {removeUnusedNegatives} from '../raw/raw-files';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {assetFile} from '../lib/asset-file';
 import {Directory,File,Paths} from 'expo-file-system';
-import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
+import {ImageManipulator,SaveFormat,type ImageLoadOptions} from 'expo-image-manipulator';
 import {Image} from 'react-native';
 import {photoFiles} from './library-session';
 import {readCaptureDate} from './photo-dates';
@@ -125,8 +125,8 @@ function validSize({width,height}:Size):Size{
 /** For photos stored again as JPEG. At 100 the file grows by more than half without a visible gain. */
 const originalQuality=.95;
 
-async function renderJpeg(uri:string,destination:File,resize:{width:number}|{height:number}|undefined,compress:number){
- const context=ImageManipulator.manipulate(uri);
+async function renderJpeg(uri:string,destination:File,resize:{width:number}|{height:number}|undefined,compress:number,bounds?:ImageLoadOptions){
+ const context=ImageManipulator.manipulate(uri,bounds);
  try{
   if(resize)context.resize(resize);
   const rendered=await context.renderAsync();
@@ -145,11 +145,10 @@ function thumbResize(width:number,height:number){
  if(Math.min(width,height)<=thumbSide)return;
  return width<=height?{width:thumbSide}:{height:thumbSide};
 }
-const previewSide=1280;
-function previewResize(width:number,height:number){
- if(Math.max(width,height)<=previewSide)return;
- return width>=height?{width:previewSide}:{height:previewSide};
-}
+/** A square, so it holds whichever way the EXIF tag turns the photo. Smaller photos keep their size. */
+const previewBounds={maxWidth:1280,maxHeight:1280};
+/** Reduced while decoding, because the pixels of a 108 MP original take over 400 MB. */
+const renderPreview=(uri:string,destination:File)=>renderJpeg(uri,destination,undefined,.86,previewBounds);
 
 /**
  * Rebuilds the preview and creates the grid thumbnail for photos imported before thumbnails existed.
@@ -159,7 +158,7 @@ function previewResize(width:number,height:number){
  */
 export async function refreshDerivedFiles(photo:Pick<Photo,'id'|'uri'|'preview'|'width'|'height'>){
  let preview=photo.preview;
- try{preview=(await renderJpeg(photo.uri,new File(root(),photo.id+'-preview-'+uid()+'.jpg'),previewResize(photo.width,photo.height),.86)).file.uri;}
+ try{preview=(await renderPreview(photo.uri,new File(root(),photo.id+'-preview-'+uid()+'.jpg'))).file.uri;}
  catch{}
  const thumb=await renderJpeg(preview,new File(root(),photo.id+'-thumb-'+uid()+'.jpg'),thumbResize(photo.width,photo.height),.82);
  return {preview,thumb:thumb.file.uri};
@@ -190,13 +189,13 @@ export async function importOne(item:ImportItem,t:Translate,parentId?:string):Pr
   }else original=await reencode('');
   dim??=validSize(await getSize(original.uri));
   let preview:File;
-  try{preview=track((await renderJpeg(original.uri,new File(d,id+'-preview.jpg'),previewResize(dim.width,dim.height),.86)).file);}
+  try{preview=track((await renderPreview(original.uri,new File(d,id+'-preview.jpg'))).file);}
   catch{
    // Some copies, such as bundled assets, fail bitmap decoding. Re-encode from the source instead.
    const normalized=await reencode('-normalized');
    try{original.delete();}catch{}
    original=normalized;
-   preview=track((await renderJpeg(original.uri,new File(d,id+'-preview.jpg'),previewResize(dim.width,dim.height),.86)).file);
+   preview=track((await renderPreview(original.uri,new File(d,id+'-preview.jpg'))).file);
   }
   const thumb=parentId?undefined:track((await renderJpeg(preview.uri,new File(d,id+'-thumb.jpg'),thumbResize(dim.width,dim.height),.82)).file);
   // Read from the picked file, because re-encoding drops the metadata. An unreadable file is checked again later.
