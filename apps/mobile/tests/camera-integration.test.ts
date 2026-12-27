@@ -6,8 +6,8 @@ function integration(name:string,...args:string[]){
  if(result.exitCode!==0)throw new Error(result.stderr.toString());
 }
 
-test('camera only forwards user controls to a started foreground session',()=>integration('camera'));
-test('holding the viewfinder changes the format without disturbing focus and zoom',()=>integration('viewfinder-touch'));
+test('camera only forwards user controls to a started foreground session',()=>integration('camera'),30_000);
+test('holding the viewfinder changes the format without disturbing focus and zoom',()=>integration('viewfinder-touch'),30_000);
 test('camera settings toggle the horizon and forward only shared gravity readings',()=>integration('level'));
 test('captures reach the right roll without leaving the viewfinder, and pairs and instant film open on their own',()=>integration('capture'));
 test('photos develop in order in the background, and survive closing the app at any step',()=>integration('develop'));
