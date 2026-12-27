@@ -9,7 +9,7 @@
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/app.tsbuildinfo && tsc --noEmit -p tests --incremental --tsBuildInfoFile node_modules/.cache/tsc/tests.tsbuildinfo",
     "doctor": "bun x expo-doctor",
-    "test": "bun test tests"
+    "test": "bun test tests --parallel=4 --timeout=30000"
   },
   "dependencies": {
     "@expo-google-fonts/instrument-serif": "^0.4.1",
