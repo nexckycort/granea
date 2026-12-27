@@ -63,4 +63,4 @@ If an upload fails, check the destination for the build number before retrying. 
 
 ## 2026 Recap home banner
 
-Set the boolean flag `recap-2026-banner` in Granea’s Nexo environment to `false` to hide the promotion above the camera roll. Set it to `true` to restore it. The SDK reads cached flags, fetches them at startup and refreshes when the app returns to the foreground. The banner defaults to visible. The template remains available in Collages.
+Set the boolean flag `recap-2026-banner` in Granea’s Nexo environment to `false` to hide the promotion above the camera roll. Set it to `true` to restore it. The SDK reads cached flags, fetches them at startup and refreshes when the app returns to the foreground, unless Nexo already answered in the last 15 minutes. An app that stays alive can therefore show the previous value for up to 15 more minutes, until its next return to the foreground after that. A failed request does not count, so the next return tries again. The banner defaults to visible. The template remains available in Collages.

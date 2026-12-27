@@ -44,6 +44,21 @@ test('each release submits its own artifact independently and Play uses OIDC',()
  expect(build).toContain('check-android-artifact.ts');
 });
 
+test('Quality runs every step of the local check and requires every job',()=>{
+ const quality=readFileSync(join(workflows,'quality.yml'),'utf8');
+ const {scripts}=JSON.parse(readFileSync(join(import.meta.dir,'../../package.json'),'utf8')) as {scripts:Record<string,string>};
+ expect(scripts.check).toBe('pnpm run lint && pnpm run tc && pnpm run test && pnpm run test:lint');
+ for(const step of ['lint','tc','test:lint'])expect(quality).toMatch(new RegExp(`pnpm run ${step}(?= )`));
+ expect(quality).toContain("pnpm -r --filter '!@granea/mobile' --if-present run test");
+ expect(quality).toContain('pnpm --filter @granea/mobile run test --shard=${{ matrix.shard }}/${{ strategy.job-total }}');
+ const shards=quality.match(/shard: \[(.+)\]/)?.[1].split(', ').map(Number)??[];
+ expect(shards).toEqual(shards.map((_,index)=>index+1));
+ expect(shards.length).toBeGreaterThan(0);
+ const jobs=[...quality.split('\njobs:\n')[1].matchAll(/^  ([\w-]+):$/gm)].map(match=>match[1]);
+ expect(quality).toContain(`needs: [${jobs.filter(job=>job!=='check').join(', ')}]`);
+ expect(quality).toContain('if: always()');
+});
+
 test('the Android build cache is keyed on native inputs that exist, not on the run',()=>{
  const key=readFileSync(join(workflows,'mobile-build.yml'),'utf8').match(/^\s*key: (android-native-.*)$/m)?.[1]??'';
  expect(key).not.toContain('github.run');
