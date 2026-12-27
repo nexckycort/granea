@@ -1,5 +1,5 @@
 ---
-import { Image } from 'astro:assets'
+import { getImage } from 'astro:assets'
 import piel from '../photos/piel.jpg'
 import ruta from '../photos/ruta.jpg'
 import SiteFooter from '../components/SiteFooter.astro'
@@ -10,13 +10,22 @@ import { APP_STORE_URL, PLAY_STORE_URL } from '../site'
 const title = 'Granea — Cámara y editor de fotos para iPhone y Android'
 const description =
   'Explora el color de la película con Granea. Cámara analógica, presets de Lightroom y revelado local. Gratis, sin cuentas ni marcas de agua.'
+async function galleryPreview(src: ImageMetadata, fallback: string) {
+  const image = await getImage({ src, widths: [240, 360, 480, 720, 960], format: 'webp' })
+  return { src: fallback, original: src.src, srcset: image.srcSet.attribute + ', ' + fallback + ' 640w' }
+}
+const [studio, desert] = await Promise.all([
+  galleryPreview(piel, '/photos/piel-640.webp'),
+  galleryPreview(ruta, '/photos/ruta-640.webp'),
+])
+
 // The hero and section backgrounds already load the first three originals.
 const photos = [
   { src: '/photos/sol.jpg', title: 'Retrato con margarita' },
   { src: '/photos/mar.jpg', title: 'Ola al amanecer' },
   { src: '/photos/sierra.jpg', title: 'Montañas al atardecer' },
-  { src: piel, title: 'Retrato de estudio' },
-  { src: ruta, title: 'Ruta del desierto' },
+  { ...studio, title: 'Retrato de estudio' },
+  { ...desert, title: 'Ruta del desierto' },
 ]
 const tools = [
   {
@@ -95,21 +104,15 @@ const tools = [
         </div>
         <div class='photos'>
           {
-            photos.map(({ src, title }) => (
-              <button data-original={typeof src === 'string' ? src : src.src} aria-label={`Probar con ${title}`}>
-                {typeof src === 'string' ? (
-                  <img src={src} loading='lazy' alt={title} />
-                ) : (
-                  <Image
-                    src={src}
-                    alt={title}
-                    loading='lazy'
-                    width={480}
-                    widths={[240, 360, 480, 720, 960]}
-                    sizes='(max-width: 760px) calc(44.7vw - 5px), 17.2vw'
-                    style='height: auto'
-                  />
-                )}
+            photos.map((photo) => (
+              <button data-original={'original' in photo ? photo.original : photo.src} aria-label={`Probar con ${photo.title}`}>
+                <img
+                  src={photo.src}
+                  srcset={'srcset' in photo ? photo.srcset : undefined}
+                  sizes={'srcset' in photo ? '(max-width: 760px) calc(44.7vw - 5px), 17.2vw' : undefined}
+                  loading='lazy'
+                  alt={photo.title}
+                />
               </button>
             ))
           }
