@@ -162,3 +162,8 @@ test('a restored library holds back automatic saves and keeps what changed meanw
  expect(await writer.flush()).toBeNull();
  expect(written).toHaveLength(1);
 });
+
+test('backup reads all preferences once and preserves decoding and failures',()=>{
+ const result=Bun.spawnSync([process.execPath,import.meta.dir+'/tools/backup-preferences.mjs']);
+ expect(result.exitCode,result.stderr.toString()).toBe(0);
+});
