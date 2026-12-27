@@ -4,10 +4,19 @@ import assert from 'node:assert/strict';
 const day=24*60*60*1000;
 const start=new Date('2026-03-01T10:00:00Z').getTime();
 const stored=new Map();
+let reads=0,writes=0,failRead=false,failWrite=false;
 const native=name=>({File:class{},Directory:class{},Paths:{},name});
 mock.module('@react-native-async-storage/async-storage',()=>({default:{
- getItem:async key=>stored.get(key)??null,
- setItem:async(key,value)=>{stored.set(key,value);},
+ getItem:async key=>{
+  reads++;
+  if(failRead){failRead=false;throw new Error('Read failed');}
+  return stored.get(key)??null;
+ },
+ setItem:async(key,value)=>{
+  writes++;
+  if(failWrite){failWrite=false;throw new Error('Write failed');}
+  stored.set(key,value);
+ },
 }}));
 mock.module('expo',()=>({requireOptionalNativeModule:()=>null}));
 mock.module('expo-file-system',()=>native('files'));
@@ -51,7 +60,7 @@ mock.module('../../src/export/export-batch',()=>({exportBatch:async({photos})=>{
 mock.module('../../src/export/export-motion-gif',()=>({exportMotionGif:async()=>{}}));
 
 const {usePhotoExport}=await import('../../src/export/use-photo-export.ts');
-const {openStorePage}=await import('../../src/review/review.ts');
+const {askForReview,noteExport,openStorePage}=await import('../../src/review/review.ts');
 const photo={id:'a',name:'a'};
 const settle=()=>new Promise(resolve=>setTimeout(resolve,800));
 const saved=()=>JSON.parse(stored.get('granea.review.1')??'null');
@@ -67,6 +76,7 @@ async function exportOnce(share=false){
 setSystemTime(start);
 for(let i=0;i<6;i++)await exportOnce();
 await settle();
+assert.deepEqual({reads,writes},{reads:6,writes:6});
 assert.equal(requests,0,'one busy day is not enough');
 
 setSystemTime(start+2*day);
@@ -119,6 +129,27 @@ await exportOnce();
 await settle();
 assert.equal(saved().exports,1,'damaged data starts over');
 assert.equal(requests,2);
+
+// These counts are below the prompt threshold, so only the serial queue needs to drain.
+const drain=()=>new Promise(resolve=>setImmediate(resolve));
+reads=writes=0;
+askForReview();
+await drain();
+assert.deepEqual({reads,writes},{reads:1,writes:0},'a second check reads again');
+
+for(const failure of ['read','write']){
+ noteExport(true);
+ await drain();
+ const previous=saved();
+ reads=writes=0;
+ failRead=failure==='read';
+ failWrite=failure==='write';
+ await exportOnce();
+ await drain();
+ assert.deepEqual({reads,writes},{reads:2,writes:failure==='read'?0:1},'a failed update forces a fresh read');
+ assert.deepEqual(saved(),previous);
+ assert.equal(requests,2);
+}
 
 await openStorePage();
 refuseMarket=true;
