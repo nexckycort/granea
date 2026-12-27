@@ -6,15 +6,17 @@ export function createPersister(store:(value:Library,rotate:boolean)=>Promise<vo
  let rotate=true;
  let latest:Library|null=null;
  let writing:Promise<Library|null>|null=null;
+ let committed:Library|null=null;
  const drain=async()=>{
-  let committed:Library|null=null;
   while(latest){
    const value=latest;latest=null;
+   // A rejected write may already have replaced the file.
+   committed=null;
    try{await store(value,rotate);rotate=true;committed=value;}
    catch(error){
     reportError('library-save',error);
     onError(error);
-    if(!latest){latest=value;committed=null;break;}
+    if(!latest){latest=value;break;}
    }
   }
   writing=null;
@@ -24,6 +26,10 @@ export function createPersister(store:(value:Library,rotate:boolean)=>Promise<vo
  return {
   protectBackup(){rotate=false;},
   save,
+  checkpoint(value:Library){
+   if(!writing&&!latest&&rotate&&committed===value)return Promise.resolve(null);
+   return save(value);
+  },
   async saveAndSweep(value:Library,sweep:(saved:Library)=>void){
    const saved=await save(value);
    if(saved===value)sweep(saved);

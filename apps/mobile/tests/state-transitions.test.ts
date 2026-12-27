@@ -67,3 +67,66 @@ test('recovery protects backup independently of onboarding',()=>{
  expect(librarySession(library,false,1).persistence).toBe('protect-backup');
  expect(librarySession(library,false,0).persistence).toBe('checkpoint');
 });
+
+test('only idle automatic checkpoints skip the exact committed library',async()=>{
+ const rotations:boolean[]=[];
+ const writer=createPersister(async (_,rotate)=>{rotations.push(rotate);},()=>{});
+ let swept=0;
+ await writer.saveAndSweep(blank,()=>swept++);
+ await writer.checkpoint(blank);
+ await writer.checkpoint(blank);
+ const changed=completeWelcome(blank);
+ await writer.checkpoint(changed);
+ await writer.checkpoint(blank);
+ await writer.checkpoint(blank);
+ expect(rotations).toEqual([true,true,true]);
+ const copy={...blank};
+ await writer.checkpoint(copy);
+ writer.protectBackup();
+ await writer.checkpoint(copy);
+ await writer.save(copy);
+ await writer.saveAndSweep(copy,()=>swept++);
+ expect(rotations).toEqual([true,true,true,true,false,true,true]);
+ expect(swept).toBe(2);
+});
+
+test('returning to A while B writes supersedes any queued checkpoint',async()=>{
+ const writes:typeof blank[]=[];
+ const writer=createPersister(async value=>{writes.push(value);},()=>{});
+ await writer.save(blank);
+ const changed=completeWelcome(blank);
+ const pending=writer.checkpoint(changed);
+ const queued=writer.checkpoint({...changed});
+ await writer.checkpoint(blank);
+ expect(await pending).toBe(blank);
+ expect(await queued).toBe(blank);
+ expect(writes).toEqual([blank,changed,blank]);
+});
+
+test('a partial failure invalidates A even if the failed restore is abandoned',async()=>{
+ const changed=completeWelcome(blank);
+ let disk=blank;
+ const writer=createPersister(async value=>{
+  disk=value;
+  if(value===changed)throw new Error('failed after replacement');
+ },()=>{});
+ await writer.save(blank);
+ expect(await writer.save(changed)).toBeNull();
+ writer.abandon(changed);
+ await writer.checkpoint(blank);
+ expect(disk).toBe(blank);
+});
+
+test('a checkpoint replaces a failed pending write before a later flush',async()=>{
+ const changed=completeWelcome(blank);
+ const writes:typeof blank[]=[];
+ const writer=createPersister(async value=>{
+  writes.push(value);
+  if(value===changed)throw new Error('full');
+ },()=>{});
+ await writer.save(blank);
+ expect(await writer.checkpoint(changed)).toBeNull();
+ await writer.checkpoint(blank);
+ expect(await writer.flush()).toBeNull();
+ expect(writes).toEqual([blank,changed,blank]);
+});
