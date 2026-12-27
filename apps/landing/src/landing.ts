@@ -197,7 +197,7 @@ tools.forEach((details) => {
     tools.forEach((other) => {
       if (other !== details) other.open = false
     })
-    phoneScreen.src = `/screens/${details.dataset.img}.png`
+    phoneScreen.src = `/screens/${details.dataset.img}.webp`
     phoneScreen.alt = `${details.querySelector('summary')?.textContent ?? ''} en Granea`
   }
 })
