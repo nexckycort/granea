@@ -15,3 +15,5 @@ concurrency:
 jobs:
   check:
     uses: ./.github/workflows/check.yml
+    with:
+      split-mobile-tests: true

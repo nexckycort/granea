@@ -2,6 +2,10 @@ name: Workspace checks
 
 on:
   workflow_call:
+    inputs:
+      split-mobile-tests:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,4 +29,11 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: pnpm install --frozen-lockfile
+      # Keep recursive workspace discovery and change only this runner's mobile test command.
+      - name: Split mobile tests across two Bun processes
+        if: inputs.split-mobile-tests
+        working-directory: apps/mobile
+        run: |
+          test "$(pnpm pkg get scripts.test)" = "bun test tests"
+          pnpm pkg set scripts.test="bash ../../scripts/quality-mobile.sh"
       - run: pnpm run check
