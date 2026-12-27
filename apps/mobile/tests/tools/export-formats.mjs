@@ -63,12 +63,29 @@ const stub=()=>null;
 const views=Object.fromEntries(['Canvas','Fill','Group','Picture','Rect','Shader','ImageShader','Text','useFont'].map(name=>[name,stub]));
 mock.module('@shopify/react-native-skia',()=>({...views,processUniforms:shaders.processUniforms,...types,Skia}));
 
+const fontUri='inter.ttf';
+const fontBytes=await Bun.file(import.meta.dir+'/../../node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf').bytes();
+mock.module('@expo-google-fonts/inter/400Regular',()=>({Inter_400Regular:fontUri}));
+mock.module('@expo-google-fonts/instrument-serif/400Regular',()=>({InstrumentSerif_400Regular:0}));
+mock.module('@expo-google-fonts/instrument-serif/400Regular_Italic',()=>({InstrumentSerif_400Regular_Italic:0}));
+mock.module('../../src/lib/asset-file',()=>({assetFile:async uri=>({uri})}));
+let reads=0,parses=0,releases=0;
+const parse=Skia.Typeface.MakeFreeTypeFaceFromData.bind(Skia.Typeface);
+Skia.Typeface.MakeFreeTypeFaceFromData=data=>{
+ parses++;
+ const face=parse(data),dispose=face.dispose.bind(face);
+ face.dispose=()=>{releases++;dispose();};
+ return face;
+};
 const disk=new Map();
 class File{
  constructor(...parts){this.uri=parts.map(part=>part.uri??part).join('/');}
  get exists(){return disk.has(this.uri);}
  create(){disk.set(this.uri,new Uint8Array());}
- async bytes(){return disk.get(this.uri);}
+ async bytes(){
+  if(this.uri===fontUri){reads++;return fontBytes;}
+  return disk.get(this.uri);
+ }
  async write(bytes){disk.set(this.uri,bytes);}
  delete(){if(!disk.delete(this.uri))throw new Error('missing '+this.uri);}
 }
@@ -76,7 +93,7 @@ mock.module('expo-file-system',()=>({File,Paths:{cache:{uri:'file:///cache'}}}))
 mock.module('react-native',()=>({ActivityIndicator:stub,AppState:{addEventListener(){}},Image:stub,PixelRatio:{get:()=>1},View:stub}));
 for(const [file,names] of Object.entries({
  'signature/signature-ui':['SignedPreview'],
- 'stamp/photo-stamp-render':['preparePhotoStamp','PhotoStampRender'],'lib/image-cache':['useImageResult'],
+ 'lib/image-cache':['useImageResult'],
  'i18n/language-provider':['useTranslation'],'components/ui/ui':['Txt'],'theme/theme':['C'],'render/staged-preview':['useStagedPicture'],
 }))mock.module(import.meta.dir+'/../../src/'+file,()=>Object.fromEntries(names.map(name=>[name,stub])));
 const signed=[];
@@ -247,4 +264,47 @@ assert.deepEqual(leftovers(),[]);
 native=null;
 assert.equal(await run(settings),false);
 assert.match(gallery.at(-1).uri,/\.jpg$/);
+
+// Identical sources leave only the stamp to compare across phases.
+const {exportMotionGif}=await import('../../src/export/export-motion-gif.ts');
+const {defaultFraming}=await import('../../src/composition/composition.ts');
+const composition={kind:'wiggle',first:defaultFraming,second:defaultFraming,source:photo,blend:'Normal',opacity:100,swapped:false};
+const stamp={text:'Granea',light:true,position:'Bottom right'};
+const edit={...freshEdit(),composition,stamp};
+const motion=(signal=new AbortController().signal,progress=()=>{})=>exportMotionGif({...photo,edit},defaults,'GIF',signal,progress);
+await run({format:'PNG'},edit);
+const reference=gallery.at(-1).bytes;
+assert.deepEqual([reads,parses,releases],[1,1,1]);
+native={async encode(frames,uri){
+ assert.equal(frames.length,12);
+ for(const frame of frames)assert.deepEqual(disk.get(frame),reference);
+ return uri;
+}};
+await motion();
+assert.deepEqual([reads,parses,releases],[2,2,2]);
+assert.equal(shared.at(-1).mimeType,'image/gif');
+const cancel=new AbortController();
+await assert.rejects(motion(cancel.signal,()=>cancel.abort()),/cancelada/);
+assert.deepEqual([reads,parses,releases],[3,3,3]);
+failsAfter=0;
+await assert.rejects(motion(),/No se pudo codificar la foto/);
+assert.deepEqual([reads,parses,releases],[4,4,4]);
+assert.deepEqual(leftovers(),[]);
+
+// The same caption must be placed again if the output or film border changes.
+const {FrameResources}=await import('../../src/render/frame-resources.ts');
+const resources=new FrameResources();
+const firstStamp=await resources.prepareStamp(stamp,640,480,1);
+assert.equal(await resources.prepareStamp(stamp,640,480,1),firstStamp);
+await resources.prepareStamp(stamp,640,400,1);
+await resources.prepareStamp(stamp,600,400,1);
+await resources.prepareStamp(stamp,600,400,.8);
+assert.deepEqual([reads,parses,releases],[8,8,7]);
+resources.dispose();
+assert.equal(releases,8);
+
+// Failure before a prepared caption reaches its owner must also release the face.
+Skia.Font=()=>{throw new Error('font allocation');};
+await assert.rejects(motion(),/font allocation/);
+assert.deepEqual([reads,parses,releases],[9,9,9]);
 process.exit(0);
