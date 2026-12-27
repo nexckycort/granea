@@ -51,8 +51,8 @@ export function definedClasses(dex:Uint8Array):string[]{
   // The string starts with its length as a ULEB128 number and ends with a zero byte.
   while(dex[offset]!&0x80)offset++;
   offset++;
-  let end=offset;
-  while(dex[end]!==0)end++;
+  const end=dex.indexOf(0,offset);
+  if(end<0)throw new Error('Truncated dex class descriptor.');
   classes.push(new TextDecoder().decode(dex.subarray(offset,end)));
  }
  return classes;

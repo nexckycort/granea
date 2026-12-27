@@ -1,8 +1,7 @@
 import {expect,test} from 'bun:test';
 import {readFileSync,readdirSync} from 'node:fs';
-import {createRequire} from 'node:module';
 import path from 'node:path';
-import CanvasKitInit from 'canvaskit-wasm';
+import {createCanvasKit} from './fixtures/canvaskit';
 import {addStroke,clearMarks,coverCrop,fitEdge,hasMarks,includes,maxPoints,noEdits,sideOf,togglePoint,undo,type Point} from '../src/cutout/cutout-model';
 import {cutoutShaderSource,cutoutUniforms,defaultEdge,type Look} from '../src/cutout/cutout-shader';
 import {signedDistance,type Raster} from '../src/cutout/mask-math';
@@ -10,8 +9,7 @@ import {maskEdge,segmentation} from '../src/cutout/segment';
 import {hasTranslation} from '../src/i18n/copy.ts';
 import {cutoutCopy} from '../src/i18n/cutout-copy';
 
-const require=createRequire(import.meta.url);
-const CK=await CanvasKitInit({locateFile:file=>path.join(path.dirname(require.resolve('canvaskit-wasm')),file)});
+const CK=await createCanvasKit();
 const effect=CK.RuntimeEffect.Make(cutoutShaderSource,error=>{throw new Error(error);})!;
 type Rgb=[number,number,number];
 

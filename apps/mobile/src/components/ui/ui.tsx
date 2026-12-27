@@ -16,6 +16,13 @@ export const barHeight=56;
 export function Txt({children,size=15,color=C.ink,weight='400',style,lines}:{children:ReactNode;size?:number;color?:string;weight?:TextStyle['fontWeight'];style?:TextStyle;lines?:number}){
  return <Text numberOfLines={lines} style={[{color,fontSize:size,fontFamily:weight==='600'||weight==='700'?'Inter_600SemiBold':'Inter_400Regular'},style]}>{children}</Text>;
 }
+export function Notice({text,busy,children}:{text:string;busy?:boolean;children?:ReactNode}){
+ return <ScrollView contentContainerStyle={s.notice}>
+  {busy&&<ActivityIndicator color={C.amber}/>}
+  <View accessible accessibilityLiveRegion="polite"><Txt size={14}>{text}</Txt></View>
+  {children}
+ </ScrollView>;
+}
 export function Brand({size=36}:{size?:number}){return <Text style={{fontFamily:'InstrumentSerif_400Regular_Italic',fontSize:size,color:C.paper,letterSpacing:-1.9}}>granea.</Text>;}
 export function Title({children,size=34,color=C.paper,style}:{children:ReactNode;size?:number;color?:string;style?:TextStyle}){
  return <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.6} style={[{fontFamily:'InstrumentSerif_400Regular_Italic',fontSize:size,color,letterSpacing:-.8},style]}>{children}</Text>;
@@ -73,6 +80,7 @@ export function TabBar({items,active,onChange}:{items:{name:string;icon:LucideIc
  return <View style={{flexDirection:'row',justifyContent:'space-around',alignItems:'center',borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:C.line,paddingVertical:8,minHeight:64,backgroundColor:C.bg}}>{items.map(({name,icon:Icon,action})=><Press key={name} scale={.92} accessibilityRole={action?"button":"tab"} accessibilityLabel={t(name)} accessibilityState={action?undefined:{selected:active===name}} onPress={()=>{if(!action&&active!==name)haptic('tick');onChange(name);}} style={{flex:1,alignItems:'center',justifyContent:'center',gap:4,minHeight:46}}>{action==="primary"?<View style={{width:43,height:43,borderRadius:24,backgroundColor:C.amber,alignItems:'center',justifyContent:'center'}}><Icon size={23} color={C.black} strokeWidth={1.7}/></View>:<><Icon size={22} color={active===name?C.amber:C.ink} strokeWidth={1.6}/><Text adjustsFontSizeToFit numberOfLines={1} style={{fontFamily:'InstrumentSerif_400Regular',fontSize:16,color:active===name?C.amber:C.ink,borderBottomWidth:1.5,borderBottomColor:active===name?C.amber:'transparent'}}>{t(name)}</Text></>}</Press>)}</View>;
 }
 export const s=StyleSheet.create({
+ notice:{gap:12,paddingVertical:12},
  icon:{width:44,height:44,alignItems:'center',justifyContent:'center',borderRadius:22},
  button:{minHeight:49,borderRadius:R.medium,overflow:'hidden',alignItems:'center',justifyContent:'center',flexDirection:'row',gap:9,paddingHorizontal:16},
  pillArea:{position:'absolute',top:3,bottom:3,left:3,right:3},

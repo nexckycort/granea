@@ -1,16 +1,13 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createRequire} from 'node:module';
-import path from 'node:path';
 import {test} from 'bun:test';
-import CanvasKitInit from 'canvaskit-wasm';
+import {createCanvasKit} from './fixtures/canvaskit';
 import {neutralDevelop,toneNodes,type Develop} from '../src/editor/develop';
 import {postKey,calibrationMatrix,developPostSource,developPostUniforms,developPreSource,developPreUniforms,developStages,estimateAirlight,type PostFeatures,type PreFeatures} from '../src/editor/develop-shader';
 import {parseLightroomPreset} from '../src/presets/lightroom-file';
 import {lightroomRecipe} from '../src/presets/lightroom-preset';
 
-const require=createRequire(import.meta.url);
-const CK=await CanvasKitInit({locateFile:file=>path.join(path.dirname(require.resolve('canvaskit-wasm')),file)});
+const CK=await createCanvasKit();
 type RGB=[number,number,number];
 const solid=(rgb:RGB)=>CK.RuntimeEffect.Make(`half4 main(float2 p){return half4(${rgb.map(value=>(value/255).toFixed(5)).join(',')},1.);}`)!.makeShader([]);
 const pack=(fx:NonNullable<ReturnType<typeof CK.RuntimeEffect.Make>>,values:Record<string,number[]>)=>{

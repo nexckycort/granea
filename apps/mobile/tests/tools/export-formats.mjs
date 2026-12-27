@@ -58,7 +58,6 @@ Skia.Image.MakeRowEncoder=(width,height,format,quality)=>{
   dispose(){state.disposed=true;},
  };
 };
-Skia.Surface.purgeCaches=()=>{};
 const stub=()=>null;
 const views=Object.fromEntries(['Canvas','Fill','Group','Picture','Rect','Shader','ImageShader','Text','useFont'].map(name=>[name,stub]));
 mock.module('@shopify/react-native-skia',()=>({...views,processUniforms:shaders.processUniforms,...types,Skia}));

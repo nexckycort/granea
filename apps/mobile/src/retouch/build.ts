@@ -1,3 +1,4 @@
+import {withResources} from '../render/resources';
 import type {SkImage} from '@shopify/react-native-skia';
 import {referenceColor} from './color';
 import {completeHole} from './complete';
@@ -8,7 +9,7 @@ import {healOffset} from './heal';
 import {blendPatch,patchBox} from './membrane';
 import type {Face} from '../makeup/face';
 import {clip,grow,normalized,scaled,strokeBounds,type Box,type Operation,type Settings,type Stroke,type Tool} from './model';
-import {readArea,readMask,shrinkArea,withResources} from './raster';
+import {readArea,readMask,shrinkArea} from './raster';
 import {rebuildHole} from './rebuild';
 import {smoothTone} from './smooth';
 import {underEyeTone} from './tone';

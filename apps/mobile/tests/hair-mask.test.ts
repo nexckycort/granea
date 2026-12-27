@@ -67,7 +67,6 @@ const settings={...defaults.Cabello,amount:100,color:'Azul' as const};
 function session(image:Image){
  const renderer=raster.createRenderer(image),{render}=renderer;
  return {
-  render,
   select:(operations:Operation[],selector:HairSelector=findHair)=>build.addHairSelection({operations,face:frontalFace,settings,open:false,select:selector,render,cancelled:()=>false}),
   paint:(operations:Operation[],stroke:Stroke)=>build.addStrokes({operations,strokes:[stroke],tool:'Cabello',settings,open:false,render,cancelled:()=>false}),
   color:(operations:Operation[],x:number,y:number)=>{

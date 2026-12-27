@@ -1,7 +1,8 @@
+import {withResources} from './resources';
 import {BlendMode,Skia,createPicture,type SkImage,type SkPicture,type SkShader} from '@shopify/react-native-skia';
 import {useEffect,useMemo,useState} from 'react';
 import {offscreen} from './offscreen';
-import {photoStages,type Own,type PhotoInput} from './compose';
+import {photoStages,type PhotoInput} from './compose';
 import {reportError} from '../lib/report-error';
 
 /** Draws a stage at once on the shared surface. The result does not belong to the GPU, so any thread can use it. */
@@ -23,12 +24,6 @@ export function rasterize(shader:SkShader,width:number,height:number){
   if(!copy)throw new Error('Memoria insuficiente para la vista previa.');
   return copy;
  }finally{paint.dispose();}
-}
-
-function withResources<T>(task:(own:Own)=>T){
- const resources:{dispose():void}[]=[];
- try{return task(resource=>{resources.push(resource);return resource;});}
- finally{for(const resource of resources.reverse())resource.dispose();}
 }
 
 /** Finished stages of one view, so a slider only renders again from the stage it changes. */

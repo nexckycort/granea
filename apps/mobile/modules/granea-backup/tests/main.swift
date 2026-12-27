@@ -81,6 +81,7 @@ func selfCheck() throws {
   let store = BackupFiles(root: root)
   try manager.createSymbolicLink(at: root.appendingPathComponent("granea-photos/link"), withDestinationURL: photo)
   check("list skips links", try store.list(["granea-photos", "missing"]).map(\.path) == ["granea-photos/a.jpg", "granea-photos/recipes/empty.jpg"])
+  check("a failed inventory is not an empty folder", (try? store.list(["granea-photos/a.jpg/child"])) == nil)
   try put("new", Data("new".utf8))
   try put("old", Data("old".utf8))
   check("identical", try !store.identical("new", "old") && store.identical("new", "new"))

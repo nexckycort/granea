@@ -12,12 +12,6 @@
       "supportsTablet": true,
       "infoPlist": {
         "CFBundleDevelopmentRegion": "en",
-        "CFBundleLocalizations": [
-          "en",
-          "es",
-          "en",
-          "es"
-        ],
         "ITSAppUsesNonExemptEncryption": false,
         "LSSupportsOpeningDocumentsInPlace": false,
         "CFBundleDocumentTypes": [

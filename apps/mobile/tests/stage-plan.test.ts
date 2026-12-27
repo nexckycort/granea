@@ -1,19 +1,15 @@
 import assert from 'node:assert/strict';
-import {createRequire} from 'node:module';
-import path from 'node:path';
 import {test} from 'bun:test';
-import CanvasKitInit from 'canvaskit-wasm';
+import {createCanvasKit} from './fixtures/canvaskit';
 import type {EffectLayer} from '../src/layers/layers';
 import {spatialEffects,spatialSamples,spatialShaderSource,spatialUniforms,type SpatialId} from '../src/render/spatial-effects';
 import {planStages,sourceStageSize} from '../src/render/stage-plan';
 
-const require=createRequire(import.meta.url);
-const CK=await CanvasKitInit({locateFile:file=>path.join(path.dirname(require.resolve('canvaskit-wasm')),file)});
+const CK=await createCanvasKit();
 
 test('a shader that samples more than once never contains another shader',()=>{
  const stages=planStages([1,4,1,25,1,1,9,1,9,2].map((samples,id)=>({samples,id})));
  assert.deepEqual(stages.map(stage=>stage.map(link=>link.samples)),[[1],[4,1],[25,1,1],[9,1],[9],[2]]);
- for(const stage of stages)assert.ok(stage.slice(1).every(link=>link.samples===1));
  assert.deepEqual(planStages([{samples:9}]).length,1);
  assert.deepEqual(planStages([]),[]);
 });

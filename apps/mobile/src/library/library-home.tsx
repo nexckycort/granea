@@ -29,7 +29,9 @@ import {
   builtInRecipes,
   pastePhotoEdit,
   uid,
+  type Album,
   type Edit,
+  type Photo,
   type Recipe,
 } from '../editor/model';
 import { useExportQueue } from '../export/export-queue-provider';
@@ -68,18 +70,18 @@ export function LibraryHome() {
   const inspected = sheet==='details' ? db.photos.find((p) => p.id === selected[0]) : undefined;
   const allFavorite = selected.length > 0 && db.photos.every((p) => !selectedIds.has(p.id) || p.favorite);
   const recipes = [...db.recipes, ...builtInRecipes];
-  function applyRecipe(recipe: Recipe, ids: string[]) {
+  function editPhotos(ids: string[], edit: (photo: Photo) => Photo) {
     const targets = new Set(ids);
     setDB((d) => ({
       ...d,
-      photos: d.photos.map((p) =>
-        targets.has(p.id) ? applyPhotoRecipe(p, recipe) : p,
-      ),
+      photos: d.photos.map((p) => targets.has(p.id) ? edit(p) : p),
     }));
     finishSelection();
-
     closeSheet('batchMenu');
     haptic('success');
+  }
+  function applyRecipe(recipe: Recipe, ids: string[]) {
+    editPhotos(ids, (photo) => applyPhotoRecipe(photo, recipe));
     showToast(t('Preset aplicado'));
   }
   function copyPhotoEdit(id: string) {
@@ -91,16 +93,7 @@ export function LibraryHome() {
     haptic('success');
   }
   function pasteEdit(source: Edit, ids: string[], groups?: PasteGroup[]) {
-    const targets = new Set(ids);
-    setDB((d) => ({
-      ...d,
-      photos: d.photos.map((p) =>
-        targets.has(p.id) ? (groups ? pasteSelected(p, source, groups) : pastePhotoEdit(p, source)) : p,
-      ),
-    }));
-    finishSelection();
-    closeSheet('batchMenu');
-    haptic('success');
+    editPhotos(ids, (photo) => groups ? pasteSelected(photo, source, groups) : pastePhotoEdit(photo, source));
     showToast(t('Edición pegada'));
   }
   // Files stay on disk until the sweep of the next launch, so undoing only puts the records back.
@@ -132,9 +125,17 @@ export function LibraryHome() {
         ),
     });
   }
-  function fileUnder(name: string) {
-    haptic('success');
-    showToast(t('Añadida a {name}', { name }));
+  function moveToAlbum(album?: Album) {
+    setDB((d) => ({
+      ...d,
+      photos: d.photos.map((p) => selectedIds.has(p.id) ? { ...p, albumId: album?.id } : p),
+    }));
+    closeSheet('albumMenu');
+    finishSelection();
+    if (album) {
+      haptic('success');
+      showToast(t('Añadida a {name}', { name: album.name }));
+    }
   }
   function removeSelected(ids: string[]) {
     const run = () => {
@@ -303,32 +304,13 @@ export function LibraryHome() {
               key={a.id}
               title={a.name}
               icon={Folder}
-              onPress={() => {
-                setDB((d) => ({
-                  ...d,
-                  photos: d.photos.map((p) =>
-                    selectedIds.has(p.id) ? { ...p, albumId: a.id } : p,
-                  ),
-                }));
-                closeSheet('albumMenu');
-                finishSelection();
-                fileUnder(a.name);
-              }}
+              onPress={() => moveToAlbum(a)}
             />
           ))}
           <Row
             title={t('Sin álbum')}
             icon={FolderOpen}
-            onPress={() => {
-              setDB((d) => ({
-                ...d,
-                photos: d.photos.map((p) =>
-                  selectedIds.has(p.id) ? { ...p, albumId: undefined } : p,
-                ),
-              }));
-              closeSheet('albumMenu');
-              finishSelection();
-            }}
+            onPress={() => moveToAlbum()}
           />
           <Row
             title={t('Crear álbum')}

@@ -1,4 +1,5 @@
-import {runShader,pixelsOf,withResources} from './raster';
+import {withResources} from '../render/resources';
+import {runShader,pixelsOf} from './raster';
 import type {SkImage} from '@shopify/react-native-skia';
 
 const softenSource=`

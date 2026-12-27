@@ -1,12 +1,8 @@
 // Spanish QA library, unedited Grupo.jpg with two front-facing people, first selected.
-import {openPhoto,find,tap,run,snapshot,wait} from './device.mjs';
+import {appId,openPhoto,openTool,find,tap,run,snapshot,wait} from './device.mjs';
 async function openRetouch(){
  await find('Exportar');
- if(!snapshot().some(n=>n.label==='Retoque')){
-  const {x,y,width,height}=(await find('Efectos')).rect;
-  run('swipe',String(Math.round(x+width/2)),String(Math.round(y+height/2)),'80',String(Math.round(y+height/2)));
- }
- await tap('Retoque');
+ await openTool('Retoque',80);
 }
 async function expectLooks(first,second){
  await tap('Persona 1');
@@ -54,8 +50,8 @@ await tap("Aplicar revelado");
 await find("Ver original");
 await wait(1200);
 // Both survive a cold start.
-run('close','cc.evuo.granea');
-run('open','cc.evuo.granea');
+run('close',appId);
+run('open',appId);
 await openPhoto('Grupo.jpg');
 await openRetouch();
 await expectLooks('Natural','Coral');

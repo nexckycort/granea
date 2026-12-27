@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { type Panel } from '../editor/editor';
+import { type Panel } from '../editor/editor-categories';
 import { type Edit } from '../editor/model';
 import { useCatalog } from '../library/catalog-provider';
 import { createPhotoFinder } from '../library/find-photo';

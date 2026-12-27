@@ -46,3 +46,21 @@ export async function openPhoto(label){
  run('press','@'+tile.ref);
  await find('Exportar');
 }
+
+export async function openTool(label,endX){
+ if(!snapshot().some(node=>node.label===label)){
+  const {x,y,width,height}=(await find('Efectos')).rect;
+  const row=String(Math.round(y+height/2));
+  run('swipe',String(Math.round(x+width/2)),row,String(endX),row);
+ }
+ await tap(label);
+}
+
+export async function searchCamera(query){
+ await tap('Cámara');
+ await find('Capturar foto');
+ await tap('Explorar cámaras');
+ const input=await find('Nombre, formato o escena');
+ run('press','@'+input.ref);
+ run('type',query);
+}

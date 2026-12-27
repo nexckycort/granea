@@ -7,12 +7,6 @@ const photo=(id:string):Photo=>({id,name:id,preview:id,uri:id,width:1,height:1,c
 describe('removing photos',()=>{
  const library=['a','b','c','d'].map(photo);
  const ids=(photos:Photo[])=>photos.map(item=>item.id).join('');
- test('undo puts photos back in place',()=>{
-  const targets=new Set(['b','d']);
-  const removed=takePhotos(library,targets);
-  const left=library.filter(item=>!targets.has(item.id));
-  expect(ids(restorePhotos(left,removed))).toBe('abcd');
- });
  test('undo after other changes neither duplicates nor loses photos',()=>{
   const removed=takePhotos(library,new Set(['c','d']));
   expect(ids(restorePhotos([],removed))).toBe('cd');

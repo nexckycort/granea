@@ -1,4 +1,4 @@
-export type Panel='Filtros'|'Luz'|'Curvas'|'Color'|'HSL'|'Película'|'Grano'|'Viñeta'|'Fecha y texto'|'Detalles'|'Lente'|'Máscaras'|'Composición'|'Maquillaje'|'Ojos'|'Capas'|'Recortar'|'Perspectiva'|null;
+export type Panel='Filtros'|'Luz'|'Curvas'|'Color'|'HSL'|'Película'|'Fecha y texto'|'Detalles'|'Lente'|'Máscaras'|'Composición'|'Maquillaje'|'Ojos'|'Capas'|'Recortar'|'Perspectiva'|null;
 
 export const categories:readonly {name:string;panels:readonly NonNullable<Panel>[]}[]=[
  {name:'Presets',panels:['Filtros']},
@@ -11,10 +11,7 @@ export const categories:readonly {name:string;panels:readonly NonNullable<Panel>
  {name:'Recorte',panels:['Recortar','Perspectiva']},
 ];
 
-const filmTools:readonly NonNullable<Panel>[]=['Grano','Viñeta'];
-
-export function categoryOf(panel:Panel|null){
+export function categoryOf(panel:Panel){
  if(!panel)return undefined;
- if(filmTools.includes(panel))return categories[3];
  return categories.find(category=>category.panels.includes(panel));
 }

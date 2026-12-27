@@ -1,5 +1,8 @@
 /** Short messages that confirm or explain what just happened. */
 export const feedbackCopy:Readonly<Record<string,string>>={
+ 'No se pudo guardar la preferencia':'Could not save your preference',
+ 'Los informes siguen desactivados.':'Error reports are still off.',
+ 'Los informes están desactivados por ahora. Al reiniciar podrían volver a activarse.':'Error reports are off for now. They may turn back on when the app restarts.',
  'Respuesta háptica':'Haptic feedback',
  'Restablecer {name}':'Reset {name}',
  'Foto eliminada':'Photo removed',

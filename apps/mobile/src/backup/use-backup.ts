@@ -38,11 +38,7 @@ export function useBackup(){
   job.current.cancelled=true;
   backupModule()?.cancel();
  }
- useEffect(()=>()=>{
-  if(!job.current)return;
-  job.current.cancelled=true;
-  backupModule()?.cancel();
- },[]);
+ useEffect(()=>cancel,[]);
 
  async function run(title:string,work:(module:BackupModule,check:()=>void)=>Promise<void>){
   if(job.current||importBlocked())return;
@@ -95,6 +91,12 @@ export function useBackup(){
  });
 
  function restored(mode:Mode,result:RestoreResult){
+  if(result.kind==='pending'){
+   reportError('backup',result.error);
+   haptic('warn');
+   showDialog(t('Restaurar copia'),t('La biblioteca se guardó, pero la restauración no terminó. Vuelve a abrir Granea para reintentar los pasos pendientes.'));
+   return;
+  }
   const lines=mode==='replace'?[t('Fotos restauradas: {count}',{count:result.added})]:[
    t('Fotos añadidas: {count}',{count:result.added}),
    result.updated?t('Fotos actualizadas con las ediciones de la copia: {count}',{count:result.updated}):'',

@@ -5,7 +5,6 @@ const day=24*60*60*1000;
 const start=new Date('2026-03-01T10:00:00Z').getTime();
 const stored=new Map();
 let reads=0,writes=0,failRead=false,failWrite=false;
-const native=name=>({File:class{},Directory:class{},Paths:{},name});
 mock.module('@react-native-async-storage/async-storage',()=>({default:{
  getItem:async key=>{
   reads++;
@@ -19,7 +18,7 @@ mock.module('@react-native-async-storage/async-storage',()=>({default:{
  },
 }}));
 mock.module('expo',()=>({requireOptionalNativeModule:()=>null}));
-mock.module('expo-file-system',()=>native('files'));
+mock.module('expo-file-system',()=>({File:class{},Directory:class{},Paths:{},name:'files'}));
 mock.module('expo-image-manipulator',()=>({ImageManipulator:{},SaveFormat:{}}));
 mock.module('../../src/lib/images',()=>({images:{}}));
 mock.module('../../src/lib/asset-file',()=>({assetFile:()=>assert.fail('unused')}));

@@ -1,8 +1,8 @@
-import {useState,type ReactNode} from 'react';
-import {ActivityIndicator,ScrollView,StyleSheet,View} from 'react-native';
+import {useState} from 'react';
+import {ScrollView,StyleSheet,View} from 'react-native';
 import {ArrowLeft,ArrowRight,Brush,CircleDashed,Cloud,Contrast,Copy,Eye,EyeOff,Highlighter,Image,Pencil,Plus,ScanLine,Target,Trash2,UserRound,X,type LucideIcon} from 'lucide-react-native';
 import {NameSheet} from '../components/name-sheet';
-import {Button,Chips,Control,Group,IconButton,Row,Segments,Txt} from '../components/ui/ui';
+import {Button,Chips,Control,Group,IconButton,Row,Segments,Notice,Txt} from '../components/ui/ui';
 import {uid} from '../editor/model';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
@@ -51,14 +51,6 @@ export function MaskPanel({masks}:{masks:Masks}){
    {finders.map(({kind,icon})=><Row key={kind} title={t(kind)} subtitle={t('Selección automática en tu dispositivo')} icon={icon} onPress={()=>masks.find(kind)}/>)}
    {drawn.map(({kind,name,icon})=><Row key={kind} title={t(name)} icon={icon} onPress={()=>masks.add(kind)}/>)}
   </Group>:selected?<MaskSettings key={selected.id} mask={selected} label={label} full={full} masks={masks} doubtful={detection.kind==='doubtful'&&detection.target===selected.area.kind}/>:null}
- </ScrollView>;
-}
-
-function Notice({text,busy,children}:{text:string;busy?:boolean;children:ReactNode}){
- return <ScrollView contentContainerStyle={styles.notice}>
-  {busy&&<ActivityIndicator color={C.amber}/>}
-  <View accessible accessibilityLiveRegion="polite"><Txt size={14}>{text}</Txt></View>
-  {children}
  </ScrollView>;
 }
 
@@ -118,7 +110,6 @@ function AreaSettings({area,masks}:{area:RasterArea;masks:Masks}){
 
 const styles=StyleSheet.create({
  content:{gap:4,paddingBottom:12},
- notice:{gap:12,paddingVertical:12},
  row:{flexDirection:'row',alignItems:'center',gap:4},
  grow:{flex:1},
  actions:{flexDirection:'row',flexWrap:'wrap'},

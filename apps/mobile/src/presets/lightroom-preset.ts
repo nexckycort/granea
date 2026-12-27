@@ -2,7 +2,7 @@ import {composeToneCurves,namedCurves,parametricCurve,pointCurve} from './lightr
 import {defaultProfiles,monochromeProfile,type LightroomSettings,type LightroomValue} from './lightroom-file';
 import {basicToneCurve,whiteBalanceGains,type BasicTone} from './lightroom-tone';
 import {neutralDevelop,type ColorGrade,type Develop,type Triple} from '../editor/develop';
-import {freshEdit,uid,type Edit,type Recipe} from '../editor/model';
+import {freshEdit,uid,type Recipe} from '../editor/model';
 
 export type ImportReport={approximated:string[];unsupported:string[]};
 
@@ -17,10 +17,8 @@ const ignoredKeys=new Set(['PresetType','Cluster','UUID','CameraModelRestriction
  'ToneCurveName','ToneCurveName2012','ParametricShadowSplit','ParametricMidtoneSplit','ParametricHighlightSplit','ConvertToGrayscale',
  'Treatment','AlreadyApplied','CameraProfile','CameraProfileDigest','LuminanceNoiseReductionDetail','LuminanceNoiseReductionContrast',
  'ColorNoiseReductionDetail','ColorNoiseReductionSmoothness','GrainSeed','PostCropVignetteStyle','AutoTone','AutoExposure','AutoContrast',
- 'AutoBrightness','AutoShadows','HDREditMode','EnableCalibration','EnableColorAdjustments','EnableDetail','EnableEffects','EnableGrayscaleMix',
- 'EnableLensCorrections','EnableRedEye','EnableRetouch','EnableSharpening','EnableSplitToning','EnableToneCurve','EnableTransform',
- 'EnableCircularGradientBasedCorrections','EnableGradientBasedCorrections','EnablePaintBasedCorrections','EnableMaskGroupBasedCorrections',
- 'Look','LookTable','RGBTable','CurveRefineSaturation','LensProfileSetup','PostCropVignetteStyle','ToneMapStrength','SDRBrightness','SDRContrast','SDRHighlights','SDRShadows','SDRWhites','SDRBlend']);
+ 'AutoBrightness','AutoShadows','HDREditMode',
+ 'Look','LookTable','RGBTable','CurveRefineSaturation','ToneMapStrength','SDRBrightness','SDRContrast','SDRHighlights','SDRShadows','SDRWhites','SDRBlend']);
 /** Lens corrections, geometry and crop stay with the photo, like every Granea preset. */
 const geometryKeys=/^(Lens|Crop|HasCrop|Perspective|Upright|Defringe|AutoLateralCA|ChromaticAberration|Orientation|AutoWhiteVersion)/;
 const localKeys=/BasedCorrections$|^RetouchAreas$|^RetouchInfo$|^RedEyeInfo$|^SpotRemoval/;
@@ -37,7 +35,6 @@ export function lightroomRecipe(settings:LightroomSettings,fallbackName:string):
   return value;
  };
  const legacy=(key:string)=>{const value=number(key);if(value!==undefined)approximated.add('Ajustes de Lightroom antiguos');return value;};
- const edit:Edit=freshEdit();
  const develop:Develop=neutralDevelop();
  for(const key of legacyKeys)used.add(key);
 
@@ -121,12 +118,11 @@ export function lightroomRecipe(settings:LightroomSettings,fallbackName:string):
  }
  for(const key of unknown.slice(0,8))unsupported.add(key);
 
- const empty=JSON.stringify(edit)===JSON.stringify(freshEdit())&&JSON.stringify(develop)===JSON.stringify(neutralDevelop());
+ const empty=JSON.stringify(develop)===JSON.stringify(neutralDevelop());
  if(empty)throw new Error(unsupported.size?'Este preset solo usa ajustes que Granea no puede aplicar.':'Este preset no tiene ajustes para aplicar.');
- const developed=JSON.stringify(develop)===JSON.stringify(neutralDevelop())?undefined:develop;
  return {
   recipe:{id:uid(),name:(settings.name?.trim()||fallbackName.trim()||'Lightroom').slice(0,80),description:'Importado de Lightroom',
-   category:settings.group?.trim().slice(0,40)||undefined,strength:100,edit:{...edit,develop:developed}},
+   category:settings.group?.trim().slice(0,40)||undefined,strength:100,edit:{...freshEdit(),develop}},
   report:{approximated:[...approximated],unsupported:[...unsupported]},
  };
 }

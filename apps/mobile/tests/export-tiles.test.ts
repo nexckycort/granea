@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
-import {createRequire} from 'node:module';
-import path from 'node:path';
 import {test} from 'bun:test';
-import CanvasKitInit,{type Canvas,type ImageInfo} from 'canvaskit-wasm';
+import type {Canvas,ImageInfo} from 'canvaskit-wasm';
+import {createCanvasKit} from './fixtures/canvaskit';
 import {exportTiles,readTile} from '../src/export/export-plan';
 
-const require=createRequire(import.meta.url);
-const CK=await CanvasKitInit({locateFile:file=>path.join(path.dirname(require.resolve('canvaskit-wasm')),file)});
+const CK=await createCanvasKit();
 const position=CK.RuntimeEffect.Make(`
 half4 main(float2 p){
  float2 pixel=floor(p);

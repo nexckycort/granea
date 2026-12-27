@@ -1,7 +1,6 @@
 import type {CameraLight,LightKind} from './viewfinder-look';
 
-export const rulerControls=['exposure','grain','light'] as const;
-export type RulerControl=typeof rulerControls[number];
+export type RulerControl='exposure'|'grain'|'light';
 /** `jumps` counts the values set without the ruler, which has to move to them. */
 export type OpenControl={kind:'menu'}|{kind:'ruler';control:RulerControl;jumps:number};
 export const menu:OpenControl={kind:'menu'};

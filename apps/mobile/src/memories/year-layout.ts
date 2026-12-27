@@ -12,7 +12,7 @@ export const yearPageHeight=(format:YearFormat)=>format==='Historia 9:16'?1920:1
 export type Box={x:number;y:number;width:number;height:number};
 export type PageText={text:string;x:number;y:number;size:number;font:'serif'|'sans';color:string;align:'left'|'center'|'right';maxWidth:number};
 export type PageLayout={
- key:string;height:number;background:string;
+ height:number;background:string;
  /** What a screen reader says, which leaves out the film edge. */
  label:string;
  shapes:(Box&{color:string;radius:number})[];
@@ -103,7 +103,7 @@ export function pageLayout(page:YearPage,index:number,format:YearFormat,words:Ye
   text(page.parts>1?page.part+' / '+page.parts:words.year,pageWidth-margin,top+96,28,{color:C.olive,align:'right',maxWidth:300});
   const box={x:margin,y:top+148,width,height:bottom-top-148};
   arrange(page.photos.map(aspectOf),box).forEach((cell,at)=>photos.push({...cell,photo:page.photos[at]!,slot:'pick'}));
-  return {key:'month-'+page.month+'-'+page.part,label:label(),height,background:C.paper,shapes,texts,photos};
+  return {label:label(),height,background:C.paper,shapes,texts,photos};
  }
  text(page.kind==='cover'?words.kicker:words.closing,margin,top+34,34,{color:C.amber});
  text(words.year,margin+6,top+346,380,{font:'serif'});
@@ -120,7 +120,7 @@ export function pageLayout(page:YearPage,index:number,format:YearFormat,words:Ye
     photos.push({...cell,photo:page.photo,slot:'cover'});
    }
   }
-  return {key:'cover',label:label(),height,background:C.black,shapes,texts,photos};
+  return {label:label(),height,background:C.black,shapes,texts,photos};
  }
  const statsTop=bottom-(words.stats.length-1)*58;
  words.stats.forEach((line,at)=>text(line,margin,statsTop+at*58,38,{color:at?C.sand:C.paper}));
@@ -131,5 +131,5 @@ export function pageLayout(page:YearPage,index:number,format:YearFormat,words:Ye
   shapes.push({x:margin+month*step+8,y:base-bar,width:step-16,height:bar,color:count?C.amber:C.olive,radius:Math.min(6,bar/2)});
   text(words.initial(month),margin+(month+.5)*step,base+44,26,{color:C.muted,align:'center',maxWidth:step});
  });
- return {key:'closing',label:label(),height,background:C.black,shapes,texts,photos};
+ return {label:label(),height,background:C.black,shapes,texts,photos};
 }

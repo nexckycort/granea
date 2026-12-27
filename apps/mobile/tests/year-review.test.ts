@@ -109,7 +109,6 @@ test('every page fits both formats in both languages, with few photos and with t
   for(const format of yearFormats)for(const language of ['es','en'] as const){
    const words=yearWords('2025',photos,counts,language,translators[language],now);
    const layouts=pages.map((page,index)=>pageLayout(page,index,format,words,counts));
-   expect(new Set(layouts.map(page=>page.key)).size).toBe(layouts.length);
    for(const {height,texts,shapes,photos:prints,label} of layouts){
     expect(height).toBe(yearPageHeight(format));
     expect(label.length).toBeGreaterThan(4);

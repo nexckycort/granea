@@ -52,16 +52,22 @@ function pickEmulator(requested:string|undefined){
  return running[0]!;
 }
 
-if(import.meta.main){
- const args=process.argv.slice(2);
+export function faceCheckArgs(args:string[]){
  const flag=args.indexOf('--serial');
  const requested=flag<0?undefined:args[flag+1];
- const apk=args.find((arg,index)=>!arg.startsWith('--')&&index!==flag+1);
- if(!apk||(flag>=0&&!requested)){
+ const apk=args.find((arg,index)=>!arg.startsWith('--')&&(flag<0||index!==flag+1));
+ if(!apk||(flag>=0&&!requested))return;
+ return {apk,requested};
+}
+
+if(import.meta.main){
+ const options=faceCheckArgs(process.argv.slice(2));
+ if(!options){
   console.error('Usage: bun scripts/release/check-face-detection.ts <release .apk> [--serial emulator-<port>]');
   process.exit(2);
  }
  try{
+  const {apk,requested}=options;
   const serial=pickEmulator(requested);
   adb(['install','-r',apk],serial);
   adb(['shell','am','force-stop',appId],serial);

@@ -33,7 +33,6 @@ export async function saveMemory(photos:Photo[],template:Template,progress:(done
    file.create();
    await file.write(snapshot.encodeToBytes(ImageFormat.JPEG,95));
    await addToGallery(file.uri);
-   return true;
   }finally{snapshot.dispose();if(file.exists)file.delete();}
  }finally{surface.dispose();}
 }

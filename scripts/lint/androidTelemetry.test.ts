@@ -108,6 +108,7 @@ const library=(...texts:string[])=>[{name:files[0]!,bytes:bytes('ELF',...texts)}
 test('the artifact check reads the classes a dex file defines, not the ones it mentions',()=>{
  expect(definedClasses(dex([face,stand],['Lcom/google/android/datatransport/cct/CctTransportBackend;']))).toEqual([face,stand]);
  expect(()=>definedClasses(new Uint8Array(200))).toThrow();
+ expect(()=>definedClasses(dex([face]).subarray(0,-1))).toThrow('Truncated dex class descriptor');
 });
 
 const secured=bytes('android.permission.INTERNET','networkSecurityConfig');

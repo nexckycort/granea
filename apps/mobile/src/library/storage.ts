@@ -176,10 +176,12 @@ export async function importOne(item:ImportItem,t:Translate,parentId?:string):Pr
   // Checked before any decoding, which a photo above the limit could not survive on a small phone.
   let dim=item.width&&item.height?validSize({width:item.width,height:item.height}):undefined;
   const reencode=async(name:string)=>{
-   const rendered=await renderJpeg(item.uri,new File(d,id+name+'.jpg'),undefined,originalQuality);
+   if(!dim)validSize(await getSize(item.uri));
+   const destination=track(new File(d,id+name+'.jpg'));
+   const rendered=await renderJpeg(item.uri,destination,undefined,originalQuality);
    // Re-encoding applies the EXIF rotation, so the size the picker reported may be swapped.
    dim=validSize(rendered);
-   return track(rendered.file);
+   return rendered.file;
   };
   if(/^(jpe?g|png|webp)$/.test(ext)){
    original=track(new File(d,id+'.'+ext));
