@@ -166,7 +166,7 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
  const edit=(value:unknown)=>{
   const decoded=decodeEdit(inlineLuts(value,luts));
   if(decoded)dropped+=editLosses(value,decoded);
-  return decoded&&mapEdit(decoded,path,data=>data);
+  return decoded&&namesFiles(decoded)?mapEdit(decoded,path,data=>data):decoded;
  };
  const list=<T,>(value:unknown,decode:(item:unknown)=>T|undefined)=>{
   if(!Array.isArray(value)){
