@@ -1,7 +1,7 @@
 // Spanish QA library, unedited Grupo.jpg with two front-facing people, first selected.
 import {appId,openPhoto,openTool,find,tap,run,snapshot,wait} from './device.mjs';
 async function openRetouch(){
- await find('Exportar');
+ await find('Guardar');
  await openTool('Retoque',80);
 }
 async function expectLooks(first,second){

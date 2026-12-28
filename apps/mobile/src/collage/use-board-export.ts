@@ -22,8 +22,8 @@ export function useBoardExport({board,scale,busy,wait,show,jump,project}:Options
   const {first}=exportReview(board,scale);
   const [w,h]=dimensions[board.ratio],pages=board.pages;
   if(!confirmed&&first!==undefined&&!earlier){
-   showDialog(t('Faltan fotos'),t('¿Quieres completar los espacios pendientes o exportar ahora?'),[
-    {text:t('Completar'),style:'cancel',onPress:()=>{show(false);jump(first);}},{text:t('Exportar'),onPress:()=>void save(true)}]);return;
+   showDialog(t('Faltan fotos'),t('¿Quieres completar los espacios pendientes o guardar ahora?'),[
+    {text:t('Completar'),style:'cancel',onPress:()=>{show(false);jump(first);}},{text:t('Guardar'),onPress:()=>void save(true)}]);return;
   }
   for(let i=0;i<board.pages;i++){
    if(!backdrop(board,i).value&&!board.items.some(item=>(item.photo||item.text)&&onPage(item,board.ratio,i))){

@@ -247,7 +247,7 @@ export function Workspace(){
    <View style={{flex:1}}/>
    {!preview&&<IconButton icon={Ellipsis} label={t('Más opciones')} disabled={busy} onPress={()=>menu(true)}/>}
    <Press accessibilityRole="button" disabled={!enabled} onPress={()=>{if(preview)void save();else{reset();show(true);}}} style={ui.export}>
-    <Title size={23} color={enabled?C.amber:C.muted}>{t('Exportar')} ↗</Title>
+    <Title size={23} color={enabled?C.amber:C.muted}>{t('Guardar')} ↗</Title>
    </Press>
   </View>
   <View style={ui.stage} onLayout={e=>measure(e.nativeEvent.layout)}>

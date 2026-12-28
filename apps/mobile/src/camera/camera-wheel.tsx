@@ -1,11 +1,14 @@
+import {LinearGradient} from 'expo-linear-gradient';
 import {useResource} from '../lib/use-resource';
-import {LayoutGrid,Heart} from 'lucide-react-native';
-import {Chips,Sheet,Segments,Txt,s} from '../components/ui/ui';
+import {Search,Heart,Check} from 'lucide-react-native';
+import {Modal} from '../components/ui/dialog';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {Header,Title,Txt} from '../components/ui/ui';
 import {matchesCamera} from './catalog-search';
 import {finders} from './finder';
-import {allDecades,decadeOf,decades} from './collections';
+import {decadeOf} from './collections';
 import {memo,useEffect,useMemo,useRef,useState} from 'react';
-import {FlatList,StyleSheet,Text,TextInput,View} from 'react-native';
+import {FlatList,ScrollView,StyleSheet,TextInput,View} from 'react-native';
 import {haptic} from '../components/ui/haptics';
 import {FavoriteBadge} from '../components/ui/favorite-badge';
 import {Press} from '../components/ui/press';
@@ -19,10 +22,20 @@ import {cameraEdit,type CameraLook,type cameras} from './analog-camera';
 
 type Profile=typeof cameras[number];
 type Sample=Awaited<ReturnType<typeof assetFile>>;
-const size=46;
-const step=92;
+const step=72;
+const groups=['Todas','Vintage','Cálidos','Fríos','B&N'] as const;
+type Group=typeof groups[number];
+function group(id:Profile['id']):Group{
+ switch(id){
+  case 'silver':return 'B&N';
+  case 'coast':case 'tape':case 'wide':case 'tr-muelle':return 'Fríos';
+  case 'burn':case 'dawn':case 'tr-sol':case 'tr-brisa':case 'tr-palma':case 'field':return 'Cálidos';
+  case 'archive':case 'ccd':case 'disposable':case 'instant':case 'slide':case 'square':case 'toy':return 'Vintage';
+ }
+}
+const gold='#FFDD58';
 
-const Thumbnail=memo(function Thumbnail({sample,edit}:{sample:Sample;edit:ReturnType<typeof cameraEdit>}){
+const Thumbnail=memo(function Thumbnail({sample,edit,size}:{size:number;sample:Sample;edit:ReturnType<typeof cameraEdit>}){
  return <PhotoRender uri={sample.uri} edit={edit} sourceW={sample.width??1080} sourceH={sample.height??1350} width={size} height={size}/>;
 });
 
@@ -33,8 +46,9 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
  const ref=useRef<FlatList<Profile>>(null);
  const [open,setOpen]=useState(false);
  const [query,setQuery]=useState('');
- const [mode,setMode]=useState('Todas');
- const [decade,setDecade]=useState<typeof decades[number]|typeof allDecades>(allDecades);
+ const [mode,setMode]=useState('Todos');
+ const [category,setCategory]=useState<Group>('Todas');
+ const [grid,setGrid]=useState(0);
  const [width,setWidth]=useState(0);
  const hold=(id:Profile['id'])=>{toggleFavorite(id);haptic('hold');};
  const label=(item:Profile,favorite:boolean)=>favorite?t(item.name)+', '+t('Favoritas'):t(item.name);
@@ -55,15 +69,20 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
  }
  const results=open?items.flatMap((item,index)=>{
   const favorite=favorites.includes(item.id);
-  if(mode==='Favoritas'&&!favorite||decade!==allDecades&&decadeOf[item.id]!==decade)return [];
+  if(mode==='Favoritos'&&!favorite||category!=='Todas'&&group(item.id)!==category)return [];
   return matchesCamera(query,item.name,t(item.name),item.format,t(item.format),finders[item.id].code,t(item.tip),t(decadeOf[item.id]))
    ?[{item,index,favorite}]:[];
  }):[];
- return <><View style={styles.actions}>
+ const side=Math.max(1,Math.floor((grid-16)/3));
+ const close=()=>setOpen(false);
+ return <><LinearGradient pointerEvents="none" colors={['#0000','#000A']} style={{position:'absolute',inset:0,top:-42}}/><View style={styles.actions}>
+ <Press accessibilityRole="button" accessibilityLabel={t('Explorar cámaras')} onPress={()=>{setMode('Todos');setCategory('Todas');setQuery('');setOpen(true);}} style={styles.search}>
+  <Search size={23} color={C.ink}/>
+ </Press>
  <View style={styles.wheel} onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
   {width>0?<FlatList ref={ref} key={width} horizontal data={items} initialScrollIndex={Math.max(0,current)}
    initialNumToRender={5} windowSize={3} keyExtractor={item=>item.id}
-   contentContainerStyle={{paddingHorizontal:(width-step)/2}}
+   contentContainerStyle={{paddingRight:Math.max(0,width-step)}}
    showsHorizontalScrollIndicator={false} snapToInterval={step} decelerationRate="fast" disableIntervalMomentum
    getItemLayout={(_,index)=>({length:step,offset:step*index,index})}
    scrollEventThrottle={16}
@@ -80,49 +99,72 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
     return <Press style={styles.item} accessibilityRole="button" accessibilityState={{selected}}
      accessibilityLabel={label(item,favorite)} accessibilityHint={hint(favorite)} onLongPress={()=>hold(item.id)}
      onPress={()=>{select(item);}}>
-     <View style={[styles.frame,selected&&{borderColor:finders[item.id].accent}]}>
-      <View style={styles.photo}>{sample?<Thumbnail sample={sample} edit={edits[index]}/>:null}{favorite&&<FavoriteBadge/>}</View>
+     <View style={[styles.frame,selected&&{borderColor:gold}]}>
+      <View style={[styles.photo,!selected&&styles.small]}>{sample?<Thumbnail sample={sample} size={selected?64:52} edit={edits[index]}/>:null}{favorite&&<FavoriteBadge/>}</View>
      </View>
-     <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name,selected&&{color:finders[item.id].accent}]}>{t(item.name)}</Text>
     </Press>;
    }}/> :null}
  </View>
- <Press accessibilityRole="button" accessibilityLabel={t('Explorar cámaras')} onPress={()=>{setMode('Todas');setDecade(allDecades);setQuery('');setOpen(true);}} style={styles.browse}>
-  <LayoutGrid size={20} color={C.sand}/>
- </Press>
  </View>
- <Sheet visible={open} title={t('Explorar cámaras')} onClose={()=>setOpen(false)}>
-  <Press accessibilityRole="button" accessibilityState={{selected:favorites.includes(profile)}} accessibilityLabel={t('Cambiar cámara favorita')} onPress={()=>{toggleFavorite(profile);haptic('tap');}} style={styles.browse}>
-  <Heart size={16} color={favorites.includes(profile)?C.amber:C.sand} fill={favorites.includes(profile)?C.amber:'none'}/><Txt size={14} color={favorites.includes(profile)?C.amber:C.sand}>{t('Favorita')}</Txt>
- </Press>
- <TextInput cursorColor={C.amber} selectionColor={C.amber} style={s.textInput} accessibilityLabel={t('Buscar cámara')} placeholder={t('Nombre, formato o escena')} placeholderTextColor={C.muted}
-   autoCorrect={false} value={query} onChangeText={setQuery} returnKeyType="search"/>
-  <Segments items={['Todas','Favoritas']} value={mode} onChange={setMode} underline/>
-  <View style={styles.decades}><Chips items={[allDecades,...decades]} value={decade} onChange={setDecade}/></View>
-  <FlatList data={results} numColumns={2} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-   initialNumToRender={3} windowSize={3} keyExtractor={row=>row.item.id}
-   ListEmptyComponent={<Txt style={{padding:16}}>{mode==='Favoritas'&&!favorites.length?t('Marca una cámara con el corazón para verla aquí.'):t('No se encontraron cámaras.')}</Txt>}
-   renderItem={({item:{item,index,favorite}})=><Press accessibilityRole="button" accessibilityState={{selected:index===current}}
-    accessibilityLabel={label(item,favorite)} accessibilityHint={hint(favorite)} onLongPress={()=>hold(item.id)} style={[styles.card,index===current&&{borderColor:finders[item.id].accent}]}
-    onPress={()=>{select(item);setOpen(false);}}>
-    <View style={styles.photo}>{sample?<Thumbnail sample={sample} edit={edits[index]}/>:null}{favorite&&<FavoriteBadge/>}</View>
-    <Txt weight="600" style={{textAlign:'center'}}>{t(item.name)}</Txt>
-    <Txt size={12} color={C.muted}>{t(item.format)}</Txt>
-    <Txt size={12} color={C.muted}>{t(decadeOf[item.id])}</Txt>
-   </Press>}/>
- </Sheet>
+ <Title size={20} style={styles.caption}>{t(items[current]?.name??'')}</Title>
+ <Modal visible={open} animationType="slide" onRequestClose={close}>
+  <SafeAreaView style={styles.page}>
+   <Header title={t('Filtros')} back={close}/>
+   <View style={styles.input}>
+    <Search size={19} color={C.paper}/>
+    <TextInput cursorColor={gold} style={styles.field} accessibilityLabel={t('Buscar filtros')} placeholder={t('Buscar filtros')} placeholderTextColor={C.muted}
+     autoCorrect={false} value={query} onChangeText={setQuery}/>
+   </View>
+   <View style={styles.tabs}>{['Todos','Favoritos'].map(tab=><Press key={tab} accessibilityRole="tab" accessibilityState={{selected:tab===mode}} onPress={()=>setMode(tab)} style={styles.tab}>
+    {tab==='Favoritos'&&<Heart size={18} color={mode===tab?gold:C.muted}/>}
+    <Title size={21} color={mode===tab?gold:C.muted}>{t(tab)}</Title>
+    {mode===tab&&<View style={styles.line}/>}
+   </Press>)}</View>
+   <View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groups} keyboardShouldPersistTaps="handled">
+    {groups.map(key=><Press key={key} accessibilityRole="button" accessibilityState={{selected:key===category}} onPress={()=>setCategory(key)} style={[styles.chip,key===category&&styles.active]}>
+     <Txt size={14} color={key===category?gold:C.ink}>{t(key)}</Txt>
+    </Press>)}
+   </ScrollView></View>
+   <FlatList onLayout={e=>setGrid(e.nativeEvent.layout.width)} data={results} numColumns={3} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+    columnWrapperStyle={{gap:8}} initialNumToRender={4} windowSize={3} keyExtractor={row=>row.item.id}
+    ListEmptyComponent={<Txt style={{padding:16}}>{mode==='Favoritos'&&!favorites.length?t('Marca una cámara con el corazón para verla aquí.'):t('No se encontraron cámaras.')}</Txt>}
+    renderItem={({item:{item,index,favorite}})=><View style={{width:side,marginBottom:14}}>
+     <Press accessibilityRole="button" accessibilityState={{selected:index===current}} accessibilityLabel={label(item,favorite)} accessibilityHint={hint(favorite)}
+      onLongPress={()=>hold(item.id)} onPress={()=>{select(item);close();}}>
+      <View style={[styles.card,{height:side*1.1},index===current&&styles.active]}>
+       {sample&&grid>0?<Thumbnail sample={sample} size={Math.ceil(side*1.1)} edit={edits[index]}/>:null}
+       {index===current&&<View style={styles.check}><Check size={16} color={gold}/></View>}
+      </View>
+      <Txt size={13} lines={1} color={index===current?gold:C.ink} style={{textAlign:'center',marginTop:4}}>{t(item.name)}</Txt>
+     </Press>
+     <Press accessibilityRole="button" accessibilityLabel={hint(favorite)+' · '+t(item.name)} accessibilityState={{selected:favorite}} onPress={()=>hold(item.id)} style={styles.heart}>
+      <Heart size={18} color="white" fill={favorite?'white':'none'}/>
+     </Press>
+    </View>}/>
+  </SafeAreaView>
+ </Modal>
  </>;
 }
 
 const styles=StyleSheet.create({
- // The keyboard leaves little height, and only the list may give some up.
- decades:{flexShrink:0},
- actions:{flexDirection:'row',alignItems:'center'},
- browse:{minWidth:44,justifyContent:'center',flexDirection:'row',alignItems:'center',gap:7,minHeight:44},
- card:{width:'48%',margin:'1%',padding:9,gap:5,alignItems:'center',borderRadius:14,borderWidth:1,borderColor:C.line,backgroundColor:C.surface},
- wheel:{flex:1,height:78},
- item:{width:step,alignItems:'center',gap:3},
- frame:{padding:2,borderRadius:11,borderWidth:2,borderColor:'transparent'},
- photo:{width:size,height:size,borderRadius:7,overflow:'hidden',backgroundColor:C.surface},
- name:{maxWidth:step-4,fontFamily:'InstrumentSerif_400Regular_Italic',fontSize:17,color:C.muted},
+ actions:{flexDirection:'row',alignItems:'center',paddingLeft:6},
+ wheel:{flex:1,height:74},
+ search:{width:50,height:50,backgroundColor:'#121013ED',borderRadius:25,alignItems:'center',justifyContent:'center'},
+ item:{width:step,alignItems:'center',justifyContent:'center'},
+ frame:{width:72,height:72,alignItems:'center',justifyContent:'center',borderRadius:36,borderWidth:2.5,borderColor:'transparent'},
+ photo:{width:64,height:64,borderRadius:32,overflow:'hidden',backgroundColor:C.surface},
+ small:{width:52,height:52,opacity:.78},
+ caption:{textAlign:'center',textShadowColor:'#000',textShadowRadius:4,marginBottom:6},
+ page:{backgroundColor:'#090708',flex:1,paddingHorizontal:9},
+ input:{marginHorizontal:6,flexDirection:'row',alignItems:'center',backgroundColor:C.raised,paddingHorizontal:14,borderRadius:24,gap:10},
+ field:{height:44,flex:1,fontSize:19,color:C.ink,fontFamily:'InstrumentSerif_400Regular_Italic'},
+ tabs:{flexDirection:'row',borderBottomWidth:1,borderColor:C.line},
+ tab:{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',height:48,gap:6},
+ line:{position:'absolute',bottom:0,width:58,height:3,backgroundColor:gold,borderRadius:3},
+ groups:{gap:8,paddingVertical:12,paddingHorizontal:5},
+ chip:{height:34,paddingHorizontal:14,justifyContent:'center',borderRadius:20,backgroundColor:C.raised,borderWidth:1,borderColor:'transparent'},
+ card:{borderRadius:16,borderWidth:1.5,borderColor:'transparent',overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:C.surface},
+ active:{borderColor:gold},
+ heart:{position:'absolute',top:0,right:0,width:42,height:42,alignItems:'center',justifyContent:'center'},
+ check:{position:'absolute',bottom:6,left:6,borderRadius:14,padding:4,backgroundColor:'#111C'},
 });

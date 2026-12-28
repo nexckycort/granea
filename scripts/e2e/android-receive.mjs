@@ -28,7 +28,7 @@ function send(action,type='image/jpeg'){
 
 adb('shell','am','force-stop',appId);
 send('SEND');
-await find('Exportar');
+await find('Guardar');
 console.log('Cold start: shared photo opened in the editor');
 
 // An open panel is work in progress, so Granea asks before leaving it.
@@ -41,13 +41,13 @@ assert.ok(!labels().includes('Importando fotos…'),'The photo waited for the ed
 run('press','label="Volver"');
 // The editor that is closing has the same button.
 await wait(4000);
-await find('Exportar');
+await find('Guardar');
 console.log('Warm start: the photo waited and opened after leaving the editor');
 
 run('press','label="Volver"');
 await find('Importar');
 send('EDIT');
-await find('Exportar');
+await find('Guardar');
 console.log('Warm start: photo opened from the library');
 
 // Opening Granea again must not import the last photo a second time.
@@ -56,7 +56,7 @@ await find('Importar');
 adb('shell','input','keyevent','KEYCODE_HOME');
 run('open',appId);
 await wait(2500);
-assert.ok(!labels().includes('Exportar'),'Coming back does not import again');
+assert.ok(!labels().includes('Guardar'),'Coming back does not import again');
 // Only debuggable builds let adb look inside the app.
 let copies;
 try{copies=adb('shell','run-as',appId,'ls','cache/granea-incoming').trim();}catch{console.log('Release build: check of the deleted copies skipped');}

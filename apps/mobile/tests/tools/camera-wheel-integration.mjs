@@ -2,17 +2,20 @@
 import {mock} from 'bun:test';
 import assert from 'node:assert/strict';
 import {beginRender,useRef,useState} from './hook-state.mjs';
+mock.module('expo-linear-gradient',()=>({LinearGradient:'gradient'}));
 mock.module('react',()=>({useState,useRef,useEffect:run=>run(),useMemo:run=>run(),memo:type=>type}));
-mock.module('react-native',()=>({FlatList:'list',StyleSheet:{create:x=>x},Text:'text',TextInput:'input',View:'view'}));
-mock.module('lucide-react-native',()=>({LayoutGrid:'grid',Heart:'heart'}));
+mock.module('react-native',()=>({ScrollView:'scroll',FlatList:'list',StyleSheet:{create:x=>x},Text:'text',TextInput:'input',View:'view'}));
+mock.module('lucide-react-native',()=>({Timer:'timer',Sparkles:'sparkles',Copy:'copy',Ellipsis:'ellipsis',SunMedium:'sun',Search:'search',Check:'check',Heart:'heart'}));
 mock.module('../../src/lib/use-resource',()=>({useResource:()=>({kind:'loading'})}));
 mock.module('../../src/lib/asset-file',()=>({assetFile(){}}));
 mock.module('../../src/lib/images',()=>({images:{}}));
 mock.module('../../src/render/engine',()=>({PhotoRender:'render'}));
-mock.module('../../src/components/ui/ui',()=>({Chips:'chips',Sheet:'sheet',Segments:'segments',Txt:'txt',s:{}}));
+mock.module('../../src/components/ui/ui',()=>({Header:'header',Title:'title',Segments:'segments',Txt:'txt',s:{}}));
 mock.module('../../src/components/ui/press',()=>({Press:'press'}));
 mock.module('../../src/components/ui/favorite-badge',()=>({FavoriteBadge:'badge'}));
 mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>x=>x}));
+mock.module('../../src/components/ui/dialog',()=>({Modal:'sheet'}));
+mock.module('react-native-safe-area-context',()=>({SafeAreaView:'safe'}));
 const felt=[];
 mock.module('../../src/components/ui/haptics',()=>({haptic:kind=>felt.push(kind)}));
 const {CameraWheel}=await import('../../src/camera/camera-wheel.tsx');
@@ -51,7 +54,9 @@ assert.equal(wheel()(1).props.accessibilityLabel,second.name+', Favoritas');
 assert.equal(wheel()(1).props.accessibilityHint,'Quitar de favoritas');
 
 // The button keeps marking the selected camera.
-button('Cambiar cámara favorita').onPress();
+button('Explorar cámaras').onPress();
+const firstCard=sheet().renderItem({item:sheet().data[0]});
+all(firstCard,item=>item.props.accessibilityLabel==='Añadir a favoritas · '+first.name)[0].props.onPress();
 assert.deepEqual(favorites,[second.id,first.id]);
 wheel()(1).props.onLongPress();
 assert.deepEqual(favorites,[first.id]);
@@ -60,9 +65,9 @@ assert.equal(badges(wheel()(1)),0);
 // The list of all cameras answers to the same gesture and stays open.
 button('Explorar cámaras').onPress();
 const card=()=>{const {data,renderItem}=sheet();return renderItem({item:data[1]});};
-card().props.onLongPress();
+all(card(),item=>item.props.onLongPress)[0].props.onLongPress();
 assert.deepEqual(favorites,[first.id,second.id]);
-assert.equal(badges(card()),1);
+assert.equal(all(card(),item=>item.type==='heart')[0].props.fill,'white');
 assert.equal(all(render(),item=>item.type==='sheet')[0].props.visible,true);
 
 for(const name of ['Brisa','Palma','Muelle','Sol']){
@@ -72,3 +77,17 @@ for(const name of ['Brisa','Palma','Muelle','Sol']){
  tile.props.onPress();
  assert.equal(chosen.at(-1),cameras[index].id);
 }
+
+assert.equal(sheet().numColumns,3);
+const tab=name=>all(render(),item=>item.props.accessibilityRole==='tab'&&all(item,child=>child.props.children===name).length)[0].props;
+tab('Favoritos').onPress();
+assert.deepEqual(sheet().data.map(row=>row.item.id),[first.id,second.id]);
+tab('Todos').onPress();
+all(render(),item=>item.type==='input')[0].props.onChangeText('Brisa');
+assert.deepEqual(sheet().data.map(row=>row.item.name),['Brisa']);
+
+const {QuickSettings}=await import('../../src/camera/quick-settings.tsx');
+const actions=[];
+const panel=QuickSettings({format:'9:16',timer:3,close:()=>actions.push('close'),choose:key=>actions.push(key)});
+for(const action of all(panel,node=>node.type==='press'))action.props.onPress();
+assert.deepEqual(actions,['close','Temporizador','Formato','Efectos','Exposición','Disparo','Opciones avanzadas']);

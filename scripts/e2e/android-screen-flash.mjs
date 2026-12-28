@@ -42,6 +42,6 @@ await wait(500);
 assert.equal(bright(),false,'The brightness stayed at full');
 assert.ok(corner().some(channel=>channel<255),'The screen stayed white');
 await tap('Abrir última foto');
-await find('Exportar');
+await find('Guardar');
 await tap('Volver');
 console.log('Front screen flash passed');

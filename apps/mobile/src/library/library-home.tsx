@@ -223,7 +223,7 @@ export function LibraryHome() {
           </>}
           {batchMenu&&<AutoBatch selected={selected} done={()=>{closeSheet('batchMenu');finishSelection();}}/>}
           <Row
-            title={t(selected.length === 1 ? 'Exportar' : 'Exportar lote')}
+            title={t(selected.length === 1 ? 'Guardar' : 'Guardar lote')}
             icon={Download}
             onPress={() => {
               closeSheet('batchMenu');

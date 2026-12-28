@@ -43,13 +43,13 @@ function changes(edit:Edit){
 }
 
 export function encodePresetQr(recipe:Recipe,author:string){
- if(recipe.edit.layers?.some(layer=>layer.lut))throw new Error('Los presets con LUT 3D no caben en un código QR. Usa Exportar preset JSON.');
+ if(recipe.edit.layers?.some(layer=>layer.lut))throw new Error('Los presets con LUT 3D no caben en un código QR. Usa Guardar preset JSON.');
  const json=compact({
   n:plainText(recipe.name,80),a:plainText(author,authorLimit)||undefined,c:recipe.category,s:recipe.strength,e:changes(shareableEdit(recipe.edit)),
  });
  // QR readers disagree on the charset of byte segments, so the code carries only ASCII.
  const code=prefix+json.replace(/[\u0080-\uffff]/g,unit=>'\\u'+unit.charCodeAt(0).toString(16).padStart(4,'0'));
- if(code.length>maxQrBytes)throw new Error('Este preset tiene demasiados ajustes para un código QR. Usa Exportar preset JSON.');
+ if(code.length>maxQrBytes)throw new Error('Este preset tiene demasiados ajustes para un código QR. Usa Guardar preset JSON.');
  return code;
 }
 

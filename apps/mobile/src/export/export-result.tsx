@@ -40,7 +40,7 @@ export function ExportResultDialog({
     if (count === 1) return ' ' + t('Se redujo a {size} MP, lo máximo que admite la memoria de este teléfono.', { size });
     return ' ' + t('{reduced} de {count} se redujeron a {size} MP, lo máximo que admite la memoria de este teléfono.', { reduced, count, size });
   };
-  const title = !result ? t('Procesando imagen…') : success ? t('Exportación completada') : t('No se pudo exportar');
+  const title = !result ? t('Procesando imagen…') : success ? t('Exportación completada') : t('No se pudo guardar');
   const failure = result && 'error' in result ? result : null;
   const message = !result ? null : success
     ? t(

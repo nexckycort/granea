@@ -1,4 +1,5 @@
 export const viewfinderCopy: Readonly<Record<string, string>> = {
+  "Buscar filtros": "Search filters", "Cálidos": "Warm", "Fríos": "Cool", "Vintage": "Vintage", "Opciones avanzadas": "Advanced options", "Disparo": "Shooting",
   "Diales de exposición y zoom": "Exposure and zoom dials",
   "Revelando {count}": "Developing {count}",
   "Fotos en revelado: {count}": "Photos being developed: {count}",

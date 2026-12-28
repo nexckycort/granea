@@ -43,5 +43,5 @@ export function openSurface<T>(make:(width:number,height:number)=>T|null,width:n
   try{surface=make(width*candidate,height*candidate);}catch{}
   if(surface)return {surface,scale:candidate};
  }
- throw new Error('No hay memoria suficiente para exportar. Cierra otras aplicaciones o elige una resolución menor.');
+ throw new Error('No hay memoria suficiente para guardar. Cierra otras aplicaciones o elige una resolución menor.');
 }

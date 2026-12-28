@@ -18,7 +18,7 @@ export function ExportReview({board,scale,setScale,save,complete,saved,busy}:{
   {first!==undefined&&<Press accessibilityRole="button" onPress={()=>complete(first)} style={{minHeight:44,justifyContent:'center'}}>
    <Txt color={C.amber}>{t('Espacios vacíos: {count} · Completar ↗',{count:empty})}</Txt>
   </Press>}
-  {spare>0&&<Txt size={13} color={C.muted}>{t('Fotos en reserva que no se exportarán: {count}',{count:spare})}</Txt>}
+  {spare>0&&<Txt size={13} color={C.muted}>{t('Fotos en reserva que no se guardarán: {count}',{count:spare})}</Txt>}
   <Txt size={13} color={C.muted}>{t('Resolución')}</Txt>
   <Segments items={scales.map(item=>item+'x')} value={scale+'x'} onChange={value=>setScale(scales.find(item=>item+'x'===value)??scale)}/>
   {enlarged>0&&<Txt size={13} color={C.muted}>{t('Fotos que se ampliarán por encima de su resolución: {count}',{count:enlarged})}</Txt>}

@@ -119,7 +119,7 @@ function Editor({initial,close}:{initial:Project;close:()=>void}){
    }}/>:null}
   </View>
   <View style={styles.footer}>
-   {preview?<Button disabled={busy} onPress={()=>void save()}>{pending?t('Reintentar pendientes'):t('Exportar')}</Button>:<>
+   {preview?<Button disabled={busy} onPress={()=>void save()}>{pending?t('Reintentar pendientes'):t('Guardar')}</Button>:<>
     {project.design==='Fotomatón'&&tab==='Fotos'&&!count?<Button secondary onPress={()=>setBooth({index:0,shots:4})}>{t('Tomar cuatro fotos')}</Button>:null}
     {tab==='Diseño'?<View><Chips items={designs} value={project.design} onChange={design=>{
      setProject(changeDesign(project,design));select(undefined);

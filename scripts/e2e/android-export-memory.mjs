@@ -26,13 +26,13 @@ const before=memory();
 console.log('editor',before,'MB');
 let highest=before;
 for(let round=1;round<=rounds;round++){
- await tap('Exportar');
+ await tap('Guardar');
  let peak=0;
  const end=Date.now()+30000;
  for(;;){
   peak=Math.max(peak,memory());
   const labels=deviceLabels();
-  assert.ok(!labels.some(text=>text.startsWith('No se pudo exportar')),'Export failed');
+  assert.ok(!labels.some(text=>text.startsWith('No se pudo guardar')),'Export failed');
   if(labels.some(text=>text.startsWith('Exportación completada')))break;
   assert.ok(Date.now()<end,'Export did not finish');
  }
@@ -40,7 +40,7 @@ for(let round=1;round<=rounds;round++){
  highest=Math.max(highest,peak);
  console.log('export',round,'highest sample',peak,'MB, afterwards',memory(),'MB');
  await tap('Listo');
- await find('Exportar');
+ await find('Guardar');
 }
 assert.ok(highest-before<=allowedGrowth,`Exports used ${highest-before} MB more than the editor`);
 run('press','label="Volver"');

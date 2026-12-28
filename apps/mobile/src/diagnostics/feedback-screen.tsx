@@ -24,7 +24,7 @@ function FeatureRequest(){
 function BugReport(){
  const t=useTranslation();
  return <Form submission={useBugReport()} title={t('Reportar un error')}
-  intro={t('Cuéntanos qué estabas haciendo y qué pasó. Tus fotos no se envían.')} placeholder={t('Al exportar una foto…')}/>;
+  intro={t('Cuéntanos qué estabas haciendo y qué pasó. Tus fotos no se envían.')} placeholder={t('Al guardar una foto…')}/>;
 }
 
 function Form({submission:{send,state},title,intro,placeholder}:{submission:Submission;title:string;intro:string;placeholder:string}){

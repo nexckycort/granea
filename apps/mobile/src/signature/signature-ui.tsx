@@ -10,7 +10,7 @@ import {wordmark} from './wordmark';
 
 export function SignatureControl({value,onChange}:{value:boolean;onChange:(enabled:boolean)=>void}){
  const t=useTranslation();
- return <Group><ToggleRow title={t('Firma de Granea')} subtitle={t('Marfil o carbón según el fondo al exportar.')} value={value} onChange={onChange} divider={false}/></Group>;
+ return <Group><ToggleRow title={t('Firma de Granea')} subtitle={t('Marfil o carbón según el fondo al guardar.')} value={value} onChange={onChange} divider={false}/></Group>;
 }
 
 const choices=['Por foto','Todas','Ninguna'] as const;

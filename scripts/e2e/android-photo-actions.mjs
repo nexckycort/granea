@@ -8,7 +8,7 @@ await find('Retrato.jpg',true);
 run('back');
 await find('Continuar');
 run('longpress','@'+(await find('Retrato.jpg')).ref,'650');
-for(const label of ['Editar','Copiar edición','Exportar','Mover a álbum'])await find(label);
+for(const label of ['Editar','Copiar edición','Guardar','Mover a álbum'])await find(label);
 run('back');
 await wait(500);
 await openPhoto('Retrato.jpg');

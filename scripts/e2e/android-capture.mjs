@@ -7,7 +7,7 @@ await find('Abrir última foto');
 await tap('Fotos tomadas');
 await find('Captura 1');
 await tap('Captura 1');
-await find('Exportar');
+await find('Guardar');
 await tap('Volver');
 await find('Captura 1');
 run('back');

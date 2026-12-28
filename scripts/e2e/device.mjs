@@ -45,7 +45,7 @@ export {run,find,tap,snapshot,wait};
 export async function openPhoto(label){
  const tile=await find(label);
  run('press','@'+tile.ref);
- await find('Exportar');
+ await find('Guardar');
 }
 
 export async function openTool(label,endX){
@@ -67,7 +67,7 @@ export async function searchCamera(query){
  await tap('Cámara');
  await find('Capturar foto');
  await tap('Explorar cámaras');
- const input=await find('Nombre, formato o escena');
+ const input=await find('Buscar filtros');
  run('press','@'+input.ref);
  run('type',query);
 }

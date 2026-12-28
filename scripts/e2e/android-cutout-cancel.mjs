@@ -13,4 +13,4 @@ run('back');
 await find('Crear copia');
 await find('Guardar PNG');
 run('back');
-await find('Exportar');
+await find('Guardar');

@@ -17,6 +17,7 @@ async function settings(label){
 
 await tap('Cámara');
 await tap('Ajustes de cámara');
+ await tap('Disparo');
 await settings('36');
 await tap('24');
 await settings('Revelar al terminar el rollo');

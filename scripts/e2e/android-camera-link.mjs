@@ -14,12 +14,12 @@ run('back');
 
 // Over an open photo it must not close the editor, which could hold unsaved changes.
 await tap('Continuar');
-await find('Exportar');
+await find('Guardar');
 link();
 await find('Capturar foto');
 assert.ok(back(),'The link closed the editor');
 await tap('Volver');
-await find('Exportar');
+await find('Guardar');
 await tap('Volver');
 await find('Continuar');
 console.log('Camera link opened the tab and kept an open editor');

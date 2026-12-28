@@ -1,3 +1,4 @@
+import {LinearGradient} from 'expo-linear-gradient';
 import {useLatest} from '../lib/use-latest';
 import {useResource} from '../lib/use-resource';
 import {discardPicked} from '../lib/picked-files';
@@ -7,6 +8,9 @@ import {shots,type Gear} from './film';
 import {dates,inks,fonts} from '../stamp/photo-stamp';
 import {finders} from './finder';
 import {SignatureControl} from '../signature/signature-ui';
+import {QuickSettings,type CameraSection} from './quick-settings';
+import {nextTimer,withLightAmount,varyLight} from './look-controls';
+import {LightKinds} from './adjust-bar';
 import {FilmSettings} from './finder-menu';
 import {CameraWheel} from './camera-wheel';
 import {LivePhotoCamera} from './live-photo-camera';
@@ -24,7 +28,7 @@ import {cameras,captureFormats,captureOptions,defaultCameraPreferences as defaul
 import {formatLabel,formatSteps,isScreenFormat,screenFormat} from './capture-format';
 import {loadCameraPreferences,saveCameraPreferences} from '../library/storage';
 import {C} from '../theme/theme';
-import {Button,Chips,Control,Group,Header,IconButton,Segments,Sheet,ToggleRow,Txt,s} from '../components/ui/ui';
+import {Button,Chips,Control,Group,Header,IconButton,Sheet,ToggleRow,Txt,s} from '../components/ui/ui';
 import {useSavePreferences} from './use-save-preferences';
 import {useTranslation} from '../i18n/language-provider';
 import {reportError} from '../lib/report-error';
@@ -57,7 +61,12 @@ export function AnalogCameraScreen({back,onUse,onCapture,onPick,openLast,develop
  const busy=source.kind!=='idle';
  const importCount=source.kind==='importing'?source.count:0;
  const pickAfterClose=useRef(false);
- const [settings,setSettings]=useState(false);
+ const [settings,setSettings]=useState<'menu'|CameraSection>();
+ useEffect(()=>{
+  if(settings!=='menu')return;
+  const handler=BackHandler.addEventListener('hardwareBackPress',()=>{setSettings(undefined);return true;});
+  return ()=>handler.remove();
+ },[settings]);
  const [seed]=useState(()=>Math.floor(Math.random()*0x100000000));
  const change=(patch:Gear)=>setPrefs(p=>({...p,...patch}));
  const look=useMemo<CameraLook>(()=>({film:prefs.film,push:prefs.push,halation:prefs.halation,fish:prefs.fish,flashTone:prefs.flashTone,profile:prefs.profile,signature:prefs.signature,seed,exposure:prefs.exposure,temperature:prefs.temperature,grain:prefs.grain,light:prefs.light,crop:prefs.format}),[prefs.film,prefs.push,prefs.halation,prefs.fish,prefs.flashTone,prefs.signature,prefs.profile,prefs.exposure,prefs.temperature,prefs.grain,prefs.light,prefs.format,seed]);
@@ -120,21 +129,26 @@ export function AnalogCameraScreen({back,onUse,onCapture,onPick,openLast,develop
   else await saveCameraPreferences(count(await loadCameraPreferences()));
  }
  const cameraSettings=(controls:React.ReactNode)=>(
-  <Sheet visible={settings} title={t('Ajustes de cámara')} onDismiss={()=>{
+  <Sheet visible={!!settings&&settings!=='menu'} title={settings&&settings!=='menu'?t(settings):t('Ajustes de cámara')} onDismiss={()=>{
    if(pickAfterClose.current){pickAfterClose.current=false;void acquire();}
-  }} onClose={()=>setSettings(false)}>
+  }} onClose={()=>setSettings(undefined)}>
    <ScrollView contentContainerStyle={{gap:12}}>
+    {settings==='Efectos'&&<>
+     <FilmSettings prefs={prefs} look={look} change={patch=>setPrefs(p=>({...p,...patch}))}/>
+     <Txt>{t('Luz')}</Txt>
+     <LightKinds look={look} place={patch=>setPrefs(p=>({...p,...patch}))}/>
+     <Control name={t('Luz')} min={0} value={prefs.light?.amount??0} onChange={amount=>setPrefs(p=>({...p,light:withLightAmount(p.light,amount)}))}/>
+     <Button secondary onPress={()=>setPrefs(p=>({...p,light:varyLight(p.light)}))}>{t('Variar la luz')}</Button>
+    </>}
+    {settings==='Disparo'&&<GearSettings gear={prefs} change={change}/>}
+    {settings==='Formato'&&<Chips items={[profileFormat,...formats.map(formatLabel)]} value={prefs.format?formatLabel(prefs.format):profileFormat}
+     onChange={label=>{setPrefs(value=>({...value,format:formats.find(format=>formatLabel(format)===label)}));setSettings(undefined);}}/>}
+    {settings==='Opciones avanzadas'&&<>
     <View style={{gap:4}}>
      <Txt size={17} color={finders[profile.id].accent}>{t(profile.name)}</Txt>
      <Txt size={14} color={C.ink}>{t(profile.tip)}</Txt>
     </View>
-    <FilmSettings prefs={prefs} look={look} change={patch=>setPrefs(p=>({...p,...patch}))}/>
-    <Button secondary disabled={locked} onPress={()=>{pickAfterClose.current=true;setSettings(false);}}>{t('Importar')}</Button>
-    <Txt size={13} color={C.muted}>{t('Formato')}</Txt>
-    <Chips items={[profileFormat,...formats.map(formatLabel)]} value={prefs.format?formatLabel(prefs.format):profileFormat}
-     onChange={label=>setPrefs(value=>({...value,format:formats.find(format=>formatLabel(format)===label)}))}/>
-    <Txt size={13} color={C.muted}>{t('Temporizador')}</Txt>
-    <Segments items={['0 s','3 s','10 s']} value={prefs.timer+' s'} underline onChange={value=>setPrefs(p=>({...p,timer:parseInt(value,10)}))}/>
+    <Button secondary disabled={locked} onPress={()=>{pickAfterClose.current=true;setSettings(undefined);}}>{t('Importar')}</Button>
     <Group>
      <ToggleRow title={t('Diales de exposición y zoom')} value={!!prefs.dials} onChange={dials=>setPrefs(p=>({...p,dials}))}/>
      <ToggleRow title={t('Modo mínimo')} subtitle={t('Deja solo el visor, el disparador, la cámara actual, la galería y los ajustes.')} value={!!prefs.minimal} onChange={minimal=>setPrefs(p=>({...p,minimal}))}/>
@@ -148,15 +162,17 @@ export function AnalogCameraScreen({back,onUse,onCapture,onPick,openLast,develop
      <Chips items={fonts} value={prefs.stampStyle?.font??fonts[0]} onChange={font=>setPrefs(p=>({...p,stampStyle:{...p.stampStyle,font}}))}/>
      <Chips items={inks} value={prefs.stampStyle?.ink??inks[0]} onChange={ink=>setPrefs(p=>({...p,stampStyle:{...p.stampStyle,ink}}))}/>
     </>}
-    {controls}
-    <GearSettings gear={prefs} change={change}/>
     <SignatureControl value={!!prefs.signature} onChange={signature=>setPrefs(p=>({...p,signature}))}/>
+    </>}
+    {settings==='Exposición'&&<>
+    {controls}
     <Control name={t('Exposición digital')} value={prefs.exposure} min={-50} max={50} onChange={exposure=>setPrefs(value=>({...value,exposure}))}/>
     <Control name={t('Temperatura digital')} value={prefs.temperature} min={-50} max={50} onChange={temperature=>setPrefs(value=>({...value,temperature}))}/>
+    </>}
    </ScrollView>
   </Sheet>
  );
- const {accent}=finders[profile.id],title=full?'':t('Cámara');
+ const {accent}=finders[profile.id],title=t('Cámara');
  const formatName=prefs.format?t(formatLabel(prefs.format)):t(profile.format);
  const minimalButton=<IconButton icon={prefs.minimal?Maximize2:Minimize2} label={t(prefs.minimal?'Mostrar todos los controles':'Modo mínimo')} haptic="tap" size={19}
   onPress={()=>setPrefs(p=>({...p,minimal:!p.minimal}))}/>;
@@ -168,22 +184,24 @@ export function AnalogCameraScreen({back,onUse,onCapture,onPick,openLast,develop
   </View>
   :prefs.roll?<Txt size={12} color={accent} style={{textAlign:'center'}}>{prefs.roll.used} / {prefs.roll.size}</Txt>:null;
  return <View style={s.screen} onLayout={({nativeEvent:{layout:{width,height}}})=>setArea({width,height})}>
-  <View pointerEvents="box-none" style={full?styles.over:undefined} onLayout={event=>setHeaderHeight(event.nativeEvent.layout.height)}>
+  <LinearGradient pointerEvents="box-none" colors={['#0008','#0000']} style={styles.over} onLayout={event=>setHeaderHeight(event.nativeEvent.layout.height)}>
    <View pointerEvents="box-none">
     <Header title={title} back={locked?undefined:back} right={minimalButton}/>
     <View pointerEvents="box-none" style={styles.status}><DevelopStatus openLast={locked?undefined:openLast}/></View>
    </View>
    {lab.rolls.length>0&&<ScrollView horizontal style={{flexGrow:0}}><PendingRolls rolls={lab.rolls} onPress={lab.ask}/></ScrollView>}
-  </View>
-  <View style={{flex:1,paddingBottom:full?0:8}}>
+  </LinearGradient>
+  <View style={{flex:1,backgroundColor:'#000'}}>
    {ready&&!developing&&!lab.progress&&<LivePhotoCamera renderSettings={cameraSettings} look={look} timer={prefs.timer} gear={prefs} count={shots(prefs)} durable onShoot={onUse} onCapture={(asset,rest,shotAt)=>capture([asset,...rest],shotAt)}
     quick={{on:!!prefs.fast,change:fast=>setPrefs(p=>({...p,fast}))}}
-    filters={wheel} showDials={prefs.dials} minimal={prefs.minimal} top={full?headerHeight:0} onAdjust={patch=>setPrefs(p=>({...p,...patch}))}
+    filters={wheel} showDials={prefs.dials} minimal={prefs.minimal} top={headerHeight}
+    quickPanel={settings==='menu'?<QuickSettings timer={prefs.timer} format={prefs.format??profile.crop} close={()=>setSettings(undefined)}
+     choose={key=>{if(key==='Temporizador')setPrefs(p=>({...p,timer:nextTimer(p.timer)}));else setSettings(key);}}/>:null} onAdjust={patch=>setPrefs(p=>({...p,...patch}))}
     formats={{selected:prefs.format,shown:prefs.format??profile.crop,steps,change:format=>setPrefs(p=>({...p,format}))}}
     leading={<Press accessibilityRole="button" accessibilityLabel={t('Fotos tomadas')} disabled={locked} onPress={openCaptures} style={styles.captures}>
      {latest?<Thumbnail key={latest.id} photo={latest} style={StyleSheet.absoluteFill}/>:<ImageIcon size={24} color={C.ink}/>}
     </Press>}
-    trailing={<IconButton icon={SlidersHorizontal} label={t('Ajustes de cámara')} color={settings?C.amber:C.ink} onPress={()=>setSettings(true)}/>}
+    trailing={<View style={[styles.settings,settings?styles.active:null]}><IconButton icon={SlidersHorizontal} label={t('Ajustes de cámara')} color={settings?'#FFDA48':C.ink} onPress={()=>setSettings(settings?undefined:'menu')}/></View>}
     finderId={prefs.hideGuide?undefined:profile.id} deck={deck}/>}
   </View>
   <Modal transparent animationType="fade" visible={importCount>0} onRequestClose={()=>{}}>
@@ -196,7 +214,9 @@ export function AnalogCameraScreen({back,onUse,onCapture,onPick,openLast,develop
 }
 
 const styles=StyleSheet.create({
- captures:{width:44,height:44,borderRadius:10,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:C.raised},
+ settings:{backgroundColor:'#151316DE',borderRadius:24,borderWidth:1,borderColor:'transparent'},
+ active:{borderColor:'#FFDA48'},
+ captures:{width:50,height:50,borderRadius:13,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:C.raised},
  deck:{width:'100%',alignItems:'center'},
  format:{letterSpacing:1},
  // Beside the button of the header, so nothing moves when it comes and goes.

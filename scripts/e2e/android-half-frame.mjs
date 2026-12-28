@@ -3,6 +3,7 @@
 import {find,run,snapshot,tap,wait} from './device.mjs';
 async function drive(label,direction){
  await tap('Ajustes de cámara');
+ await tap('Disparo');
  await find('Cerrar');
  const visible=()=>snapshot().find(n=>n.enabled&&['Una foto','Ráfaga ×3','Ráfaga ×6','Movimiento ×2','Medio fotograma ×2'].includes(n.label));
  for(let i=0;i<5&&!visible();i++){

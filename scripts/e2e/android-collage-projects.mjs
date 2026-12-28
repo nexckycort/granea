@@ -75,7 +75,7 @@ assert.equal(count(card),0);
 // The copy must keep working after the project it shares files with is gone.
 await tap('Abrir proyecto · '+template+' · Copia');
 await find('Seleccionar foto');
-await tapStarting('Exportar');
+await tapStarting('Guardar');
 await tap('3x');
 await find('3x',true);
 await tap('Guardar en el dispositivo');

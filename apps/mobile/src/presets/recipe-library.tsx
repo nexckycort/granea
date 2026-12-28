@@ -110,7 +110,7 @@ export function RecipeLibrary({recipes,onChange,onRemove,onApply}:{recipes:Recip
      }}/>}
      <Row icon={Copy} title={t('Duplicar preset')} onPress={()=>{onChange([{...draft,id:uid(),name:t('{name} copia',{name:draft.name})},...recipes]);changes('Mis presets');setDraft(undefined);}}/>
      {!!draft.name.trim()&&<Row icon={QrCode} title={t('Compartir con QR')} onPress={()=>shareQr(draft)}/>}
-     <Row icon={Upload} title={t('Exportar preset JSON')} divider={!!own} onPress={()=>void shareRecipe(draft)}/>
+     <Row icon={Upload} title={t('Guardar preset JSON')} divider={!!own} onPress={()=>void shareRecipe(draft)}/>
      {own&&<Row icon={Trash2} danger divider={false} title={t('Eliminar preset')} onPress={()=>{setDraft(undefined);setCategory('Todos');onRemove(draft);}}/>}
     </Group>
    </ScrollView>}

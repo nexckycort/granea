@@ -7,7 +7,7 @@ export const helpCopy:Readonly<Record<string,string>>={
  'Cuéntanos qué te gustaría hacer con Granea.':'Tell us what you would like to do with Granea.',
  'Me gustaría poder…':'I would like to…',
  'Cuéntanos qué estabas haciendo y qué pasó. Tus fotos no se envían.':'Tell us what you were doing and what happened. Your photos are not sent.',
- 'Al exportar una foto…':'When I export a photo…',
+ 'Al guardar una foto…':'When I save a photo…',
  'Mensaje':'Message',
  'Correo (opcional)':'Email (optional)',
  'Solo lo usamos para responderte.':'We only use it to reply to you.',

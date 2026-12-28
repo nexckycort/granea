@@ -1,6 +1,6 @@
 import {expect,test} from 'bun:test';
 
-test('touching and holding a camera marks it as a favorite',()=>{
+test('the camera strip, filter search, favorites and quick controls respond to taps',()=>{
  const result=Bun.spawnSync([process.execPath,import.meta.dir+'/tools/camera-wheel-integration.mjs']);
  expect(result.stderr.toString()).toBe('');
  expect(result.exitCode).toBe(0);

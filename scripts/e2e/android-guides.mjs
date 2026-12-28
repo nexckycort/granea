@@ -4,6 +4,7 @@ await tap('Cámara');
 await find('Capturar foto');
 async function guides(){
  await tap('Ajustes de cámara');
+ await tap('Disparo');
  await find('Cerrar');
  for(let i=0;i<3;i++){
   if(snapshot().some(n=>n.label==='Ojo de pez'))return;

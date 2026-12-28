@@ -17,8 +17,8 @@ export async function exportBatch({photos,settings:chosen,share,shareTitle,signa
  /** Called once the gallery holds the copy, even when the batch stops right after. */
  onSaved?:(photo:Photo,hdr:boolean)=>void;
 }){
- if(!photos.length)throw new Error('Selecciona al menos una foto para exportar.');
- if(share&&photos.length!==1)throw new Error('Guarda el lote en tu galería para exportar más de una foto.');
+ if(!photos.length)throw new Error('Selecciona al menos una foto para guardar.');
+ if(share&&photos.length!==1)throw new Error('Para guardar varias fotos, elige tu galería.');
  if(share){
   if(!await Sharing.isAvailableAsync())throw new Error('Compartir no está disponible en este dispositivo.');
  }else{

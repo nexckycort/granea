@@ -35,13 +35,13 @@ const uri=images+'/'+source.id;
 // An open editor would ask before opening the photo.
 adb('shell','am','force-stop',appId);
 adb('shell','am','start','-a','android.intent.action.SEND','-d',uri,'-t','image/jpeg','--eu','android.intent.extra.STREAM',uri,'--grant-read-uri-permission','-p',appId);
-await find('Exportar');
+await find('Guardar');
 await wait(2000);
 const start=Date.now();
-await tap('Exportar');
+await tap('Guardar');
 const message=await until(()=>{
  const labels=deviceLabels();
- assert.ok(!labels.some(text=>text.startsWith('No se pudo exportar')),'Export failed');
+ assert.ok(!labels.some(text=>text.startsWith('No se pudo guardar')),'Export failed');
  return labels.find(text=>text.startsWith('Exportación completada'));
 },'Export did not finish');
 console.log('exported in',Date.now()-start,'ms:',message);
@@ -54,5 +54,5 @@ if(reduced){
  assert.ok(Math.abs(copy.width/copy.height/(width/height)-1)<.01);
 }else assert.deepEqual([copy.width,copy.height],[width,height]);
 await tap('Listo');
-await find('Exportar');
+await find('Guardar');
 console.log('ok');

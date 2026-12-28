@@ -121,7 +121,7 @@ export function makeNegative(photo:Photo,{dateStamp,stampStyle,surprise,vary,...
 }
 
 export type CameraPreferences=Gear&ViewfinderLook&{/** Leaves only the essential controls around the viewfinder. */minimal?:boolean;dials?:boolean;/** Trades some detail for a shorter wait, on cameras that can. */fast?:boolean;stampStyle?:StampStyle;hideGuide?:boolean;dateStamp?:boolean;surprise?:boolean;vary?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];favoriteFilms?:Stock[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
-export const defaultCameraPreferences:CameraPreferences={profile:'field',favorites:[],exposure:0,temperature:0,timer:0};
+export const defaultCameraPreferences:CameraPreferences={profile:'field',format:'9:16',hideGuide:true,favorites:[],exposure:0,temperature:0,timer:0};
 
 /** With per-shot variation the seed comes from each photo, otherwise every shot matches the viewfinder. */
 export function captureOptions(prefs:CameraPreferences,seed:number):CaptureOptions{

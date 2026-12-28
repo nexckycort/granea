@@ -309,7 +309,7 @@ export const photoTranslations: Readonly<Record<string, string>> = {
   "Aplicar a fotos": "Apply to photos",
   "Guardar cambios": "Save changes",
   "Duplicar preset": "Duplicate preset",
-  "Exportar preset JSON": "Export JSON preset",
+  "Guardar preset JSON": "Save JSON preset",
   "Eliminar preset": "Delete preset",
   "{name} copia": "{name} copy",
   "Mantén pulsado para comparar y pellizca para ampliar": "Hold to compare, pinch to zoom",

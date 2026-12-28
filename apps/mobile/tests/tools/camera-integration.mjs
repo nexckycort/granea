@@ -55,7 +55,7 @@ mock.module('react-native-worklets',()=>({scheduleOnRN:run=>run()}));
 mock.module('react-native-vision-camera-skia',()=>({SkiaCamera:'skia'}));
 mock.module('expo-router',()=>({useIsFocused:()=>focused}));
 mock.module('expo-file-system',()=>({File:class{}}));
-mock.module('lucide-react-native',()=>({Camera:'camera',CameraOff:'camera-off',SwitchCamera:'switch',Zap:'flash',ZapOff:'off',ChevronLeft:'back',Dices:'dice',Grip:'grip',Lightbulb:'bulb',RotateCcw:'reset',SunMedium:'sun',Timer:'timer'}));
+mock.module('lucide-react-native',()=>({RefreshCw:'switch',Camera:'camera',CameraOff:'camera-off',SwitchCamera:'switch',Zap:'flash',ZapOff:'off',ChevronLeft:'back',Dices:'dice',Grip:'grip',Lightbulb:'bulb',RotateCcw:'reset',SunMedium:'sun',Timer:'timer'}));
 mock.module('../../src/camera/gear',()=>({Guides:'guides'}));
 mock.module('../../src/camera/viewfinder-touch',()=>({ViewfinderTouch:'touch',ShutterBlink:'blink'}));
 mock.module('../../src/camera/ruler',()=>({Ruler:'ruler'}));
@@ -118,6 +118,9 @@ render().button.onPress();
 idle(render().native);
 
 
+device.maxZoom=1;
+assert.equal(render({filters:'profiles'}).chips,undefined);
+device.maxZoom=5;
 const portrait={filters:'profiles',look:{profile:'field',crop:'9:16'},renderSettings:controls=>jsx('settings',{children:controls})};
 for(const [width,height] of [[360,310],[320,560],[430,400]]){
  render(portrait).slot.onLayout({nativeEvent:{layout:{width,height}}});

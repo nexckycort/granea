@@ -31,7 +31,7 @@ async function save(){
  await tap('Guardar en el dispositivo');
  const end=Date.now()+90_000;
  while(!labels().some(text=>text.includes('Exportación completada'))){
-  assert.ok(!labels().some(text=>text.includes('No se pudo exportar')),'Export failed: '+labels().join(' | '));
+  assert.ok(!labels().some(text=>text.includes('No se pudo guardar')),'Export failed: '+labels().join(' | '));
   assert.ok(Date.now()<end,'Export did not finish');
   await wait(500);
  }

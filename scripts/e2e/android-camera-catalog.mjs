@@ -5,7 +5,7 @@ await searchCamera('CCD');
 await find('Costa azul');
 await find('Píxel de bolsillo');
 assert.ok(!snapshot().some(n=>n.label==='Campo 35'));
-await tap('Cerrar');
+await tap('Volver');
 await find('Capturar foto');
 await tap('Volver');
 await find('Continuar');

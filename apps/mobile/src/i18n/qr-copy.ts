@@ -16,6 +16,6 @@ export const qrCopy:Readonly<Record<string,string>>={
  'No se pudo crear la tarjeta.':'Could not create the card.',
  'Este código QR no contiene un preset de Granea.':'This QR code does not contain a Granea preset.',
  'Este preset combina demasiados efectos para este dispositivo.':'This preset combines too many effects for this device.',
- 'Los presets con LUT 3D no caben en un código QR. Usa Exportar preset JSON.':'Presets with a 3D LUT do not fit in a QR code. Use Export preset JSON.',
- 'Este preset tiene demasiados ajustes para un código QR. Usa Exportar preset JSON.':'This preset has too many settings for a QR code. Use Export preset JSON.',
+ 'Los presets con LUT 3D no caben en un código QR. Usa Guardar preset JSON.':'Presets with a 3D LUT do not fit in a QR code. Use Save JSON preset.',
+ 'Este preset tiene demasiados ajustes para un código QR. Usa Guardar preset JSON.':'This preset has too many settings for a QR code. Use Save JSON preset.',
 };

@@ -21,7 +21,7 @@ import type {Gear} from './film';
 import {finders} from './finder';
 import {pacedFrames} from './paced-frames';
 import {FinderGuide} from './finder-guide';
-import {FlashButton,SwitchButton,ZoomSteps} from './finder-tools';
+import {FlashButton,SwitchButton,zoomSteps,ZoomSteps} from './finder-tools';
 import {Guides} from './gear';
 import {createLiveFrameRenderer} from './live-camera-renderer';
 import {jump,menu,nextTimer,visibleLight,type OpenControl} from './look-controls';
@@ -48,7 +48,7 @@ type Props={
  /** Offers the quick shutter on the cameras that have it. */
  quick?:QuickShutter;
  alignment?:{uri:string;aspect:number};
- filters?:React.ReactNode;deck?:React.ReactNode;leading?:React.ReactNode;trailing?:React.ReactNode;
+ quickPanel?:React.ReactNode;filters?:React.ReactNode;deck?:React.ReactNode;leading?:React.ReactNode;trailing?:React.ReactNode;
  renderSettings?:(controls:React.ReactNode)=>React.ReactNode;
  /** Adds the row of adjustments next to the shutter. */
  onAdjust?:(patch:LookPatch&Partial<Pick<CameraPreferences,'timer'>>)=>void;
@@ -69,7 +69,7 @@ function useLiveFilter({profile,crop,film,push,halation,flashTone,fish,seed,expo
  return useMemo(()=>rate>steadyRate?pacedFrames(draw,mode,slowDown):draw,[draw,rate,mode,slowDown]);
 }
 
-export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCapture,onShoot,durable,quick,alignment,filters,deck,leading,trailing,renderSettings,onAdjust,formats,showDials=false,minimal=false,top=0}:Props){
+export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCapture,onShoot,durable,quick,alignment,quickPanel,filters,deck,leading,trailing,renderSettings,onAdjust,formats,showDials=false,minimal=false,top=0}:Props){
  const t=useTranslation();
  const [zoomMenu,setZoomMenu]=useState(false);
  const [flash,setFlash]=useState(false);
@@ -85,7 +85,7 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
  useVolumeShutter(foreground&&permission.hasPermission&&!!device&&!session.failed,()=>{if(!ready)return;haptic('tap');void capture();});
  const onFrame=useLiveFilter(look,!!alignment,session);
  const profile=cameras.find(camera=>camera.id===look.profile)??cameras[0];
- const shutter=alignment?{accent:C.paper,radius:30}:finders[profile.id];
+ const shutter=filters?{accent:'#FFDE58',radius:15}:alignment?{accent:C.paper,radius:30}:finders[profile.id];
  const {width:screenWidth}=useWindowDimensions();
  const [slot,setSlot]=useState({width:0,height:0});
  const format=look.crop??profile.crop;
@@ -102,7 +102,8 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
  const zoomed=(value:number)=>Math.max(minimum,Math.min(maximum,value));
  const zoomDial=dials&&!compatibility&&maximum>minimum;
  const evDial=dials&&iso===undefined&&device.supportsExposureBias&&device.maxExposureBias>device.minExposureBias;
- const shutterRow=<View style={styles.shutterRow}>
+ const flip=session.other&&!minimal?<SwitchButton disabled={busy||adjusting} onPress={()=>{setFlash(false);session.switchCamera();}}/>:null;
+ const shutterRow=<View style={[styles.shutterRow,filters?styles.footer:null]}>
   <View style={styles.side} pointerEvents={busy?'none':'auto'}>
    {evDial?<ThumbDial label={t('Exposición de cámara')} unit="EV" min={device.minExposureBias} max={device.maxExposureBias}
     value={exposureBias(session)} change={session.setEv} tap={()=>session.setEv(0)} hint={t('Desliza para ajustar. Toca para restablecer.')}/>:leading}
@@ -115,26 +116,23 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
   </Press>
   <View style={[styles.side,{alignItems:'flex-end'}]} pointerEvents={busy?'none':'auto'}>
    {zoomDial?<ThumbDial label={t('Ampliación')} unit="×" min={minimum} max={Math.min(maximum,longestZoom)} value={zoomed(zoom??1)}
-    change={setZoom} tap={()=>setZoomMenu(value=>!value)} hint={t('Desliza para ajustar. Toca para elegir un aumento.')}/>:trailing}
+    change={setZoom} tap={()=>setZoomMenu(value=>!value)} hint={t('Desliza para ajustar. Toca para elegir un aumento.')}/>:filters&&!minimal&&device&&permission.hasPermission&&!session.failed?flip:trailing}
   </View>
  </View>;
  const inset=minimal?50:gear?.roll?22:0;
  const header=deck?<View pointerEvents="none" style={[styles.deck,{top}]}>{deck}</View>:null;
- const panel=(strip:React.ReactNode)=><View pointerEvents="box-none" style={[styles.panel,full?styles.scrim:null]}>
-  {strip}
-  {filters&&!minimal?<View pointerEvents={busy?'none':'auto'} style={{width:'100%'}}>{filters}</View>:null}
-  <View style={styles.adjustments} pointerEvents={busy?'none':'auto'}>
-  {evDial?leading:null}
-  <View style={{flex:1,alignItems:'center'}}>
-  {onAdjust&&!minimal?<AdjustBar open={open} setOpen={setControl} look={look} grain={filmGrain(look)} timer={timer} cycleTimer={()=>onAdjust({timer:nextTimer(timer)})}
-   adjust={adjust} place={place} locked={busy}/>:null}
-  </View>
-  {zoomDial?trailing:null}
-  </View>
+ const panel=(strip:React.ReactNode)=><View pointerEvents="box-none" style={[styles.panel,quickPanel?{gap:0}:null]}>
+  {quickPanel??<>
+   {strip}
+   {filters&&!minimal?<View pointerEvents={busy?'none':'auto'} style={{width:'100%'}}>{filters}</View>:null}
+   {onAdjust&&!minimal&&!trailing?<AdjustBar open={open} setOpen={setControl} look={look} grain={filmGrain(look)} timer={timer} cycleTimer={()=>onAdjust({timer:nextTimer(timer)})}
+    adjust={adjust} place={place} locked={busy}/>:null}
+  </>}
+  {dials&&<View style={styles.adjustments} pointerEvents={busy?'none':'auto'}>{evDial?leading:null}{zoomDial?flip:null}</View>}
   {shutterRow}
  </View>;
  // Without an image the notice takes the place of the viewfinder and everything else stays where it will be.
- const unavailable=(notice:React.ReactNode)=><View style={styles.unavailable}>{header}{notice}{filters?panel(null):null}{renderSettings?.(null)}</View>;
+ const unavailable=(notice:React.ReactNode)=><View style={[styles.unavailable,{paddingTop:top}]}>{header}{notice}{filters?panel(null):null}{renderSettings?.(null)}</View>;
  if(!permission.hasPermission)return unavailable(permission.canRequestPermission
   ?<EmptyState icon={Camera} title={t('Tu cámara de película')}>
    <CameraPermission reason={t('Granea usa la cámara para tomar fotos, que se guardan en este dispositivo.')} request={permission.requestPermission}/>
@@ -149,15 +147,16 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
 
 
  const ruler=open.kind==='ruler'?open.control:undefined;
+ const steps=zoomSteps(minimum,maximum);
  const floating=ruler==='light'?<LightKinds look={look} place={place}/>
-  :gear&&!compatibility&&!minimal&&(!filters||(zoomDial&&zoomMenu))?<ZoomSteps value={zoom??1} min={minimum} max={maximum} change={setZoom}/>:null;
- const strip=floating?<View style={[styles.strip,full?null:styles.floating]} pointerEvents={busy?'none':'auto'}>{floating}</View>:null;
+  :gear&&!compatibility&&!minimal&&steps.length>0&&(!zoomDial||zoomMenu)?<ZoomSteps value={zoom??1} steps={steps} change={setZoom}/>:null;
+ const strip=floating?<View style={[styles.strip,filters?null:styles.floating]} pointerEvents={busy?'none':'auto'}>{floating}</View>:null;
  const controls=<SessionControls session={session} busy={busy} manual={!alignment} compatibility={compatibility} quick={quick}
   switchCompatibility={()=>{session.stop();setCompatibility(value=>!value);}}/>;
  const shared={device,isActive:foreground,outputs:session.outputs,constraints:session.constraints,style:StyleSheet.absoluteFill};
  return <View style={[{gap:6,alignItems:'center'},filters?styles.camera:{flexShrink:1}]}>
   {header}
-  <View style={filters?full?styles.full:[styles.slot,{marginTop:inset}]:undefined} onLayout={filters?({nativeEvent:{layout:{width,height}}})=>setSlot({width,height}):undefined}>
+  <View style={filters?full?styles.full:styles.slot:undefined} onLayout={filters?({nativeEvent:{layout:{width,height}}})=>setSlot({width,height}):undefined}>
    {previewWidth>0&&(
   <View style={{width:previewWidth,aspectRatio:aspect,overflow:'hidden',backgroundColor:'#111'}}>
    {compatibility?<NativeCamera ref={session.nativeCamera} key={session.mode} {...shared} {...session.native} enableNativeZoomGesture enableNativeTapToFocusGesture={device.supportsFocusMetering}/>
@@ -175,17 +174,16 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
   </View>)}
    {/* The tools span the screen, because a narrow photo has no room for them. */}
    {previewWidth>0&&<View pointerEvents="box-none" style={filters?[styles.tools,{height:previewWidth/aspect}]:StyleSheet.absoluteFill}>
-    {full?null:strip}
+    {filters?null:strip}
     {/* The value takes the place of the camera code. */}
     {ruler?<View pointerEvents="none" style={[styles.value,full?{top:top+inset+14}:null]}><ValuePill control={ruler} look={look}/></View>:null}
-    <View pointerEvents="box-none" style={[styles.overlay,{top:full?top+inset+8:8}]}>
-     {/* A flash that is on stays in sight, or the next photo would surprise. */}
-     {flashKind(device)&&(!minimal||flash)?<FlashButton on={flash} toggle={()=>setFlash(value=>!value)} disabled={busy}/>:<View/>}
-     {session.other&&!minimal?<SwitchButton disabled={busy||adjusting} onPress={()=>{setFlash(false);session.switchCamera();}}/>:null}
-    </View>
    </View>}
   </View>
-  {panel(full?strip:null)}
+  {previewWidth>0&&<View pointerEvents="box-none" style={[styles.overlay,{top:top+inset+8}]}>
+   {flashKind(device)&&(!minimal||flash)?<FlashButton on={flash} toggle={()=>setFlash(value=>!value)} disabled={busy}/>:<View/>}
+   {filters?minimal?null:<View pointerEvents={busy?'none':'auto'}>{trailing}</View>:flip}
+  </View>}
+  {panel(filters?strip:null)}
   {renderSettings?renderSettings(controls):controls}
   {alignment&&<Button secondary onPress={()=>setShowGuide(value=>!value)}>{t(showGuide?'Ocultar guía de alineación':'Mostrar guía de alineación')}</Button>}
  </View>;
@@ -194,18 +192,18 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
 const styles=StyleSheet.create({
  camera:{flex:1,justifyContent:'flex-end'},
  unavailable:{flex:1,gap:6,alignItems:'center'},
- slot:{flex:1,width:'100%',alignItems:'center',justifyContent:'center'},
+ slot:{position:'absolute',left:0,right:0,top:0,bottom:88,alignItems:'center',justifyContent:'center'},
  full:{position:'absolute',inset:0,alignItems:'center',justifyContent:'center'},
  panel:{width:'100%',maxHeight:'68%',gap:6,alignItems:'center'},
- scrim:{backgroundColor:'#0008',paddingVertical:8},
  deck:{position:'absolute',width:'100%',maxHeight:'60%',zIndex:2},
- adjustments:{flexDirection:'row',width:'96%',alignItems:'center'},
+ footer:{width:'100%',paddingHorizontal:'10%',backgroundColor:'#000',height:88},
+ adjustments:{flexDirection:'row',justifyContent:'space-between',width:'96%',alignItems:'center'},
  shutterRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',width:'92%'},
  tools:{position:'absolute',left:0,right:0},
  // Without a height, the scroll view inside grows over the shutter.
- strip:{height:48,maxWidth:'94%',backgroundColor:'#111c',paddingHorizontal:12,borderRadius:20},
+ strip:{height:44,maxWidth:'94%',backgroundColor:'#151313B8',paddingHorizontal:16,borderRadius:24},
  floating:{position:'absolute',bottom:6,alignSelf:'center'},
  value:{position:'absolute',top:14,left:52,right:52,alignItems:'center'},
- overlay:{position:'absolute',left:8,right:8,flexDirection:'row',justifyContent:'space-between'},
+ overlay:{position:'absolute',left:14,right:14,flexDirection:'row',justifyContent:'space-between'},
  side:{width:88,alignItems:'flex-start'},
 });

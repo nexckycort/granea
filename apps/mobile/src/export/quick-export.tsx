@@ -25,10 +25,10 @@ export function QuickExport({ savePhoto, options }: {
   }
   return (
     <>
-      <Press accessibilityRole="button" accessibilityLabel={t('Exportar')} onPress={save} scale={0.94} dim={0.6}
+      <Press accessibilityRole="button" accessibilityLabel={t('Guardar')} onPress={save} scale={0.94} dim={0.6}
         style={{ minHeight: 44, justifyContent: 'center' }}>
         <Text maxFontSizeMultiplier={1.15} style={{ fontFamily: 'InstrumentSerif_400Regular_Italic', fontSize: 23, color: C.paper }}>
-          {t('Exportar')}
+          {t('Guardar')}
         </Text>
       </Press>
       <IconButton icon={Settings2} label={t('Ajustes de exportación')} onPress={() => options(savePhoto())} />

@@ -25,7 +25,7 @@ for(const key of ['KEYCODE_VOLUME_UP','KEYCODE_VOLUME_DOWN']){
  await wait(300);
  assert.ok(!panel(),key+' reached the system');
  await tap('Abrir última foto');
- await find('Exportar');
+ await find('Guardar');
  adb('input','keyevent',key);
  await wait(500);
  assert.ok(panel(),key+' must change the volume in the editor');
@@ -33,6 +33,7 @@ for(const key of ['KEYCODE_VOLUME_UP','KEYCODE_VOLUME_DOWN']){
  await tap('Volver');
 }
 await tap('Ajustes de cámara');
+ await tap('Disparo');
 await wait(1000);
 adb('input','keyevent','KEYCODE_VOLUME_DOWN');
 await wait(500);

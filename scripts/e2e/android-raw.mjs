@@ -34,7 +34,7 @@ await slide('Temperatura',.3);
 await find('Personalizado');
 assert.ok(shows(/\+\d\.\d EV/),'Exposure changed');
 await tap('Guardar copia');
-await find('Exportar');
+await find('Guardar');
 await tap('Volver');
 
 // The copy keeps the RAW file, with the settings it was developed with.

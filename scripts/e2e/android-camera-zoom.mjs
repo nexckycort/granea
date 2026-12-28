@@ -28,7 +28,7 @@ await tap(wide);
 for(let photo=0;photo<3;photo++){
  await tap('Capturar foto');
  await find('Abrir última foto');
- assert.ok(!snapshot().some(node=>node.label==='Exportar'),'The viewfinder closed after capture');
+ assert.ok(!snapshot().some(node=>node.label==='Guardar'),'The viewfinder closed after capture');
  await find('Capturar foto');
  await find(wide,true);
  await wait(1000);

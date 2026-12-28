@@ -71,7 +71,6 @@ export { default as SplitSquareHorizontal } from './node_modules/lucide-react-na
 export { default as Star } from './node_modules/lucide-react-native/dist/esm/icons/star.js';
 export { default as Sun } from './node_modules/lucide-react-native/dist/esm/icons/sun.js';
 export { default as SunMedium } from './node_modules/lucide-react-native/dist/esm/icons/sun-medium.js';
-export { default as SwitchCamera } from './node_modules/lucide-react-native/dist/esm/icons/switch-camera.js';
 export { default as Target } from './node_modules/lucide-react-native/dist/esm/icons/target.js';
 export { default as Timer } from './node_modules/lucide-react-native/dist/esm/icons/timer.js';
 export { default as Trash2 } from './node_modules/lucide-react-native/dist/esm/icons/trash-2.js';
@@ -84,3 +83,6 @@ export { default as WandSparkles } from './node_modules/lucide-react-native/dist
 export { default as X } from './node_modules/lucide-react-native/dist/esm/icons/x.js';
 export { default as Zap } from './node_modules/lucide-react-native/dist/esm/icons/zap.js';
 export { default as ZapOff } from './node_modules/lucide-react-native/dist/esm/icons/zap-off.js';
+export { default as Search } from './node_modules/lucide-react-native/dist/esm/icons/search.js';
+export { default as Sparkles } from './node_modules/lucide-react-native/dist/esm/icons/sparkles.js';
+export { default as RefreshCw } from './node_modules/lucide-react-native/dist/esm/icons/refresh-cw.js';
