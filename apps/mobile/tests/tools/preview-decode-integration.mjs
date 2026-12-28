@@ -6,6 +6,8 @@ import {cache,disk,documents,fakeFileSystem,put} from '../fixtures/fake-files';
 const sizes=new Map(),decodes=[];
 // Decides which files the decoder rejects.
 let unreadable=()=>false;
+// ImageIO can fail to reduce a photo, and then the library decodes it whole.
+let ignoresBounds=false,open=0;
 const sizeOf=uri=>sizes.get(uri)??sizes.get(sourceOf(uri));
 // A copied original has the text of its source, which names it.
 const sourceOf=uri=>disk.get(uri)?.text;
@@ -23,12 +25,13 @@ mock.module('expo-image-manipulator',()=>({SaveFormat:{JPEG:'jpeg'},ImageManipul
   async renderAsync(){
    await Promise.resolve();
    const full=sizeOf(uri);
-   const scale=Math.min(1,(bounds?.maxWidth??Infinity)/full.width,(bounds?.maxHeight??Infinity)/full.height);
+   const scale=ignoresBounds?1:Math.min(1,(bounds?.maxWidth??Infinity)/full.width,(bounds?.maxHeight??Infinity)/full.height);
    let width=Math.round(full.width*scale),height=Math.round(full.height*scale);
    decodes.push({uri,width,height,bounds});
    if(unreadable(uri))throw new Error('decode failed');
    if(resize){const ratio=width/height;if(resize.width){width=resize.width;height=Math.trunc(width/ratio);}else{height=resize.height;width=Math.trunc(height*ratio);}}
-   return {width,height,release(){},saveAsync(){
+   open++;
+   return {width,height,release(){open--;},saveAsync(){
     const saved=cache+'ImageManipulator/'+ ++renders+'.jpg';
     put(saved,saved);sizes.set(saved,{width,height});
     return Promise.resolve({uri:saved});
@@ -87,6 +90,17 @@ unreadable=uri=>uri.endsWith('.webp');
 const before=[...disk.keys()].filter(uri=>uri.startsWith(documents));
 await assert.rejects(run(source),/decode failed/);
 assert.deepEqual([...disk.keys()].filter(uri=>uri.startsWith(documents)),before);
+
+// A decoder that ignores the bounds. The preview is resized, and nothing keeps the whole photo.
+ignoresBounds=true;
+for(const [name,width,height,preview] of [['whole.jpg',8000,6000,[1280,960]],['whole-tall.jpg',3000,4000,[960,1280]]]){
+ const photo=await run(pick(name,width,height));
+ assert.deepEqual(shown(photo.preview),preview);
+ assert.deepEqual([photo.width,photo.height],[width,height]);
+ assert.deepEqual(decodes.map(item=>item.uri),[photo.uri,photo.uri,photo.preview]);
+}
+ignoresBounds=false;
+assert.equal(open,0);
 
 // Repairs use the same bounds. When the original cannot be read, the saved preview stays.
 decodes.length=0;

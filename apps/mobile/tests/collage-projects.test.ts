@@ -12,10 +12,11 @@ import type {CollageProject} from '../src/collage/project-codec';
 const gallery:SkImage[]=[],edges:number[]=[];
 await mock.module('expo-file-system',()=>fakeFileSystem);
 await mock.module('../src/lib/gallery',()=>({addToGallery:(uri:string)=>{gallery.push(decode(disk.get(uri)!.bytes!));return Promise.resolve();}}));
-const decoded:unknown[][]=[];
+const decoded:unknown[][]=[],resized:unknown[]=[];
+let rendered={width:960,height:720};
 await mock.module('expo-image-manipulator',()=>({SaveFormat:{JPEG:'jpeg'},ImageManipulator:{manipulate:(...request:unknown[])=>{
  decoded.push(request);
- return {release(){},renderAsync:()=>Promise.resolve({release(){},saveAsync:()=>Promise.resolve({uri:cache+'small.jpg'})})};
+ return {release(){},resize:(size:unknown)=>{resized.push(size);},renderAsync:()=>Promise.resolve({...rendered,release(){},saveAsync:()=>Promise.resolve({uri:cache+'small.jpg'})})};
 }}}));
 await mock.module('expo-image-picker',()=>({}));
 await mock.module('../src/lib/permissions',()=>({requireGallery:()=>Promise.resolve()}));
@@ -307,4 +308,9 @@ test('a device photo is reduced while it is decoded, and one that already fits i
  await jpeg('small',960,900,600);
  await jpeg('unknown',960);
  expect(decoded).toEqual([['large',{maxWidth:960,maxHeight:960}],['small',undefined],['unknown',undefined]]);
+ expect(resized).toEqual([]);
+ // A decoder that ignores the bounds.
+ rendered={width:3000,height:4000};
+ await jpeg('large',960,3000,4000);
+ expect(resized).toEqual([{height:960}]);
 });

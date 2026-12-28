@@ -8,19 +8,20 @@ import {drawPrint} from './print';
 import {BlurStyle,ClipOp,FilterMode,ImageFormat,MipmapMode,Skia,type SkCanvas,type SkImage,type SkSurface} from '@shopify/react-native-skia';
 import {decodeFile} from '../render/decode-file';
 import {File,Paths} from 'expo-file-system';
-import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
+import {SaveFormat} from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import {fromPreview} from '../lens/depth';
 import {addToGallery} from '../lib/gallery';
 import {requireGallery} from '../lib/permissions';
+import {decodeWithin,renderWithin} from '../lib/render-within';
 import {C} from '../theme/theme';
 import {aperture,crop,filename,pageCount,pageHeight,visibleSlots,type Box,type Picture,type Project,type Slot} from './layout';
 
 export async function jpeg(uri:string,edge:number,width=0,height=0){
- // Reduced while decoding, so a large original is never held whole.
- const context=ImageManipulator.manipulate(uri,Math.max(width,height)>edge?{maxWidth:edge,maxHeight:edge}:undefined);
+ const limit=Math.max(width,height)>edge?edge:undefined;
+ const context=decodeWithin(uri,limit);
  try{
-  const image=await context.renderAsync();
+  const image=await renderWithin(context,limit);
   try{return await image.saveAsync({format:SaveFormat.JPEG,compress:.98});}
   finally{image.release();}
  }finally{context.release();}

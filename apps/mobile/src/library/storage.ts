@@ -2,12 +2,13 @@ import {removeUnusedNegatives} from '../raw/raw-files';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {assetFile} from '../lib/asset-file';
 import {Directory,File,Paths} from 'expo-file-system';
-import {ImageManipulator,SaveFormat,type ImageLoadOptions} from 'expo-image-manipulator';
+import {SaveFormat} from 'expo-image-manipulator';
 import {Image} from 'react-native';
 import {photoFiles} from './library-session';
 import {readCaptureDate} from './photo-dates';
 import {NewerLibraryError,blank,contentKey,decodeLibrary,encodeLibrary,orphanFiles,photoFolder,type DecodedLibrary,type Library} from './library-codec';
 import {images} from '../lib/images';
+import {decodeWithin,renderWithin} from '../lib/render-within';
 import {freshEdit,uid,type Photo} from '../editor/model';
 import {decodeCameraPreferences,defaultCameraPreferences,type CameraPreferences} from '../camera/analog-camera';
 import {decodeReview,type ReviewState} from '../review/review-policy';
@@ -125,11 +126,11 @@ function validSize({width,height}:Size):Size{
 /** For photos stored again as JPEG. At 100 the file grows by more than half without a visible gain. */
 const originalQuality=.95;
 
-async function renderJpeg(uri:string,destination:File,resize:{width:number}|{height:number}|undefined,compress:number,bounds?:ImageLoadOptions){
- const context=ImageManipulator.manipulate(uri,bounds);
+async function renderJpeg(uri:string,destination:File,resize:{width:number}|{height:number}|undefined,compress:number,edge?:number){
+ const context=decodeWithin(uri,edge);
  try{
   if(resize)context.resize(resize);
-  const rendered=await context.renderAsync();
+  const rendered=await renderWithin(context,edge);
   try{
    const {width,height}=rendered;
    const saved=await rendered.saveAsync({format:SaveFormat.JPEG,compress});
@@ -145,10 +146,8 @@ function thumbResize(width:number,height:number){
  if(Math.min(width,height)<=thumbSide)return;
  return width<=height?{width:thumbSide}:{height:thumbSide};
 }
-/** A square, so it holds whichever way the EXIF tag turns the photo. Smaller photos keep their size. */
-const previewBounds={maxWidth:1280,maxHeight:1280};
-/** Reduced while decoding, because the pixels of a 108 MP original take over 400 MB. */
-const renderPreview=(uri:string,destination:File)=>renderJpeg(uri,destination,undefined,.86,previewBounds);
+const previewSide=1280;
+const renderPreview=(uri:string,destination:File)=>renderJpeg(uri,destination,undefined,.86,previewSide);
 
 /**
  * Rebuilds the preview and creates the grid thumbnail for photos imported before thumbnails existed.
