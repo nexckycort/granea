@@ -52,3 +52,7 @@ The camera integration suite simulates a rejected exposure request, checks that 
 The camera integration suite rejects zoom requests from the zoom steps and pinch handler, then checks the next request and live preview. Run `scripts/e2e/android-camera-zoom.mjs` on an Android QA phone with zoom below 1×. Check repeated pinches on Android and iOS. Both device checks remain pending.
 
 The vintage camera switch is covered by camera-rolls.test.ts and android-camera-layout.mjs. Verification on Xiaomi and iOS is pending.
+
+### Viewfinder exposure
+
+Run `node scripts/e2e/android-camera-exposure.mjs` with rear exposure compensation enabled on the Spanish QA phone. Verify the sun stays to the right and that dragging it up and down brightens and darkens the image without moving the focus ring. Repeat near the right edge and pause on the sun before dragging. A separate tap away from the meter should refocus. The touch integration test covers repeated drags, holding the meter, refocusing and edge placement. Physical Xiaomi and iOS verification is pending.

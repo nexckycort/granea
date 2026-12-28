@@ -6,6 +6,11 @@ const shutter=(await findStill('Capturar foto')).rect;
 const centerX=String(Math.round(shutter.x+shutter.width/2));
 const centerY=Math.round(shutter.y*.45);
 run('press',centerX,String(centerY));
+// Grab the sun to the right of the ring twice. The focus must stay at the tap.
+const sunX=String(Math.round(Number(centerX)+shutter.width*.8));
+for(const delta of [-100,100]){
+ run('swipe',sunX,String(centerY),sunX,String(centerY+delta),'300');
+}
 for(const delta of [-100,100]){
  run('swipe',centerX,String(centerY),centerX,String(centerY+delta),'220');
  await find('Capturar foto');

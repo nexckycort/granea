@@ -13,7 +13,8 @@ import {formatLabel} from './capture-format';
 import {pinchedZoom,type ZoomRange} from './pinch-zoom';
 import {fingerGap,hold,holdDelay,touch,type Gesture} from './viewfinder-gesture';
 
-const ring=68;
+const ring=68,meterOffset=ring/2+8+13;
+const meterDuration=1800;
 export type Shutter={blink:()=>void};
 
 /** Closes over the viewfinder for a moment, so a shot is felt when it is taken and not when it is saved. */
@@ -43,6 +44,9 @@ export function ViewfinderTouch({focus,zoom,formats,exposure}:{
 }){
  const t=useTranslation();
  const [at,setAt]=useState({x:0,y:0});
+ const [width,setWidth]=useState(Infinity);
+ const anchorX=Math.min(at.x,width-meterOffset-18);
+ const visibleUntil=useRef(0);
  const [choosing,setChoosing]=useState(false);
  const size=useSharedValue(1),shown=useSharedValue(0);
  const gesture=useRef<Gesture>({kind:'idle'});
@@ -52,6 +56,10 @@ export function ViewfinderTouch({focus,zoom,formats,exposure}:{
  const latest=useLatest(formats);
  useEffect(()=>()=>clearTimeout(timer.current),[]);
  const reticle=useAnimatedStyle(()=>({opacity:shown.get(),transform:[{scale:size.get()}]}));
+ function fadeLater(){
+  visibleUntil.current=Date.now()+meterDuration+dur.base;
+  shown.set(withDelay(meterDuration,withTiming(0,{duration:dur.base})));
+ }
  function point({x,y}:{x:number;y:number}){
   if(!focus&&!exposure)return;
   focus?.({x,y});
@@ -59,7 +67,7 @@ export function ViewfinderTouch({focus,zoom,formats,exposure}:{
   setAt({x,y});
   size.set(1.12);shown.set(1);
   size.set(withTiming(1,{duration:dur.fast}));
-  shown.set(withDelay(750,withTiming(0,{duration:dur.base})));
+  fadeLater();
  }
  function startHold(){
   const choice=latest.current;
@@ -73,7 +81,7 @@ export function ViewfinderTouch({focus,zoom,formats,exposure}:{
  }
  function end(){
   clearTimeout(timer.current);
-  if(gesture.current.kind==='exposure')shown.set(withDelay(750,withTiming(0,{duration:dur.base})));
+  if(gesture.current.kind==='exposure')fadeLater();
   gesture.current={kind:'idle'};
   picking.current=undefined;
   setChoosing(false);
@@ -88,10 +96,10 @@ export function ViewfinderTouch({focus,zoom,formats,exposure}:{
   const before=gesture.current,next=touch(before,fingers,zoom?.value??1,exposure?.value);
   gesture.current=next;
   if(next.kind!=='pressed'&&next.kind!=='formats')clearTimeout(timer.current);
-  if(before.kind==='exposure'&&next.kind!=='exposure')shown.set(0);
+  if(before.kind==='exposure'&&next.kind!=='exposure'){visibleUntil.current=0;shown.set(0);}
   if(next.kind==='exposure'&&exposure&&fingers[0]){
    if(before.kind==='pressed'){
-    point(tap.current);
+    if(Date.now()>=visibleUntil.current)point(tap.current);
     shown.set(1);
    }
    const step=Platform.OS==='android'?1:.1;
@@ -115,19 +123,24 @@ export function ViewfinderTouch({focus,zoom,formats,exposure}:{
  }
  return <>
   <View style={StyleSheet.absoluteFill} accessible={false} onStartShouldSetResponder={()=>true}
+   onLayout={event=>setWidth(event.nativeEvent.layout.width)}
    onResponderTerminationRequest={()=>gesture.current.kind!=='formats'&&gesture.current.kind!=='exposure'}
    onResponderGrant={({nativeEvent:{locationX,locationY,pageX,pageY}})=>{
     tap.current={x:locationX,y:locationY};
     gesture.current={kind:'pressed',at:{x:pageX,y:pageY}};
     clearTimeout(timer.current);
-    timer.current=setTimeout(startHold,holdDelay);
+    // Grab the whole track, including a stationary hold before dragging.
+    if(exposure&&Date.now()<visibleUntil.current&&Math.abs(locationX-anchorX-meterOffset)<=24&&Math.abs(locationY-at.y)<=66){
+     gesture.current={kind:'exposure',from:pageY,initial:exposure.value};
+     shown.set(1);
+    }else timer.current=setTimeout(startHold,holdDelay);
     return true;
    }}
    onResponderStart={track} onResponderMove={track}
    onResponderRelease={()=>{const pressed=gesture.current.kind==='pressed';end();if(pressed)point(tap.current);}}
    onResponderTerminate={end}/>
-  <Animated.View pointerEvents="none" style={[styles.reticle,{left:at.x-ring/2,top:at.y-ring/2},reticle]}>
-   {exposure&&<View style={[styles.meter,at.x<100?{left:ring+8}:{right:ring+8}]}>
+  <Animated.View pointerEvents="none" style={[styles.reticle,{left:anchorX-ring/2,top:at.y-ring/2},reticle]}>
+   {exposure&&<View style={styles.meter}>
     <View style={styles.track}/>
     <View style={[styles.sun,{top:88*(exposure.max-exposure.value)/(exposure.max-exposure.min)}]}><SunMedium color={C.amber} size={18}/></View>
    </View>}
@@ -140,7 +153,7 @@ export function ViewfinderTouch({focus,zoom,formats,exposure}:{
 
 const styles=StyleSheet.create({
  blink:{backgroundColor:'#000'},
- meter:{position:'absolute',top:-23,width:26,height:114,alignItems:'center'},
+ meter:{position:'absolute',left:ring+8,top:-23,width:26,height:114,alignItems:'center'},
  track:{position:'absolute',top:12,bottom:12,width:1,backgroundColor:C.amber},
  sun:{position:'absolute',width:26,height:26,borderRadius:13,backgroundColor:'#141414BB',alignItems:'center',justifyContent:'center'},
  reticle:{position:'absolute',width:ring,height:ring,borderRadius:ring/2,borderWidth:1.5,borderColor:C.amber},

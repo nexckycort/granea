@@ -9,7 +9,7 @@ mock.module('react-native-reanimated',()=>({default:{View:'animated'},useAnimate
  withDelay(){},withSequence(){},withSpring(){},withTiming(){}}));
 const felt=[];
 mock.module('../../src/components/ui/haptics',()=>({haptic:kind=>felt.push(kind)}));
-mock.module('../../src/components/ui/motion',()=>({dur:{},spring:{}}));
+mock.module('../../src/components/ui/motion',()=>({dur:{base:200},spring:{}}));
 mock.module('../../src/components/ui/ui',()=>({Txt:'txt'}));
 mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>s=>s}));
 mock.module('../../src/lib/use-latest',()=>({useLatest:value=>{const ref=useRef(value);ref.current=value;return ref;}}));
@@ -26,6 +26,8 @@ function render(){
   if(Array.isArray(item))return item.forEach(visit);
   if(!item?.props)return;
   if(item.props.onResponderGrant)views.touch=item.props;
+  if(item.type==='animated')views.position=item.props.style[1];
+  if(item.props.style?.height===114)views.meter=item.props.style;
   if(item.type==='txt')views.label=item.props.children;
   visit(item.props.children);
  };
@@ -93,4 +95,31 @@ release();
 assert.equal(changes.length,0);
 press();move([100,300],[100,400]);move([100,240]);release();
 assert.equal(ev,0);
+// Tap to focus, then grab the sun repeatedly without moving the focus or selecting a format.
+render().touch.onLayout({nativeEvent:{layout:{width:360}}});
+function down(x,y){
+ const e=event([x,y]);
+ Object.assign(e.nativeEvent,{locationX:x,locationY:y});
+ render().touch.onResponderGrant(e);
+}
+down(180,300);release();
+const count=focused.length;
+assert.equal(render().meter.left,76);
+for(const delta of [-50,50]){
+ down(235,300);
+ await wait();
+ assert.equal(render().label,undefined);
+ move([235,300+delta]);release();
+ assert.equal(ev,delta<0?1:0);
+ assert.deepEqual(render().position,{left:146,top:266});
+ assert.equal(focused.length,count);
+}
+down(170,290);move([170,240]);release();
+assert.equal(focused.length,count);
+down(355,310);release();
+assert.deepEqual(focused.at(-1),{x:355,y:310});
+assert.ok(render().position.left+render().meter.left+26<=360);
+await jest.advanceTimersByTimeAsync(2200);
+down(235,300);move([235,250]);release();
+assert.deepEqual(focused.at(-1),{x:235,y:300});
 process.exit(0);
