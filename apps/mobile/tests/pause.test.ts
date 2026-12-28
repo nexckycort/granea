@@ -11,6 +11,11 @@ const scope=globalThis as {requestIdleCallback?:Idle};
 const spies:{mockRestore():void}[]=[];
 afterEach(()=>{delete scope.requestIdleCallback;for(const spy of spies.splice(0))spy.mockRestore();});
 
+/** The search pauses by the clock, so each part of it has to take longer than a turn. */
+function slowClock(){
+ let now=0;
+ spies.push(spyOn(Date,'now').mockImplementation(()=>now+=20));
+}
 /** Idle work of React Native: it runs when no other task waits, and never inside the call that asks for it. */
 function phone(){
  const timeouts:(number|undefined)[]=[];
@@ -56,6 +61,7 @@ function hole(){
 test('what is waiting runs between the steps of a search, with the same result',async()=>{
  const {field,detail}=hole(),expected=await rebuildHole(field,detail,()=>false);
  const {timeouts,timers}=phone();
+ slowClock();
  let touches=0,done=false;
  const touch=()=>{touches++;if(!done)setImmediate(touch);};
  setImmediate(touch);
@@ -69,6 +75,7 @@ test('what is waiting runs between the steps of a search, with the same result',
 
 test('a search stops at the pause in which the screen was closed',async()=>{
  const {field,detail}=hole(),{timeouts}=phone();
+ slowClock();
  expect(await rebuildHole(field,detail,()=>timeouts.length===3)).toBeUndefined();
  expect(timeouts).toHaveLength(3);
 });
