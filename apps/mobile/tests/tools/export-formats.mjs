@@ -31,6 +31,12 @@ const makeSurface=Skia.Surface.Make.bind(Skia.Surface);
 Skia.Surface.Make=Skia.Surface.MakeOffscreen=(width,height)=>{
  const surface=makeSurface(width,height),canvas=nativeReads(surface.getCanvas());
  surface.getCanvas=()=>canvas;
+ const flush=surface.flush.bind(surface);
+ surface.flush=()=>{
+  flush();
+  if(!cache.resident)cache.uploads++;
+  cache.resident=cache.textures<=cache.limit;
+ };
  return surface;
 };
 /**
@@ -58,6 +64,14 @@ Skia.Image.MakeRowEncoder=(width,height,format,quality)=>{
   dispose(){state.disposed=true;},
  };
 };
+/**
+ * Stands in for the texture cache of native Skia. After a flush it drops every texture once they exceed the limit,
+ * and the next tile has to decode and upload its photo again.
+ */
+const cache={limit:256*2**20,textures:0,resident:false,uploads:0};
+let limitWhileWriting=0;
+Skia.Surface.getGpuCacheLimit=()=>cache.limit;
+Skia.Surface.setGpuCacheLimit=bytes=>{cache.limit=bytes;if(cache.textures>bytes)cache.resident=false;};
 const stub=()=>null;
 const views=Object.fromEntries(['Canvas','Fill','Group','Picture','Rect','Shader','ImageShader','Text','useFont'].map(name=>[name,stub]));
 mock.module('@shopify/react-native-skia',()=>({...views,processUniforms:shaders.processUniforms,...types,Skia}));
@@ -128,6 +142,7 @@ const encoder={
   await Promise.resolve();
   if(!heifWorks)throw new Error('codec');
   heifFiles.push({uri,quality,width:loaded.width,height:loaded.height,pixels:loaded.pixels.slice()});
+  limitWhileWriting=cache.limit;
   disk.set(uri,new Uint8Array([1]));
  },
  async extractGainMap(photo,output){if(!gainMap)return false;disk.set(output,gainMap);return true;},
@@ -201,10 +216,24 @@ checkRows(gallery.at(-1).bytes,rowColor(tall.height-1)[0]);
 await exportTall({signature:true});
 assert.deepEqual(signed.at(-1),[tall.width*tall.height*4,tall.width,tall.height]);
 checkRows(gallery.at(-1).bytes,7);
+// The photo alone exceeds the usual limit, as one of 108 MP does, and still reaches the GPU once per export.
+const usual=tall.width*tall.height*4-1;
+const uploads=async(...args)=>{
+ Object.assign(cache,{limit:usual,textures:usual+1,resident:false,uploads:0});
+ await exportTall(...args);
+ assert.equal(cache.limit,usual,'the limit returns to its value');
+ return cache.uploads;
+};
+assert.equal(await uploads({}),1);
+checkRows(gallery.at(-1).bytes,rowColor(tall.height-1)[0]);
+heifWorks=true;
+await uploads({format:'HEIF'});
+assert.equal(limitWhileWriting,usual,'textures are free before the finished photo is encoded');
 failsAfter=2048;
 await assert.rejects(exportTall({}),/No se pudo codificar la foto/);
 failsAfter=Infinity;
 assert.equal(encoders.at(-1).disposed,true);
+assert.equal(cache.limit,usual,'a failure restores the limit');
 const stop=new AbortController(),finishRow=Skia.Image.MakeRowEncoder;
 Skia.Image.MakeRowEncoder=(...args)=>{
  const encoder=finishRow(...args),encode=encoder.encodeRows;
@@ -214,6 +243,7 @@ Skia.Image.MakeRowEncoder=(...args)=>{
 await exportTall({},stop.signal).catch(error=>assert.match(error.message,/cancelada/));
 Skia.Image.MakeRowEncoder=finishRow;
 assert.deepEqual(encoders.at(-1),{calls:[2048],disposed:true,held:2048});
+assert.equal(cache.limit,usual,'a cancellation restores the limit');
 disk.delete(tallUri);
 assert.deepEqual(leftovers(),[]);
 

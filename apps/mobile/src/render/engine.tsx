@@ -38,6 +38,7 @@ import {photoStages} from './compose';
 import {compositionEffect,editEffect,layerEffect,lutEffect} from './effects';
 import {decodeFile} from './decode-file';
 import {createExportBuffer} from './export-buffer';
+import {createTextureLimit} from './texture-limit';
 import {createRowEncoder} from './row-encoder';
 import {assemble,renderTiles} from './tiles';
 import {rasterize,useStagedPicture} from './staged-preview';
@@ -239,6 +240,7 @@ async function render<T>(photo:Photo,edit:Edit,settings:Settings,signal:AbortSig
  function release(){for(const resource of resources.splice(0).reverse())resource.dispose();}
  const sources:SkImage[]=[];
  const finished=new Map<number,SkImage>();
+ const textures=createTextureLimit(Skia.Surface);
  try{
   checkExportSignal(signal);
   const decode=async(uri:string,error:string)=>{
@@ -261,6 +263,8 @@ async function render<T>(photo:Photo,edit:Edit,settings:Settings,signal:AbortSig
   const {stages,sourceStages}=photoStages({image,second,haze,areas,depth,edit,face:photo.face,width,height,sourceW:image.width(),sourceH:image.height()});
   for(const [index,stage] of stages.entries()){
    const last=index===stages.length-1;
+   const originals=index<sourceStages?[image,second].filter(photo=>!!photo):[];
+   textures.fit([...originals,...finished.values()],stage.width,stage.height,last?filmShare(edit.layers):1);
    const shader=stage.build(own,index=>finished.get(index));
    if(stage.small){
     await new Promise<void>(resolve=>setTimeout(resolve,0));
@@ -291,6 +295,7 @@ async function render<T>(photo:Photo,edit:Edit,settings:Settings,signal:AbortSig
    release();
    for(const [done,image] of finished)if(!stages.slice(index+1).some(later=>later.needs.includes(done))){image.dispose();finished.delete(done);}
    if(index===sourceStages-1)for(const source of sources.splice(0))source.dispose();
+   textures.restore();
    if(last&&settings.signature)drawSignature(rgba,width,height,filmShare(edit.layers));
    if(last&&'pixels' in output)return await output.pixels(rgba,width,height);
    const picture=assemble(rgba,stage.width,stage.height);
@@ -299,6 +304,7 @@ async function render<T>(photo:Photo,edit:Edit,settings:Settings,signal:AbortSig
   }
   throw new Error('No se pudo codificar la foto.');
  }finally{
+  textures.restore();
   exportBuffer.release();
   release();
   for(const image of finished.values())image.dispose();

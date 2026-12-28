@@ -21,6 +21,7 @@ import {lensStages} from '../lens/lens-render';
 import type {DepthTexture} from '../lens/depth-image';
 import {lutUniforms,makeLutTexture} from './lut-texture';
 import {needsNeighbors,uniforms} from './shader';
+import {needsMipmaps} from './texture-limit';
 import {spatialSamples,spatialUniforms} from './spatial-effects';
 import {planStages,sourceStageSize,type Link} from './stage-plan';
 
@@ -57,8 +58,7 @@ function imageShader(own:Own,image:SkImage,width:number,height:number,share=1){
  const x=width/image.width(),y=height/image.height();
  const matrix=own(Skia.Matrix());
  matrix.scale(x,y);
- // Strong downscales, such as 1080 px exports or GIF frames from 48 MP photos, alias without mipmaps.
- const mipmap=Math.min(x,y)*share<.5?MipmapMode.Linear:MipmapMode.None;
+ const mipmap=needsMipmaps(image,width,height,share)?MipmapMode.Linear:MipmapMode.None;
  return own(image.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,mipmap,matrix));
 }
 

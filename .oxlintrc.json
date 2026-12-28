@@ -334,6 +334,7 @@
         "apps/mobile/src/layers/layer-grading.ts",
         "apps/mobile/src/render/spatial-effects.ts",
         "apps/mobile/src/render/stage-plan.ts",
+        "apps/mobile/src/render/texture-limit.ts",
         "apps/mobile/src/render/cleanup-shader.ts",
         "apps/mobile/src/render/haze-map.ts",
         "apps/mobile/src/editor/cleanup.ts",

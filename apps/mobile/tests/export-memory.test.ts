@@ -102,6 +102,51 @@ int main() {
  }finally{rmSync(dir,{recursive:true,force:true});}
 },30000);
 
+test('the installed Skia exposes the texture limit to JavaScript',()=>{
+ for(const method of ['getGpuCacheLimit','setGpuCacheLimit']){
+  expect(read('cpp/api/JsiSkSurfaceFactory.h')).toMatch(new RegExp(`installMethod\\(runtime, prototype, "${method}"`));
+  expect(read('cpp/api/JsiSkSurfaceFactory.h')).toMatch(new RegExp(`getContext\\(\\)->${method}\\(`));
+ }
+});
+
+// Lowering the limit deletes textures, which needs the context of this thread.
+test.skipIf(!compiler)('the texture limit changes on the current context',()=>{
+ const header=read('cpp/rnskia/RNSkPlatformContext.h');
+ const methods=[/^  size_t getGpuCacheLimit\(\) \{[\s\S]*?^  \}/m,/^  void setGpuCacheLimit\(size_t bytes\) \{[\s\S]*?^  \}/m].map(method=>method.exec(header)?.[0]);
+ if(methods.includes(undefined))throw new Error('RNSkPlatformContext.h no longer defines the texture limit');
+ const dir=mkdtempSync(path.join(tmpdir(),'granea-skia-'));
+ try{
+  const source=path.join(dir,'limit.cpp'),binary=path.join(dir,'limit');
+  writeFileSync(source,`
+#include <cstddef>
+struct GrDirectContext {
+  bool current = false, valid = true;
+  size_t limit = 256;
+  size_t getResourceCacheLimit() const { return limit; }
+  void setResourceCacheLimit(size_t bytes) { valid &= current; limit = bytes; }
+};
+struct Platform {
+  GrDirectContext *context;
+  GrDirectContext *getDirectContext() { return context; }
+  void makeContextCurrent() { context->current = true; }
+${methods.join('\n')}
+};
+int main() {
+  Platform none{nullptr};
+  none.setGpuCacheLimit(8);
+  GrDirectContext context;
+  Platform platform{&context};
+  if (none.getGpuCacheLimit() != 0 || platform.getGpuCacheLimit() != 256) return 1;
+  platform.setGpuCacheLimit(512);
+  return context.valid && platform.getGpuCacheLimit() == 512 ? 0 : 2;
+}
+`);
+  const build=Bun.spawnSync([compiler!,'-std=c++17',source,'-o',binary]);
+  expect(build.stderr.toString()).toBe('');
+  expect(Bun.spawnSync([binary]).exitCode).toBe(0);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+},30000);
+
 test('the installed Skia exposes the row encoder to JavaScript',()=>{
  expect(read('cpp/api/JsiSkImageFactory.h')).toMatch(/installMethod\(runtime, prototype, "MakeRowEncoder"/);
  for(const method of ['encodeRows','finish'])expect(read('cpp/api/JsiSkRowEncoder.h')).toMatch(new RegExp(`installHostMethod\\(runtime, prototype, "${method}"`));
