@@ -28,8 +28,8 @@ type Group=typeof groups[number];
 function group(id:Profile['id']):Group{
  switch(id){
   case 'street':case 'silver':return 'B&N';
-  case 'landscape':case 'coast':case 'tape':case 'wide':case 'tr-muelle':return 'Fríos';
-  case 'portrait':case 'burn':case 'dawn':case 'tr-sol':case 'tr-brisa':case 'tr-palma':case 'field':return 'Cálidos';
+  case 'landscape':case 'coast':case 'tape':case 'wide':case 'C8':case 'C7':case 'G4':case 'G6':case 'L9':case 'tr-muelle':return 'Fríos';
+  case 'G8':case 'portrait':case 'burn':case 'dawn':case 'tr-sol':case 'tr-brisa':case 'tr-palma':case 'field':return 'Cálidos';
   case 'night':case 'archive':case 'ccd':case 'disposable':case 'instant':case 'slide':case 'square':case 'toy':return 'Vintage';
  }
 }
@@ -138,7 +138,7 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
        {sample&&grid>0?<Thumbnail sample={sample} size={Math.ceil(side)} edit={edits[index]}/>:null}
        {index===current&&<View style={styles.check}><Check size={16} color={gold}/></View>}
       </View>
-      <Txt size={13} lines={1} color={index===current?gold:C.ink} style={{textAlign:'center',marginTop:4}}>{t(item.name)}</Txt>
+      <Txt size={13} lines={2} color={index===current?gold:C.ink} style={{textAlign:'center',marginTop:4}}>{t(item.name)}</Txt>
      </Press>
      <Press accessibilityRole="button" accessibilityLabel={hint(favorite)+' · '+t(item.name)} accessibilityState={{selected:favorite}} onPress={()=>hold(item.id)} style={styles.heart}>
       <Heart size={18} color="white" fill={favorite?'white':'none'}/>

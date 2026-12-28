@@ -1,3 +1,4 @@
+import {neutralPortrait,coast,coolPortrait,chromatic,chromaticEight,warmPortrait} from '../editor/coastal-looks';
 import {tropicalLooks} from '../editor/tropical-looks';
 import {captureDate} from '../library/capture-date';
 import {blankStamp,dates,inks,fonts,type PhotoStamp} from '../stamp/photo-stamp';
@@ -19,6 +20,7 @@ type CameraProfile = {
  crop:string;
  exposure:number;
  temperature:number;
+ preset?:string;
  effects:readonly (readonly [EffectId,number])[];
 };
 
@@ -37,8 +39,11 @@ const baseCameras = [
  {id:'tape',tip:'Prueba letreros de neón para destacar las líneas de barrido.',name:'Cinta 94',format:'VHS · 4:3',crop:'4:3',exposure:0,temperature:-5,effects:[['saturation',-18],['tint',12],['fade',17],['scanlines',32]]},
  {id:'archive',tip:'Compón hasta el borde: la película rodea la foto sin taparla.',name:'Archivo 72',format:'35 mm · 3:2',crop:'3:2',exposure:3,temperature:18,effects:[['saturation',-36],['fade',22],['dust',31],['scratches',18],['film-135',1]]},
  {id:'dawn',tip:'Usa luz suave de mañana para un retrato en tonos pastel.',name:'Alba rosa',format:'120 · 1:1',crop:'1:1',exposure:7,temperature:5,effects:[['highlights',-28],['shadows',18],['tint',14],['fade',10],['grain',10]]},
+ ...[neutralPortrait,coast,coolPortrait,chromatic,chromaticEight,warmPortrait].map(({id,name,description})=>({
+  id,name,preset:id,tip:description,format:'35 mm · 3:2',crop:'3:2',exposure:0,temperature:0,effects:[],
+ } as const)),
  ...tropicalLooks.map(({id,name,description,values})=>({
-  id,name,tip:description,format:'35 mm · 3:2',crop:'3:2',exposure:0,temperature:0,effects:[['grain',values.grain]],
+  id,name,preset:id,tip:description,format:'35 mm · 3:2',crop:'3:2',exposure:0,temperature:0,effects:[['grain',values.grain]],
  } as const)),
 ] as const satisfies readonly CameraProfile[];
 
@@ -87,7 +92,7 @@ export function cameraEdit(look:CameraLook):Edit{
  const variation=(look.seed%101-50)/50;
  const base=freshEdit();
  // Use the editor's color curves, leaving grain to the camera's adjustable film layer.
- const color=profile.id.startsWith('tr-')?effective({...base,filter:profile.id,intensity:100}):base;
+ const color='preset' in profile?effective({...base,filter:profile.preset,intensity:100}):base;
  return {
   ...color,filter:base.filter,intensity:base.intensity,grain:0,
   crop:isCaptureFormat(look.crop)?look.crop:profile.crop,

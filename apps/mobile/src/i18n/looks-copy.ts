@@ -1,5 +1,13 @@
 /** Names and descriptions of the built-in looks. */
 export const looksCopy={
+ 'Primarios saturados y neutros suaves':'Saturated primaries and soft neutrals','Retrato dorado con color vivo':'Golden portrait with vivid color',
+ 'C8 / Chromatic':'C8 / Chromatic','G8 / WARM PORTRAIT':'G8 / WARM PORTRAIT',
+ 'C7 / Chromatic':'C7 / Chromatic','C':'C','Primarios vivos y sombras frías':'Vivid primaries and cool shadows',
+ 'Retrato frío con una dominante azul':'Cool portrait with a blue cast',
+ 'G4 / COOL PORTRAIT':'G4 / COOL PORTRAIT',
+ 'G6 / NEUTRAL PORTRAIT':'G6 / NEUTRAL PORTRAIT','L9 / Coast':'L9 / Coast','G':'G','L':'L',
+ 'Retrato neutro con colores luminosos':'Neutral portrait with luminous colors',
+ 'Cielo azul claro y verdes oliva con sombras profundas':'Pale blue skies and olive greens with deep shadows',
  'Colombia':'Colombia',
  'Tatacoa':'Tatacoa',
  'Sol de desierto, tierra rojiza y cielo turquesa apagado':'Desert sun, reddish earth and a muted turquoise sky',

@@ -1,3 +1,4 @@
+import {neutralPortrait,coast,coolPortrait,chromatic,chromaticEight,warmPortrait} from './coastal-looks';
 import type {Channel,ColorBand,Edit,recipeNumericKeys} from './model';
 import {tropicalLooks} from './tropical-looks';
 import {colombiaLooks} from './colombia-looks';
@@ -45,8 +46,8 @@ export const presets:Preset[]=[
  {id:'C4',name:'C4',category:'C',description:'Primarios intensos y luces suaves',values:{contrast:19,vibrance:26,saturation:-5,highlights:-13}},
  {id:'C5',name:'C5',category:'C',description:'Calidez y negros ligeramente lavados',values:{temperature:14,contrast:10,vibrance:23,saturation:-6,fade:8}},
  {id:'C6',name:'C6',category:'C',description:'Color intenso con balance frío',values:{temperature:-8,contrast:15,vibrance:25,saturation:-6}},
- {id:'C7',name:'C7',category:'C',description:'Primarios vivos y sombras frías',values:{temperature:-5,contrast:17,highlights:-13,vibrance:23,saturation:-7,blacks:-8}},
- {id:'C8',name:'C8',category:'C',description:'Primarios saturados y neutros suaves',values:{contrast:12,vibrance:26,saturation:-9,fade:6,highlights:-9}},
+ chromatic,
+ chromaticEight,
  {id:'C9',name:'C9',category:'C',description:'Primarios intensos y negros profundos',values:{temperature:6,contrast:23,vibrance:24,saturation:-7,blacks:-9}},
  {id:'L1',name:'L1',category:'L',description:'Montaña con cielo fresco y sombras abiertas',values:{temperature:-8,shadows:13,highlights:-17,clarity:8}},
  {id:'L2',name:'L2',category:'L',description:'Montaña con luz cálida y relieve definido',values:{temperature:9,shadows:8,highlights:-10,clarity:14,contrast:9}},
@@ -56,18 +57,18 @@ export const presets:Preset[]=[
  {id:'L6',name:'L6',category:'L',description:'Valles y bosques con sombras densas',values:{tint:-9,contrast:18,shadows:-9,highlights:-14,vibrance:13}},
  {id:'L7',name:'L7',category:'L',description:'Costa luminosa con arena cálida',values:{temperature:8,exposure:5,whites:8,highlights:-14,vibrance:15}},
  {id:'L8',name:'L8',category:'L',description:'Costa con azules suaves y luz difusa',values:{temperature:-9,fade:9,contrast:-5,vibrance:14,highlights:-15}},
- {id:'L9',name:'L9',category:'L',description:'Costa con azules fríos y contraste marcado',values:{temperature:-12,tint:-2,contrast:19,shadows:-10,highlights:-12,vibrance:15}},
+ coast,
  {id:'L10',name:'L10',category:'L',description:'Desierto con arena dorada y luces suaves',values:{temperature:19,highlights:-19,shadows:10,vibrance:9}},
  {id:'L11',name:'L11',category:'L',description:'Desierto con ocres intensos y relieve definido',values:{temperature:13,tint:5,contrast:17,clarity:12,highlights:-13,vibrance:11}},
  {id:'L12',name:'L12',category:'L',description:'Desierto con tonos de tierra suaves',values:{temperature:10,tint:3,fade:13,saturation:-12,shadows:9,highlights:-10}},
  {id:'G1',name:'G1',category:'G',description:'Retrato con calidez suave y contraste ligero',values:{temperature:7,contrast:6,vibrance:10}},
  {id:'G2',name:'G2',category:'G',description:'Retrato cálido con tonos amarillos y naranjas',values:{temperature:21,tint:3,vibrance:13,highlights:-7}},
  {id:'G3',name:'G3',category:'G',description:'Retrato con luces cremosas y contraste sutil',values:{temperature:4,contrast:6,highlights:-9,blacks:-4,vibrance:7}},
- {id:'G4',name:'G4',category:'G',description:'Retrato frío con una dominante azul',values:{temperature:-16,tint:4,contrast:9,vibrance:10}},
+ coolPortrait,
  {id:'G5',name:'G5',category:'G',description:'Retrato azulado con color apagado',values:{temperature:-13,saturation:-17,vibrance:5,shadows:6}},
- {id:'G6',name:'G6',category:'G',description:'Retrato neutro con colores luminosos',values:{exposure:4,vibrance:16,contrast:5,highlights:-8}},
+ neutralPortrait,
  {id:'G7',name:'G7',category:'G',description:'Retrato neutro con color contenido',values:{saturation:-14,contrast:4,highlights:-7,shadows:6}},
- {id:'G8',name:'G8',category:'G',description:'Retrato dorado con color vivo',values:{temperature:17,tint:3,vibrance:16,contrast:9}},
+ warmPortrait,
  {id:'G9',name:'G9',category:'G',description:'Retrato cálido con colores apagados',values:{temperature:14,saturation:-12,fade:6,shadows:5}},
  {id:'leica-std',name:'STD',category:'Leica',description:'Contraste moderado y color equilibrado',values:{contrast:7,vibrance:4}},
  {id:'leica-nat',name:'NAT',category:'Leica',description:'Color suave y transiciones delicadas',values:{saturation:-10,contrast:4,highlights:-9,shadows:6}},

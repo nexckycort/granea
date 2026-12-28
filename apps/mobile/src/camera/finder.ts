@@ -6,6 +6,11 @@ function finder(code:string,accent:string,radius:number){
 }
 
 export const finders={
+ C8:finder('C8','#76AEB5',30),G8:finder('G8','#D7AB89',30),
+ C7:finder('C7','#A6C5CF',30),
+ G4:finder('G4','#B5DEFF',30),
+ G6:finder('G6','#65CCCB',30),
+ L9:finder('L9','#B6CDE7',30),
  'tr-brisa':finder('BRISA','#8BCAC9',30),
  'tr-palma':finder('PALMA','#B8CB81',30),
  'tr-muelle':finder('MUELLE','#75CADD',30),

@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {expect,test} from 'bun:test';
 import {createCanvasKit} from './fixtures/canvaskit';
+import {neutralPortrait,coast,coolPortrait,chromatic,chromaticEight,warmPortrait} from '../src/editor/coastal-looks';
 import {tropicalLooks} from '../src/editor/tropical-looks';
 import {colombiaLooks} from '../src/editor/colombia-looks';
 import {decodeEdit} from '../src/editor/edit-codec';
@@ -11,7 +12,7 @@ import {decodeRecipe,portableRecipe} from '../src/presets/recipe-file';
 import {singleSampleSource,uniforms} from '../src/render/shader';
 
 const channels=['RGB','R','G','B'] as const;
-const looks:typeof colombiaLooks=[...colombiaLooks,...tropicalLooks];
+const looks:typeof colombiaLooks=[...colombiaLooks,...tropicalLooks,neutralPortrait,coast,coolPortrait,chromatic,chromaticEight,warmPortrait];
 const older=presets.filter(preset=>!looks.includes(preset));
 const look=(filter:string,intensity=100):Edit=>({...freshEdit(),filter,intensity});
 /** An edit with curves, colors and sliders of its own, as a saved photo can have. */
@@ -19,9 +20,9 @@ const personal=():Edit=>({...freshEdit(),contrast:12,temperature:-90,curves:{...
  luminanceCurve:[0,.2,.5,.8,1],hsl:{...freshEdit().hsl,Azul:[10,-20,5],Naranja:[0,95,0]}});
 
 test('the older presets keep their order and values',()=>{
- expect(older.length).toBe(77);
+ expect(older.length).toBe(71);
  // Saved edits store only the id of the preset, so a different value would change them.
- expect(createHash('sha256').update(JSON.stringify(older)).digest('hex')).toBe('f5dddcf17f5c9b53a790464d476119601cf4d368223d327ebbdbcaf670e805f8');
+ expect(createHash('sha256').update(JSON.stringify(older)).digest('hex')).toBe('256eaf56e0f4df31395b5aeb11587856873532ab2f56ae9e6d617134a332a75b');
 });
 
 test('the older presets still add only their sliders to an edit',()=>{
@@ -104,20 +105,21 @@ const ck=await createCanvasKit();
 const effect=ck.RuntimeEffect.Make(singleSampleSource)!;
 const skin=[[245,214,190],[224,172,136],[190,130,95],[141,85,54],[92,56,38]];
 const scene=[...skin,[120,150,200],[60,110,120],[70,100,45],[150,160,60],[200,60,50],[24,24,26],[90,90,90],[160,160,160],[235,235,235]];
-const info={width:scene.length,height:1,colorType:ck.ColorType.RGBA_8888,alphaType:ck.AlphaType.Unpremul,colorSpace:ck.ColorSpace.SRGB};
+const pixelInfo={height:1,colorType:ck.ColorType.RGBA_8888,alphaType:ck.AlphaType.Unpremul,colorSpace:ck.ColorSpace.SRGB};
 /** Renders one pixel per color, without grain or vignette, which depend on the position. */
-function render(edit:Edit){
+function render(edit:Edit,colors=scene){
+ const info={...pixelInfo,width:colors.length};
  const own=effective(edit);
- const values:Record<string,number[]>=uniforms({...edit,grain:edit.grain-own.grain,vignette:edit.vignette-own.vignette},scene.length,1,scene.length,1);
- const image=ck.MakeImage(info,Uint8Array.from(scene.flatMap(color=>[...color,255])),scene.length*4)!;
+ const values:Record<string,number[]>=uniforms({...edit,grain:edit.grain-own.grain,vignette:edit.vignette-own.vignette},colors.length,1,colors.length,1);
+ const image=ck.MakeImage(info,Uint8Array.from(colors.flatMap(color=>[...color,255])),colors.length*4)!;
  const child=image.makeShaderOptions(ck.TileMode.Clamp,ck.TileMode.Clamp,ck.FilterMode.Nearest,ck.MipmapMode.None);
  const shader=effect.makeShaderWithChildren(Array.from({length:effect.getUniformCount()},(_,index)=>values[effect.getUniformName(index)]!).flat(),[child]);
- const surface=ck.MakeSurface(scene.length,1)!,paint=new ck.Paint();
+ const surface=ck.MakeSurface(colors.length,1)!,paint=new ck.Paint();
  paint.setShader(shader);
  surface.getCanvas().drawPaint(paint);
  const shot=surface.makeImageSnapshot(),bytes=shot.readPixels(0,0,info) as Uint8Array;
  for(const item of [shot,surface,paint,shader,child,image])item.delete();
- return scene.map((_,index)=>Array.from(bytes.slice(index*4,index*4+3)));
+ return colors.map((_,index)=>Array.from(bytes.slice(index*4,index*4+3)));
 }
 const distance=(a:number[][],b:number[][])=>a.reduce((sum,color,index)=>sum+Math.hypot(...color.map((value,channel)=>value-b[index]![channel]!)),0)/a.length;
 
@@ -148,4 +150,22 @@ test('the black and white look keeps far less color than its siblings at the def
  const color=(id:string,intensity:number)=>Math.max(...render(look(id,intensity)).map(pixel=>Math.max(...pixel)-Math.min(...pixel)));
  expect(color('co-salina',100)).toBeLessThanOrEqual(8);
  expect(color('co-salina',80)).toBeLessThan(color('BW1',80)*.6);
+});
+
+// sRGB samples from the reference pairs. JPEG and screenshot scaling shift individual channels.
+test('the original filter IDs reproduce the reference colors at full intensity',()=>{
+ const samples=[
+  {id:'G8',name:'G8 / WARM PORTRAIT',input:[[63,116,193],[252,253,254],[19,20,30],[160,156,157]],target:[[35,134,178],[255,247,236],[20,21,23],[188,166,147]]},
+  {id:'C8',name:'C8 / Chromatic',input:[[178,195,203],[25,53,74],[107,130,113],[117,119,114]],target:[[163,189,193],[27,50,64],[97,130,123],[126,128,124]]},
+  {id:'C7',name:'C7 / Chromatic',input:[[162,172,186],[248,227,199],[81,50,36],[17,23,38],[0,126,243]],target:[[158,181,191],[229,219,198],[79,43,28],[13,25,24],[32,139,218]]},
+  {id:'G6',name:'G6 / NEUTRAL PORTRAIT',input:[[152,173,195],[103,132,132],[114,67,52]],target:[[163,193,221],[80,147,153],[134,69,47]]},
+  {id:'G4',name:'G4 / COOL PORTRAIT',input:[[198,213,226],[104,68,65],[22,24,27]],target:[[173,218,243],[131,88,72],[20,23,30]]},
+  {id:'L9',name:'L9 / Coast',input:[[165,187,207],[70,69,39],[76,80,60]],target:[[171,206,236],[72,62,21],[86,79,41]]},
+ ];
+ for(const {id,name,input,target} of samples){
+  expect(presets.filter(item=>item.id===id).map(item=>item.name)).toEqual([name]);
+  const pixels=render(look(id),input);
+  expect(distance(pixels,target)).toBeLessThan(7);
+  expect(render(look(id,0),input)).toEqual(input);
+ }
 });

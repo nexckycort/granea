@@ -44,6 +44,12 @@ test('each camera survives selection and favorites with a distinct recipe',()=>{
   assert.deepEqual(saved.favorites,[id]);
   assert.ok(tip.trim());
   const edit=cameraEdit({profile:id,seed:50,exposure:0,temperature:0});
+  if(id==='G8'||id==='C8'||id==='C7'||id==='G4'||id==='G6'||id==='L9'){
+   const full=effective({...freshEdit(),filter:id,intensity:100});
+   assert.deepEqual(edit,{...full,filter:'Original',intensity:80,crop:'3:2',layers:[]});
+   recipes.add(JSON.stringify(edit.curves));
+   continue;
+  }
   assert.ok(edit.layers && edit.layers.length>0);
   recipes.add(JSON.stringify(edit.layers.map(({type,amount})=>[type,amount])));
  }
