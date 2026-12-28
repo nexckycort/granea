@@ -376,6 +376,7 @@
         "apps/mobile/src/masks/mask-model.ts",
         "apps/mobile/src/masks/mask-codec.ts",
         "apps/mobile/src/masks/mask-shader.ts",
+        "apps/mobile/src/masks/edge-refine.ts",
         "apps/mobile/src/masks/mask-raster.ts",
         "apps/mobile/src/masks/mask-geometry.ts",
         "apps/mobile/src/masks/mask-session.ts",
