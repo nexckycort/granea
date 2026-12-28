@@ -17,6 +17,12 @@ Use a disposable Android debug library with access to the app cache and document
 3. Scroll several screens away and back. Open the same photo and return. Check that neither a different photo nor a persistent error appears.
 4. Verify that the saved record references a new readable thumbnail. Reopen the library and confirm the same photo appears. Repeat with rapid scrolling during repair to check late errors.
 
+## Launch with a large library
+
+The app froze for 0.5 s with 1,000 photos and 3.7 s with 5,000 at every launch, while it looked for photo files that nothing uses. `orphan-sweep.test.ts` runs the real sweep on a fake disk. It checks that only unreferenced files have their date read, with and without the native list, and that a restore, an undo, an import or a damaged library that appears while the folder is listed keeps its files. `state-transitions.test.ts` covers the order of the save and the sweep.
+
+`android-orphan-sweep.mjs` leaves old and recent files in the photo folder and opens the app. It needs an emulator that allows adb root and a library with the samples. It has not been run. To check the freeze, scroll the roll right after a cold start of a release build with several thousand photos. iOS has not been checked.
+
 ## Import of large photos
 
 `preview-decode.test.ts` runs the real import and repair with a decoder double. It checks that previews are decoded within 1280 px, that originals and converted HEIC photos keep every pixel, and the fallback for a copy that cannot be decoded. `collage-projects.test.ts` checks the same bounds for collage photos. The doubles cannot show rotation, color or memory, so this device scenario is pending on Android and iOS.

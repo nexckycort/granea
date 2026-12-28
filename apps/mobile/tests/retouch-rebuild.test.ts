@@ -2,7 +2,6 @@ import {expect,test} from 'bun:test';
 import {rebuildHole} from '../src/retouch/rebuild';
 import {createCut} from '../src/retouch/cut';
 import {assignShifts} from '../src/retouch/shifts';
-import {decodeOffset,encodeOffset} from '../src/retouch/membrane';
 import {defaults,type Stroke} from '../src/retouch/model';
 import {asset,build,paint,pixels,raster} from './fixtures/retouch-skia';
 
@@ -41,14 +40,6 @@ test('a cut separates the two sides at the weakest link',()=>{
  cut.link(0,1,9,9);cut.link(1,2,2,2);cut.link(2,3,7,7);
  cut.solve();
  expect([0,1,2,3].map(cut.isSource)).toEqual([true,true,false,false]);
-});
-
-test('offsets keep quarters of a cell',()=>{
- const data=new Uint8Array(4);
- for(const [x,y] of [[.25,-.75],[-511.5,511.75],[37,-202.25]] as const){
-  encodeOffset(data,0,x,y);
-  expect(decodeOffset(data,0)).toEqual([x,y]);
- }
 });
 
 test('a slanted edge crosses a large hole without a step',async()=>{

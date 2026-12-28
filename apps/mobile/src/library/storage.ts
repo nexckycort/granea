@@ -1,4 +1,3 @@
-import {removeUnusedNegatives} from '../raw/raw-files';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {assetFile} from '../lib/asset-file';
 import {Directory,File,Paths} from 'expo-file-system';
@@ -6,7 +5,7 @@ import {SaveFormat} from 'expo-image-manipulator';
 import {Image} from 'react-native';
 import {photoFiles} from './library-session';
 import {readCaptureDate} from './photo-dates';
-import {NewerLibraryError,blank,contentKey,decodeLibrary,encodeLibrary,orphanFiles,photoFolder,type DecodedLibrary,type Library} from './library-codec';
+import {NewerLibraryError,blank,contentKey,decodeLibrary,encodeLibrary,photoFolder,type DecodedLibrary,type Library} from './library-codec';
 import {images} from '../lib/images';
 import {decodeWithin,renderWithin} from '../lib/render-within';
 import {freshEdit,uid,type Photo} from '../editor/model';
@@ -29,7 +28,8 @@ const documentRoot=()=>Paths.document.uri;
 const root=()=>{const dir=new Directory(Paths.document,photoFolder);dir.create({idempotent:true,intermediates:true});return dir;};
 
 export class LibraryLoadError extends Error{}
-export type LoadResult={library:Library;dropped:number;recovered:boolean;firstRun?:boolean};
+/** `stored` tells that the main file already holds exactly this library, so nothing has to be written. */
+export type LoadResult={library:Library;dropped:number;recovered:boolean;firstRun?:boolean;stored?:boolean};
 
 const preservedName=/^(corrupt|dropped)-.*\.json$/;
 /**
@@ -75,7 +75,7 @@ async function readFile(file:File):Promise<DecodedLibrary|null|undefined>{
  */
 export async function load():Promise<LoadResult>{
  const main=await readFile(libraryFile('library'));
- if(main)return {...main,recovered:false};
+ if(main)return {...main,recovered:false,stored:main.current&&!main.dropped};
  const backup=await readFile(libraryFile('backup'));
  if(backup)return {...backup,recovered:true};
  if(main===null||backup===null)throw new LibraryLoadError('No se pudo leer la biblioteca');
@@ -227,29 +227,6 @@ export async function recipeThumbnail(preview:string){
  const file=new File(dir,uid()+'.jpg');
  await new File(preview).copy(file);
  return file.uri;
-}
-
-/**
- * Deletes files in the photo folder that the saved library no longer references, such as originals
- * from interrupted imports and replaced composition sources. Run it only after the library is stored.
- */
-export function removeOrphanFiles(library:Library){
- const dir=new Directory(Paths.document,photoFolder);
- const preserved=hasPreservedData();
- if(!dir.exists||preserved)return 0;
- const files=new Map<string,File>();
- const collect=(folder:Directory)=>{
-  for(const entry of folder.list()){
-   if(entry instanceof Directory)collect(entry);
-   else files.set(entry.uri,entry);
-  }
- };
- collect(dir);
- let removed=removeUnusedNegatives({photos:library.photos,preserved});
- for(const orphan of orphanFiles(library,[...files.values()].map(file=>({path:file.uri,lastModified:file.lastModified})),Date.now())){
-  try{files.get(orphan.path)?.delete();removed++;}catch{}
- }
- return removed;
 }
 
 const cameraKey='granea.analog-camera.1';
