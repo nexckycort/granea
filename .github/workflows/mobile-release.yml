@@ -1,6 +1,15 @@
-name: Mobile release build
+name: Mobile release
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/**'
+      - 'patches/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
   workflow_dispatch:
     inputs:
       mode:
@@ -16,23 +25,17 @@ on:
         options: [all, android, ios]
         default: all
 
-concurrency:
-  group: granea-mobile-release
-  cancel-in-progress: false
-
 permissions:
   actions: read
   contents: read
 
 jobs:
-  check:
-    if: github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/check.yml
-    with:
-      reuse_quality: true
-
   decide:
-    needs: check
+    name: Release (${{ inputs.mode || 'auto' }})
+    if: github.ref == 'refs/heads/main'
+    concurrency:
+      group: granea-mobile-release
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -59,6 +62,11 @@ jobs:
           bun-version: 1.5.0
       - run: pnpm install --frozen-lockfile
         working-directory: .
+      - name: Verify Quality on this commit
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: timeout 195s bash scripts/release/reuse-quality.sh || pnpm run check
       - uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
         with:
           eas-version: 28.5.0
@@ -68,8 +76,8 @@ jobs:
         id: route
         env:
           GH_TOKEN: ${{ github.token }}
-          PLATFORM: ${{ inputs.platform }}
-          MODE: ${{ inputs.mode }}
+          PLATFORM: ${{ inputs.platform || 'all' }}
+          MODE: ${{ inputs.mode || 'auto' }}
         run: |
           set -euo pipefail
           for target in android ios; do
@@ -78,6 +86,13 @@ jobs:
             eas fingerprint:generate --platform "$target" --environment production --json --non-interactive | sed -n '/^{/,$p' > "$file"
             bash ../../scripts/release/mobile-mode.sh "$target" "$MODE" "$file" | tee -a "$GITHUB_OUTPUT"
           done
+      - name: Summarize release
+        env:
+          ANDROID: ${{ steps.route.outputs.android }}
+          IOS: ${{ steps.route.outputs.ios }}
+        run: |
+          echo "- Play — ${ANDROID:-skipped}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- TestFlight — ${IOS:-skipped}" >> "$GITHUB_STEP_SUMMARY"
       - name: Publish compatible updates
         if: steps.route.outputs.android == 'update' || steps.route.outputs.ios == 'update'
         env:
@@ -97,7 +112,20 @@ jobs:
           ' >/dev/null || { echo "::error::Cannot confirm this is the latest mobile revision"; exit 1; }
           eas update --platform "$target" --channel production --environment production --message "main $GITHUB_SHA" --non-interactive
 
+  record-update:
+    name: Record the OTA
+    needs: decide
+    if: needs.decide.outputs.android == 'update' || needs.decide.outputs.ios == 'update'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/mobile-ota/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -f sha="$GITHUB_SHA"
+
   build-ios:
+    name: TestFlight build
     needs: decide
     if: needs.decide.outputs.ios == 'build'
     uses: ./.github/workflows/mobile-build.yml
@@ -107,6 +135,7 @@ jobs:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
 
   submit-ios:
+    name: TestFlight upload
     needs: build-ios
     permissions:
       contents: read
@@ -120,6 +149,7 @@ jobs:
       ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
 
   build-android:
+    name: Play build
     needs: decide
     if: needs.decide.outputs.android == 'build'
     uses: ./.github/workflows/mobile-build.yml
@@ -129,19 +159,35 @@ jobs:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
 
   submit-android:
+    name: Play upload
     needs: build-android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     permissions:
-      contents: read
-      actions: read
-      id-token: write
-    uses: ./.github/workflows/store-submit.yml
-    with:
-      platform: android
-      run_id: ${{ github.run_id }}
-    secrets:
-      ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+      actions: write
+    steps:
+      # Google's workload identity requires workflow_dispatch only for the upload.
+      - name: Submit this run's bundle and wait for Play
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions"
+          id=$(gh api "$api/workflows/store-submit.yml/dispatches" -f ref=main -F return_run_details=true \
+            -f 'inputs[platform]=android' -f "inputs[run_id]=$GITHUB_RUN_ID" --jq .workflow_run_id)
+          [[ "$id" =~ ^[0-9]+$ ]]
+          echo "https://github.com/$GITHUB_REPOSITORY/actions/runs/$id" >> "$GITHUB_STEP_SUMMARY"
+          while true; do
+            outcome=$(gh api "$api/runs/$id" --jq '.conclusion // "pending"')
+            case "$outcome" in
+              success) exit 0 ;;
+              pending) sleep 15 ;;
+              *) echo "::error::Play upload $id ended with $outcome"; exit 1 ;;
+            esac
+          done
 
   record-android:
+    name: Record the android build
     needs: [decide, submit-android]
     if: needs.decide.outputs.android_tag != ''
     permissions:
@@ -155,6 +201,7 @@ jobs:
         run: gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
 
   record-ios:
+    name: Record the ios build
     needs: [decide, submit-ios]
     if: needs.decide.outputs.ios_tag != ''
     permissions:

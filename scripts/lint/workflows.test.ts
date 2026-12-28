@@ -30,11 +30,22 @@ test('each release submits its own artifact independently and Play uses OIDC',()
  for(const platform of ['android','ios']){
   const job=release.split('  submit-'+platform+':')[1].split(/\n  [\w-]+:/)[0];
   expect(job).toContain('needs: build-'+platform+'\n');
-  expect(job).toContain('id-token: write');
+  if(platform==='android'){
+   expect(job).toContain('inputs[run_id]=$GITHUB_RUN_ID');
+   expect(job).toContain('inputs[platform]=android');
+   expect(job).toContain('store-submit.yml/dispatches');
+   expect(job).toContain('success) exit 0');
+   continue;
+  }
   expect(job).toContain('run_id: ${{ github.run_id }}');
   expect(job).toContain('platform: '+platform);
  }
+ expect(release).toContain('  push:\n    branches: [main]');
+ expect(release).toContain("inputs.mode || 'auto'");
+ expect(release).toContain("inputs.platform || 'all'");
  const submit=read('store-submit');
+ expect(submit).toContain('.event == "push"');
+ expect(submit).toContain('id-token: write');
  expect(submit).toContain('google-github-actions/auth@');
  expect(submit).toContain('access_token_scopes: https://www.googleapis.com/auth/androidpublisher');
  expect(submit).toContain('steps.google.outputs.access_token');
