@@ -15,6 +15,13 @@ for(const delta of [-100,100]){
  run('swipe',centerX,String(centerY),centerX,String(centerY+delta),'220');
  await find('Capturar foto');
 }
+// Darken, re-meter at the same point, then repeat after the ring fades.
+for(const delay of [0,2300]){
+ run('swipe',centerX,String(centerY),centerX,String(centerY+200),'300');
+ if(delay)await wait(delay);
+ run('press',centerX,String(centerY));
+ await find('Capturar foto');
+}
 await tap('Ajustes de cámara');
 await tap('Exposición');
 const {x,y,width,height}=(await findStill('Exposición de cámara')).rect;

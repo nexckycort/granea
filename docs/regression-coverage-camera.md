@@ -56,3 +56,5 @@ The vintage camera switch is covered by camera-rolls.test.ts and android-camera-
 ### Viewfinder exposure
 
 Run `node scripts/e2e/android-camera-exposure.mjs` with rear exposure compensation enabled on the Spanish QA phone. Verify the sun stays to the right and that dragging it up and down brightens and darkens the image without moving the focus ring. Repeat near the right edge and pause on the sun before dragging. A separate tap away from the meter should refocus. The touch integration test covers repeated drags, holding the meter, refocusing and edge placement. Physical Xiaomi and iOS verification is pending.
+
+During the exposure flow, verify that tapping the same point immediately or after the ring fades returns the sun to neutral and meters the scene again. Tap the sun after another drag to clear bias without moving the ring. Integration covers both taps and cancellation. These reset checks are pending on Xiaomi and iOS.

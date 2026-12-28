@@ -81,10 +81,18 @@ export function ViewfinderTouch({focus,zoom,formats,exposure}:{
  }
  function end(){
   clearTimeout(timer.current);
-  if(gesture.current.kind==='exposure')fadeLater();
+  if(gesture.current.kind==='exposure'||gesture.current.kind==='meter')fadeLater();
   gesture.current={kind:'idle'};
   picking.current=undefined;
   setChoosing(false);
+ }
+ function release(){
+  const {kind}=gesture.current;
+  end();
+  // Only a deliberate tap clears compensation. A drag continues from the last value.
+  if(kind!=='pressed'&&kind!=='meter')return;
+  if(exposure&&exposure.value!==0)exposure.change(0);
+  if(kind==='pressed')point(tap.current);
  }
  function pick(index:number,start:number){
   const choice=picking.current;
@@ -96,7 +104,7 @@ export function ViewfinderTouch({focus,zoom,formats,exposure}:{
   const before=gesture.current,next=touch(before,fingers,zoom?.value??1,exposure?.value);
   gesture.current=next;
   if(next.kind!=='pressed'&&next.kind!=='formats')clearTimeout(timer.current);
-  if(before.kind==='exposure'&&next.kind!=='exposure'){visibleUntil.current=0;shown.set(0);}
+  if((before.kind==='exposure'||before.kind==='meter')&&next.kind!=='exposure'&&next.kind!=='meter'){visibleUntil.current=0;shown.set(0);}
   if(next.kind==='exposure'&&exposure&&fingers[0]){
    if(before.kind==='pressed'){
     if(Date.now()>=visibleUntil.current)point(tap.current);
@@ -124,20 +132,20 @@ export function ViewfinderTouch({focus,zoom,formats,exposure}:{
  return <>
   <View style={StyleSheet.absoluteFill} accessible={false} onStartShouldSetResponder={()=>true}
    onLayout={event=>setWidth(event.nativeEvent.layout.width)}
-   onResponderTerminationRequest={()=>gesture.current.kind!=='formats'&&gesture.current.kind!=='exposure'}
+   onResponderTerminationRequest={()=>gesture.current.kind!=='formats'&&gesture.current.kind!=='exposure'&&gesture.current.kind!=='meter'}
    onResponderGrant={({nativeEvent:{locationX,locationY,pageX,pageY}})=>{
     tap.current={x:locationX,y:locationY};
     gesture.current={kind:'pressed',at:{x:pageX,y:pageY}};
     clearTimeout(timer.current);
     // Grab the whole track, including a stationary hold before dragging.
     if(exposure&&Date.now()<visibleUntil.current&&Math.abs(locationX-anchorX-meterOffset)<=24&&Math.abs(locationY-at.y)<=66){
-     gesture.current={kind:'exposure',from:pageY,initial:exposure.value};
+     gesture.current={kind:'meter',at:{x:pageX,y:pageY},initial:exposure.value};
      shown.set(1);
     }else timer.current=setTimeout(startHold,holdDelay);
     return true;
    }}
    onResponderStart={track} onResponderMove={track}
-   onResponderRelease={()=>{const pressed=gesture.current.kind==='pressed';end();if(pressed)point(tap.current);}}
+   onResponderRelease={release}
    onResponderTerminate={end}/>
   <Animated.View pointerEvents="none" style={[styles.reticle,{left:anchorX-ring/2,top:at.y-ring/2},reticle]}>
    {exposure&&<View style={styles.meter}>

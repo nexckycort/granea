@@ -3,6 +3,7 @@ type Point={x:number;y:number};
 export type Gesture=
  |{kind:'idle'}
  |{kind:'pressed';at:Point}
+ |{kind:'meter';at:Point;initial:number}
  |{kind:'exposure';from:number;initial:number}
  |{kind:'moved'}
  |{kind:'pinch';distance:number;zoom:number}
@@ -40,6 +41,9 @@ export function touch(gesture:Gesture,fingers:readonly Point[],zoom:number,ev?:n
  if(distance)return gesture.kind==='pinch'?gesture:{kind:'pinch',distance,zoom};
  const [finger]=fingers;
  switch(gesture.kind){
+  case 'meter':
+   if(!finger||Math.hypot(finger.x-gesture.at.x,finger.y-gesture.at.y)<=slop)return gesture;
+   return {kind:'exposure',from:gesture.at.y,initial:gesture.initial};
   case 'pressed':{
    if(!finger)return gesture;
    const dx=finger.x-gesture.at.x,dy=finger.y-gesture.at.y;
