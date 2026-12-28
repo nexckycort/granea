@@ -11,6 +11,6 @@ Use an isolated, offline QA installation with a disposable library on Android an
 
 ## Launch without changes
 
-Every launch wrote the whole library twice, although nothing had changed. Now a library that loads cleanly in the current format is only copied over its backup, before the sweep of unused files. `tools/library-launch.mjs` runs the library hook with the real storage and writer on a disk in memory: an unchanged library, an older version, a damaged main file, damaged records and a first launch. `state-transitions.test.ts` covers a copy that fails.
+Every launch wrote the whole library twice, although nothing had changed. Now a library that loads cleanly in the current format is only copied over its backup, before the sweep of unused files. `tools/library-launch.mjs` runs the library hook with the real storage and writer on a disk in memory: an unchanged library, an older version, a damaged main file, damaged records and a first launch, and a backup newer than the main file. It also stops the process after every change to the disk, and halfway through each write, then opens the app again: no photo loses its files and the backup is repaired. `state-transitions.test.ts` covers a copy that fails.
 
 `android-clean-launch.mjs` checks on a device that the library file stays the same and that the backup matches it. It needs an emulator that allows adb root and has not been run. iOS has not been checked.

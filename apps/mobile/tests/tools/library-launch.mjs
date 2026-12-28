@@ -34,7 +34,7 @@ mock.module('../../src/components/ui/dialog',()=>({showDialog:title=>dialogs.pus
 mock.module('../../src/widget/photo-widget',()=>({photoWidget:{saved:photos=>widget.push(photos.map(({id})=>id))}}));
 const {useLibrary}=await import('../../src/library/use-library.ts');
 const {savedPhotos}=await import('../../src/library/saved-photos.ts');
-const {blank,decodeLibrary,encodeLibrary,libraryVersion}=await import('../../src/library/library-codec.ts');
+const {blank,decodeLibrary,encodeLibrary,libraryVersion,referencedFiles}=await import('../../src/library/library-codec.ts');
 const {freshEdit}=await import('../../src/editor/model.ts');
 
 const folder=documents+'granea-library/',main=folder+'library.json',backup=folder+'backup.json';
@@ -56,11 +56,11 @@ async function run(ms){
 }
 function close(){for(const slot of slots)slot?.clean?.();slots=[];}
 /** Opens the app and leaves it alone until its first automatic save has had its turn. */
-async function launch(){
+async function launch(ms=600){
  close();
  changes.length=published.length=widget.length=dialogs.length=0;
  render();
- await run(600);
+ await run(ms);
  return changes.map(({kind,name})=>kind+' '+name);
 }
 const written=()=>changes.reduce((sum,{bytes})=>sum+bytes,0);
@@ -121,6 +121,50 @@ put(main,JSON.stringify(damaged));
 assert.deepEqual((await launch()).slice(0,2),['write next.json','move library.json']);
 assert.equal([...disk.keys()].filter(uri=>uri.includes('/dropped-')).length,1);
 assert.equal(decodeLibrary(text(backup),documents).library.photos.length,2);
+
+assert.ok(disk.has(documents+'granea-photos/b.jpg'),'nothing is swept with damaged records');
+
+// A backup newer than the main file never happens in a normal save. The main file still wins, as it always has.
+store(library,older);
+assert.deepEqual(await launch(),['copy backup.json']);
+assert.deepEqual([view.db.photos.length,text(backup)],[2,text(main)]);
+
+// The process can die after any change to the disk, or halfway through writing a file. The disk is kept at each of
+// those moments: opening with a sweep, deleting a photo, saving, and copying the backup when the app is left.
+store(library,older);
+for(const name of referencedFiles(older))put(documents+name,'',0);
+const kills=[],set=disk.set.bind(disk),remove=disk.delete.bind(disk);
+disk.set=(uri,entry)=>{
+ // The main file is never written in parts, only replaced by moving a complete one.
+ if(uri===backup||uri===folder+'next.json')kills.push(new Map(disk).set(uri,{...entry,text:entry.text.slice(0,entry.text.length/2)}));
+ set(uri,entry);
+ kills.push(new Map(disk));
+ return disk;
+};
+disk.delete=uri=>{const had=remove(uri);kills.push(new Map(disk));return had;};
+await launch(50);
+view.setDB(db=>({...db,photos:db.photos.slice(0,1)}));
+await run(500);
+for(const tell of states)tell('background');
+await run(50);
+close();
+disk.set=set;disk.delete=remove;
+assert.equal(text(main),text(backup));
+assert.ok(kills.length>=10,'kills '+kills.length);
+const complete=({photos})=>[...referencedFiles({...blank,photos})].every(name=>disk.has(documents+name));
+const read=uri=>{try{return decodeLibrary(text(uri),documents).library;}catch{return null;}};
+for(const [index,kill] of kills.entries()){
+ disk.clear();
+ for(const [uri,entry] of kill)set(uri,entry);
+ // If the main file were lost right now, the backup would still find all its photos.
+ const spare=read(backup);
+ if(spare)assert.ok(complete(spare),'backup without its files after change '+index);
+ await launch(50);
+ assert.deepEqual(dialogs,[],'change '+index);
+ assert.ok(['a','a,b'].includes(view.db.photos.map(({id})=>id).join()),'change '+index);
+ assert.ok(complete(view.db),'photo files lost after change '+index);
+ assert.equal(text(main),text(backup),'backup not repaired after change '+index);
+}
 
 // A first launch has no file to trust.
 disk.clear();
