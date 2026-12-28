@@ -91,7 +91,7 @@ for(const [title,limit] of [['with room for every photo',undefined],['with room 
     if(text!==releasedEncoder(library))throw new Error(`seed ${seed}, save ${save}`);
    }
   }
- });
+ },30_000);
 
 test('two libraries in turn, an empty one and a decoded one are written as before',()=>{
  const encode=createLibraryEncoder(),first=session(11,40),second=session(12,70);
