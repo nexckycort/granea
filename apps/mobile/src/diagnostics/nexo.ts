@@ -1,4 +1,5 @@
 import {createNexo} from '@nexckycort/nexo';
+import {isEmbeddedLaunch,updateId,runtimeVersion,channel} from 'expo-updates';
 import Constants from 'expo-constants';
 import {Directory,File,Paths} from 'expo-file-system';
 import {Platform} from 'react-native';
@@ -37,15 +38,19 @@ const flags=watchFlags();
 export const nexo=createNexo({
  endpoint,
  publicKey,
- app:{version:Constants.expoConfig?.version,platform:Platform.OS},
+ app:{
+  version:Constants.expoConfig?.version,platform:Platform.OS,
+  buildNumber:Platform.OS==='ios'?Constants.expoConfig?.ios?.buildNumber:Constants.expoConfig?.android?.versionCode?.toString(),
+  updateId:isEmbeddedLaunch?null:updateId,runtimeVersion,channel,
+ },
  device:{
   osVersion:String(Platform.Version),
   ...(Platform.OS==='android'&&{manufacturer:Platform.constants.Manufacturer,model:Platform.constants.Model}),
  },
  storage:createKeyFiles(fileAt),
  reportErrors:publicKey?savedChoice():false,
- // Refresh on startup and foreground without tracking installations or polling.
- anonymousId:false,
+ // Measure adoption per installation, independently of error reporting.
+ anonymousId:true,
  refreshIntervalMs:0,
  fetch:async(input,init)=>flags.passing(input,await fetch(input,typeof input==='string'&&typeof init?.body==='string'?{...init,body:scrubBody(input,init.body)}:init)),
 });

@@ -94,13 +94,48 @@ jobs:
         run: |
           echo "- Play — ${ANDROID:-skipped}" >> "$GITHUB_STEP_SUMMARY"
           echo "- TestFlight — ${IOS:-skipped}" >> "$GITHUB_STEP_SUMMARY"
+
+  publish-update:
+    name: Publish OTA
+    needs: decide
+    if: needs.decide.outputs.android == 'update' || needs.decide.outputs.ios == 'update'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: granea-production-ota
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3
+        with:
+          cache: true
+          install: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.5.0
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
+        with:
+          eas-version: 28.5.0
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }}
       - name: Publish compatible updates
-        if: steps.route.outputs.android == 'update' || steps.route.outputs.ios == 'update'
         env:
+          EXPO_PUBLIC_NEXO_KEY: ${{ vars.NEXO_KEY }}
           GH_TOKEN: ${{ github.token }}
-          ANDROID: ${{ steps.route.outputs.android }}
-          IOS: ${{ steps.route.outputs.ios }}
+          ANDROID: ${{ needs.decide.outputs.android }}
+          IOS: ${{ needs.decide.outputs.ios }}
         run: |
+          [[ "$EXPO_PUBLIC_NEXO_KEY" == pk_prod_* ]] || exit 1
           target=all
           if [[ "$ANDROID" != update ]]; then target=ios; fi
           if [[ "$IOS" != update ]]; then target=android; fi
@@ -111,12 +146,17 @@ jobs:
               all(.files[] | (.filename, .previous_filename // empty);
                 test("^(apps/mobile/|packages/|patches/|package[.]json$|pnpm-(lock|workspace)[.]yaml$)") | not))
           ' >/dev/null || { echo "::error::Cannot confirm this is the latest mobile revision"; exit 1; }
-          eas update --platform "$target" --channel production --environment production --message "main $GITHUB_SHA" --non-interactive
+          eas update --platform "$target" --channel production --environment production --message "main $GITHUB_SHA" --non-interactive --json | tee "$RUNNER_TEMP/update.json"
+      - name: Report published updates to Nexo
+        continue-on-error: true
+        env:
+          NEXO_URL: ${{ vars.NEXO_URL }}
+          NEXO_SECRET_KEY: ${{ secrets.NEXO_SECRET_KEY }}
+        run: bash ../../scripts/release/report-release.sh ota >> "$GITHUB_STEP_SUMMARY"
 
   record-update:
-    name: Record the OTA
-    needs: decide
-    if: needs.decide.outputs.android == 'update' || needs.decide.outputs.ios == 'update'
+    name: Tag published OTA
+    needs: publish-update
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -224,3 +264,36 @@ jobs:
             gh api --silent "$api/deployments/$id/statuses" -f state=success -F auto_inactive=false
             echo "Recorded $tag in deployment $id" >> "$GITHUB_STEP_SUMMARY"
           done
+
+  nexo:
+    name: Record builds in Nexo
+    needs: [decide, build-android, submit-android, build-ios, submit-ios]
+    if: always() && (needs.decide.outputs.android == 'build' || needs.decide.outputs.ios == 'build')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Report builds and store submissions
+        working-directory: apps/mobile
+        env:
+          NEXO_URL: ${{ vars.NEXO_URL }}
+          NEXO_SECRET_KEY: ${{ secrets.NEXO_SECRET_KEY }}
+          ANDROID_TAG: ${{ needs.decide.outputs.android_tag }}
+          IOS_TAG: ${{ needs.decide.outputs.ios_tag }}
+          PLAY_BUILD: ${{ needs.build-android.result }}
+          PLAY_UPLOAD: ${{ needs.submit-android.result }}
+          IOS_BUILD: ${{ needs.build-ios.result }}
+          IOS_UPLOAD: ${{ needs.submit-ios.result }}
+        run: |
+          report() {
+            export FINGERPRINT="${2##*/}"
+            bash ../../scripts/release/report-release.sh build "$1" "$3" >> "$GITHUB_STEP_SUMMARY"
+            bash ../../scripts/release/report-release.sh submission "$1" "$4" >> "$GITHUB_STEP_SUMMARY"
+          }
+          report android "$ANDROID_TAG" "$PLAY_BUILD" "$PLAY_UPLOAD"
+          report ios "$IOS_TAG" "$IOS_BUILD" "$IOS_UPLOAD"

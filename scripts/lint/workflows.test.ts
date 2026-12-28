@@ -3,6 +3,7 @@ import {existsSync,readdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
 const workflows=join(import.meta.dir,'../../.github/workflows');
+const read=(name:string)=>readFileSync(join(workflows,name+".yml"),"utf8");
 
 function unpinnedActions(source:string){
  return [...source.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)]
@@ -25,7 +26,6 @@ test('workflows pin third-party actions to a commit SHA',()=>{
 });
 
 test('each release submits its own artifact independently and Play uses OIDC',()=>{
- const read=(name:string)=>readFileSync(join(workflows,name+'.yml'),'utf8');
  const release=read('mobile-release');
  for(const platform of ['android','ios']){
   const job=release.split('  submit-'+platform+':')[1].split(/\n  [\w-]+:/)[0];
@@ -127,4 +127,16 @@ test('only submitted native fingerprints can receive mobile updates',()=>{
   expect(route('auto',submitted,sources.slice(1))).toBeNull();
   expect(route('auto',submitted,sources.slice(0,-1))).toBeNull();
  }
+});
+
+test('the OTA job publishes the selected platforms before tagging the release',()=>{
+ const release=read('mobile-release');
+ const job=(id:string)=>release.split('\n  '+id+':')[1].split(/\n  [\w-]+:/)[0];
+ expect(job('decide')).not.toContain('eas update ');
+ const publish=job('publish-update');
+ expect(publish).toContain('needs: decide');
+ expect(publish).toContain("needs.decide.outputs.android == 'update' || needs.decide.outputs.ios == 'update'");
+ expect(publish).toContain('eas update --platform "$target" --channel production');
+ expect(publish).not.toContain('contents: write');
+ expect(job('record-update')).toContain('needs: publish-update');
 });

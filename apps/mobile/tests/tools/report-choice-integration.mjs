@@ -20,13 +20,19 @@ class File{
 }
 mock.module('expo-file-system',()=>({Paths:{document:{}},Directory:class{exists=true;},File}));
 mock.module('expo-constants',()=>({default:{expoConfig:{version:'test'}}}));
+mock.module('expo-updates',()=>({isEmbeddedLaunch:false,updateId:'test-ota',channel:'production',runtimeVersion:'test-runtime'}));
 mock.module('react-native',()=>({Platform:{OS:'ios',Version:17}}));
-mock.module('@nexckycort/nexo',()=>({createNexo:({reportErrors})=>({
+mock.module('@nexckycort/nexo',()=>({createNexo:({reportErrors,app,anonymousId})=>({
+ app,anonymousId,
  enabled:true,isErrorReportingEnabled:()=>reportErrors,
  setErrorReporting:value=>{reportErrors=value;},
  captureException:()=>assert.equal(reportErrors,false),
 })}));
 const {nexo,setErrorReports}=await import('../../src/diagnostics/nexo.ts');
+assert.equal(nexo.app.updateId,'test-ota');
+assert.equal(nexo.app.channel,'production');
+assert.equal(nexo.app.runtimeVersion,'test-runtime');
+assert.equal(nexo.anonymousId,true);
 assert.equal(nexo.isErrorReportingEnabled(),true);
 setErrorReports(true);
 full=true;

@@ -12,12 +12,13 @@ mock.module('@react-native-async-storage/async-storage',()=>({default:{
  setItem:async(name,value)=>{guard();stored.set(name,value);},
 }}));
 mock.module('expo-constants',()=>({default:{expoConfig:{version:'1'}}}));
+mock.module('expo-updates',()=>({isEnabled:true,isEmbeddedLaunch:false,updateId:'test-ota',useUpdates:()=>({})}));
 mock.module('expo-localization',()=>({useLocales:()=>[{languageCode:'es'}]}));
 mock.module('react-native',()=>({
  Image:{},ScrollView:'ScrollView',View:'View',
  Linking:{openSettings:()=>assert.fail('The language sent the user to the system settings')},
 }));
-mock.module('lucide-react-native',()=>Object.fromEntries(['Archive','Check','Code2','Download','History','Info','Palette','SettingsIcon','Star','Trash2'].map(name=>[name,name])));
+mock.module('lucide-react-native',()=>Object.fromEntries(['RefreshCw','Archive','Check','Code2','Download','History','Info','Palette','SettingsIcon','Star','Trash2'].map(name=>[name,name])));
 mock.module('../../src/components/ui/dialog',()=>({showDialog:()=>{}}));
 mock.module('../../src/components/ui/ui',()=>({...Object.fromEntries(['Brand','Group','Header','Row','Segments','ToggleRow','Txt'].map(name=>[name,name])),s:{}}));
 mock.module('../../src/settings/export-config',()=>({ExportConfig:'ExportConfig'}));
