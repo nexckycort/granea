@@ -22,3 +22,13 @@ Use a disposable Android debug library with access to the app cache and document
 The app froze for 0.5 s with 1,000 photos and 3.7 s with 5,000 at every launch, while it looked for photo files that nothing uses. `orphan-sweep.test.ts` runs the real sweep on a fake disk. It checks that only unreferenced files have their date read, with and without the native list, and that a restore, an undo, an import or a damaged library that appears while the folder is listed keeps its files. `state-transitions.test.ts` covers the order of the save and the sweep.
 
 `android-orphan-sweep.mjs` leaves old and recent files in the photo folder and opens the app. It needs an emulator that allows adb root and a library with the samples. It has not been run. To check the freeze, scroll the roll right after a cold start of a release build with several thousand photos. iOS has not been checked.
+
+## Import of large photos
+
+`preview-decode.test.ts` runs the real import and repair with a decoder double. It checks that previews are decoded within 1280 px, that originals and converted HEIC photos keep every pixel, and the fallback for a copy that cannot be decoded. `collage-projects.test.ts` checks the same bounds for collage photos. The doubles cannot show rotation, color or memory, so this device scenario is pending on Android and iOS.
+
+Use a release build on a phone with 4 GB of memory or less, and a disposable library. Prepare a 48 MP and a 108 MP JPEG, a JPEG with EXIF orientation 6, a PNG with transparency, a WebP, a HEIC in portrait and a photo below 1280 px.
+
+1. Import them together. Check that every photo appears upright, with its proportions, and that Granea does not restart. Record the peak memory of the process.
+2. Open each one and compare the preview with the exported photo. Check colors, the transparent areas and that the export has the pixels of the original.
+3. Add the 48 MP photo from the device to a collage and save it at 3x. Check that it is sharp and upright.
