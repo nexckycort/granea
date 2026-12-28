@@ -5,7 +5,7 @@
 // ANDROID_SERIAL selects the phone for adb. GRANEA_PACKAGE can point to a separate QA build.
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-import {appId,find,openPhoto,run,snapshot,tap,wait} from './device.mjs';
+import {appId,find,openPhoto,run,labels as deviceLabels,tap,wait} from './device.mjs';
 
 const label=process.env.GRANEA_PHOTO;
 assert.ok(label,'Set GRANEA_PHOTO to the label of a large photo');
@@ -31,7 +31,7 @@ for(let round=1;round<=rounds;round++){
  const end=Date.now()+30000;
  for(;;){
   peak=Math.max(peak,memory());
-  const labels=snapshot().map(node=>node.label??'');
+  const labels=deviceLabels();
   assert.ok(!labels.some(text=>text.startsWith('No se pudo exportar')),'Export failed');
   if(labels.some(text=>text.startsWith('Exportación completada')))break;
   assert.ok(Date.now()<end,'Export did not finish');

@@ -59,6 +59,7 @@ for (let frame = 0; frame < count; frame++) {
 
 const mean = (values: Float64Array) => values.reduce((sum, value) => sum + value, 0) / values.length
 const average = mean(flux)
+if (!(average > 0)) throw new Error('No se detectaron ataques en el audio')
 const fps = rate / hop
 const length = audio.length / rate
 interface Beat {
@@ -75,7 +76,9 @@ function score(bpm: number, phase: number): Beat {
 const range = (from: number, to: number, step: number) => Array.from({ length: Math.ceil((to - from) / step - 1e-9) }, (_, i) => from + i * step)
 const best = (beats: Beat[]) => beats.reduce((a, b) => (b.score > a.score ? b : a))
 
-const tempos = guess ? range(Number(guess) - 2, Number(guess) + 2, 0.05) : range(80, 160, 0.25)
+if (guess && (!Number.isFinite(Number(guess)) || Number(guess) <= 2)) throw new Error('Tempo aproximado no válido')
+const tempos = (guess ? range(Number(guess) - 2, Number(guess) + 2, 0.05) : range(80, 160, 0.25)).filter(bpm => (length - 2) * bpm >= 60)
+if (!tempos.length) throw new Error('La canción es demasiado corta para estimar el tempo')
 const { bpm } = best(tempos.flatMap(bpm => range(0, 60 / bpm, 0.02).map(phase => score(bpm, phase))))
 const beat = best(range(0, 60 / bpm, 0.005).map(phase => score(bpm, phase)))
 // El ataque cae en el centro de la ventana de análisis.

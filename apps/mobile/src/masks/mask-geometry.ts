@@ -19,7 +19,7 @@ export function frameMapper({geom,geometry}:Record<string,number[]>){
 }
 
 /** Share of the photo's long edge covered by one output pixel at the centre of the frame. */
-export function photoScale(map:ReturnType<typeof photoMapper>,width:number,height:number,sourceW:number,sourceH:number){
+export function photoScale(map:ReturnType<typeof photoMapper>,height:number,sourceW:number,sourceH:number){
  const [x,y]=map(.5,.5),[u,v]=map(.5,.5+1/height);
  return Math.hypot((u-x)*sourceW,(v-y)*sourceH)/Math.max(sourceW,sourceH);
 }

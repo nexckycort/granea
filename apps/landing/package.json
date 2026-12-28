@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "bun test tests",
     "dev": "bun x --bun astro dev",
     "build": "bun x --bun astro build",
     "clean": "rm -rf node_modules dist .astro",

@@ -3,7 +3,7 @@
 // Leaves the JPEG in the gallery of the phone and three copies in the test library.
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-import {appId,find,run,snapshot,tap,wait} from './device.mjs';
+import {appId,find,run,labels,tap,wait} from './device.mjs';
 
 const photo=process.env.GRANEA_JPEG;
 assert.match(photo??'',/[.]jpe?g$/i,'Set GRANEA_JPEG to a JPEG file');
@@ -25,7 +25,6 @@ function send(action,type='image/jpeg'){
  const result=adb('shell','am','start','-a','android.intent.action.'+action,'-d',uri,'-t',type,...action==='SEND'?['--eu','android.intent.extra.STREAM',uri]:[],'--grant-read-uri-permission','-p',appId);
  assert.ok(!/Error/.test(result),result);
 }
-const labels=()=>snapshot().map(node=>node.label??'');
 
 adb('shell','am','force-stop',appId);
 send('SEND');

@@ -199,7 +199,9 @@ export function Workspace(){
   project.start(next.layouts?.[0]?(next.pages>1?t('Carrusel automático'):'Cuadrículas'):templates[next.design]);collect([]);set(next);
  }}/>{picker.sheet}</View>;
  if(browse)return <TemplatesScreen disabled={busy} initial={board.ratio} applySize={ratio=>{commit(resize(board,ratio));reset();explore(false);}} back={back} selection={localItems(board,page).flatMap(p=>p.photo?[p.photo]:[]).concat(board.spare??[])} begin={next=>{
-  commit(redesign(board,page,next));reset();explore(false);
+  const changed=redesign(board,page,next);
+  if(changed===board){showToast(t('El proyecto admite hasta 1000 páginas.'));return;}
+  commit(changed);reset();explore(false);
  }}/>;
 
  const canvas=board;

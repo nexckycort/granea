@@ -7,7 +7,7 @@ import {makeupGeometry,outerLipPoints,resampleRing,strokeCount} from '../src/mak
 import {makeupUniforms} from '../src/makeup/makeup-shader.ts';
 import {freshEdit,pastePhotoEdit,photoRecipeEdit,scaleRecipe,type Photo} from '../src/editor/model.ts';
 import {translators} from '../src/i18n/copy.ts';
-import {frontalFace} from './fixtures/face.ts';
+import {frontalFace,iris} from './fixtures/face.ts';
 
 const rosa=applyMakeupLook(undefined,makeupLooks.find(look=>look.id==='rosa')!);
 const transform=(face:Face,point:(x:number,y:number)=>[number,number]):Face=>{
@@ -78,7 +78,6 @@ test('the largest complete face is kept and photos without one report none',()=>
  assert.equal(pickFace({faces:[]}),null);
  assert.equal(pickFace(undefined),null);
  // Irises come only from some detectors and never decide whether a face is usable.
- const iris=(x:number)=>[x,.42,x+.012,.42,x,.408,x-.012,.42,x,.432].map(value=>Math.round(value*1e4)/1e4);
  const withIrises=pickFace({faces:[{...native(frontalFace,.5),irises:[[iris(.4)],[iris(.6)]]}]});
  assert.deepEqual(withIrises?.irises,[iris(.4),iris(.6)]);
  assert.deepEqual(pickFace({faces:[{...native(frontalFace,.5),irises:[[iris(.4)]]}]}),decodeFace(frontalFace));

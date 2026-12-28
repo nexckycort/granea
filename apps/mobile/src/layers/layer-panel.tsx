@@ -14,7 +14,7 @@ import { showDialog } from '../components/ui/dialog';
 import {Copy,Eye,EyeOff,Plus,RotateCcw,Trash2} from 'lucide-react-native';
 import {ReorderRow,Reorderable} from './reorder';
 import type {Lens} from '../lens/lens';
-import {effects,fitsSpatialBudget,layerLimit,spatialCost,type EffectLayer} from './layers';
+import {effects,fitsSpatialBudget,layerLimit,pasteLayers,spatialCost,type EffectLayer} from './layers';
 import {uid} from '../editor/model';
 import {changeFilm,filmForPhoto} from '../film/stock-layers';
 import {PushControl} from '../film/film-controls';
@@ -71,11 +71,12 @@ export function LayerPanel({layers,onChange,eyeSharpness,noise,lens,films}:{lens
    }finally{discardPicked(asset.uri);}
   }catch(error){showDialog(t('LUT 3D'),t(error instanceof Error?error.message:String(error)));}
  }
+ const paste=pasteLayers(layers,clipboard);
  return <ScrollView scrollEnabled={!dragging} contentContainerStyle={{paddingBottom:12,gap:6}}>
   <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
    <Button secondary onPress={()=>setAdding(value=>!value)}>{t(adding?'Cerrar biblioteca':'Agregar efecto')}</Button>
    {layers.length>0&&<Button secondary onPress={()=>{clipboard=layers.map(item=>({...item}));setCopied(true);}}>{t(copied?'Capas copiadas':'Copiar capas')}</Button>}
-   {clipboard.length>0&&layers.length+clipboard.length<=layerLimit&&<Button secondary onPress={()=>commit([...layers,...clipboard.map(item=>({...item,id:uid()}))])}>{t('Pegar capas')}</Button>}
+   {paste&&<Button secondary onPress={()=>commit(paste(uid))}>{t('Pegar capas')}</Button>}
   </View>
   {adding&&layers.length<layerLimit&&films?.(id=>{setSelected(id);if(id)setAdding(false);})}
   {adding&&layers.length<layerLimit&&<Button secondary onPress={()=>void importCube()}>{t('Importar LUT .cube')}</Button>}

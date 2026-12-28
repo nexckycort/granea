@@ -4,7 +4,7 @@ import {LivePhotoCamera} from '../camera/live-photo-camera';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {defaultMotion,type PhotoMotion} from './photo-motion';
 import {blankCompositionMask,maxMaskSegments} from './composition-mask';
-import React,{useRef,useState} from 'react';
+import {useRef,useState} from 'react';
 import { ScrollView, View } from 'react-native';
 import { showDialog, Modal } from '../components/ui/dialog';
 import type {CameraLook} from '../camera/analog-camera';

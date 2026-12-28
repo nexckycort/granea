@@ -1,6 +1,5 @@
 import {InstrumentSerif_400Regular} from '@expo-google-fonts/instrument-serif/400Regular';
 import {InstrumentSerif_400Regular_Italic} from '@expo-google-fonts/instrument-serif/400Regular_Italic';
-import React from 'react';
 import {Skia,Text,useFont,type SkCanvas,type SkFont,type SkPaint,type SkTypeface} from '@shopify/react-native-skia';
 import {Inter_400Regular} from '@expo-google-fonts/inter/400Regular';
 import {photoArea} from '../frames/film-geometry';

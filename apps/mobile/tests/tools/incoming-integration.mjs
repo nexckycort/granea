@@ -1,5 +1,6 @@
 // Runs IncomingPhotos and ImportFlow together with a small React and router, from the native delivery to the screen it lands on.
 import {mock} from 'bun:test';
+import './jsx.mjs';
 import assert from 'node:assert/strict';
 import {cache,disk,fakeFileSystem,put} from '../fixtures/fake-files.ts';
 
@@ -19,13 +20,9 @@ mock.module('react',()=>({
  useEffect(run,deps){const own=slots,i=cursor++;if(!same(own[i],deps)){own[i]=deps;effects.push(run);}},
 }));
 mock.module('../../src/lib/use-latest.ts',()=>({useLatest:value=>{const [ref]=state({current:value});ref.current=value;return ref;}}));
-const jsx=(type,props)=>({type,props});
-mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
-mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 
 let path='/',modal=false,native=[],changed;
-const visited=[];
-const go=next=>{path=next;visited.push(next);};
+const go=next=>{path=next;};
 mock.module('expo-router',()=>({
  usePathname:()=>path,useFocusEffect:()=>{},Redirect:'redirect',
  router:{push:go,dismissTo:go,back:()=>go('/')},

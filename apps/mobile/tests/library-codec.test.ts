@@ -9,7 +9,7 @@ import type {CubeLut} from '../src/presets/cube-lut';
 import {freshEdit,scaleRecipe,pastePhotoEdit,type Edit,type Photo} from '../src/editor/model';
 import {applyMakeupLook,makeupLooks} from '../src/makeup/makeup';
 import {decodeFace} from '../src/makeup/face';
-import {frontalFace} from './fixtures/face';
+import {frontalFace,iris} from './fixtures/face';
 
 const oldRoot='file:///var/mobile/Containers/Data/Application/OLD-UUID/Documents/';
 const newRoot='file:///var/mobile/Containers/Data/Application/NEW-UUID/Documents/';
@@ -179,7 +179,6 @@ test('retouching of several people round-trips, and version 9 libraries load unc
 });
 
 test('iris points are optional in a stored face',()=>{
- const iris=(x:number)=>[x,.42,x+.012,.42,x,.408,x-.012,.42,x,.432].map(value=>Math.round(value*1e4)/1e4);
  const face=decodeFace({...frontalFace,irises:[iris(.4),iris(.6)]})!;
  assert.deepEqual(face.irises,[iris(.4),iris(.6)]);
  const library:Library={...blank,onboarded:true,photos:[{...photo('a'),face},{...photo('b'),face:decodeFace(frontalFace)!}]};

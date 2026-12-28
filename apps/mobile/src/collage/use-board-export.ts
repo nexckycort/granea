@@ -40,12 +40,11 @@ export function useBoardExport({board,scale,busy,wait,show,jump,project}:Options
    else{haptic('success');showToast(t('Exportación completada'));}
    show(false);
   }catch(error){
+   reportError('collage-export',error);
    if(!done){
-    reportError('collage-export',error);
     showDialog(t('No se pudo completar la exportación.'),t(error instanceof Error?error.message:String(error)));
    }
    else{
-    reportError('collage-export',error);
     showDialog(t('No se pudo completar la exportación.'),t('Se guardaron {saved} de {total} páginas. Puedes continuar sin repetirlas.',{saved:done,total:pages}));
    }
   }finally{wait(false);}

@@ -12,7 +12,7 @@ import {fileSizeLabel,photoDetails} from './photo-details';
 async function fileSize(uri:string){
  try{
   const file=new File(uri);
-  return await Promise.resolve(file.exists?file.size:null);
+  return file.exists?file.size:null;
  }catch(error){
   reportError('photo-details',error);
   throw error;

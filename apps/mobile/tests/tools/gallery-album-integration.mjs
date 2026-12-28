@@ -1,5 +1,7 @@
 // The real helper, permissions, preference storage and settings row, over a stand-in for the system photo library.
 import {mock} from 'bun:test';
+import './storage-dependencies.mjs';
+import './jsx.mjs';
 import assert from 'node:assert/strict';
 
 const stored=new Map(),key='granea.galleryAlbum';
@@ -11,12 +13,7 @@ mock.module('@react-native-async-storage/async-storage',()=>({default:{
 }}));
 const platform={OS:'ios'};
 mock.module('react-native',()=>({Platform:platform,Image:{},Linking:{openSettings:async()=>{}}}));
-mock.module('expo-file-system',()=>({File:class{delete(){}},Directory:class{create(){} list(){return [];}},Paths:{document:{uri:'file:///docs/'}}}));
-mock.module('expo-image-manipulator',()=>({ImageManipulator:{},SaveFormat:{}}));
 mock.module('expo-image-picker',()=>({}));
-mock.module('../../src/lib/images',()=>({images:{}}));
-mock.module('../../src/lib/asset-file',()=>({assetFile:()=>assert.fail('unused')}));
-mock.module('../../src/raw/raw-files',()=>({removeUnusedNegatives:()=>assert.fail('unused')}));
 const dialogs=[];
 mock.module('../../src/components/ui/dialog',()=>({showDialog:(...dialog)=>{dialogs.push(dialog);}}));
 mock.module('../../src/components/ui/ui',()=>({Group:'Group',ToggleRow:'ToggleRow'}));
@@ -24,9 +21,6 @@ mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>translat
 const state=[],effects=[];
 let cursor=0;
 const useState=initial=>{const i=cursor++;if(!(i in state))state[i]=initial;return [state[i],next=>{state[i]=next;}];};
-const jsx=(type,props)=>({type,props});
-mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
-mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
 mock.module('react',()=>({useState,useRef:current=>useState({current})[0],useEffect:run=>{effects.push(run);}}));
 
 const tick=()=>new Promise(resolve=>setTimeout(resolve,1));

@@ -206,8 +206,7 @@ async function renderGainMap(photo:Photo,edit:Edit,signal?:AbortSignal){
  }finally{if(original.exists)original.delete();}
 }
 
-/** An export fails rather than leave the blur out. */
-/** Measures the photo when the editor or the background scans have not done it yet, so no copy goes without its blur. */
+/** Measure missing depth on demand. If measurement fails, fail the export to avoid losing the blur. */
 async function exportDepth(photo:Photo,signal?:AbortSignal){
  const depth=depthOf(photo);
  if(depth)return loadDepthTexture(depth);

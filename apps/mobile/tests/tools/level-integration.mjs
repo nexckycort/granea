@@ -1,8 +1,6 @@
 import {mock} from 'bun:test';
+import './jsx.mjs';
 import assert from 'node:assert/strict';
-const jsx=(type,props)=>({type,props});
-mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
-mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 mock.module('react-native',()=>({View:'view',StyleSheet:{create:x=>x}}));
 mock.module('lucide-react-native',()=>({}));
 mock.module('../../src/components/ui/ui',()=>({Button:'button',Chips:'chips',Group:'group',ToggleRow:'toggle',Txt:'txt'}));

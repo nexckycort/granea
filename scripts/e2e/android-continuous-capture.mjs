@@ -41,6 +41,7 @@ await shoot(4);
 assert.ok(!snapshot().some(node=>node.label==='Exportar'),'A photo opened over the viewfinder');
 adb('shell','am','force-stop',appId);
 const left=queued();
+assert.ok(left>0,'No pending presses at shutdown. Repeat on a slower QA device.');
 console.log('Closed the app with '+left+' presses on disk');
 
 run('open',appId);

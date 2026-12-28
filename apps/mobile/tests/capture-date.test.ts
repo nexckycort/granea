@@ -62,7 +62,7 @@ test('files without a date or with damaged metadata have none and never hang',as
  for(const bytes of [jpeg(),png(),Buffer.alloc(0),Buffer.alloc(5000),Buffer.from('not an image'),jpeg(tiff('0000:00:00 00:00:00')),Buffer.from('II*\0\xFF\xFF\xFF\xFF','latin1')])
   expect((await find(bytes)).date).toBeNull();
  for(let length=0;length<good.length-80;length+=3)expect((await find(good.subarray(0,length))).date).toBeNull();
- for(const source of [good,heic(tiff(text)),cr3(tiff(text,{flat:true})),webp(tiff(text)).subarray(20_000)])
+ for(const source of [good,heic(tiff(text)),cr3(tiff(text,{flat:true})),webp(tiff(text),1)])
   for(let at=0;at<Math.min(source.length,700);at++){
    const broken=Buffer.from(source);broken[at]=0xFF;
    const {date}=await find(broken);

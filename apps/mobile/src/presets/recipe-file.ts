@@ -1,6 +1,6 @@
 import {shareableEdit} from '../makeup/person-edit';
 import {decodeEdit} from '../editor/edit-codec';
-import {freshEdit,uid,type Recipe} from '../editor/model';
+import {freshEdit,presetEdit,uid,type Recipe} from '../editor/model';
 import {fitsSpatialBudget} from '../layers/layers';
 import {bounded as number,isObject} from '../lib/validate';
 
@@ -8,7 +8,7 @@ export function portableRecipe(recipe:Recipe){
  return JSON.stringify({
   format:'granea-preset',version:1,name:recipe.name,category:recipe.category,
   description:recipe.description,strength:recipe.strength,
-  edit:{...shareableEdit(recipe.edit),points:undefined,composition:undefined,stamp:undefined,masks:undefined,crop:'Libre',rotation:0,flip:false,straighten:0,perspective:0},
+  edit:{...presetEdit(recipe.edit),crop:'Libre',rotation:0,flip:false,straighten:0,perspective:0},
  },null,2);
 }
 

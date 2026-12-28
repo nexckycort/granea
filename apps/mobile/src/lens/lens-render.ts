@@ -1,3 +1,4 @@
+import {imageShader as cover} from '../render/image-shader';
 import {FilterMode,MipmapMode,Skia,TileMode,processUniforms,type SkImage,type SkShader} from '@shopify/react-native-skia';
 import {runtimeCache} from '../render/runtime-cache';
 import type {Own,Stage} from '../render/compose';
@@ -12,13 +13,6 @@ const run=(own:Own,source:string,values:Parameters<typeof processUniforms>[1],ch
  const effect=effects.required(source,'No se pudo aplicar el desenfoque de lente.');
  return own(effect.makeShaderWithChildren(processUniforms(effect,values),children));
 };
-
-/** An image as a shader that covers `width` by `height`. */
-function cover(own:Own,image:SkImage,width:number,height:number){
- const matrix=own(Skia.Matrix()),x=width/image.width(),y=height/image.height();
- matrix.scale(x,y);
- return own(image.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,Math.min(x,y)<.5?MipmapMode.Linear:MipmapMode.None,matrix));
-}
 
 export const focusOf=(lens:Lens,depth:DepthTexture)=>lens.focus?nearnessAt(depth.map,lens.focus.x,lens.focus.y):depth.focus;
 

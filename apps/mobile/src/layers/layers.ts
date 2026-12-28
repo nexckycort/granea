@@ -1,10 +1,10 @@
 import {gradingEffects,validateGrading,type LayerGrading} from './layer-grading';
 import {validateCube,type CubeLut} from '../presets/cube-lut';
 import {spatialEffects,spatialSampleBudget,spatialSamples,type SpatialId} from '../render/spatial-effects';
-import {isObject} from '../lib/validate';
+import {bounded as boundedOr,isObject} from '../lib/validate';
 import {labelLimit} from '../frames/edge-font';
 import type {EdgePrint} from '../frames/edge-print';
-import {filmKind} from '../frames/film-geometry';
+import {addBelowFilm,filmKind} from '../frames/film-geometry';
 import {filmPush,isFilmId,pushLimits,stockOf,type FilmId} from '../film/stocks';
 import type {Lens} from '../lens/lens';
 import {decodeLight,lightKind,lightUniform,type LightSettings} from './layer-lights';
@@ -88,10 +88,8 @@ export function validateLayers(value:unknown):EffectLayer[] {
   if (!isObject(item)) continue;
   const effect = effects.find(entry=>entry.id===item.type);
   if (!effect || typeof item.id!=='string'||!item.id||ids.has(item.id)) continue;
-  const amount = typeof item.amount==='number'&&Number.isFinite(item.amount)
-   ? Math.max(effect.min,Math.min(effect.max,item.amount)) : effect.initial;
-  const intensity = typeof item.intensity==='number'&&Number.isFinite(item.intensity)
-   ? Math.max(0,Math.min(100,item.intensity)) : 100;
+  const amount=boundedOr(item.amount,effect.min,effect.max,effect.initial);
+  const intensity=boundedOr(item.intensity,0,100,100);
   const lut=effect.id==='cube-lut'?validateCube(item.lut):undefined;
   if(effect.id==='cube-lut'&&!lut)continue;
   // A film from a newer version is dropped, because no other film is a fair replacement.
@@ -175,4 +173,13 @@ export function layerPasses(layers:readonly EffectLayer[],width:number,height:nu
  }
  flush();
  return passes;
+}
+
+/** Keep the destination border. For older stacks with several borders, paste only the outermost one. */
+export function pasteLayers(layers:EffectLayer[],clipboard:readonly EffectLayer[]){
+ const border=layers.some(layer=>filmKind(layer.type))?undefined:clipboard.findLast(layer=>filmKind(layer.type));
+ const added=clipboard.filter(layer=>!filmKind(layer.type));
+ if(border)added.push(border);
+ if(!added.length||layers.length+added.length>layerLimit)return undefined;
+ return (newId:()=>string)=>added.reduce((stack,layer)=>addBelowFilm(stack,{...layer,id:newId()}),layers);
 }

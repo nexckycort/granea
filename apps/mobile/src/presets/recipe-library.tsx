@@ -1,5 +1,5 @@
 import {images} from '../lib/images';
-import React,{lazy,memo,Suspense,useCallback,useMemo,useState} from 'react';
+import {lazy,memo,Suspense,useCallback,useMemo,useState} from 'react';
 import { ActivityIndicator, FlatList, Image, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
 import {haptic} from '../components/ui/haptics';

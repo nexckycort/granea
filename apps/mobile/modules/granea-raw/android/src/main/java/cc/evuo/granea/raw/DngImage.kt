@@ -166,6 +166,7 @@ internal class DngImage(file: RandomAccessFile) : SensorImage {
     if (origin.size != 2 || size.size != 2 || (origin + size).any { !it.isFinite() }) damaged("Invalid crop")
     val area = Area(origin[0].roundToInt(), origin[1].roundToInt(), size[0].roundToInt(), size[1].roundToInt())
     if (!inside(area, active.width, active.height)) damaged("Invalid crop")
+    if (samples == 1 && minOf(area.width, area.height) < 2) unsupported("Crop smaller than a Bayer cell")
     return area
   }
 

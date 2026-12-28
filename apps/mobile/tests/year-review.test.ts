@@ -98,6 +98,7 @@ test('photos keep the proportions, never overlap and stay inside the box',()=>{
  expect(arrange([],box)).toEqual([]);
  // Three portraits fill more paper as one tall photo beside two than in rows.
  const [tall,...side]=arrange([.8,.8,.8],box);
+ expect(side).toHaveLength(2);
  expect(side.every(cell=>cell.x>tall!.x+tall!.width&&cell.width<tall!.width)).toBe(true);
 });
 

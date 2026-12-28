@@ -20,7 +20,7 @@ export function createAutosave<T>(write:(value:T)=>Promise<void>,onError:(error:
    pending=undefined;
    // Each write must finish before the next one replaces the same file.
    // oxlint-disable-next-line no-await-in-loop
-   try{await write(next.value);}
+   try{await Promise.resolve().then(()=>write(next.value));}
    catch(error){
     pending??=next;
     saved=false;

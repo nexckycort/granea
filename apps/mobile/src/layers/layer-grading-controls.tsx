@@ -1,4 +1,4 @@
-import React,{useState} from 'react';
+import {useState} from 'react';
 import {View} from 'react-native';
 import {bands,line,type Channel,type ColorBand} from '../editor/model';
 import {validateGrading,type LayerGrading} from './layer-grading';

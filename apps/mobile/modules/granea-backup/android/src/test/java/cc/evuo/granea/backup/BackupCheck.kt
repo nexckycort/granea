@@ -83,9 +83,8 @@ private fun roundTrip() {
   fails("missing entry", "ERR_BACKUP_DAMAGED") { unpack(bytes, rest(list) + ArchiveFile("granea-photos/z.jpg", 1)) }
   fails("unlisted entry", "ERR_BACKUP_DAMAGED") { unpack(bytes, rest(list).dropLast(1)) }
   fails("cancelled", "ERR_BACKUP_CANCELLED") { unpack(bytes, rest(list), Cancellation().apply { request() }) }
-  val late = Cancellation()
+  val late = Cancellation().apply { request(); reset(); check() }
   fails("cancelled halfway", "ERR_BACKUP_CANCELLED") {
-    late.reset()
     BackupArchive.write(Counting(), list.map { it to File(root, it.path) }, late) { late.request() }
   }
   fails("file changed", "ERR_BACKUP_CHANGED") {
@@ -106,7 +105,9 @@ private fun hostile() {
   check("nothing escaped", temp.walkTopDown().none { it.name == "evil" })
   fails("compressed", "ERR_BACKUP_DAMAGED") { unpack(zip(manifest, "a" to one, method = ZipEntry.DEFLATED), listOf(ArchiveFile("a", 1))) }
   fails("folder in the way", "ERR_BACKUP_DAMAGED") {
-    unpack(zip(manifest, "a" to one, "A" to one), listOf(ArchiveFile("a", 1), ArchiveFile("a", 1)))
+    val blocked = fresh()
+    check("created folder", File(blocked, "a").mkdir())
+    unpack(zip(manifest, "a" to one), listOf(ArchiveFile("a", 1)), root = blocked)
   }
   for (bytes in listOf(ByteArray(0), "not a zip".toByteArray(), zip("photo.jpg" to one), zip(manifest, method = ZipEntry.DEFLATED))) {
     fails("format", "ERR_BACKUP_FORMAT") { BackupArchive.readManifest(ByteArrayInputStream(bytes)) }

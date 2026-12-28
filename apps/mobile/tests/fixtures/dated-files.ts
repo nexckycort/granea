@@ -34,7 +34,7 @@ const pngChunk=(kind:string,body:Buffer)=>Buffer.concat([u32(body.length),latin(
 export const png=(exif?:Buffer)=>Buffer.concat([latin('\x89PNG\r\n\x1a\n'),pngChunk('IHDR',Buffer.alloc(13)),...(exif?[pngChunk('eXIf',exif)]:[]),pngChunk('IDAT',Buffer.alloc(30)),pngChunk('IEND',Buffer.alloc(0))]);
 
 const riff=(kind:string,body:Buffer)=>Buffer.concat([latin(kind),u32(body.length,true),body,Buffer.alloc(body.length%2)]);
-export const webp=(exif:Buffer)=>Buffer.concat([latin('RIFF'),u32(0,true),latin('WEBP'),riff('VP8 ',Buffer.alloc(20_001)),riff('EXIF',exif)]);
+export const webp=(exif:Buffer,payload=20_001)=>Buffer.concat([latin('RIFF'),u32(0,true),latin('WEBP'),riff('VP8 ',Buffer.alloc(payload)),riff('EXIF',exif)]);
 
 const box=(kind:string,...body:Buffer[])=>{const content=Buffer.concat(body);return Buffer.concat([u32(content.length+8),latin(kind),content]);};
 export function heic(exif:Buffer){

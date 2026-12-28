@@ -119,6 +119,6 @@ export function decodeUtf8(bytes:ArrayLike<number>){
 
 export const field=(table:LuaValue|undefined,key:string)=>typeof table==='object'?table.entries.find(([name])=>name===key)?.[1]:undefined;
 
-export function luaEntries(table:LuaTable):[string,LuaValue][]{
+export function luaEntries(table:LuaTable):[string,Exclude<LuaValue,LuaTable>][]{
  return table.entries.flatMap(([key,value])=>typeof value==='object'?luaEntries(value):[[String(key),value]]);
 }

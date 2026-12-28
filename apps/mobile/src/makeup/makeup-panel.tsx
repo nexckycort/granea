@@ -1,4 +1,4 @@
-import React,{useState} from 'react';
+import {useState} from 'react';
 import {ActivityIndicator,ScrollView,StyleSheet,View} from 'react-native';
 import {Press} from '../components/ui/press';
 import {Ban} from 'lucide-react-native';

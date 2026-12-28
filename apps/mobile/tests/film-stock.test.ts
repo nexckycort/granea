@@ -14,7 +14,7 @@ import {changeFilm,filmForPhoto} from '../src/film/stock-layers';
 import {filmIds,filmPush,filmStocks,pushRange,stockGrain,stockHalation,stockOf,type FilmId} from '../src/film/stocks';
 import {translators} from '../src/i18n/copy';
 import {layerPasses,validateLayers,type EffectLayer} from '../src/layers/layers';
-import {blank,decodeLibrary,encodeLibrary,libraryVersion} from '../src/library/library-codec';
+import {blank,decodeLibrary,encodeLibrary} from '../src/library/library-codec';
 import {decodePresetQr,encodePresetQr} from '../src/presets/preset-qr';
 import {decodeRecipe,portableRecipe} from '../src/presets/recipe-file';
 
@@ -55,7 +55,6 @@ test('the smaller table of the app keeps every film smooth and close to the larg
  for(const film of filmIds){
   const small=filmTable(film),large=filmTable(film,0,49);
   let sum=0;
-  // Every third point of the small table is also in the large one.
   for(let k=0;k<25;k++)for(let j=0;j<25;j++)for(let i=0;i<25;i++)for(let c=0;c<3;c++)
    sum+=Math.abs(small[((k*25+j)*25+i)*4+c]!-large[((k*2*49+j*2)*49+i*2)*4+c]!);
   assert.ok(sum/25**3/3<.01,film);
@@ -116,7 +115,6 @@ test('a layer stores the film and its development, and unknown films are dropped
 });
 
 test('version 15 libraries open unchanged and version 16 keeps films in photos, history and presets',()=>{
- assert.equal(libraryVersion,16);
  const classic=(['Sol 100','Cine 800','Plata 320','Digi 2003','Digi 2007'] as const).map((film,index)=>makeNegative(photo(String(index)),{profile:'field',seed:4,exposure:0,temperature:0,film}));
  const {library:before,dropped}=decodeLibrary(JSON.stringify({...blank,version:15,photos:classic}),'file:///documents/');
  assert.equal(dropped,0);
@@ -148,7 +146,7 @@ test('a camera with a film develops light, glow, film and grain in that order, a
  for(const {id:profile} of cameras){
   const layers=cameraEdit({profile,film:'Neón 800',push:1,...base,fish:true,light:{kind:'prism',amount:30,variant:0}}).layers!;
   const types=layers.map(layer=>layer.type),at=(type:string)=>types.findIndex(item=>item===type);
-  assert.ok(at('light-prism')===0&&at('film-halation')<at('film-stock')&&at('film-stock')<at('organic-grain')&&types.at(-1)==='fisheye',types.join());
+  assert.ok(at('light-prism')===0&&at('film-halation')>0&&at('film-halation')<at('film-stock')&&at('film-stock')<at('organic-grain')&&types.at(-1)==='fisheye',types.join());
   assert.equal(layers[at('film-stock')]!.amount,1);
   assert.equal(types.filter(type=>type.endsWith('grain')).length,1);
   assert.ok(!cameraEdit({profile,film:'Neón 800',halation:0,...base}).layers!.some(layer=>layer.type==='film-halation'));

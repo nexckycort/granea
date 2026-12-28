@@ -1,4 +1,4 @@
-import {bounded,finite} from '../lib/validate';
+import {bounded} from '../lib/validate';
 
 /**
  * Film simulations from GlassMeter by Glass Works (glass-works.ai), CC BY 4.0, adapted. See NOTICE.md in this folder.
@@ -47,7 +47,7 @@ export function pushRange(id:FilmId){
 }
 export function filmPush(id:FilmId,push:unknown){
  const {min,max}=pushRange(id);
- return finite(push)?Math.round(bounded(push,min,max,0))||0:0;
+ return Math.round(bounded(push,min,max,0))||0;
 }
 
 /** Amount of the organic grain layer. Pushing a film makes its grain coarser. */

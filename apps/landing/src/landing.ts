@@ -28,7 +28,6 @@ let look = 1
 let photo = 0
 let source: HTMLImageElement | undefined
 let showOriginal = false
-let custom = false
 let request = 0
 
 function drawGrain(width: number, height: number) {
@@ -52,7 +51,7 @@ function draw() {
   const mobile = w / h < 0.93
   const a = source.naturalWidth
   const b = source.naturalHeight
-  if (!custom && photo === 0) {
+  if (photo === 0) {
     // The hero portrait sits right of the headline; its edges are stretched to fill the frame.
     const k = Math.max((w * (mobile ? 1.23 : 0.83)) / a, (h * 1.12) / b)
     const x = w * (mobile ? 0.62 : 0.714) - (a * k) / 2
@@ -63,7 +62,7 @@ function draw() {
       context.drawImage(source, 0, b - 3, a, 2, x, y + k * b - 1, k * a, h - y - k * b + 2)
   } else {
     const k = Math.max(w / a, h / b)
-    const bias = photo === 3 && !custom ? 0.31 : 0.5
+    const bias = photo === 3 ? 0.31 : 0.5
     context.drawImage(source, (w - k * a) / 2, (h - k * b) * bias, a * k, b * k)
   }
   drawGrain(w, h)
@@ -114,20 +113,19 @@ function choose(url: string, index: number) {
   const id = ++request
   const image = new Image()
   image.onload = () => {
+    if (index < 0) URL.revokeObjectURL(url)
     if (id !== request) return
     source = image
-    custom = index < 0
     photo = index
     showOriginal = false
     draw()
     refresh()
     updateThumbnails(image)
-    message.textContent = custom ? 'Vista previa local. Tu foto se queda en este dispositivo.' : ''
-    if (custom) URL.revokeObjectURL(url)
+    message.textContent = photo < 0 ? 'Vista previa local. Tu foto se queda en este dispositivo.' : ''
   }
   image.onerror = () => {
-    message.textContent = 'No se pudo abrir la imagen. Prueba con JPG o PNG.'
     if (index < 0) URL.revokeObjectURL(url)
+    if (id === request) message.textContent = 'No se pudo abrir la imagen. Prueba con JPG o PNG.'
   }
   image.src = url
 }

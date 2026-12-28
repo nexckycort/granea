@@ -240,7 +240,7 @@ Skia.Image.MakeRowEncoder=(...args)=>{
  encoder.encodeRows=(...rows)=>{encode(...rows);stop.abort();};
  return encoder;
 };
-await exportTall({},stop.signal).catch(error=>assert.match(error.message,/cancelada/));
+await assert.rejects(exportTall({},stop.signal),/cancelada/);
 Skia.Image.MakeRowEncoder=finishRow;
 assert.deepEqual(encoders.at(-1),{calls:[2048],disposed:true,held:2048});
 assert.equal(cache.limit,usual,'a cancellation restores the limit');

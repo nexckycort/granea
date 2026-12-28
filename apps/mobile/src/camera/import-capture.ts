@@ -55,9 +55,12 @@ export async function importCapture(assets:ImportItem[],look:CaptureOptions,{rol
 
 /** Adds captured photos, creating the album of their roll the first time. */
 export function addCapture(library:Library,photos:Photo[],roll:Roll|undefined,t:Translate,date=new Date()):Library{
- const albums=roll&&!library.albums.some(album=>album.id===roll.id)
-  ?[{id:roll.id,name:t('Rollo {count}',{count:roll.size})+' · '+date.toLocaleString()},...library.albums]:library.albums;
+ const albums=captureAlbums(library,roll,t,date);
  return {...library,photos:[...photos,...library.photos],albums};
+}
+function captureAlbums(library:Library,roll:Roll|undefined,t:Translate,date:Date){
+ return roll&&!library.albums.some(album=>album.id===roll.id)
+  ?[{id:roll.id,name:t('Rollo {count}',{count:roll.size})+' · '+date.toLocaleString()},...library.albums]:library.albums;
 }
 
 /**
@@ -67,6 +70,6 @@ export function addCapture(library:Library,photos:Photo[],roll:Roll|undefined,t:
 export function placeCapture(library:Library,photos:Photo[],roll:Roll|undefined,t:Translate,created:number):Library{
  const older=library.photos.findIndex(photo=>photo.created<=created);
  const at=older<0?library.photos.length:older;
- const {albums}=addCapture(library,photos,roll,t,new Date(created));
+ const albums=captureAlbums(library,roll,t,new Date(created));
  return {...library,albums,photos:[...library.photos.slice(0,at),...photos,...library.photos.slice(at)]};
 }
