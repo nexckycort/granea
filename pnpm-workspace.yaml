@@ -10,8 +10,8 @@ allowBuilds:
   workerd: true
 
 catalog:
-  tsrs: 7.1.0-beta.tsrs5
-  typescript: ~6.0.3
+  tsrs: 7.1.0
+  typescript: ~7.1.2
 
 patchedDependencies:
   '@react-native-community/slider@5.2.1': patches/@react-native-community__slider@5.2.1.patch

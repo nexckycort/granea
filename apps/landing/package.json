@@ -10,14 +10,15 @@
     "clean": "rm -rf node_modules dist .astro",
     "preview": "bun x --bun astro preview",
     "deploy": "bun x --bun astro build && bun x --bun wrangler pages deploy",
-    "typecheck": "bun x --bun astro check"
+    "typecheck": "bun x --bun astro sync && tsrs -p tsconfig.astro.json --noEmit --runExternalCode"
   },
   "dependencies": {
-    "astro": "7.1.0"
+    "astro": "7.5.3"
   },
   "devDependencies": {
-    "@astrojs/check": "0.9.9",
     "@astrojs/sitemap": "3.7.3",
+    "@astrojs/ts-content-mapper": "0.2.1",
+    "tsrs": "catalog:",
     "typescript": "catalog:",
     "wrangler": "^4.115.0"
   }
