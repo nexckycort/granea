@@ -5,6 +5,7 @@ import {SaveFormat} from 'expo-image-manipulator';
 import {Image} from 'react-native';
 import {photoFiles} from './library-session';
 import {readCaptureDate} from './photo-dates';
+import {storedExtension} from './photo-format';
 import {NewerLibraryError,blank,contentKey,decodeLibrary,encodeLibrary,photoFolder,type DecodedLibrary,type Library} from './library-codec';
 import {images} from '../lib/images';
 import {decodeWithin,renderWithin} from '../lib/render-within';
@@ -163,17 +164,21 @@ export async function refreshDerivedFiles(photo:Pick<Photo,'id'|'uri'|'preview'|
  return {preview,thumb:thumb.file.uri};
 }
 
-export async function importOne(item:ImportItem,t:Translate,parentId?:string):Promise<Photo>{
+/**
+ * `alone` is for callers that import several photos at once. It resolves when no other photo is being imported,
+ * and is called before any step that decodes every pixel.
+ */
+export async function importOne(item:ImportItem,t:Translate,parentId?:string,alone?:()=>Promise<void>):Promise<Photo>{
  const id=uid();const d=parentId?new Directory(root(),parentId+'-sources'):root();
  if(parentId)d.create({idempotent:true});
  const {track,finish}=photoFiles<File>();
  try{
-  const ext=(item.name??item.uri).split('?')[0]?.match(/\.(jpe?g|png|webp|heic|heif)$/i)?.[1]?.toLowerCase()??'jpg';
-  // Skia cannot decode HEIC on every device, so only formats it supports keep their original bytes.
+  const {extension,keepsBytes}=storedExtension(item);
   let original:File;
   // Checked before any decoding, which a photo above the limit could not survive on a small phone.
   let dim=item.width&&item.height?validSize({width:item.width,height:item.height}):undefined;
   const reencode=async(name:string)=>{
+   await alone?.();
    if(!dim)validSize(await getSize(item.uri));
    const destination=track(new File(d,id+name+'.jpg'));
    const rendered=await renderJpeg(item.uri,destination,undefined,originalQuality);
@@ -181,20 +186,28 @@ export async function importOne(item:ImportItem,t:Translate,parentId?:string):Pr
    dim=validSize(rendered);
    return rendered.file;
   };
-  if(/^(jpe?g|png|webp)$/.test(ext)){
-   original=track(new File(d,id+'.'+ext));
+  if(keepsBytes){
+   original=track(new File(d,id+'.'+extension));
    try{await new File(item.uri).copy(original);}
    catch{original=await reencode('');}
   }else original=await reencode('');
   dim??=validSize(await getSize(original.uri));
+  const makePreview=async()=>track((await renderPreview(original.uri,new File(d,id+'-preview.jpg'))).file);
   let preview:File;
-  try{preview=track((await renderPreview(original.uri,new File(d,id+'-preview.jpg'))).file);}
+  try{
+   // Beside other photos it may only have lacked memory. Trying again alone keeps the original bytes.
+   preview=await makePreview().catch(async error=>{
+    if(!alone)throw error;
+    await alone();
+    return makePreview();
+   });
+  }
   catch{
    // Some copies, such as bundled assets, fail bitmap decoding. Re-encode from the source instead.
    const normalized=await reencode('-normalized');
    try{original.delete();}catch{}
    original=normalized;
-   preview=track((await renderPreview(original.uri,new File(d,id+'-preview.jpg'))).file);
+   preview=await makePreview();
   }
   const thumb=parentId?undefined:track((await renderJpeg(preview.uri,new File(d,id+'-thumb.jpg'),thumbResize(dim.width,dim.height),.82)).file);
   // Read from the picked file, because re-encoding drops the metadata. An unreadable file is checked again later.

@@ -32,3 +32,14 @@ Use a release build on a phone with 4 GB of memory or less, and a disposable lib
 1. Import them together. Check that every photo appears upright, with its proportions, and that Granea does not restart. Record the peak memory of the process.
 2. Open each one and compare the preview with the exported photo. Check colors, the transparent areas and that the export has the pixels of the original.
 3. Add the 48 MP photo from the device to a collage and save it at 3x. Check that it is sharp and upright.
+
+## Several photos imported at once
+
+`import-batch.test.ts` checks the queue with 0 to 1,000 photos that finish out of order: at most three run at once, a photo that decodes every pixel runs alone, and a cancelled import waits for the ones already started. `import-photos.test.ts` runs the real import with a decoder double. It checks the order of the photos, of their dates and of the failures, the photos encoded again, the RAW negatives and that no file is left over. The doubles cannot show memory, so this scenario is pending on Android and iOS.
+
+Use a release build on a phone with 4 GB of memory or less, and a disposable library.
+
+1. Import 12 JPEG photos of 12 MP, 6 of 48 MP and 3 of 108 MP, each group on its own. Record the time and the peak memory of the process, and compare them with the previous version.
+2. Import two HEIC photos, two progressive JPEGs of 48 MP and two PNGs between other JPEGs. Check that Granea does not restart and that the peak is no higher than with one of them.
+3. Import 30 photos and cancel near the middle, first with the button and then with Back. Check that the roll keeps the photos already imported, in the order they were picked.
+4. Import photos into an open album, and share several from another app. Check their order and the selection.
