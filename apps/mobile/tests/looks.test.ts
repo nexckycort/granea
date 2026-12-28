@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {expect,test} from 'bun:test';
 import {createCanvasKit} from './fixtures/canvaskit';
+import {tropicalLooks} from '../src/editor/tropical-looks';
 import {colombiaLooks} from '../src/editor/colombia-looks';
 import {decodeEdit} from '../src/editor/edit-codec';
 import {applyPhotoRecipe,bands,categories,clamp,effective,freshEdit,line,pastedEdit,presets,recipeNumericKeys,type Edit,type Photo,type Recipe} from '../src/editor/model';
@@ -10,7 +11,8 @@ import {decodeRecipe,portableRecipe} from '../src/presets/recipe-file';
 import {singleSampleSource,uniforms} from '../src/render/shader';
 
 const channels=['RGB','R','G','B'] as const;
-const older=presets.filter(preset=>preset.category!=='Colombia');
+const looks=[...colombiaLooks,...tropicalLooks];
+const older=presets.filter(preset=>!looks.includes(preset));
 const look=(filter:string,intensity=100):Edit=>({...freshEdit(),filter,intensity});
 /** An edit with curves, colors and sliders of its own, as a saved photo can have. */
 const personal=():Edit=>({...freshEdit(),contrast:12,temperature:-90,curves:{...freshEdit().curves,RGB:[.04,.22,.53,.8,.98],B:[0,.3,.5,.7,1]},
@@ -35,7 +37,7 @@ test('the older presets still add only their sliders to an edit',()=>{
 });
 
 test('a look goes from the original at 0 to its full values at 100',()=>{
- for(const {id,values} of colombiaLooks){
+ for(const {id,values} of looks){
   expect(effective(look(id,0))).toEqual(look(id,0));
   const own={...personal(),filter:id,intensity:0};
   expect(effective(own)).toEqual(own);
@@ -71,7 +73,8 @@ test('a look adds to the curves and colors of the user without mutating them',()
 test('the looks have their own category, valid values and translations',()=>{
  expect(colombiaLooks.length).toBe(6);
  expect(categories).toContain('Colombia');
- for(const {id,name,category,description,values} of colombiaLooks){
+ expect(categories).toContain('Tropical');
+ for(const {id,name,category,description,values} of looks){
   expect(presets.some(preset=>preset.id===id)).toBe(true);
   for(const text of [name,category,description])expect(hasTranslation(text)).toBe(true);
   // Imports go through the same limits, so a look that fits them can be saved as a preset.
@@ -85,8 +88,8 @@ test('the looks have their own category, valid values and translations',()=>{
 });
 
 test('a look survives saving, preset files, QR codes, pasting and batches',()=>{
- for(const {id,name} of colombiaLooks){
-  const recipe:Recipe={id:'local',name,description:'',category:'Colombia',edit:look(id,70)};
+ for(const {id,name,category} of looks){
+  const recipe:Recipe={id:'local',name,description:'',category,edit:look(id,70)};
   const rendered=effective(recipe.edit);
   expect(effective(decodeEdit(JSON.parse(JSON.stringify(recipe.edit)))!)).toEqual(rendered);
   expect(effective(decodePresetQr(encodePresetQr(recipe,'')).edit)).toEqual(rendered);
@@ -120,9 +123,9 @@ const distance=(a:number[][],b:number[][])=>a.reduce((sum,color,index)=>sum+Math
 
 test('the shader leaves the photo alone at 0 and separates every look from the rest at 100',()=>{
  const original=render(freshEdit());
- for(const {id} of colombiaLooks)expect(render(look(id,0))).toEqual(original);
+ for(const {id} of looks)expect(render(look(id,0))).toEqual(original);
  const rendered=presets.map(preset=>({id:preset.id,pixels:render(look(preset.id))}));
- for(const {id} of colombiaLooks){
+ for(const {id} of looks){
   const own=rendered.find(item=>item.id===id)!.pixels;
   const nearest=rendered.filter(item=>item.id!==id).map(item=>({id:item.id,by:distance(own,item.pixels)})).sort((a,b)=>a.by-b.by)[0]!;
   expect({look:id,nearest:nearest.id,separate:nearest.by>6}).toEqual({look:id,nearest:nearest.id,separate:true});
@@ -130,7 +133,7 @@ test('the shader leaves the photo alone at 0 and separates every look from the r
 });
 
 test('light and dark skin stays warm and keeps its order from light to dark in the color looks',()=>{
- for(const {id,values} of colombiaLooks){
+ for(const {id,values} of looks){
   if(values.saturation===-100)continue;
   const tones=render(look(id)).slice(0,skin.length);
   tones.forEach(([r,g,b],index)=>{
