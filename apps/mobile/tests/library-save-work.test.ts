@@ -1,38 +1,12 @@
 import assert from 'node:assert/strict';
 import {test} from 'bun:test';
-import {blank,contentKey,encodeLibrary,libraryVersion,mapEdit,storedLibrary,storedPath,type Library} from '../src/library/library-codec';
-import {mapDepth} from '../src/lens/depth';
+import {blank,contentKey,encodeLibrary,storedLibrary,type Library} from '../src/library/library-codec';
+import {releasedEncoder} from './tools/released-encoder';
 import {freshEdit,type Edit,type Photo} from '../src/editor/model';
 
 const root='file:///data/user/0/cc.evuo.granea/files/';
 const file=(name:string)=>root+'granea-photos/'+name;
 const table=(seed:number)=>Array.from({length:64},(_,index)=>String.fromCharCode(65+(index*seed)%26)).join('');
-
-/** The encoder as it was released, which copied every edit and every step on each save. */
-function releasedEncoder(library:Library){
- const luts:Record<string,string>={};
- const references=new Map<string,string>();
- const lut=(data:string)=>{
-  const existing=references.get(data);
-  if(existing!==undefined)return existing;
-  let key=contentKey(data);
-  while(luts[key]!==undefined&&luts[key]!==data)key+='_';
-  luts[key]=data;
-  const reference='@lut:'+key;
-  references.set(data,reference);
-  return reference;
- };
- const edit=(value:Edit)=>mapEdit(value,storedPath,lut);
- const photos=library.photos.map(photo=>({
-  ...photo,uri:storedPath(photo.uri),preview:storedPath(photo.preview),...(photo.thumb?{thumb:storedPath(photo.thumb)}:{}),edit:edit(photo.edit),
-  depth:photo.depth&&mapDepth(photo.depth,storedPath),
-  history:photo.history.map(step=>({...step,edit:edit(step.edit)})),
- }));
- const recipes=library.recipes.map(recipe=>({
-  ...recipe,edit:edit(recipe.edit),...(recipe.image?{image:storedPath(recipe.image)}:{}),
- }));
- return JSON.stringify({version:libraryVersion,...library,photos,recipes,luts});
-}
 
 function photo(id:string,edit:Edit,history=[{name:'Original',edit:freshEdit(),time:1},{name:'Paso',edit,time:2}]):Photo{
  return {id,uri:file(id+'.jpg'),preview:file(id+'-preview.jpg'),name:id,width:4000,height:3000,created:1,favorite:false,edit,history};

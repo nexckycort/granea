@@ -3,6 +3,7 @@ import {decodeViewfinderLook} from '../camera/shot-layers';
 import {isCaptureFormat,cameras,type CameraLook} from '../camera/analog-camera';
 import {decodeEdit} from '../editor/edit-codec';
 import {editLosses} from './edit-losses';
+import {createListText} from './list-text';
 import {storedCaptureDate} from './capture-date';
 import {decodeStoredFace} from '../makeup/face';
 import {shareableEdit} from '../makeup/person-edit';
@@ -76,13 +77,11 @@ function namesFiles(edit:Edit){
  */
 const lutKeys=new WeakMap<object,{data:string;key:string;hash:typeof contentKey}>();
 
-/**
- * The library as it is written: relative paths, and each 3D LUT stored once, however many edits use it. Edits
- * and history that name no file are the objects of `library` themselves, so nothing here may be modified.
- */
-export function storedLibrary(library:Library,hash=contentKey){
+/** Converts photos and recipes, in the order they are written, for one save. */
+function libraryWriter(hash:typeof contentKey){
  const luts:Record<string,string>={};
  const references=new Map<string,string>();
+ let tables=0;
  const lut=(data:string,owner:object)=>{
   const existing=references.get(data);
   if(existing!==undefined)return existing;
@@ -100,6 +99,7 @@ export function storedLibrary(library:Library,hash=contentKey){
  const converted=new Map<Edit,Edit>();
  const edit=(value:Edit)=>{
   if(!namesFiles(value))return value;
+  if(value.layers?.some(layer=>layer.lut))tables++;
   let stored=converted.get(value);
   if(!stored)converted.set(value,stored=mapEdit(value,storedPath,lut));
   return stored;
@@ -114,19 +114,58 @@ export function storedLibrary(library:Library,hash=contentKey){
   }
   return stored??history;
  };
- const photos=library.photos.map(photo=>({
-  ...photo,uri:storedPath(photo.uri),preview:storedPath(photo.preview),...(photo.thumb?{thumb:storedPath(photo.thumb)}:{}),edit:edit(photo.edit),
-  depth:photo.depth&&mapDepth(photo.depth,storedPath),
-  history:steps(photo.history),
- }));
- const recipes=library.recipes.map(recipe=>({
-  ...recipe,edit:edit(recipe.edit),...(recipe.image?{image:storedPath(recipe.image)}:{}),
- }));
- return {version:libraryVersion,...library,photos,recipes,luts};
+ return {
+  luts,
+  /** How many edits with a 3D table have been converted so far. */
+  tables:()=>tables,
+  photo:(photo:Photo)=>({
+   ...photo,uri:storedPath(photo.uri),preview:storedPath(photo.preview),...(photo.thumb?{thumb:storedPath(photo.thumb)}:{}),edit:edit(photo.edit),
+   depth:photo.depth&&mapDepth(photo.depth,storedPath),
+   history:steps(photo.history),
+  }),
+  recipe:(recipe:Recipe)=>({
+   ...recipe,edit:edit(recipe.edit),...(recipe.image?{image:storedPath(recipe.image)}:{}),
+  }),
+ };
 }
 
-/** Serializes the library with relative paths and each 3D LUT stored once, however many edits use it. */
-export const encodeLibrary=(library:Library)=>JSON.stringify(storedLibrary(library));
+/**
+ * The library as it is written: relative paths, and each 3D LUT stored once, however many edits use it. Edits
+ * and history that name no file are the objects of `library` themselves, so nothing here may be modified.
+ */
+export function storedLibrary(library:Library,hash=contentKey){
+ const writer=libraryWriter(hash);
+ const photos=library.photos.map(writer.photo),recipes=library.recipes.map(writer.recipe);
+ return {version:libraryVersion,...library,photos,recipes,luts:writer.luts};
+}
+
+/**
+ * Serializes the library as `storedLibrary` describes it, and keeps the text of its photos for the next save. A photo
+ * and its edits must never be modified in place, or the change would not be saved. Photos with a 3D table are
+ * written every time, because the name of a table depends on the rest of the library.
+ */
+export function createLibraryEncoder(limit?:number){
+ const listText=createListText<Photo>(limit);
+ return (library:Library)=>{
+  const writer=libraryWriter(contentKey);
+  const photos=listText(library.photos,photo=>{
+   const before=writer.tables(),value=writer.photo(photo);
+   return {value,reusable:writer.tables()===before};
+  });
+  const recipes=library.recipes.map(writer.recipe);
+  const pieces:string[]=[];
+  for(const [key,value] of Object.entries({version:libraryVersion,...library,recipes,luts:writer.luts})){
+   if(value===undefined)continue;
+   const [first,...rest]=key==='photos'?photos:[JSON.stringify(value)];
+   pieces.push((pieces.length?'':'{')+JSON.stringify(key)+':'+first);
+   for(const piece of rest)pieces.push(piece);
+  }
+  // A single join, because every copy of the text of a large library takes time.
+  pieces.push(pieces.pop()!+'}');
+  return pieces.join(',');
+ };
+}
+export const encodeLibrary=createLibraryEncoder();
 
 function inlineLuts(value:unknown,luts:Record<string,unknown>){
  if(!isObject(value)||!Array.isArray(value.layers))return value;
