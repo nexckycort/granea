@@ -3,6 +3,7 @@ import {decodeViewfinderLook} from '../camera/shot-layers';
 import {isCaptureFormat,cameras,type CameraLook} from '../camera/analog-camera';
 import {decodeEdit} from '../editor/edit-codec';
 import {editLosses} from './edit-losses';
+import {createListText} from './list-text';
 import {storedCaptureDate} from './capture-date';
 import {decodeStoredFace} from '../makeup/face';
 import {shareableEdit} from '../makeup/person-edit';
@@ -76,13 +77,11 @@ function namesFiles(edit:Edit){
  */
 const lutKeys=new WeakMap<object,{data:string;key:string;hash:typeof contentKey}>();
 
-/**
- * The library as it is written: relative paths, and each 3D LUT stored once, however many edits use it. Edits
- * and history that name no file are the objects of `library` themselves, so nothing here may be modified.
- */
-export function storedLibrary(library:Library,hash=contentKey){
+/** Converts photos and recipes, in the order they are written, for one save. */
+function libraryWriter(hash:typeof contentKey){
  const luts:Record<string,string>={};
  const references=new Map<string,string>();
+ let tables=0;
  const lut=(data:string,owner:object)=>{
   const existing=references.get(data);
   if(existing!==undefined)return existing;
@@ -100,6 +99,7 @@ export function storedLibrary(library:Library,hash=contentKey){
  const converted=new Map<Edit,Edit>();
  const edit=(value:Edit)=>{
   if(!namesFiles(value))return value;
+  if(value.layers?.some(layer=>layer.lut))tables++;
   let stored=converted.get(value);
   if(!stored)converted.set(value,stored=mapEdit(value,storedPath,lut));
   return stored;
@@ -114,19 +114,58 @@ export function storedLibrary(library:Library,hash=contentKey){
   }
   return stored??history;
  };
- const photos=library.photos.map(photo=>({
-  ...photo,uri:storedPath(photo.uri),preview:storedPath(photo.preview),...(photo.thumb?{thumb:storedPath(photo.thumb)}:{}),edit:edit(photo.edit),
-  depth:photo.depth&&mapDepth(photo.depth,storedPath),
-  history:steps(photo.history),
- }));
- const recipes=library.recipes.map(recipe=>({
-  ...recipe,edit:edit(recipe.edit),...(recipe.image?{image:storedPath(recipe.image)}:{}),
- }));
- return {version:libraryVersion,...library,photos,recipes,luts};
+ return {
+  luts,
+  /** How many edits with a 3D table have been converted so far. */
+  tables:()=>tables,
+  photo:(photo:Photo)=>({
+   ...photo,uri:storedPath(photo.uri),preview:storedPath(photo.preview),...(photo.thumb?{thumb:storedPath(photo.thumb)}:{}),edit:edit(photo.edit),
+   depth:photo.depth&&mapDepth(photo.depth,storedPath),
+   history:steps(photo.history),
+  }),
+  recipe:(recipe:Recipe)=>({
+   ...recipe,edit:edit(recipe.edit),...(recipe.image?{image:storedPath(recipe.image)}:{}),
+  }),
+ };
 }
 
-/** Serializes the library with relative paths and each 3D LUT stored once, however many edits use it. */
-export const encodeLibrary=(library:Library)=>JSON.stringify(storedLibrary(library));
+/**
+ * The library as it is written: relative paths, and each 3D LUT stored once, however many edits use it. Edits
+ * and history that name no file are the objects of `library` themselves, so nothing here may be modified.
+ */
+export function storedLibrary(library:Library,hash=contentKey){
+ const writer=libraryWriter(hash);
+ const photos=library.photos.map(writer.photo),recipes=library.recipes.map(writer.recipe);
+ return {version:libraryVersion,...library,photos,recipes,luts:writer.luts};
+}
+
+/**
+ * Serializes the library as `storedLibrary` describes it, and keeps the text of its photos for the next save. A photo
+ * and its edits must never be modified in place, or the change would not be saved. Photos with a 3D table are
+ * written every time, because the name of a table depends on the rest of the library.
+ */
+export function createLibraryEncoder(limit?:number){
+ const listText=createListText<Photo>(limit);
+ return (library:Library)=>{
+  const writer=libraryWriter(contentKey);
+  const photos=listText(library.photos,photo=>{
+   const before=writer.tables(),value=writer.photo(photo);
+   return {value,reusable:writer.tables()===before};
+  });
+  const recipes=library.recipes.map(writer.recipe);
+  const pieces:string[]=[];
+  for(const [key,value] of Object.entries({version:libraryVersion,...library,recipes,luts:writer.luts})){
+   if(value===undefined)continue;
+   const [first,...rest]=key==='photos'?photos:[JSON.stringify(value)];
+   pieces.push((pieces.length?'':'{')+JSON.stringify(key)+':'+first);
+   for(const piece of rest)pieces.push(piece);
+  }
+  // A single join, because every copy of the text of a large library takes time.
+  pieces.push(pieces.pop()!+'}');
+  return pieces.join(',');
+ };
+}
+export const encodeLibrary=createLibraryEncoder();
 
 function inlineLuts(value:unknown,luts:Record<string,unknown>){
  if(!isObject(value)||!Array.isArray(value.layers))return value;
@@ -150,7 +189,8 @@ function legacySample({name,width,height}:Record<string,unknown>){
  return typeof name==='string'&&sampleNames.has(name)&&width===1080&&height===1350;
 }
 
-export type DecodedLibrary={library:Library;dropped:number};
+/** `current` tells that the text already has the format this build writes. */
+export type DecodedLibrary={library:Library;dropped:number;current:boolean};
 
 /** Validates every persisted record. Invalid records are dropped one by one instead of failing the whole library. */
 export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
@@ -166,7 +206,7 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
  const edit=(value:unknown)=>{
   const decoded=decodeEdit(inlineLuts(value,luts));
   if(decoded)dropped+=editLosses(value,decoded);
-  return decoded&&mapEdit(decoded,path,data=>data);
+  return decoded&&namesFiles(decoded)?mapEdit(decoded,path,data=>data):decoded;
  };
  const list=<T,>(value:unknown,decode:(item:unknown)=>T|undefined)=>{
   if(!Array.isArray(value)){
@@ -243,7 +283,7 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
   };
  });
  const settings=isObject(data.settings)?data.settings:{};
- return {dropped,library:{
+ return {dropped,current:version===libraryVersion,library:{
   photos:photos.map(photo=>photo.albumId&&!albumIds.has(photo.albumId)?{...photo,albumId:undefined}:photo),
   albums,recipes,onboarded:data.onboarded===true||photos.length>0,
   settings:{
@@ -271,15 +311,22 @@ export function referencedFiles(library:Library){
  return files;
 }
 
-export type StoredFile={path:string;lastModified:number|null};
+const hour=60*60*1000;
+/** The name also counts, because it starts with the time from `uid` and a copy on iOS keeps the date of its source. */
+function recent({path,lastModified}:StoredFile,now:number){
+ return (lastModified??now)>now-hour||Math.abs(now-parseInt(path.slice(path.lastIndexOf('/')+1).slice(0,8),36))<hour;
+}
+
+export type StoredFile={path:string;readonly lastModified:number|null};
 /**
  * Picks photo files that the saved library no longer references. Recent files may belong to an import
- * in progress. Nothing is picked when the library is empty or when most files would go, because that
- * points to a library that lost records rather than to deleted photos.
+ * in progress. Nothing is picked when the library is empty or when most files are not referenced, because
+ * that points to a library that lost records rather than to deleted photos. Reading `lastModified` can be
+ * a native call, so it is read only for the files that may go.
  */
 export function orphanFiles(library:Library,files:StoredFile[],now:number){
  if(library.photos.length===0)return [];
  const referenced=referencedFiles(library);
- const orphans=files.filter(file=>!referenced.has(storedPath(file.path))&&(file.lastModified??now)<=now-60*60*1000);
- return orphans.length>files.length/2?[]:orphans;
+ const unused=files.filter(file=>!referenced.has(storedPath(file.path)));
+ return unused.length>files.length/2?[]:unused.filter(file=>!recent(file,now));
 }

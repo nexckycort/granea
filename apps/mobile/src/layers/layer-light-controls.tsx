@@ -1,4 +1,3 @@
-import React from 'react';
 import {View} from 'react-native';
 import {Control,Segments} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';

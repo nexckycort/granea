@@ -9,5 +9,6 @@ export const decadeOf:Record<CameraId,typeof decades[number]>={
  field:'Años 70',instant:'Años 70',archive:'Años 70',burn:'Años 70',
  wide:'Años 80',toy:'Años 80',
  disposable:'Años 90',tape:'Años 90',dawn:'Años 90',
+ 'tr-brisa':'Años 90','tr-palma':'Años 90','tr-muelle':'Años 90','tr-sol':'Años 90',
  ccd:'Años 2000',coast:'Años 2000',
 };

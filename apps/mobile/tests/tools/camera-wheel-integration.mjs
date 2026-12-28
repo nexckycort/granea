@@ -2,7 +2,7 @@
 import {mock} from 'bun:test';
 import assert from 'node:assert/strict';
 import {beginRender,useRef,useState} from './hook-state.mjs';
-mock.module('react',()=>({useState,useRef,useMemo:run=>run(),memo:type=>type}));
+mock.module('react',()=>({useState,useRef,useEffect:run=>run(),useMemo:run=>run(),memo:type=>type}));
 mock.module('react-native',()=>({FlatList:'list',StyleSheet:{create:x=>x},Text:'text',TextInput:'input',View:'view'}));
 mock.module('lucide-react-native',()=>({LayoutGrid:'grid',Heart:'heart'}));
 mock.module('../../src/lib/use-resource',()=>({useResource:()=>({kind:'loading'})}));
@@ -26,14 +26,14 @@ function all(item,match,found=[]){
  else if(item?.props){if(match(item))found.push(item);all(item.props.children,match,found);}
  return found;
 }
-function render(){
+function render(variant='catalog'){
  beginRender();
- return CameraWheel({items:cameras,favorites,toggleFavorite,select:item=>chosen.push(item.id),look:{profile:first.id,seed:1,exposure:0,temperature:0}});
+ return CameraWheel({variant,items:cameras,favorites,toggleFavorite,select:item=>chosen.push(item.id),look:{profile:first.id,seed:1,exposure:0,temperature:0}});
 }
 const button=label=>all(render(),item=>item.props.accessibilityLabel===label)[0].props;
-all(render(),item=>item.props.onLayout)[0].props.onLayout({nativeEvent:{layout:{width:400}}});
+all(render('strip'),item=>item.props.onLayout)[0].props.onLayout({nativeEvent:{layout:{width:400}}});
 const wheel=()=>{
- const list=all(render(),item=>item.type==='list'&&item.props.horizontal)[0].props;
+ const list=all(render('strip'),item=>item.type==='list'&&item.props.horizontal)[0].props;
  return index=>list.renderItem({item:cameras[index],index});
 };
 const sheet=()=>all(render(),item=>item.type==='list'&&item.props.numColumns)[0].props;
@@ -64,3 +64,11 @@ card().props.onLongPress();
 assert.deepEqual(favorites,[first.id,second.id]);
 assert.equal(badges(card()),1);
 assert.equal(all(render(),item=>item.type==='sheet')[0].props.visible,true);
+
+for(const name of ['Brisa','Palma','Muelle','Sol']){
+ const index=cameras.findIndex(camera=>camera.name===name);
+ const tile=wheel()(index);
+ assert.equal(tile.props.accessibilityLabel,name);
+ tile.props.onPress();
+ assert.equal(chosen.at(-1),cameras[index].id);
+}

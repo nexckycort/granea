@@ -9,7 +9,7 @@ import type {CubeLut} from '../src/presets/cube-lut';
 import {freshEdit,scaleRecipe,pastePhotoEdit,type Edit,type Photo} from '../src/editor/model';
 import {applyMakeupLook,makeupLooks} from '../src/makeup/makeup';
 import {decodeFace} from '../src/makeup/face';
-import {frontalFace} from './fixtures/face';
+import {frontalFace,iris} from './fixtures/face';
 
 const oldRoot='file:///var/mobile/Containers/Data/Application/OLD-UUID/Documents/';
 const newRoot='file:///var/mobile/Containers/Data/Application/NEW-UUID/Documents/';
@@ -104,6 +104,10 @@ test('orphan cleanup never removes most of the library at once',()=>{
  const many=Array.from({length:6},(_,index)=>file('lost'+index+'.jpg'));
  assert.deepEqual(orphanFiles(library,[...kept,...many],now),[]);
  assert.deepEqual(orphanFiles(blank,[file('a.jpg')],now),[]);
+ // On iOS a copied photo keeps its old date, but its name tells when Granea made it.
+ const today=Date.now(),named=(age:number)=>({path:newRoot+'granea-photos/'+(today-age).toString(36)+'abc1234.jpg',lastModified:0});
+ const [copied,left]=[named(60_000),named(2*hour)];
+ assert.deepEqual(orphanFiles(library,[...kept,copied,left],today),[left]);
 });
 
 test('grid thumbnails round-trip and are protected from orphan cleanup',()=>{
@@ -175,7 +179,6 @@ test('retouching of several people round-trips, and version 9 libraries load unc
 });
 
 test('iris points are optional in a stored face',()=>{
- const iris=(x:number)=>[x,.42,x+.012,.42,x,.408,x-.012,.42,x,.432].map(value=>Math.round(value*1e4)/1e4);
  const face=decodeFace({...frontalFace,irises:[iris(.4),iris(.6)]})!;
  assert.deepEqual(face.irises,[iris(.4),iris(.6)]);
  const library:Library={...blank,onboarded:true,photos:[{...photo('a'),face},{...photo('b'),face:decodeFace(frontalFace)!}]};

@@ -9,6 +9,7 @@ const cli=process.env.AGENT_DEVICE;
 assert.ok(cli,'Set AGENT_DEVICE to the bound CLI');
 const run=(...args)=>execFileSync(cli,args,{encoding:'utf8',timeout:30000,maxBuffer:4000000});
 const snapshot=()=>JSON.parse(run('snapshot','-i','--json')).data.nodes;
+export const labels=()=>snapshot().map(node=>node.label??'');
 async function find(label,selected=false){
  const end=Date.now()+18000;
  do{

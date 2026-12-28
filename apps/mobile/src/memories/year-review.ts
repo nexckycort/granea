@@ -104,10 +104,9 @@ export function replacements(photos:readonly Photo[],selection:Selection,slot:Sl
 }
 
 /** Photos deleted since the selection was made are skipped, and a month without photos has no page. */
-export function yearPages(photos:readonly Photo[],selection:Selection):YearPage[]{
+export function yearPages(photos:readonly Photo[],selection:Selection,counts=monthCounts(photos)):YearPage[]{
  const byId=new Map(photos.map(photo=>[photo.id,photo]));
  const picks=selection.picks.flatMap(id=>byId.get(id)??[]).sort(byDate);
- const counts=monthCounts(photos);
  const pages:YearPage[]=[{kind:'cover',photo:selection.cover===undefined?undefined:byId.get(selection.cover)}];
  for(let month=0;month<12;month++){
   const own=picks.filter(photo=>monthOf(photo)===month);

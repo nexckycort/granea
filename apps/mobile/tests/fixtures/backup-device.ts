@@ -109,7 +109,7 @@ export class Phone{
  }
  async restore(archive:Archive,mode:Mode='merge',check?:()=>void){
   const manifest=decodeManifest(archive.get('manifest.json')!.toString(),libraryVersion);
-  const writer=createPersister(this.store,()=>{});
+  const writer=createPersister(this.store,()=>{},()=>this.host().seal());
   const commit:Commit=(...steps)=>commitLibrary({read:()=>this.library,writer,hold:()=>{},show:update=>{this.library=update(this.library);}},...steps);
   return restoreBackup({
    disk:this.disk(),host:this.host(),manifest,mode,commit,check,library:()=>this.library,

@@ -113,6 +113,15 @@ export function addStep(photo:Photo,edit:Edit,name:string):Photo{
  return {...photo,edit,history:[photo.history[0]??{name:'Original',edit:freshEdit(),time:Date.now()},...[...photo.history.slice(1),{name,edit,time:Date.now()}].slice(-79)]};
 }
 
+/** Framing and the second photo stay, so both sides of a comparison line up. */
+export function framedEdit({crop,rotation,flip,straighten,perspective,composition}:Edit):Edit{
+ return {...freshEdit(),crop,rotation,flip,straighten,perspective,composition};
+}
+
+export function presetEdit(edit:Edit):Edit{
+ return {...shareableEdit(edit),composition:undefined,stamp:undefined,points:undefined};
+}
+
 export function photoRecipeEdit(current:Edit,recipe:Recipe):Edit{
  if(recipe.strength===0)return current;
  const {crop,rotation,flip,straighten,perspective,composition,stamp,masks}=current;

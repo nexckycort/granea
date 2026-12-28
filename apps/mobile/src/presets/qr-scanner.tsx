@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import {Camera,useCameraDevice,useCameraPermission,useFrameOutput,type Frame} from 'react-native-vision-camera';
 import {createSynchronizable,scheduleOnRN} from 'react-native-worklets';

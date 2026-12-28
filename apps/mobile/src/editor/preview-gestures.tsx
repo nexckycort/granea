@@ -1,4 +1,4 @@
-import React,{useEffect,useLayoutEffect,useRef,type ReactNode} from 'react';
+import {useEffect,useLayoutEffect,useRef,type ReactNode} from 'react';
 import {StyleSheet,View,type GestureResponderEvent} from 'react-native';
 import Animated,{cancelAnimation,useAnimatedStyle,useSharedValue,withDecay,withSpring} from 'react-native-reanimated';
 import {haptic} from '../components/ui/haptics';

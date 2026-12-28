@@ -26,6 +26,12 @@ float3 filmFrame(float3 c,float2 uv,float kind,float amount){
 }
 `;
 
+const border=(light:boolean)=>`float bottom = ${light} ? amount*2.4 : amount;
+   float border = max(max(step(uv.x,amount),step(1.-amount,uv.x)),
+                      max(step(uv.y,amount),step(1.-bottom,uv.y)));
+   float3 paper = ${light} ? float3(.97,.95,.89) : float3(.065,.057,.05);
+   next = mix(c,paper,border);`;
+
 const pointCode:Record<number,string>={
  1:`next = c * exp2(amount * 2.);`,
  2:`next = (c-.5)*(1.+amount)+.5;`,
@@ -50,16 +56,8 @@ const pointCode:Record<number,string>={
  18:`next = c+amount*.23*smoothstep(.65,1.,y);`,
  19:`next = c+amount*.23*(1.-smoothstep(0.,.35,y));`,
  20:`next = c*(1.-amount*.45*step(.5,fract(uv.y*240.)));`,
- 21:`float bottom = false ? amount*2.4 : amount;
-   float border = max(max(step(uv.x,amount),step(1.-amount,uv.x)),
-                      max(step(uv.y,amount),step(1.-bottom,uv.y)));
-   float3 paper = false ? float3(.97,.95,.89) : float3(.065,.057,.05);
-   next = mix(c,paper,border);`,
- 22:`float bottom = true ? amount*2.4 : amount;
-   float border = max(max(step(uv.x,amount),step(1.-amount,uv.x)),
-                      max(step(uv.y,amount),step(1.-bottom,uv.y)));
-   float3 paper = true ? float3(.97,.95,.89) : float3(.065,.057,.05);
-   next = mix(c,paper,border);`,
+ 21:border(false),
+ 22:border(true),
  23:`float leak = exp(-uv.x*7.)*exp(-abs(uv.y-.35)*2.4)*amount;
    next = 1.-(1.-c)*(1.-leak*float3(1.,.43,.13));`,
  24:`float2 grid=uv*180.;

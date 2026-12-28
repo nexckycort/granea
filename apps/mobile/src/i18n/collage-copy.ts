@@ -13,6 +13,7 @@ export const collageCopy:Readonly<Record<string,string>>={
  'Fotos que se ampliarán por encima de su resolución: {count}':'Photos enlarged beyond their resolution: {count}',
  'Continuar desde la página {page}':'Resume from page {page}',
  'Guardando página {page} de {total}':'Saving page {page} of {total}',
+ 'El proyecto admite hasta 1000 páginas.':'A project can have up to 1000 pages.',
  'Faltan fotos':'Missing photos',
  '¿Quieres completar los espacios pendientes o exportar ahora?':'Would you like to fill the empty slots or export now?',
  'Completar':'Fill in',

@@ -2,7 +2,8 @@ import {kits,loadKit} from '../src/camera/kits';
 import assert from 'node:assert/strict';
 import {expect,test} from 'bun:test';
 import {cameraEdit,cameras,decodeCameraPreferences,makeNegative} from '../src/camera/analog-camera';
-import {freshEdit,type Photo} from '../src/editor/model';
+import {tropicalLooks} from '../src/editor/tropical-looks';
+import {effective,freshEdit,type Photo} from '../src/editor/model';
 
 test('virtual camera profiles produce distinct edits and deterministic variations',()=>{
  const looks=cameras.map(({id:profile})=>cameraEdit({profile,seed:100,exposure:0,temperature:0}));
@@ -122,5 +123,16 @@ test('kits load a fresh film without disturbing a roll or the chosen framing',()
   assert.equal(prefs.format,'2:3');
   assert.deepEqual([prefs.grain,prefs.halation,prefs.push],[undefined,undefined,undefined]);
   assert.ok(cameraEdit({...prefs,seed:1}).layers?.some(layer=>layer.type==='film-stock'&&layer.film===kit.film));
+ }
+});
+
+test('Tropical cameras keep editor colors and use the adjustable camera grain',()=>{
+ for(const {id,values} of tropicalLooks){
+  const look={profile:id,seed:50,exposure:0,temperature:0};
+  const edit=cameraEdit(look);
+  const preset=effective({...freshEdit(),filter:id,intensity:100});
+  expect(edit).toEqual({...preset,filter:'Original',intensity:80,grain:0,crop:'3:2',layers:edit.layers});
+  expect(edit.layers).toMatchObject([{type:'organic-grain',amount:values.grain}]);
+  expect(cameraEdit({...look,grain:0}).layers).toEqual([]);
  }
 });

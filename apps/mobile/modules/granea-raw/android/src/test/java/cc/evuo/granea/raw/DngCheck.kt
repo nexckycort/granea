@@ -7,7 +7,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
 
-// Plain JVM checks for the DNG decoder, without a test framework or a device. Run check-decoder.sh.
+// JVM checks via check-decoder.sh
+private val srgb = listOf(3.2404542, -1.5371385, -0.4985314, -0.9692660, 1.8760108, 0.0415560, 0.0556434, -0.2040259, 1.0572252)
 
 private class Tag(val id: Int, val type: Int, val values: List<Number>)
 
@@ -51,7 +52,7 @@ private class Dng(
       Tag(258, 3, List(samples) { bits }), Tag(259, 3, listOf(1)), Tag(262, 3, listOf(if (samples == 1) 32803 else 34892)),
       Tag(277, 3, listOf(samples)), Tag(50706, 1, listOf(1, 4, 0, 0)),
       // An sRGB sensor under D65, so developed colors equal the encoded scene.
-      Tag(50721, 10, listOf(3.2404542, -1.5371385, -0.4985314, -0.9692660, 1.8760108, 0.0415560, 0.0556434, -0.2040259, 1.0572252)),
+      Tag(50721, 10, srgb),
       Tag(50728, 5, listOf(1.0, 1.0, 1.0)), Tag(50778, 3, listOf(21))
     ) + (if (samples == 1) listOf(Tag(33421, 3, listOf(2, 2)), Tag(33422, 1, listOf(0, 1, 1, 2))) else emptyList()) +
       if (tile == null) listOf(Tag(273, 4, starts), Tag(279, 4, bytes), Tag(278, 4, listOf(rowsPerStrip)))
@@ -92,7 +93,9 @@ private fun develop(
   val write = { y: Int, row: IntArray -> rows[y] = row.copyOf() }
   val recipe = image.recipe(exposure, balance)
   if (preview == null) image.develop(recipe, write) else preview.develop(recipe, write)
-  Triple(preview?.width ?: image.crop.width, height, rows)
+  val width = preview?.width ?: image.crop.width
+  check(rows.all { it.size == width }) { "Incomplete development" }
+  Triple(width, height, rows)
 }
 
 private fun asShot(file: File) = RandomAccessFile(file, "r").use { DngImage(it).recorded.light }
@@ -210,7 +213,6 @@ fun main() {
       color(9000.0, shot.tint).let { (r, _, b) -> check(r > b + 10) { "9000 K gave $r/$b" } }
       color(4000.0, shot.tint).let { (r, _, b) -> check(b > r + 10) { "4000 K gave $r/$b" } }
       color(shot.kelvin, shot.tint + 50).let { (r, g, b) -> check(g < r - 5 && g < b - 5) { "tint gave $r/$g/$b" } }
-      // The ends of the controls stay usable.
       for (kelvin in listOf(1500.0, 50000.0)) for (tint in listOf(-150.0, 150.0)) color(kelvin, tint)
     },
     "previews fit the requested side and match the full development" to {
@@ -219,22 +221,28 @@ fun main() {
           (scene[if (samples == 3) sample else listOf(0, 1, 1, 2)[(y and 1) * 2 + (x and 1)]] * 65535).toInt()
         }.write()
         val (width, height, rows) = develop(file, maxSide = 20)
-        check(width <= 20 && width == 62 / (62 / width) && height in 10..14 && rows.size == height) { "$width x $height" }
+        check(width <= 20 && width == 62 / (62 / width) && height in 10..14) { "$width x $height" }
         rows.forEach { row -> row.forEach { near(it, encoded) } }
         val adjusted = develop(file, 0.7, Balance(4200.0, 20.0)).third[20][30]
         develop(file, 0.7, Balance(4200.0, 20.0), 20).third.forEach { row -> row.forEach { near(it, channels(adjusted)) } }
       }
       check(develop(Dng(20, 12, samples = 3) { _, _, _ -> 9 }.write(), maxSide = 20).first == 20)
-      // A strip thinner than the reduction still produces a photo.
+      // Thin strip.
       check(develop(Dng(400, 8, code = flat(65535)).write(), maxSide = 10).second == 1)
     },
     "forward matrices and dual illuminants keep neutrals neutral" to {
       val forward = listOf(0.4361, 0.3851, 0.1431, 0.2225, 0.7169, 0.0606, 0.0139, 0.0971, 0.7141)
       val file = Dng(16, 16, extra = listOf(
-        Tag(50778, 3, listOf(17)), Tag(50779, 3, listOf(21)), Tag(50964, 10, forward), Tag(50965, 10, forward),
-        Tag(50722, 10, listOf(3.2404542, -1.5371385, -0.4985314, -0.9692660, 1.8760108, 0.0415560, 0.0556434, -0.2040259, 1.0572252))
+        Tag(50778, 3, listOf(17)), Tag(50779, 3, listOf(21)), Tag(50964, 10, forward.chunked(3).flatMap { it.reversed() }), Tag(50965, 10, forward),
+        Tag(50722, 10, srgb)
       ), code = flat(65535))
-      develop(file.write()).third.forEach { row -> row.forEach { near(it, encoded, 2) } }
+      val negative = file.write()
+      develop(negative).third.forEach { row -> row.forEach { near(it, encoded, 2) } }
+      // Red and blue mix between illuminants.
+      RandomAccessFile(negative, "r").use {
+        val matrix = DngImage(it).recipe(0.0, Balance(4000.0, 0.0)).color.toSrgb
+        check(matrix[0] in 0.2f..0.8f && matrix[2] in 0.2f..0.8f)
+      }
     },
     "the linearization table and baseline exposure apply" to {
       val half = Dng(16, 16, bits = 8, extra = listOf(
@@ -251,6 +259,9 @@ fun main() {
     "unsupported and hostile files fail with a code instead of a wrong photo" to {
       val plain = flat(65535)
       fun with(vararg tags: Tag) = Dng(16, 16, extra = tags.toList(), code = plain).write()
+      for (size in listOf(listOf(1, 8), listOf(8, 1))) {
+        fails("ERR_RAW_FORMAT", with(Tag(50720, 4, size), Tag(50719, 4, listOf(0, 0))))
+      }
       fails("ERR_RAW_COMPRESSED", with(Tag(259, 3, listOf(7))))
       fails("ERR_RAW_FORMAT", Dng(16, 16, without = setOf(50706), code = plain).write())
       fails("ERR_RAW_FORMAT", Dng(16, 16, without = setOf(50721), code = plain).write())

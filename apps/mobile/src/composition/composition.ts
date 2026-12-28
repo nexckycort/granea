@@ -1,3 +1,4 @@
+import {bounded as number} from '../lib/validate';
 import {defaultMotion,validateMotion,wiggleMix,type PhotoMotion} from './photo-motion';
 import {maskUniforms,maxMaskSegments,validateCompositionMask,type CompositionMask} from './composition-mask';
 
@@ -123,8 +124,6 @@ export function validateComposition(value:unknown):Composition|undefined{
  if(typeof uri!=='string'||!uri||typeof preview!=='string'||!preview||
   typeof width!=='number'||!Number.isFinite(width)||width<=0||
   typeof height!=='number'||!Number.isFinite(height)||height<=0)return;
- const number=(value:unknown,min:number,max:number,fallback:number)=>
-  typeof value==='number'&&Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
  const frame=(value:unknown):Framing=>{
   if(typeof value!=='object'||value===null)return defaultFraming;
   const {x,y,zoom,rotation}=value as Record<string,unknown>;

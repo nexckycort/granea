@@ -1,4 +1,4 @@
-import React,{useMemo} from 'react';
+import {useMemo} from 'react';
 import {ScrollView,StyleSheet,TextInput,View} from 'react-native';
 import {haptic} from '../components/ui/haptics';
 import {Press} from '../components/ui/press';

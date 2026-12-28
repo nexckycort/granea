@@ -32,7 +32,10 @@ const lightness=(r:number,g:number,b:number)=>.2126*r+.7152*g+.0722*b;
 export function underEyeTone(rgba:Uint8Array,mask:Uint8Array,cols:number,rows:number,radius:number){
  const low=blur(planar(rgba),cols,rows,Math.max(1,radius*.3));
  const inside:number[]=[],around:number[]=[];
- for(let i=0;i<mask.length;i++)(mask[i]!>150?inside:mask[i]!<8?around:[]).push(i);
+ for(let i=0;i<mask.length;i++){
+  if(mask[i]!>150)inside.push(i);
+  else if(mask[i]!<8)around.push(i);
+ }
  const lights=Float32Array.from(mask,(_,i)=>lightness(low[i*3]!,low[i*3+1]!,low[i*3+2]!));
  const light=(i:number)=>lights[i]!;
  const byLight=(cells:number[])=>cells.sort((a,b)=>light(a)-light(b));
@@ -45,8 +48,8 @@ export function underEyeTone(rgba:Uint8Array,mask:Uint8Array,cols:number,rows:nu
   const [r,b]=hue(i);
   return Math.hypot(r-red,b-blue)<.075&&light(i)>light(typical)*.8&&light(i)<light(typical)*2;
  }));
+ const part=skin.slice(Math.floor(skin.length*.45),Math.ceil(skin.length*.85));
  const target=[0,1,2].map(c=>{
-  const part=skin.slice(Math.floor(skin.length*.45),Math.ceil(skin.length*.85));
   return part.length<8?low[typical*3+c]!*1.12:part.reduce((sum,i)=>sum+low[i*3+c]!,0)/part.length;
  });
  const goal=lightness(target[0]!,target[1]!,target[2]!),floor=light(typical)*.55;

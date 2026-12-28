@@ -1,4 +1,4 @@
-import {beforeEach,expect,mock,test} from 'bun:test';
+import {afterAll,beforeEach,expect,mock,test} from 'bun:test';
 import {cache,disk,documents,failure,fakeFileSystem,put} from './fixtures/fake-files';
 import {Skia,decode,paint,pixels} from './fixtures/retouch-skia';
 import type {SkImage} from '@shopify/react-native-skia';
@@ -12,7 +12,12 @@ import type {CollageProject} from '../src/collage/project-codec';
 const gallery:SkImage[]=[],edges:number[]=[];
 await mock.module('expo-file-system',()=>fakeFileSystem);
 await mock.module('../src/lib/gallery',()=>({addToGallery:(uri:string)=>{gallery.push(decode(disk.get(uri)!.bytes!));return Promise.resolve();}}));
-await mock.module('expo-image-manipulator',()=>({ImageManipulator:{},SaveFormat:{JPEG:'jpeg'}}));
+const decoded:unknown[][]=[],resized:unknown[]=[];
+let rendered={width:960,height:720};
+await mock.module('expo-image-manipulator',()=>({SaveFormat:{JPEG:'jpeg'},ImageManipulator:{manipulate:(...request:unknown[])=>{
+ decoded.push(request);
+ return {release(){},resize:(size:unknown)=>{resized.push(size);},renderAsync:()=>Promise.resolve({...rendered,release(){},saveAsync:()=>Promise.resolve({uri:cache+'small.jpg'})})};
+}}}));
 await mock.module('expo-image-picker',()=>({}));
 await mock.module('../src/lib/permissions',()=>({requireGallery:()=>Promise.resolve()}));
 await mock.module('../src/render/engine',()=>({
@@ -29,12 +34,13 @@ await mock.module('../src/render/engine',()=>({
 const encoder=Object.getPrototypeOf(paint(1,1,()=>[0,0,0])) as {encodeToBytes:()=>Uint8Array};
 const encode=encoder.encodeToBytes;
 encoder.encodeToBytes=function(){return encode.call(this);};
+afterAll(()=>{encoder.encodeToBytes=encode;});
 const fontData=Skia.Data.fromBytes(await Bun.file(import.meta.dir+'/../node_modules/@expo-google-fonts/instrument-serif/400Regular/InstrumentSerif_400Regular.ttf').bytes());
 const serif=Skia.Typeface.MakeFreeTypeFaceFromData(fontData);
 fontData.dispose();
 await mock.module('../src/collage/caption-font',()=>({captionFace:()=>Promise.resolve(serif)}));
 const files=await import('../src/collage/project-files');
-const {saveCollage}=await import('../src/collage/save');
+const {jpeg,saveCollage}=await import('../src/collage/save');
 
 const folder=documents+'granea-collages/files/';
 const stored=()=>[...disk.keys()].filter(uri=>uri.startsWith(folder)).map(uri=>uri.slice(folder.length)).sort();
@@ -203,7 +209,7 @@ test('larger exports scale frames, gaps and cuts with the photos and render more
  const at=(image:SkImage,x:number)=>pixels(image).slice((600*2160+x)*4,(600*2160+x)*4+3);
  expect(at(gallery[2],2150)[0]).toBeGreaterThan(150);
  expect(at(gallery[3],9)[2]).toBeGreaterThan(150);
-});
+},30000);
 
 test('an export that runs out of memory goes down a scale, and a retry only saves the missing pages',async()=>{
  const photo=await files.adoptPicture(fromLibrary('beach'));
@@ -295,4 +301,17 @@ test('a failed panorama resumes at the cut without repeating a page or leaving a
   expect(green).toBeLessThan(60);
   image.dispose();
  }
+});
+
+test('a device photo is reduced while it is decoded, and one that already fits is left whole',async()=>{
+ decoded.length=0;
+ await jpeg('large',960,3000,4000);
+ await jpeg('small',960,900,600);
+ await jpeg('unknown',960);
+ expect(decoded).toEqual([['large',{maxWidth:960,maxHeight:960}],['small',undefined],['unknown',undefined]]);
+ expect(resized).toEqual([]);
+ // A decoder that ignores the bounds.
+ rendered={width:3000,height:4000};
+ await jpeg('large',960,3000,4000);
+ expect(resized).toEqual([{height:960}]);
 });

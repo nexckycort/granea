@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import { ActivityIndicator, Image, ScrollView, TextInput, View } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
 import {File} from 'expo-file-system';

@@ -1,4 +1,5 @@
 import {mock} from 'bun:test';
+import './storage-dependencies.mjs';
 import assert from 'node:assert/strict';
 
 const camera='granea.analog-camera.1',language='granea.language',album='granea.galleryAlbum',favorites='granea.favoritePresets';
@@ -11,11 +12,6 @@ mock.module('@react-native-async-storage/async-storage',()=>({default:{
   return keys.map(key=>[key,stored.get(key)??null]);
  },
 }}));
-mock.module('expo-file-system',()=>({File:class{},Directory:class{create(){} list(){return [];}},Paths:{document:{uri:'file:///docs/'}}}));
-mock.module('expo-image-manipulator',()=>({ImageManipulator:{},SaveFormat:{}}));
-mock.module('../../src/lib/images',()=>({images:{}}));
-mock.module('../../src/lib/asset-file',()=>({assetFile:()=>assert.fail('unused')}));
-mock.module('../../src/raw/raw-files',()=>({removeUnusedNegatives:()=>assert.fail('unused')}));
 mock.module('react-native',()=>({Image:{}}));
 
 const {readPreferences}=await import('../../src/library/storage.ts');

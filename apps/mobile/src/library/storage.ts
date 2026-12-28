@@ -1,13 +1,14 @@
-import {removeUnusedNegatives} from '../raw/raw-files';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {assetFile} from '../lib/asset-file';
 import {Directory,File,Paths} from 'expo-file-system';
-import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
+import {SaveFormat} from 'expo-image-manipulator';
 import {Image} from 'react-native';
 import {photoFiles} from './library-session';
 import {readCaptureDate} from './photo-dates';
-import {NewerLibraryError,blank,contentKey,decodeLibrary,encodeLibrary,orphanFiles,photoFolder,type DecodedLibrary,type Library} from './library-codec';
+import {storedExtension} from './photo-format';
+import {NewerLibraryError,blank,contentKey,decodeLibrary,encodeLibrary,photoFolder,type DecodedLibrary,type Library} from './library-codec';
 import {images} from '../lib/images';
+import {decodeWithin,renderWithin} from '../lib/render-within';
 import {freshEdit,uid,type Photo} from '../editor/model';
 import {decodeCameraPreferences,defaultCameraPreferences,type CameraPreferences} from '../camera/analog-camera';
 import {decodeReview,type ReviewState} from '../review/review-policy';
@@ -23,12 +24,13 @@ const legacyKey='granea.library.1';
 export const maxImportPixels=150_000_000;
 
 const libraryDirectory=()=>{const dir=new Directory(Paths.document,'granea-library');dir.create({idempotent:true,intermediates:true});return dir;};
-const libraryFile=(name:'library'|'backup'|'next')=>new File(libraryDirectory(),name+'.json');
+const libraryFile=(name:'library'|'backup'|'next',dir=libraryDirectory())=>new File(dir,name+'.json');
 const documentRoot=()=>Paths.document.uri;
 const root=()=>{const dir=new Directory(Paths.document,photoFolder);dir.create({idempotent:true,intermediates:true});return dir;};
 
 export class LibraryLoadError extends Error{}
-export type LoadResult={library:Library;dropped:number;recovered:boolean;firstRun?:boolean};
+/** `stored` tells that the main file already holds exactly this library, so nothing has to be written. */
+export type LoadResult={library:Library;dropped:number;recovered:boolean;firstRun?:boolean;stored?:boolean};
 
 const preservedName=/^(corrupt|dropped)-.*\.json$/;
 /**
@@ -74,7 +76,7 @@ async function readFile(file:File):Promise<DecodedLibrary|null|undefined>{
  */
 export async function load():Promise<LoadResult>{
  const main=await readFile(libraryFile('library'));
- if(main)return {...main,recovered:false};
+ if(main)return {...main,recovered:false,stored:main.current&&!main.dropped};
  const backup=await readFile(libraryFile('backup'));
  if(backup)return {...backup,recovered:true};
  if(main===null||backup===null)throw new LibraryLoadError('No se pudo leer la biblioteca');
@@ -95,10 +97,11 @@ export async function load():Promise<LoadResult>{
 
 /** Writes a complete copy before replacing the library, keeping the previous version as a backup. */
 export async function store(value:Library,rotate=true){
- const next=libraryFile('next');
+ const dir=libraryDirectory();
+ const next=libraryFile('next',dir);
  await next.write(encodeLibrary(value));
- const current=libraryFile('library');
- if(rotate&&current.exists)current.copySync(libraryFile('backup'),{overwrite:true});
+ const current=libraryFile('library',dir);
+ if(rotate&&current.exists)current.copySync(libraryFile('backup',dir),{overwrite:true});
  next.moveSync(current,{overwrite:true});
 }
 
@@ -125,11 +128,11 @@ function validSize({width,height}:Size):Size{
 /** For photos stored again as JPEG. At 100 the file grows by more than half without a visible gain. */
 const originalQuality=.95;
 
-async function renderJpeg(uri:string,destination:File,resize:{width:number}|{height:number}|undefined,compress:number){
- const context=ImageManipulator.manipulate(uri);
+async function renderJpeg(uri:string,destination:File,resize:{width:number}|{height:number}|undefined,compress:number,edge?:number){
+ const context=decodeWithin(uri,edge);
  try{
   if(resize)context.resize(resize);
-  const rendered=await context.renderAsync();
+  const rendered=await renderWithin(context,edge);
   try{
    const {width,height}=rendered;
    const saved=await rendered.saveAsync({format:SaveFormat.JPEG,compress});
@@ -146,10 +149,7 @@ function thumbResize(width:number,height:number){
  return width<=height?{width:thumbSide}:{height:thumbSide};
 }
 const previewSide=1280;
-function previewResize(width:number,height:number){
- if(Math.max(width,height)<=previewSide)return;
- return width>=height?{width:previewSide}:{height:previewSide};
-}
+const renderPreview=(uri:string,destination:File)=>renderJpeg(uri,destination,undefined,.86,previewSide);
 
 /**
  * Rebuilds the preview and creates the grid thumbnail for photos imported before thumbnails existed.
@@ -159,23 +159,27 @@ function previewResize(width:number,height:number){
  */
 export async function refreshDerivedFiles(photo:Pick<Photo,'id'|'uri'|'preview'|'width'|'height'>){
  let preview=photo.preview;
- try{preview=(await renderJpeg(photo.uri,new File(root(),photo.id+'-preview-'+uid()+'.jpg'),previewResize(photo.width,photo.height),.86)).file.uri;}
+ try{preview=(await renderPreview(photo.uri,new File(root(),photo.id+'-preview-'+uid()+'.jpg'))).file.uri;}
  catch{}
  const thumb=await renderJpeg(preview,new File(root(),photo.id+'-thumb-'+uid()+'.jpg'),thumbResize(photo.width,photo.height),.82);
  return {preview,thumb:thumb.file.uri};
 }
 
-export async function importOne(item:ImportItem,t:Translate,parentId?:string):Promise<Photo>{
+/**
+ * `alone` is for callers that import several photos at once. It resolves when no other photo is being imported,
+ * and is called before any step that decodes every pixel.
+ */
+export async function importOne(item:ImportItem,t:Translate,parentId?:string,alone?:()=>Promise<void>):Promise<Photo>{
  const id=uid();const d=parentId?new Directory(root(),parentId+'-sources'):root();
  if(parentId)d.create({idempotent:true});
  const {track,finish}=photoFiles<File>();
  try{
-  const ext=(item.name??item.uri).split('?')[0]?.match(/\.(jpe?g|png|webp|heic|heif)$/i)?.[1]?.toLowerCase()??'jpg';
-  // Skia cannot decode HEIC on every device, so only formats it supports keep their original bytes.
+  const {extension,keepsBytes}=storedExtension(item);
   let original:File;
   // Checked before any decoding, which a photo above the limit could not survive on a small phone.
   let dim=item.width&&item.height?validSize({width:item.width,height:item.height}):undefined;
   const reencode=async(name:string)=>{
+   await alone?.();
    if(!dim)validSize(await getSize(item.uri));
    const destination=track(new File(d,id+name+'.jpg'));
    const rendered=await renderJpeg(item.uri,destination,undefined,originalQuality);
@@ -183,20 +187,28 @@ export async function importOne(item:ImportItem,t:Translate,parentId?:string):Pr
    dim=validSize(rendered);
    return rendered.file;
   };
-  if(/^(jpe?g|png|webp)$/.test(ext)){
-   original=track(new File(d,id+'.'+ext));
+  if(keepsBytes){
+   original=track(new File(d,id+'.'+extension));
    try{await new File(item.uri).copy(original);}
    catch{original=await reencode('');}
   }else original=await reencode('');
   dim??=validSize(await getSize(original.uri));
+  const makePreview=async()=>track((await renderPreview(original.uri,new File(d,id+'-preview.jpg'))).file);
   let preview:File;
-  try{preview=track((await renderJpeg(original.uri,new File(d,id+'-preview.jpg'),previewResize(dim.width,dim.height),.86)).file);}
+  try{
+   // Beside other photos it may only have lacked memory. Trying again alone keeps the original bytes.
+   preview=await makePreview().catch(async error=>{
+    if(!alone)throw error;
+    await alone();
+    return makePreview();
+   });
+  }
   catch{
    // Some copies, such as bundled assets, fail bitmap decoding. Re-encode from the source instead.
    const normalized=await reencode('-normalized');
    try{original.delete();}catch{}
    original=normalized;
-   preview=track((await renderJpeg(original.uri,new File(d,id+'-preview.jpg'),previewResize(dim.width,dim.height),.86)).file);
+   preview=await makePreview();
   }
   const thumb=parentId?undefined:track((await renderJpeg(preview.uri,new File(d,id+'-thumb.jpg'),thumbResize(dim.width,dim.height),.82)).file);
   // Read from the picked file, because re-encoding drops the metadata. An unreadable file is checked again later.
@@ -229,29 +241,6 @@ export async function recipeThumbnail(preview:string){
  const file=new File(dir,uid()+'.jpg');
  await new File(preview).copy(file);
  return file.uri;
-}
-
-/**
- * Deletes files in the photo folder that the saved library no longer references, such as originals
- * from interrupted imports and replaced composition sources. Run it only after the library is stored.
- */
-export function removeOrphanFiles(library:Library){
- const dir=new Directory(Paths.document,photoFolder);
- const preserved=hasPreservedData();
- if(!dir.exists||preserved)return 0;
- const files=new Map<string,File>();
- const collect=(folder:Directory)=>{
-  for(const entry of folder.list()){
-   if(entry instanceof Directory)collect(entry);
-   else files.set(entry.uri,entry);
-  }
- };
- collect(dir);
- let removed=removeUnusedNegatives({photos:library.photos,preserved});
- for(const orphan of orphanFiles(library,[...files.values()].map(file=>({path:file.uri,lastModified:file.lastModified})),Date.now())){
-  try{files.get(orphan.path)?.delete();removed++;}catch{}
- }
- return removed;
 }
 
 const cameraKey='granea.analog-camera.1';
@@ -313,8 +302,21 @@ export function saveLanguageChoice(value:LanguageChoice){
 
 const galleryAlbumKey='granea.galleryAlbum';
 const parseGalleryAlbum=(raw:string|null)=>raw==='true';
-export const loadGalleryAlbum=async()=>parseGalleryAlbum(await AsyncStorage.getItem(galleryAlbumKey));
-export const saveGalleryAlbum=(on:boolean)=>AsyncStorage.setItem(galleryAlbumKey,String(on));
+export type GalleryBatch={album?:{revision:number;on:boolean}};
+let albumRevision=0;
+export async function loadGalleryAlbum(batch?:GalleryBatch){
+ const revision=albumRevision;
+ if(batch?.album?.revision===revision)return batch.album.on;
+ const on=parseGalleryAlbum(await AsyncStorage.getItem(galleryAlbumKey));
+ if(batch)batch.album={revision,on};
+ return on;
+}
+export async function saveGalleryAlbum(on:boolean){
+ // Invalidate both prior reads and any that start while the write is pending.
+ albumRevision++;
+ try{await AsyncStorage.setItem(galleryAlbumKey,String(on));}
+ finally{albumRevision++;}
+}
 
 /** The preferences kept outside the library, for a backup. Add new ones here and in `applyPreferences`. */
 export async function readPreferences(){

@@ -50,7 +50,6 @@ export function LibraryScreen(props: LibraryScreenProps) {
  const { db, browser, active, setImportMenu, setBatchMenu, openSettings, openPhoto } = props;
  const { tab, setTab, section, album, selection, recipeFor, chooseTool } = browser;
  const [memories,setMemories]=useState(false);
- const [locked,setLocked]=useState(false);
  const rolling=tab==='Fotos'&&section==='Recientes'&&!album&&!recipeFor&&!chooseTool;
  // A preset starts from an edited photo: the last one open, or one the user picks and styles now.
  const createPreset=()=>{if(active)props.saveRecipe(active.edit,active.preview);else browser.choosePhotoForTool('Filtros');};
@@ -65,7 +64,7 @@ export function LibraryScreen(props: LibraryScreenProps) {
       importPhotos={()=>setImportMenu(true)} showActions={()=>setBatchMenu(true)} applyRecipe={props.applyRecipe} copyEdit={props.copyEdit} pasteEdit={props.pasteEdit} chooseGroups={props.chooseGroups}/>
      :tab==='Presets'?<><TabHeader title={t(tab)}><IconButton icon={Plus} label={t('Crear preset')} onPress={createPreset}/></TabHeader>
       <Suspense fallback={null}><RecipeLibrary recipes={db.recipes} onChange={props.setRecipes} onRemove={props.removeRecipe} onApply={browser.choosePhotosForRecipe}/></Suspense></>
-     :tab==='Cámara'?<Suspense fallback={null}><CameraScreen back={browser.leaveCamera} onLock={setLocked}/></Suspense>
+     :tab==='Cámara'?<Suspense fallback={null}><CameraScreen back={browser.leaveCamera}/></Suspense>
      :<>
       <TabHeader title={t(tab)}>
        <IconButton icon={Plus} label={t('Nuevo proyecto')} onPress={()=>router.push('/collage')}/>
@@ -80,7 +79,7 @@ export function LibraryScreen(props: LibraryScreenProps) {
     </Appear>
    </Animated.View>}
   </View>
-  {!selection&&tab!=='Cámara'&&<LibraryNav active={tab} locked={locked} add={()=>setImportMenu(true)} onChange={setTab}/>}
+  {!selection&&tab!=='Cámara'&&<LibraryNav active={tab} add={()=>setImportMenu(true)} onChange={setTab}/>}
  </View>;
 }
 

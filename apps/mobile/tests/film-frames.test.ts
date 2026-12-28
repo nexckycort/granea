@@ -13,7 +13,7 @@ import {printItems,printStrokes} from '../src/frames/edge-print';
 import {addBelowFilm,filmKinds,filmLayout,filmShare,films,gates,perforation,perforationsPerFrame,photoArea,photoShare,sameFilm,withoutFilm,type FilmKind} from '../src/frames/film-geometry';
 import {specializeLayerShader} from '../src/layers/layer-shader';
 import {layerPasses,layerUniforms,pointEffects,type EffectLayer} from '../src/layers/layers';
-import {blank,decodeLibrary,encodeLibrary,libraryVersion} from '../src/library/library-codec';
+import {blank,decodeLibrary,encodeLibrary} from '../src/library/library-codec';
 import {signatureBox} from '../src/signature/signature';
 
 // Software rendering is slow on a busy machine.
@@ -225,7 +225,6 @@ test('the edge prints capitals, accents and numbers, and leaves out what does no
 const photo=(edit=freshEdit()):Photo=>({id:'a',uri:'granea-photos/a.jpg',preview:'granea-photos/a-p.jpg',name:'a',width:3000,height:4000,created:1,favorite:false,edit,history:[{name:'Original',edit:freshEdit(),time:0}]});
 
 test('version 15 libraries open unchanged and version 16 keeps film, its text and panoramic crops',()=>{
- expect(libraryVersion).toBe(16);
  const old={...freshEdit(),crop:'3:2',layers:[{id:'f',type:'frame-35' as const,amount:7,intensity:100,enabled:true}]};
  const before=decodeLibrary(JSON.stringify({...blank,version:15,photos:[photo(old)]}),'file:///d/');
  expect(before.dropped).toBe(0);

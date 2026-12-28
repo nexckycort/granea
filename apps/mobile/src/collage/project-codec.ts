@@ -1,5 +1,5 @@
 import type {Photo} from '../editor/model';
-import {blank,decodeLibrary,encodeLibrary,mapEdit} from '../library/library-codec';
+import {blank,decodeLibrary,mapEdit,storedLibrary} from '../library/library-codec';
 import {depthOf,mapDepth} from '../lens/depth';
 import {finite,isObject} from '../lib/validate';
 import {grids,ratios,styles,templates,type Background,type Board,type Print} from './composition';
@@ -77,7 +77,7 @@ export function encodeProject(project:CollageProject){
   items:board.items.map(({x,y,width,height,angle,frame,serif,booth,text,month,locked,photo})=>({x,y,width,height,angle,frame,serif,booth,text,month,locked,photo:photo&&picture(photo)})),
  };
  const photos=Array.from(sources,([photo,id])=>({...mapPhotoFiles(photo,storedFile),id,thumb:undefined,albumId:undefined}));
- const library:unknown=photos.length?JSON.parse(encodeLibrary({...blank,photos})):undefined;
+ const library:unknown=photos.length?JSON.parse(JSON.stringify(storedLibrary({...blank,photos}))):undefined;
  return JSON.stringify({version:collageVersion,kind,name,updated,scale,cover:cover&&storedFile(cover),board:saved,library});
 }
 

@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - 'apps/mobile/**'
+      # Quality runs the Bun suite. Only the Vision check below needs a test entry point.
+      - '!apps/mobile/tests/*.test.ts'
+      - '!apps/mobile/tests/tools/*.mjs'
+      - 'apps/mobile/tests/image-quality.test.ts'
       - 'package.json'
       - '**/pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'

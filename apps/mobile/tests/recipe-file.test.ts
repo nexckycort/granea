@@ -18,7 +18,7 @@ test('portable presets round-trip layers and contain no local image references',
  assert.equal(decoded.category,recipe.category);
  assert.deepEqual(decoded.edit.layers,recipe.edit.layers);
  assert.deepEqual(decoded.edit.curves,recipe.edit.curves);
- assert.throws(()=>decodeRecipe('{"format":"granea-preset","version":999}'));
+ assert.throws(()=>decodeRecipe(JSON.stringify({...JSON.parse(raw),version:999})));
 });
 
 test('preset strength scales the base adjustments and layers, preserving photo geometry',()=>{

@@ -1,4 +1,5 @@
 export const viewfinderCopy: Readonly<Record<string, string>> = {
+  "Diales de exposición y zoom": "Exposure and zoom dials",
   "Revelando {count}": "Developing {count}",
   "Fotos en revelado: {count}": "Photos being developed: {count}",
   "Sin revelar: {count}": "Not developed: {count}",

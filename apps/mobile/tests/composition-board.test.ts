@@ -2,19 +2,25 @@ import {expect,test} from 'bun:test';
 import {arrange,backdrop,paintBackground,positionPrint,changePage,dimensions,grids,onPage,ratios,reframe,styles,template,templates,windowBox,type Board} from '../src/collage/composition';
 
 test('every grid partitions the page exactly once with one cell per photo',()=>{
- for(let n=2;n<=24;n++)for(const cells of grids(n)){
-  expect(cells.length).toBe(n);
-  expect(cells.reduce((a,b)=>a+b.width*b.height,0)).toBeCloseTo(1);
-  cells.forEach((b,i)=>{
-   expect(cells.slice(i+1).some(c=>Math.min(b.x+b.width,c.x+c.width)-Math.max(b.x,c.x)>1e-8&&Math.min(b.y+b.height,c.y+c.height)-Math.max(b.y,c.y)>1e-8)).toBe(false);
-  });
+ for(let n=2;n<=24;n++){
+  const layouts=grids(n);
+  expect(layouts.length).toBeGreaterThan(0);
+  for(const cells of layouts){
+   expect(cells.length).toBe(n);
+   expect(cells.reduce((a,b)=>a+b.width*b.height,0)).toBeCloseTo(1);
+   cells.forEach((b,i)=>{
+    expect(cells.slice(i+1).some(c=>Math.min(b.x+b.width,c.x+c.width)-Math.max(b.x,c.x)>1e-8&&Math.min(b.y+b.height,c.y+c.height)-Math.max(b.y,c.y)>1e-8)).toBe(false);
+   });
+  }
  }
 });
 test('layout keeps all photos and outer margin across ratios and spacing',()=>{
  for(const ratio of ratios){
   const [w,h]=dimensions[ratio];
   const items=Array.from({length:7},(_,i)=>({...template(0,ratio)[0],frame:0,photo:{uri:String(i),preview:'',zoom:1,horizontal:0,vertical:0}}));
-  grids(7).forEach((_,design)=>{
+  const layouts=grids(7);
+  expect(layouts.length).toBeGreaterThan(0);
+  layouts.forEach((_,design)=>{
    const board=arrange({items,ratio,design,gap:32,margin:46,pages:1});
    expect(board.items.map(p=>p.photo)).toEqual(items.map(p=>p.photo));
    expect(Math.max(...board.items.map(p=>p.x+p.width))).toBeCloseTo(w-46);

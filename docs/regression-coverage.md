@@ -1,6 +1,6 @@
 # Regression coverage through build 17
 
-The Android flows require an unlocked, onboarded Spanish QA phone, camera permission, the bundled Retrato.jpg sample and a 2× rear camera. Start on Fotos. Set AGENT_DEVICE to the executable bound to that phone. Run each flow separately.
+Android needs an unlocked, onboarded Spanish QA phone with camera permission, Retrato.jpg and 2× rear zoom. Start on Fotos. Set AGENT_DEVICE to the bound executable. Run flows separately.
 
 ```sh
 node scripts/e2e/android-library-back.mjs
@@ -97,9 +97,7 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 
 For every new user-visible regression, reproduce the failure in a device flow and add a focused integration test. Record which checks were actually run. Never run a live store submission as a routine test.
 
-The rows for the viewfinder, lights, looks, photo details, album and widget are in [Camera, widget and lens coverage](regression-coverage-camera.md).
-
-The rows for export size, memory, HEIF and HDR are in [Export coverage](regression-coverage-export.md).
+Other rows: [camera, lights, looks, photo details, album, widget and lens](regression-coverage-camera.md), [export size, memory, HEIF and HDR](regression-coverage-export.md), [painted masks](regression-coverage-masks.md), and [retouch](regression-coverage-retouch.md).
 
 ### Unified Collages and 2026 Recap
 
@@ -111,6 +109,6 @@ Bun covers chronological placement, page-specific grids, resizing, project reloa
 2. Open the banner, fill one month and try both choices in the incomplete export warning. Check three ordered images with labels and no plus buttons.
 3. Reopen each legacy project. Add a grid, a strip and a free page. Take four shots, retake one, add text, span a cut, duplicate, move and delete pages. Resize the carousel and compare the exported cuts with the preview. Repeat in both themes.
 
-[Gallery and thumbnail checks](gallery-coverage.md)
+[Gallery](gallery-coverage.md) · [Audit QA](audit-qa.md)
 
 [Recovery, privacy and import scenarios](recovery-qa.md) need isolated debug builds. Device checks pending.

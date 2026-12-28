@@ -1,6 +1,6 @@
 import {ColorType,AlphaType,Skia} from '@shopify/react-native-skia';
 import {discardPicked} from '../lib/picked-files';
-import React,{useEffect,useState} from 'react';
+import {useEffect,useState} from 'react';
 import {ActivityIndicator,Image,ScrollView,View} from 'react-native';
 import {File} from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';

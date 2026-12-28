@@ -197,7 +197,7 @@ index 0000000000000000000000000000000000000000..2c5654d44f8849fbdcbe01768859a6c4
 +};
 +} // namespace RNSkia
 diff --git a/cpp/api/JsiSkSurfaceFactory.h b/cpp/api/JsiSkSurfaceFactory.h
-index 798aabb099df76c722757cfddad77de318ed17a0..c12bc06e45315229f22effb38f28eed2de1f2134 100644
+index 798aabb099df76c722757cfddad77de318ed17a0..c6b4829d860121449dfe6ba41ed95bfb7fc2c624 100644
 --- a/cpp/api/JsiSkSurfaceFactory.h
 +++ b/cpp/api/JsiSkSurfaceFactory.h
 @@ -17,6 +17,7 @@
@@ -208,7 +208,7 @@ index 798aabb099df76c722757cfddad77de318ed17a0..c12bc06e45315229f22effb38f28eed2
  #include "include/core/SkSurface.h"
  
  #pragma clang diagnostic pop
-@@ -98,6 +99,16 @@ public:
+@@ -98,6 +99,30 @@ public:
  #endif
    }
  
@@ -222,20 +222,38 @@ index 798aabb099df76c722757cfddad77de318ed17a0..c12bc06e45315229f22effb38f28eed2
 +#endif
 +  }
 +
++  double getGpuCacheLimit() {
++#if !defined(SK_GRAPHITE)
++    return static_cast<double>(getContext()->getGpuCacheLimit());
++#else
++    return 0;
++#endif
++  }
++
++  void setGpuCacheLimit(double bytes) {
++#if !defined(SK_GRAPHITE)
++    getContext()->setGpuCacheLimit(static_cast<size_t>(bytes));
++#endif
++  }
++
    size_t getMemoryPressure() override { return 2048; }
  
    static void definePrototype(jsi::Runtime &runtime, jsi::Object &prototype) {
-@@ -106,6 +117,8 @@ public:
+@@ -106,6 +131,12 @@ public:
                        &JsiSkSurfaceFactory::MakeOffscreen);
      installHostMethod(runtime, prototype, "MakeFromNativeTexture",
                        &JsiSkSurfaceFactory::MakeFromNativeTexture);
 +    installMethod(runtime, prototype, "purgeCaches",
 +                  &JsiSkSurfaceFactory::purgeCaches);
++    installMethod(runtime, prototype, "getGpuCacheLimit",
++                  &JsiSkSurfaceFactory::getGpuCacheLimit);
++    installMethod(runtime, prototype, "setGpuCacheLimit",
++                  &JsiSkSurfaceFactory::setGpuCacheLimit);
    }
  
    explicit JsiSkSurfaceFactory(std::shared_ptr<RNSkPlatformContext> context)
 diff --git a/cpp/rnskia/RNSkPlatformContext.h b/cpp/rnskia/RNSkPlatformContext.h
-index 370f5764836103f655f30bb4f430a941ea09861d..94c9ca870d370cc734a89defa9f59a5719eff647 100644
+index 370f5764836103f655f30bb4f430a941ea09861d..c21a50deb3c4fed6700021ab7a90b4ab21c157d8 100644
 --- a/cpp/rnskia/RNSkPlatformContext.h
 +++ b/cpp/rnskia/RNSkPlatformContext.h
 @@ -21,6 +21,7 @@
@@ -246,7 +264,7 @@ index 370f5764836103f655f30bb4f430a941ea09861d..94c9ca870d370cc734a89defa9f59a57
  
  #pragma clang diagnostic pop
  
-@@ -115,6 +116,29 @@ public:
+@@ -115,6 +116,46 @@ public:
    virtual const TextureInfo getTexture(sk_sp<SkImage> image) = 0;
  
    virtual GrDirectContext *getDirectContext() = 0;
@@ -272,6 +290,23 @@ index 370f5764836103f655f30bb4f430a941ea09861d..94c9ca870d370cc734a89defa9f59a57
 +    directContext->flushAndSubmit();
 +    directContext->purgeUnlockedResources(
 +        GrPurgeResourceOptions::kAllResources);
++  }
++
++  /** Bytes the GPU context of this thread may cache, 0 without one. */
++  size_t getGpuCacheLimit() {
++    auto directContext = getDirectContext();
++    return directContext == nullptr ? 0
++                                    : directContext->getResourceCacheLimit();
++  }
++
++  /** Deletes at once the textures that no longer fit. */
++  void setGpuCacheLimit(size_t bytes) {
++    auto directContext = getDirectContext();
++    if (directContext == nullptr) {
++      return;
++    }
++    makeContextCurrent();
++    directContext->setResourceCacheLimit(bytes);
 +  }
  #else
    sk_sp<SkImage> makeImageFromNativeTexture(const TextureInfo &textureInfo,
@@ -315,14 +350,18 @@ index 1b96dced7be0c0820ce89fa2c1d1bd929b427e56..08f72fd36e40268782edb3ef3a6fb438
  
    /**
 diff --git a/lib/module/skia/web/JsiSkSurfaceFactory.js b/lib/module/skia/web/JsiSkSurfaceFactory.js
-index c91b7ee554a52b128b1f3c2866d5e41c0b2f2019..45910de7838107f50816bf3f56928b21949085b7 100644
+index c91b7ee554a52b128b1f3c2866d5e41c0b2f2019..28aaa8a424dbe37e3d6fbeb7b6a7864c0ad7c847 100644
 --- a/lib/module/skia/web/JsiSkSurfaceFactory.js
 +++ b/lib/module/skia/web/JsiSkSurfaceFactory.js
-@@ -31,5 +31,6 @@ export class JsiSkSurfaceFactory extends Host {
+@@ -31,5 +31,10 @@ export class JsiSkSurfaceFactory extends Host {
    MakeFromNativeTexture(_pointer) {
      return throwNotImplementedOnRNWeb();
    }
 +  purgeCaches() {}
++  getGpuCacheLimit() {
++    return 0;
++  }
++  setGpuCacheLimit(_bytes) {}
  }
  //# sourceMappingURL=JsiSkSurfaceFactory.js.map
 \ No newline at end of file
@@ -366,10 +405,10 @@ index eb6f0f5b49a9233b7a8f07d4aa84835358d5cb35..63e1a8a00134135957b9d2095dadf592
 +    MakeRowEncoder(width: number, height: number, format: ImageFormat.JPEG | ImageFormat.PNG, quality: number): SkRowEncoder;
  }
 diff --git a/lib/typescript/src/skia/types/Surface/SurfaceFactory.d.ts b/lib/typescript/src/skia/types/Surface/SurfaceFactory.d.ts
-index 3f82a03dd0dbe9102439ae9492a1832e1cfa73bb..9b62fb271d527b4c7b3e59ff59a04fd03559e226 100644
+index 3f82a03dd0dbe9102439ae9492a1832e1cfa73bb..7092295481efa7b56ee03996c2a9c50985a50f6a 100644
 --- a/lib/typescript/src/skia/types/Surface/SurfaceFactory.d.ts
 +++ b/lib/typescript/src/skia/types/Surface/SurfaceFactory.d.ts
-@@ -39,4 +39,11 @@ export interface SurfaceFactory {
+@@ -39,4 +39,16 @@ export interface SurfaceFactory {
       * @returns An SkSurface rendering into the texture, or throws if the texture is invalid
       */
      MakeFromNativeTexture: (pointer: bigint) => SkSurface;
@@ -380,16 +419,23 @@ index 3f82a03dd0dbe9102439ae9492a1832e1cfa73bb..9b62fb271d527b4c7b3e59ff59a04fd0
 +     * same images again fills the caches again. Does nothing on the web.
 +     */
 +    purgeCaches: () => void;
++
++    /** Bytes of textures this thread may cache. 0 without a GPU. */
++    getGpuCacheLimit: () => number;
++    /** Frees at once what no longer fits. */
++    setGpuCacheLimit: (bytes: number) => void;
  }
 diff --git a/lib/typescript/src/skia/web/JsiSkSurfaceFactory.d.ts b/lib/typescript/src/skia/web/JsiSkSurfaceFactory.d.ts
-index 8ea3cee399848bf8a354d0301e79c75effba0b07..d5d370e90ecd4897b545df0f44d42f1bc92ce342 100644
+index 8ea3cee399848bf8a354d0301e79c75effba0b07..d4866560d28fc52f99e8201239051c5bbd17416d 100644
 --- a/lib/typescript/src/skia/web/JsiSkSurfaceFactory.d.ts
 +++ b/lib/typescript/src/skia/web/JsiSkSurfaceFactory.d.ts
-@@ -7,4 +7,5 @@ export declare class JsiSkSurfaceFactory extends Host implements SurfaceFactory
+@@ -7,4 +7,7 @@ export declare class JsiSkSurfaceFactory extends Host implements SurfaceFactory
      Make(width: number, height: number): JsiSkSurface;
      MakeOffscreen(width: number, height: number): JsiSkSurface | null;
      MakeFromNativeTexture(_pointer: bigint): SkSurface;
 +    purgeCaches(): void;
++    getGpuCacheLimit(): number;
++    setGpuCacheLimit(_bytes: number): void;
  }
 diff --git a/src/skia/types/Image/ImageFactory.ts b/src/skia/types/Image/ImageFactory.ts
 index 04d13d0b8cfc84139a7ac5f6fdfa94f23c86e595..ca5562caf5ad6c3dbe2f4c50e68fe885c312e27f 100644
@@ -431,10 +477,10 @@ index 04d13d0b8cfc84139a7ac5f6fdfa94f23c86e595..ca5562caf5ad6c3dbe2f4c50e68fe885
 +  MakeRowEncoder(width: number, height: number, format: ImageFormat.JPEG | ImageFormat.PNG, quality: number): SkRowEncoder;
  }
 diff --git a/src/skia/types/Surface/SurfaceFactory.ts b/src/skia/types/Surface/SurfaceFactory.ts
-index b2301c354a817fbbef0cc34fa20ea5761550e263..814ca86b90b99ca64524f10a851785b66b0347aa 100644
+index b2301c354a817fbbef0cc34fa20ea5761550e263..49a32b7a7ce8562d4158e33f38e3987fe798073c 100644
 --- a/src/skia/types/Surface/SurfaceFactory.ts
 +++ b/src/skia/types/Surface/SurfaceFactory.ts
-@@ -49,4 +49,11 @@ export interface SurfaceFactory {
+@@ -49,4 +49,16 @@ export interface SurfaceFactory {
     * @returns An SkSurface rendering into the texture, or throws if the texture is invalid
     */
    MakeFromNativeTexture: (pointer: bigint) => SkSurface;
@@ -445,15 +491,26 @@ index b2301c354a817fbbef0cc34fa20ea5761550e263..814ca86b90b99ca64524f10a851785b6
 +   * same images again fills the caches again. Does nothing on the web.
 +   */
 +  purgeCaches: () => void;
++
++  /** Bytes of textures this thread may cache. 0 without a GPU. */
++  getGpuCacheLimit: () => number;
++  /** Frees at once what no longer fits. */
++  setGpuCacheLimit: (bytes: number) => void;
  }
 diff --git a/src/skia/web/JsiSkSurfaceFactory.ts b/src/skia/web/JsiSkSurfaceFactory.ts
-index e5659ca5a40b186b445cb937315b3fcfed84ebee..e3c000b93351a1d95d4f39ef9ac6265b924af65e 100644
+index e5659ca5a40b186b445cb937315b3fcfed84ebee..2861292f84bfd4b9ad6859692308454bba56a0d1 100644
 --- a/src/skia/web/JsiSkSurfaceFactory.ts
 +++ b/src/skia/web/JsiSkSurfaceFactory.ts
-@@ -42,4 +42,6 @@ export class JsiSkSurfaceFactory extends Host implements SurfaceFactory {
+@@ -42,4 +42,12 @@ export class JsiSkSurfaceFactory extends Host implements SurfaceFactory {
    MakeFromNativeTexture(_pointer: bigint): SkSurface {
      return throwNotImplementedOnRNWeb<SkSurface>();
    }
 +
 +  purgeCaches() {}
++
++  getGpuCacheLimit() {
++    return 0;
++  }
++
++  setGpuCacheLimit(_bytes: number) {}
  }

@@ -35,7 +35,7 @@ export async function withScreenFlash(shoot:()=>Promise<void>){
  const subscription=AppState.addEventListener('change',next=>{if(next!=='active')off();});
  light(true);
  try{
-  await Brightness.setBrightnessAsync(1).catch(()=>{});
+  if(Platform.OS==='android'||before!==undefined)await Brightness.setBrightnessAsync(1).catch(()=>{});
   await new Promise(resolve=>setTimeout(resolve,settle));
   await shoot();
  }finally{off();}

@@ -1,8 +1,10 @@
-import {AlphaType,ColorType,FilterMode,MipmapMode,Skia} from '@shopify/react-native-skia';
+import {decodeFile} from '../render/decode-file';
+import {readRaster} from '../render/read-raster';
 import {requireOptionalNativeModule} from 'expo';
 import {File} from 'expo-file-system';
 import type {Raster} from '../cutout/mask-math';
 import type {Photo} from '../editor/model';
+import {pause} from '../lib/pause';
 import {bounded} from '../lib/validate';
 import {depthSize,subjectNearness} from './depth';
 import {depthQueue,ScanCancelled} from './depth-queue';
@@ -16,7 +18,6 @@ type DepthModule={
 export type ScannedPhoto=Pick<Photo,'uri'|'preview'|'width'|'height'|'face'>;
 
 const failed='No se pudo medir la profundidad de la foto. Quita la lente para continuar.';
-const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
 
 // Builds made before the lens existed have the module without `depth`.
 function native(){
@@ -26,19 +27,8 @@ function native(){
 export const canMeasureDepth=()=>native()!==null;
 
 async function readColors(uri:string,size:{width:number;height:number}):Promise<Raster>{
- const data=Skia.Data.fromBytes(await new File(uri).bytes());
- const image=Skia.Image.MakeImageFromEncoded(data);
- data.dispose();
- const surface=image&&Skia.Surface.Make(size.width,size.height);
- try{
-  if(!image||!surface)throw new Error(failed);
-  const canvas=surface.getCanvas();
-  canvas.drawImageRectOptions(image,Skia.XYWHRect(0,0,image.width(),image.height()),Skia.XYWHRect(0,0,size.width,size.height),FilterMode.Linear,MipmapMode.Linear);
-  surface.flush();
-  const pixels=canvas.readPixels(0,0,{...size,colorType:ColorType.RGBA_8888,alphaType:AlphaType.Premul});
-  if(!(pixels instanceof Uint8Array))throw new Error(failed);
-  return {...size,pixels};
- }finally{surface?.dispose();image?.dispose();}
+ const image=await decodeFile(new File(uri),failed);
+ try{return readRaster(image,size,failed);}finally{image.dispose();}
 }
 
 /** Middle of the main face when the photo already has one. The privacy policy lists what analyzes faces, and this does not. */

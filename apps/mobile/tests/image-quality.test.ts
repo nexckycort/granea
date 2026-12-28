@@ -57,18 +57,22 @@ function render(edit:Edit,width:number,height:number,options:{flat?:number[];str
  return pixels;
 }
 
-/** Box-downsamples the red channel by an integer factor. */
-function downsample(pixels:Uint8Array,width:number,height:number,factor:number){
+/** Box-downsamples one channel by an integer factor. */
+function downsample(pixels:Uint8Array,width:number,height:number,factor:number,channel=0){
  const output:number[]=[];
  for(let y=0;y<height/factor;y++)for(let x=0;x<width/factor;x++){
   let sum=0;
-  for(let dy=0;dy<factor;dy++)for(let dx=0;dx<factor;dx++)sum+=pixels[((y*factor+dy)*width+x*factor+dx)*4]!;
+  for(let dy=0;dy<factor;dy++)for(let dx=0;dx<factor;dx++)sum+=pixels[((y*factor+dy)*width+x*factor+dx)*4+channel]!;
   output.push(sum/factor/factor);
  }
  return output;
 }
 const red=(pixels:Uint8Array)=>Array.from({length:pixels.length/4},(_,i)=>pixels[i*4]!);
 const mean=(values:number[])=>values.reduce((a,b)=>a+b,0)/values.length;
+function deviation(values:number[]){
+ const average=mean(values);
+ return Math.sqrt(mean(values.map(v=>(v-average)**2)));
+}
 function correlation(a:number[],b:number[]){
  const ma=mean(a),mb=mean(b);
  let ab=0,aa=0,bb=0;
@@ -94,7 +98,7 @@ test('grain has the same structure in a 1080 px preview and a 4× export',()=>{
  const edit={...freshEdit(),grain:100};
  const small=red(render(edit,1440,1080,{},{x:400,y:300,width:48,height:48}));
  const large=downsample(render(edit,5760,4320,{},{x:1600,y:1200,width:192,height:192}),192,192,4);
- const spread=Math.sqrt(mean(small.map(v=>(v-mean(small))**2)));
+ const spread=deviation(small);
  assert.ok(spread>3,`grain is barely visible: ${spread}`);
  assert.ok(correlation(small,large)>.6,`grain differs between sizes: ${correlation(small,large)}`);
  assert.deepEqual(render(edit,64,64),render(edit,64,64));
@@ -158,9 +162,7 @@ test('makeup lands on the same place in a preview and in a 4× export',()=>{
   for(const channel of [0,1,2]){
    const pick=(pixels:Uint8Array)=>Array.from({length:pixels.length/4},(_,i)=>pixels[i*4+channel]!);
    const a=pick(small);
-   const shifted=new Uint8Array(large.length);
-   for(let i=0;i<large.length/4;i++)shifted[i*4]=large[i*4+channel]!;
-   const b=downsample(shifted,192,128,4);
+   const b=downsample(large,192,128,4,channel);
    const plain=pick(bare);
    const effect=mean(a.map((v,i)=>Math.abs(v-plain[i]!)));
    const difference=mean(a.map((v,i)=>Math.abs(v-b[i]!)));
@@ -323,9 +325,9 @@ test('organic grain and camera lights look the same in a preview and a 4× expor
   return downsample(data,40*factor,40*factor,factor);
  };
  const small=strip('organic-grain',1),large=strip('organic-grain',4);
- const spread=(values:number[])=>Math.sqrt(mean(values.map(v=>(v-mean(values))**2)));
+ const low=deviation(small),high=deviation(large);
  assert.ok(correlation(small,large)>.75,`grain differs between sizes: ${correlation(small,large)}`);
- assert.ok(spread(large)/spread(small)>.6&&spread(large)/spread(small)<1.2,`grain fades from ${spread(small)} to ${spread(large)}`);
+ assert.ok(high/low>.6&&high/low<1.2,`grain fades from ${low} to ${high}`);
  for(const kind of lightKinds){
   const a=strip(lightId(kind),1),b=strip(lightId(kind),4);
   assert.ok(a.every((value,i)=>Math.abs(value-b[i]!)<2),kind+' differs between sizes');

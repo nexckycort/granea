@@ -47,7 +47,7 @@ export function YearReview({year,photos,today,edited,change,onSaving,page:index,
  const selection=edited??automatic;
  const pages=useMemo(()=>{
   const counts=monthCounts(photos),words=yearWords(year,photos,counts,language,t,today);
-  return yearPages(photos,selection).map((page,at)=>pageLayout(page,at,format,words,counts));
+  return yearPages(photos,selection,counts).map((page,at)=>pageLayout(page,at,format,words,counts));
  },[photos,selection,year,language,t,today,format]);
  const current=Math.min(index,pages.length-1),page=pages[current]!;
  const total=pages.reduce((sum,item)=>sum+item.photos.length,0);
@@ -78,8 +78,8 @@ export function YearReview({year,photos,today,edited,change,onSaving,page:index,
    setDone(undefined);
   }
  }
- function finish(next?:Selection){
-  if(next)change(next);
+ function finish(next:Selection){
+  change(next);
   setTarget(undefined);
  }
 

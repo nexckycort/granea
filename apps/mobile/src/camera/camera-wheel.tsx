@@ -4,7 +4,7 @@ import {Chips,Sheet,Segments,Txt,s} from '../components/ui/ui';
 import {matchesCamera} from './catalog-search';
 import {finders} from './finder';
 import {allDecades,decadeOf,decades} from './collections';
-import {memo,useMemo,useRef,useState} from 'react';
+import {memo,useEffect,useMemo,useRef,useState} from 'react';
 import {FlatList,StyleSheet,Text,TextInput,View} from 'react-native';
 import {haptic} from '../components/ui/haptics';
 import {FavoriteBadge} from '../components/ui/favorite-badge';
@@ -19,7 +19,7 @@ import {cameraEdit,type CameraLook,type cameras} from './analog-camera';
 
 type Profile=typeof cameras[number];
 type Sample=Awaited<ReturnType<typeof assetFile>>;
-const size=70;
+const size=46;
 const step=92;
 
 const Thumbnail=memo(function Thumbnail({sample,edit}:{sample:Sample;edit:ReturnType<typeof cameraEdit>}){
@@ -28,7 +28,7 @@ const Thumbnail=memo(function Thumbnail({sample,edit}:{sample:Sample;edit:Return
 
 const loadSample=()=>assetFile(images.portrait);
 
-export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favorites:Profile['id'][];toggleFavorite:(id:Profile['id'])=>void;items:Profile[];look:CameraLook;select:(item:Profile)=>void}){
+export function CameraWheel({variant,items,look,select,favorites,toggleFavorite}:{variant:'strip'|'catalog';favorites:Profile['id'][];toggleFavorite:(id:Profile['id'])=>void;items:Profile[];look:CameraLook;select:(item:Profile)=>void}){
  const t=useTranslation();
  const ref=useRef<FlatList<Profile>>(null);
  const [open,setOpen]=useState(false);
@@ -46,6 +46,9 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
  const current=items.findIndex(item=>item.id===profile);
  // The wheel clicks once for each camera it passes, but only while a finger moves it.
  const turning=useRef(false),passed=useRef(profile);
+ useEffect(()=>{
+  if(width&&current>=0&&!turning.current)ref.current?.scrollToIndex({index:current,animated:true});
+ },[width,current]);
  function settle(offset:number){
   const next=wheelItem(items,offset,step);
   if(next&&next.id!==profile)select(next);
@@ -56,7 +59,7 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
   return matchesCamera(query,item.name,t(item.name),item.format,t(item.format),finders[item.id].code,t(item.tip),t(decadeOf[item.id]))
    ?[{item,index,favorite}]:[];
  }):[];
- return <><View style={styles.wheel} onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
+ if(variant==='strip')return <View style={styles.wheel} onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
   {width>0?<FlatList ref={ref} key={width} horizontal data={items} initialScrollIndex={Math.max(0,current)}
    initialNumToRender={5} windowSize={3} keyExtractor={item=>item.id}
    contentContainerStyle={{paddingHorizontal:(width-step)/2}}
@@ -75,14 +78,15 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
     const selected=index===current,favorite=favorites.includes(item.id);
     return <Press style={styles.item} accessibilityRole="button" accessibilityState={{selected}}
      accessibilityLabel={label(item,favorite)} accessibilityHint={hint(favorite)} onLongPress={()=>hold(item.id)}
-     onPress={()=>{select(item);ref.current?.scrollToIndex({index,animated:true});}}>
+     onPress={()=>{select(item);}}>
      <View style={[styles.frame,selected&&{borderColor:finders[item.id].accent}]}>
       <View style={styles.photo}>{sample?<Thumbnail sample={sample} edit={edits[index]}/>:null}{favorite&&<FavoriteBadge/>}</View>
      </View>
      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name,selected&&{color:finders[item.id].accent}]}>{t(item.name)}</Text>
     </Press>;
    }}/> :null}
- </View>
+ </View>;
+ return <>
  <View style={styles.actions}>
  <Press accessibilityRole="button" accessibilityState={{selected:favorites.includes(profile)}} accessibilityLabel={t('Cambiar cámara favorita')} onPress={()=>{toggleFavorite(profile);haptic('tap');}} style={styles.browse}>
   <Heart size={16} color={favorites.includes(profile)?C.amber:C.sand} fill={favorites.includes(profile)?C.amber:'none'}/><Txt size={14} color={favorites.includes(profile)?C.amber:C.sand}>{t('Favorita')}</Txt>
@@ -101,7 +105,7 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
    ListEmptyComponent={<Txt style={{padding:16}}>{mode==='Favoritas'&&!favorites.length?t('Marca una cámara con el corazón para verla aquí.'):t('No se encontraron cámaras.')}</Txt>}
    renderItem={({item:{item,index,favorite}})=><Press accessibilityRole="button" accessibilityState={{selected:index===current}}
     accessibilityLabel={label(item,favorite)} accessibilityHint={hint(favorite)} onLongPress={()=>hold(item.id)} style={[styles.card,index===current&&{borderColor:finders[item.id].accent}]}
-    onPress={()=>{select(item);ref.current?.scrollToIndex({index,animated:false});setOpen(false);}}>
+    onPress={()=>{select(item);setOpen(false);}}>
     <View style={styles.photo}>{sample?<Thumbnail sample={sample} edit={edits[index]}/>:null}{favorite&&<FavoriteBadge/>}</View>
     <Txt weight="600" style={{textAlign:'center'}}>{t(item.name)}</Txt>
     <Txt size={12} color={C.muted}>{t(item.format)}</Txt>
@@ -117,7 +121,7 @@ const styles=StyleSheet.create({
  actions:{flexDirection:'row',justifyContent:'center',gap:26},
  browse:{flexDirection:'row',alignItems:'center',gap:7,minHeight:44},
  card:{width:'48%',margin:'1%',padding:9,gap:5,alignItems:'center',borderRadius:14,borderWidth:1,borderColor:C.line,backgroundColor:C.surface},
- wheel:{height:106},
+ wheel:{height:78},
  item:{width:step,alignItems:'center',gap:3},
  frame:{padding:2,borderRadius:11,borderWidth:2,borderColor:'transparent'},
  photo:{width:size,height:size,borderRadius:7,overflow:'hidden',backgroundColor:C.surface},

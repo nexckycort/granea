@@ -20,7 +20,7 @@ interface SkiaImage {
 interface Stage {
   width: number
   height: number
-  build(own: (image: SkiaImage) => SkiaImage, previous?: SkiaImage): unknown
+  build(own: (image: SkiaImage) => SkiaImage, finished: (index: number) => SkiaImage | undefined): unknown
 }
 
 const [input, output, json = '{}'] = process.argv.slice(2)
@@ -49,13 +49,16 @@ const sourceH = image.height()
 const size: { w: number; h: number } = cropSize(sourceW, sourceH, edit)
 const scale = long / Math.max(size.w, size.h)
 const { stages } = photoStages({ image, edit, width: Math.round(size.w * scale), height: Math.round(size.h * scale), sourceW, sourceH }) as { stages: Stage[] }
-let previous: SkiaImage | undefined
+const finished: SkiaImage[] = []
 for (const stage of stages) {
   const surface = Skia.Surface.Make(stage.width, stage.height)
   const paint = Skia.Paint()
-  paint.setShader(stage.build(own => own, previous))
+  paint.setShader(stage.build(own => own, index => finished[index]))
   surface.getCanvas().drawRect(Skia.XYWHRect(0, 0, stage.width, stage.height), paint)
-  previous = surface.makeImageSnapshot() as SkiaImage
+  finished.push(surface.makeImageSnapshot() as SkiaImage)
+  paint.dispose()
+  surface.dispose()
 }
-if (!previous) throw new Error('No se pudo revelar la foto')
-await encodeJpeg(output, previous.encodeToBytes())
+const result = finished.at(-1)
+if (!result) throw new Error('No se pudo revelar la foto')
+await encodeJpeg(output, result.encodeToBytes())

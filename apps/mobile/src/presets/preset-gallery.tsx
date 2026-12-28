@@ -1,6 +1,6 @@
 import {depthOf,type PhotoDepth} from '../lens/depth';
 import {loadPresetFavorites,savePresetFavorites} from '../library/storage';
-import React,{memo,useEffect,useCallback,useMemo,useState} from 'react';
+import {memo,useEffect,useCallback,useMemo,useState} from 'react';
 import {FlatList,ScrollView,StyleSheet,View} from 'react-native';
 import {PhotoRender} from '../render/engine';
 import {Dial} from '../editor/darkroom';

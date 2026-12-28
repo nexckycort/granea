@@ -1,9 +1,10 @@
+import {tropicalLooks} from '../editor/tropical-looks';
 import {captureDate} from '../library/capture-date';
 import {blankStamp,dates,inks,fonts,type PhotoStamp} from '../stamp/photo-stamp';
 import type {EffectId} from '../layers/layers';
 import {decodeViewfinderLook,shotLayers} from './shot-layers';
 import {filmKind} from '../frames/film-geometry';
-import {addStep,clamp,freshEdit,type Edit,type Photo} from '../editor/model';
+import {addStep,clamp,effective,freshEdit,type Edit,type Photo} from '../editor/model';
 import {stocks,type Stock,filmLayers,loadedFilm,optics,drives,type Gear,type Optics} from './film';
 import type {ViewfinderLook} from './viewfinder-look';
 import {bounded,isObject,oneOf} from '../lib/validate';
@@ -36,6 +37,9 @@ export const cameras = [
  {id:'tape',tip:'Prueba letreros de neón para destacar las líneas de barrido.',name:'Cinta 94',format:'VHS · 4:3',crop:'4:3',exposure:0,temperature:-5,effects:[['saturation',-18],['tint',12],['fade',17],['scanlines',32]]},
  {id:'archive',tip:'Compón hasta el borde: la película rodea la foto sin taparla.',name:'Archivo 72',format:'35 mm · 3:2',crop:'3:2',exposure:3,temperature:18,effects:[['saturation',-36],['fade',22],['dust',31],['scratches',18],['film-135',1]]},
  {id:'dawn',tip:'Usa luz suave de mañana para un retrato en tonos pastel.',name:'Alba rosa',format:'120 · 1:1',crop:'1:1',exposure:7,temperature:5,effects:[['highlights',-28],['shadows',18],['tint',14],['fade',10],['grain',10]]},
+ ...tropicalLooks.map(({id,name,description,values})=>({
+  id,name,tip:description,format:'35 mm · 3:2',crop:'3:2',exposure:0,temperature:0,effects:[['grain',values.grain]],
+ } as const)),
 ] as const satisfies readonly CameraProfile[];
 
 export type CameraId = typeof cameras[number]['id'];
@@ -55,11 +59,14 @@ export function cameraSeed(value:string){
 export function cameraEdit(look:CameraLook):Edit{
  const profile=cameras.find(camera=>camera.id===look.profile)??cameras[0];
  const variation=(look.seed%101-50)/50;
+ const base=freshEdit();
+ // Use the editor's color curves, leaving grain to the camera's adjustable film layer.
+ const color=profile.id.startsWith('tr-')?effective({...base,filter:profile.id,intensity:100}):base;
  return {
-  ...freshEdit(),
+  ...color,filter:base.filter,intensity:base.intensity,grain:0,
   crop:isCaptureFormat(look.crop)?look.crop:profile.crop,
-  exposure:clamp(profile.exposure+look.exposure+variation*3,-100,100),
-  temperature:clamp(profile.temperature+look.temperature+variation*4,-100,100),
+  exposure:clamp(color.exposure+profile.exposure+look.exposure+variation*3,-100,100),
+  temperature:clamp(color.temperature+profile.temperature+look.temperature+variation*4,-100,100),
   layers:shotLayers([...profile.effects,...filmLayers(look)],look,variation*3,loadedFilm(look)).map(({amount,...layer},index)=>({
    id:profile.id+'-'+index,...layer,amount,intensity:layer.type==='posterize'?25:100,enabled:true,
    // Each shot gets a number of a 36 exposure roll, and the edge names the camera.
@@ -113,7 +120,7 @@ export function makeNegative(photo:Photo,{dateStamp,stampStyle,surprise,vary,...
  return {...addStep(photo,edit,camera?.name??'Cámara analógica'),cameraLook};
 }
 
-export type CameraPreferences=Gear&ViewfinderLook&{/** Leaves only the essential controls around the viewfinder. */minimal?:boolean;/** Trades some detail for a shorter wait, on cameras that can. */fast?:boolean;stampStyle?:StampStyle;hideGuide?:boolean;dateStamp?:boolean;surprise?:boolean;vary?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];favoriteFilms?:Stock[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
+export type CameraPreferences=Gear&ViewfinderLook&{/** Leaves only the essential controls around the viewfinder. */minimal?:boolean;dials?:boolean;/** Trades some detail for a shorter wait, on cameras that can. */fast?:boolean;stampStyle?:StampStyle;hideGuide?:boolean;dateStamp?:boolean;surprise?:boolean;vary?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];favoriteFilms?:Stock[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
 export const defaultCameraPreferences:CameraPreferences={profile:'field',favorites:[],exposure:0,temperature:0,timer:0};
 
 /** With per-shot variation the seed comes from each photo, otherwise every shot matches the viewfinder. */
@@ -128,7 +135,7 @@ export function decodeCameraPreferences(value:unknown):CameraPreferences{
  const favorites:unknown[]=Array.isArray(value.favoriteFilms)?value.favoriteFilms:[];
  const id=(item:unknown)=>cameras.find(camera=>camera.id===item)?.id;
  return {
-  ...optics(value),...decodeViewfinderLook(value),minimal:value.minimal===true,fast:value.fast===true,grid:value.grid===true,level:value.level===true,drive:oneOf(drives,value.drive,'Una foto'),
+  ...optics(value),...decodeViewfinderLook(value),dials:value.dials===true,minimal:value.minimal===true,fast:value.fast===true,grid:value.grid===true,level:value.level===true,drive:oneOf(drives,value.drive,'Una foto'),
   roll:isObject(value.roll)&&typeof value.roll.id==='string'&&value.roll.id.startsWith('roll-')&&(value.roll.size===24||value.roll.size===36)
    ?{id:value.roll.id,size:value.roll.size,used:Math.floor(bounded(value.roll.used,0,value.roll.size,0)),deferred:value.roll.deferred===true}:undefined,
   stampStyle:isObject(value.stampStyle)?{
