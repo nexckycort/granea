@@ -149,3 +149,22 @@ test('text is not kept beyond the limit, nor for items that depend on others',()
  convert(items.slice(0,32));
  expect(convert(items)).toBe(288);
 });
+
+test('changing a saved photo in place fails instead of losing the change',()=>{
+ const edit={...freshEdit(),layers:[{id:'g',type:'grain' as const,amount:1,intensity:100,enabled:true}]};
+ const photo:Photo={id:'a',uri:file('a.jpg'),preview:file('a-p.jpg'),name:'a',width:3,height:2,created:1,favorite:false,edit,history:[{name:'Original',edit:freshEdit(),time:1}]};
+ const encode=createLibraryEncoder(),library:Library={...blank,photos:[photo]},saved=encode(library);
+ for(const change of [
+  ()=>{photo.favorite=true;},
+  ()=>{photo.edit.exposure=5;},
+  ()=>{photo.edit.curves.RGB[2]=.9;},
+  ()=>{photo.edit.hsl.Rojo.fill(9);},
+  ()=>{photo.edit.layers![0]!.amount=50;},
+  ()=>{delete photo.edit.layers;},
+  ()=>{photo.history.push({name:'x',edit,time:2});},
+  ()=>{photo.history[0]!.edit.crop='1:1';},
+ ])expect(change).toThrow(TypeError);
+ expect(encode(library)).toBe(saved);
+ // The list of photos and the photos that are written every time keep working as before.
+ expect(Object.isFrozen(library.photos)).toBe(false);
+});

@@ -6,12 +6,20 @@ const runSize=32;
 /** Characters kept between calls, at most 48 MB because Hermes stores two bytes for each one. About 6,300 photos with five steps fit. */
 export const keptLimit=24*1024*1024;
 
+/** Tests run without `__DEV__`. Release builds replace it with false. */
+const checked=typeof __DEV__==='undefined'||__DEV__;
+function freeze(value:unknown){
+ if(typeof value!=='object'||value===null||Object.isFrozen(value))return;
+ Object.freeze(value);
+ Object.values(value).forEach(freeze);
+}
+
 /**
  * Serializes a list again and again as it changes. The text of items that are the same objects as in the previous
- * call is reused, so an item must never be modified in place. Only the text of the last list is kept, up to
- * `limit` characters. `convert` receives in order every item without text, and tells with `reusable` whether its
- * text depends on nothing else. The result is the JSON in pieces to join with commas, because every copy of the
- * text of a large library takes time.
+ * call is reused, so an item must never be modified in place. Development builds and tests freeze it, and whatever
+ * it holds, to catch that. Only the text of the last list is kept, up to `limit` characters. `convert` receives in
+ * order every item without text, and tells with `reusable` whether its text depends on nothing else. The result is
+ * the JSON in pieces to join with commas, because every copy of the text of a large library takes time.
  */
 export function createListText<T extends object>(limit=keptLimit){
  let kept=new Map<T,Run<T>>();
@@ -28,7 +36,10 @@ export function createListText<T extends object>(limit=keptLimit){
   const finish=()=>{
    if(!pending.length)return;
    const text=JSON.stringify(values).slice(1,-1);
-   if(keep)add({items:pending,text});else texts.push(text);
+   if(keep){
+    if(checked)pending.forEach(freeze);
+    add({items:pending,text});
+   }else texts.push(text);
    pending=[];values=[];
   };
   for(let index=0;index<items.length;){
