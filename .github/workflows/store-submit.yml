@@ -8,6 +8,10 @@ on:
         required: true
         type: choice
         options: [android, ios]
+      production_code:
+        description: Android only. Promote this internal version code to production instead of uploading
+        required: false
+        type: string
       run_id:
         description: GitHub mobile release run ID to retry
         required: true
@@ -52,8 +56,11 @@ jobs:
       - name: Require an artifact from the main release workflow
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.platform }}
+          PRODUCTION_CODE: ${{ inputs.production_code }}
           RUN_ID: ${{ inputs.run_id }}
         run: |
+          [[ -z "$PRODUCTION_CODE" || ( "$TARGET" == android && "$PRODUCTION_CODE" =~ ^[1-9][0-9]*$ ) ]]
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
             jq -e '.head_branch == "main" and .event == "workflow_dispatch" and .path == ".github/workflows/mobile-release.yml"'
@@ -72,8 +79,29 @@ jobs:
           create_credentials_file: false
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+      - name: Promote a verified internal bundle to Google Play production
+        if: inputs.platform == 'android' && inputs.production_code != ''
+        env:
+          TOKEN: ${{ steps.google.outputs.access_token }}
+          CODE: ${{ inputs.production_code }}
+        run: |
+          set -euo pipefail
+          api=https://androidpublisher.googleapis.com/androidpublisher/v3/applications/cc.evuo.granea/edits
+          play() { curl --fail-with-body --silent --show-error -H "Authorization: Bearer $TOKEN" "$@"; }
+          edit=$(play -X POST "$api" | jq -er .id)
+          sha=$(sha256sum "$RUNNER_TEMP/release/granea.aab" | cut -d ' ' -f1)
+          play "$api/$edit/bundles" | jq -e --arg code "$CODE" --arg sha "$sha" '
+            any(.bundles[]; (.versionCode | tostring) == $code and .sha256 == $sha)'
+          play "$api/$edit/tracks/internal" | jq -e --arg code "$CODE" '
+            any(.releases[]; .status == "completed" and .versionCodes == [$code])'
+          play "$api/$edit/tracks/production" | jq -e --arg code "$CODE" '
+            all(.releases[]?; .status == "completed" and all(.versionCodes[]; tonumber < ($code | tonumber)))'
+          jq -n --arg code "$CODE" '{track:"production",releases:[{versionCodes:[$code],status:"completed"}]}' |
+            play -X PUT -H 'Content-Type: application/json' --data @- "$api/$edit/tracks/production"
+          play -X POST "$api/$edit:commit"
+          echo "Google Play production submitted $CODE" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload to Play internal testing
-        if: inputs.platform == 'android'
+        if: inputs.platform == 'android' && inputs.production_code == ''
         env:
           TOKEN: ${{ steps.google.outputs.access_token }}
         run: |
