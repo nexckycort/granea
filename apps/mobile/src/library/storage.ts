@@ -24,7 +24,7 @@ const legacyKey='granea.library.1';
 export const maxImportPixels=150_000_000;
 
 const libraryDirectory=()=>{const dir=new Directory(Paths.document,'granea-library');dir.create({idempotent:true,intermediates:true});return dir;};
-const libraryFile=(name:'library'|'backup'|'next')=>new File(libraryDirectory(),name+'.json');
+const libraryFile=(name:'library'|'backup'|'next',dir=libraryDirectory())=>new File(dir,name+'.json');
 const documentRoot=()=>Paths.document.uri;
 const root=()=>{const dir=new Directory(Paths.document,photoFolder);dir.create({idempotent:true,intermediates:true});return dir;};
 
@@ -97,10 +97,11 @@ export async function load():Promise<LoadResult>{
 
 /** Writes a complete copy before replacing the library, keeping the previous version as a backup. */
 export async function store(value:Library,rotate=true){
- const next=libraryFile('next');
+ const dir=libraryDirectory();
+ const next=libraryFile('next',dir);
  await next.write(encodeLibrary(value));
- const current=libraryFile('library');
- if(rotate&&current.exists)current.copySync(libraryFile('backup'),{overwrite:true});
+ const current=libraryFile('library',dir);
+ if(rotate&&current.exists)current.copySync(libraryFile('backup',dir),{overwrite:true});
  next.moveSync(current,{overwrite:true});
 }
 
