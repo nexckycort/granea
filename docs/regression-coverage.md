@@ -97,9 +97,7 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 
 For every new user-visible regression, reproduce the failure in a device flow and add a focused integration test. Record which checks were actually run. Never run a live store submission as a routine test.
 
-The rows for the viewfinder, lights, looks, photo details, album and widget are in [Camera, widget and lens coverage](regression-coverage-camera.md).
-
-Also: [Export coverage](regression-coverage-export.md) and [Painted mask coverage](regression-coverage-masks.md).
+Other rows: [camera, lights, looks, photo details, album, widget and lens](regression-coverage-camera.md), [export size, memory, HEIF and HDR](regression-coverage-export.md), [painted masks](regression-coverage-masks.md), and [retouch](regression-coverage-retouch.md).
 
 ### Unified Collages and 2026 Recap
 

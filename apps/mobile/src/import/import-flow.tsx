@@ -5,29 +5,23 @@ import { showDialog } from '../components/ui/dialog';
 import { haptic } from '../components/ui/haptics';
 import { dur } from '../components/ui/motion';
 import { showToast } from '../components/ui/toast';
-import { type Photo } from '../editor/model';
-import { hasTranslation } from '../i18n/copy';
 import { useTranslation } from '../i18n/language-provider';
 import { ImportProgress, shownPhotos } from '../import/import-screens';
 import { useImports } from '../import/imports-provider';
 import { discardReceived } from './incoming-files';
-import { developReceived } from './develop-raw';
+import { importPhotos } from './import-photos';
 import { useEditing } from '../editor/editing-provider';
 import { useBrowser } from '../library/browser-provider';
 import { useCatalog } from '../library/catalog-provider';
-import { importOne } from '../library/storage';
 import { discardPicked } from '../lib/picked-files';
 import { useLatest } from '../lib/use-latest';
-import { discardDeveloped, keepNegative } from '../raw/raw-files';
-import {reportError} from '../lib/report-error';
+import { discardDeveloped } from '../raw/raw-files';
 export function ImportFlow() {
   const { pending, setPending } = useImports();
   const { setDB, update, importBlocked } = useCatalog();
   const { browser } = useBrowser();
   const { openPhoto } = useEditing();
   const t = useTranslation();
-  const err = (error: unknown) =>
-    t(error instanceof Error ? error.message : String(error));
   const [items] = useState(pending);
   const received = items.some((item) => item.received);
   // Photos from another app were not sent to the album that happens to be open.
@@ -55,30 +49,13 @@ export function ImportFlow() {
     update({ onboarded: true });
     const controller = new AbortController();
     job.current = controller;
-    const results: Photo[] = [];
-    const failures: string[] = [];
-    const sources: string[] = [];
-    let withoutNegative = 0;
-    for (const [index, item] of items.entries()) {
-      if (controller.signal.aborted) break;
-      try {
-        const source = item.received === 'raw' ? await developReceived(item, controller.signal) : item;
-        if (!source) break;
-        sources.push(source.uri);
-        const p = await importOne(source, t);
-        results.push(album ? { ...p, albumId: album } : p);
-        // The photo is already safe, so losing the negative must not count as a failed import.
-        await keepNegative(source.uri, p).catch(() => withoutNegative++);
-        // Freed one by one, so a long import never needs room for every photo twice. The screen shows the first ones.
-        if (index >= shownPhotos) discardPicked(item.uri);
-      } catch (e) {
-        reportError('import', e);
-        // A damaged file sent by another app fails with the technical text of the decoder.
-        const known = !item.received || (e instanceof Error && hasTranslation(e.message));
-        failures.push(known ? err(e) : t('No se pudo abrir la imagen.'));
-      }
-      setProgress(results.length + failures.length);
-    }
+    const { photos: results, failures, sources, withoutNegative } = await importPhotos(items, {
+      album,
+      signal: controller.signal,
+      t,
+      shown: shownPhotos,
+      onProgress: setProgress,
+    });
     setDB((d) => ({
       ...d,
       onboarded: true,

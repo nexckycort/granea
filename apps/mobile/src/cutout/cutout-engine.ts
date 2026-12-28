@@ -4,6 +4,7 @@ import {File,Paths} from 'expo-file-system';
 import {checkExportSignal,copyTile,exportTiles,photoExportPlan,tileEdge} from '../export/export-plan';
 import {defaults,freshEdit,uid,type Edit,type Photo,type Settings} from '../editor/model';
 import {addToGallery} from '../lib/gallery';
+import {pause,timerPause} from '../lib/pause';
 import {renderFile} from '../render/engine';
 import {coverCrop,fitEdge,type Base,type Point,type Stroke} from './cutout-model';
 import {cutoutShaderSource,cutoutUniforms,type Look,type Size} from './cutout-shader';
@@ -26,7 +27,6 @@ export function cutoutEffect(){
 
 const rgba=(size:Size,alphaType=AlphaType.Premul)=>({...size,colorType:ColorType.RGBA_8888,alphaType});
 const sizeOf=(image:SkImage):Size=>({width:image.width(),height:image.height()});
-const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
 
 function imageFrom(pixels:Uint8Array,size:Size){
  const data=Skia.Data.fromBytes(pixels);
@@ -186,7 +186,7 @@ export async function exportCutout({photo,look,mask,guide,brush,backdrop,size,si
   const assembled=new Uint8Array(width*height*4);
   // The shader works in full-image coordinates, so tiles join without seams.
   for(const tile of exportTiles(width,height)){
-   await pause();
+   await timerPause();
    checkExportSignal(signal);
    canvas.save();
    canvas.clear(Skia.Color(backdrop.kind==='color'?backdrop.color:'transparent'));
