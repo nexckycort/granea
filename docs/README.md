@@ -6,3 +6,4 @@
 - [QA](qa/) contains release test scenarios and device coverage.
 - [Performance](perf/) records budgets and profiling methods.
 - [Benchmarks](benchmarks/) contains measurements from release builds.
+- [Painted stroke coverage](regression-coverage-strokes.md) lists the checks for painting on local masks.

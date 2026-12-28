@@ -3,6 +3,7 @@ import {requireOptionalNativeModule} from 'expo';
 import {File} from 'expo-file-system';
 import type {Raster} from '../cutout/mask-math';
 import type {Photo} from '../editor/model';
+import {pause} from '../lib/pause';
 import {bounded} from '../lib/validate';
 import {depthSize,subjectNearness} from './depth';
 import {depthQueue,ScanCancelled} from './depth-queue';
@@ -16,7 +17,6 @@ type DepthModule={
 export type ScannedPhoto=Pick<Photo,'uri'|'preview'|'width'|'height'|'face'>;
 
 const failed='No se pudo medir la profundidad de la foto. Quita la lente para continuar.';
-const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
 
 // Builds made before the lens existed have the module without `depth`.
 function native(){

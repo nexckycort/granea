@@ -72,3 +72,10 @@ export function shrinkField({cols,rows,rgb,hole}:Field):Field{
  }
  return output;
 }
+
+/** Distance of each cell to the hole, which is zero inside it. */
+export function distanceOutside({cols,rows,hole}:Field){
+ const known=new Uint8Array(hole.length);
+ for(let i=0;i<known.length;i++)known[i]=hole[i]?0:1;
+ return distanceInside(known,cols,rows);
+}

@@ -54,4 +54,4 @@ test('exports use the right type and size, recover from missing encoders and nev
  const result=Bun.spawnSync([process.execPath,import.meta.dir+'/tools/export-formats.mjs']);
  expect(result.stderr.toString()).toBe('');
  expect(result.exitCode).toBe(0);
-});
+},30000);

@@ -1,4 +1,5 @@
 import type {Channel,ColorBand,Edit,recipeNumericKeys} from './model';
+import {tropicalLooks} from './tropical-looks';
 import {colombiaLooks} from './colombia-looks';
 
 /** `effective` adds these to the edit. A look names only the channels and colors it changes. */
@@ -7,7 +8,7 @@ export type PresetValues=Partial<Pick<Edit,typeof recipeNumericKeys[number]|'lum
  hsl?:Partial<Record<ColorBand,[number,number,number]>>;
 };
 export type Preset={id:string;name:string;category:string;description:string;values:PresetValues};
-export const categories=['Todos','Colombia','Película','Retrato','Vintage','Natural','Cine','B&N','C','L','G','Leica'];
+export const categories=['Todos','Colombia','Película','Retrato','Vintage','Natural','Cine','B&N','C','L','G','Leica','Tropical'];
 export const presets:Preset[]=[
  {id:'Original',name:'Original',category:'Todos',description:'Sin filtro',values:{}},
  {id:'F100',name:'F100',category:'Película',description:'Película suave y natural',values:{temperature:12,contrast:8,grain:12,fade:9}},
@@ -87,4 +88,5 @@ export const presets:Preset[]=[
  {id:'leica-sel',name:'SEL',category:'Leica',description:'Tonos fríos y contraste suave',values:{temperature:-17,tint:-8,saturation:-88,contrast:-6}},
  {id:'leica-etn',name:'ETN',category:'Leica',description:'Color intenso con un matiz magenta',values:{contrast:24,saturation:18,tint:-18}},
  ...colombiaLooks,
+ ...tropicalLooks,
 ];
