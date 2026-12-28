@@ -27,6 +27,7 @@ on:
 
 permissions:
   actions: read
+  deployments: read
   contents: read
 
 jobs:
@@ -186,30 +187,40 @@ jobs:
             esac
           done
 
-  record-android:
-    name: Record the android build
-    needs: [decide, submit-android]
-    if: needs.decide.outputs.android_tag != ''
+  record:
+    name: Record the build
+    needs: [decide, submit-android, submit-ios]
+    if: >-
+      always() && !cancelled() &&
+      (needs.submit-android.result == 'success' || needs.submit-ios.result == 'success')
     permissions:
       contents: write
+      deployments: write
     runs-on: ubuntu-latest
     steps:
-      - name: Record submitted native fingerprint
+      - name: Record successful submissions independently
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.decide.outputs.android_tag }}
-        run: gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
-
-  record-ios:
-    name: Record the ios build
-    needs: [decide, submit-ios]
-    if: needs.decide.outputs.ios_tag != ''
-    permissions:
-      contents: write
-    runs-on: ubuntu-latest
-    steps:
-      - name: Record submitted native fingerprint
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.decide.outputs.ios_tag }}
-        run: gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+          ANDROID: ${{ needs.submit-android.result == 'success' && needs.decide.outputs.android_tag || '' }}
+          IOS: ${{ needs.submit-ios.result == 'success' && needs.decide.outputs.ios_tag || '' }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          for tag in "$ANDROID" "$IOS"; do
+            [[ -n "$tag" ]] || continue
+            [[ "$tag" =~ ^mobile-(android|ios)-build/[a-f0-9]{40,64}$ ]]
+            if gh api --silent --method POST "$api/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA"; then
+              echo "Tagged $tag" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            # GitHub can reject tags on an older SHA when workflows changed during a build.
+            echo "::warning::Recording $tag as a deployment after GitHub rejected the tag"
+            task="${tag/\//-}"
+            jq -n --arg sha "$GITHUB_SHA" --arg task "$task" '{
+              ref:$sha, task:$task, environment:"granea-internal", auto_merge:false,
+              required_contexts:[], production_environment:false, description:"Submitted internal build"
+            }' | gh api "$api/deployments" --input - | jq -er .id > "$RUNNER_TEMP/deployment-id"
+            id=$(cat "$RUNNER_TEMP/deployment-id")
+            gh api --silent "$api/deployments/$id/statuses" -f state=success -F auto_inactive=false
+            echo "Recorded $tag in deployment $id" >> "$GITHUB_STEP_SUMMARY"
+          done

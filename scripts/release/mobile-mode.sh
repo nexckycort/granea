@@ -17,7 +17,14 @@ hash=$(jq -er --arg reason "$reason" '
 ' "$fingerprint") || { echo "Invalid native fingerprint for $platform" >&2; exit 1; }
 tag="mobile-$platform-build/$hash"
 refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag")
-if jq -e --arg ref "refs/tags/$tag" 'any(.[]; .ref == $ref)' <<< "$refs" >/dev/null; then
+has_deployment() {
+  local api="repos/$GITHUB_REPOSITORY/deployments" task="${tag/\//-}" id
+  id=$(gh api "$api?environment=granea-internal&task=$task&per_page=1" |
+    jq -r --arg task "$task" '.[0] | select(.task == $task and .environment == "granea-internal") | .id') || return 1
+  [[ "$id" =~ ^[0-9]+$ ]] || return 1
+  gh api "$api/$id/statuses" | jq -e '.[0].state == "success"' >/dev/null
+}
+if jq -e --arg ref "refs/tags/$tag" 'any(.[]; .ref == $ref)' <<< "$refs" >/dev/null || has_deployment; then
   action=update
   tag=''
 else

@@ -101,18 +101,26 @@ test('only submitted native fingerprints can receive mobile updates',()=>{
   const tag='mobile-'+platform+'-build/'+hash;
   const reason=platform==='ios'?'expoAutolinkingIos':'expoAutolinkingAndroid';
   const sources=[{id:'expoConfig'},{reasons:[reason]},...['plugins','modules','../../patches'].map(filePath=>({filePath,hash}))];
-  function route(mode:string,refs:string,inputs=sources){
+  function route(mode:string,refs:string,inputs=sources,deployment=""){
    const result=Bun.spawnSync(['bash','-c',`
-    gh(){ printf '%s' "$REFS"; }
+    gh(){
+     case "$2" in
+      */deployments/42/statuses) printf '[{"state":"%s"}]' "$DEPLOYMENT" ;;
+      */deployments\\?*) printf '[{"id":42,"environment":"granea-internal","task":"%s"}]' "$TASK" ;;
+      *) printf '%s' "$REFS" ;;
+     esac
+    }
     source "$1" "$2" "$3" /dev/stdin
    `,'test',script,platform,mode],{
-    env:{...process.env,REFS:refs,GITHUB_REPOSITORY:'test/granea'},
+    env:{...process.env,REFS:refs,TASK:tag.replace('/','-'),DEPLOYMENT:deployment,GITHUB_REPOSITORY:'test/granea'},
     stdin:Buffer.from(JSON.stringify({hash,sources:inputs})),
    });
    return result.success?result.stdout.toString().trim():null;
   }
   const submitted=JSON.stringify([{ref:'refs/tags/'+tag}]);
   expect(route('auto','[]')).toBe(platform+'=build\n'+platform+'_tag='+tag);
+  expect(route('auto','[]',sources,'success')).toBe(platform+'=update\n'+platform+'_tag=');
+  expect(route('auto','[]',sources,'failure')).toBe(platform+'=build\n'+platform+'_tag='+tag);
   expect(route('auto',submitted)).toBe(platform+'=update\n'+platform+'_tag=');
   expect(route('build',submitted)).toBe(platform+'=build\n'+platform+'_tag=');
   expect(route('update','[]')).toBeNull();
