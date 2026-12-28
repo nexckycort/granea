@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {ScrollView,StyleSheet,View} from 'react-native';
 import {Heart} from 'lucide-react-native';
 import {Press} from '../components/ui/press';
-import {Control,Group,IconButton,ToggleRow,Txt} from '../components/ui/ui';
+import {Button,Control,Group,IconButton,ToggleRow,Txt} from '../components/ui/ui';
 import {PushControl} from '../film/film-controls';
 import {stockHalation} from '../film/stocks';
 import {useTranslation} from '../i18n/language-provider';
@@ -29,6 +29,7 @@ export function CameraEffects({prefs,look,change}:Props){
  const glow=stock?stockHalation(stock.film):0;
  const grain=filmGrain(look);
  return <>
+  <Button secondary onPress={()=>change({...loadFilm('Original'),light:undefined,grain:undefined,fish:false})}>{t('Restablecer valores')}</Button>
   <Txt>{t('Tonos de color')}</Txt>
   <View style={styles.line}>
    <IconButton icon={Heart} fill={favorite} color={favorite?C.amber:C.muted} label={t(favorite?'Quitar de favoritas':'Añadir a favoritas')+' · '+label(film)}

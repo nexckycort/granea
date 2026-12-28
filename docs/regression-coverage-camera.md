@@ -37,7 +37,13 @@ ANDROID_SERIAL=serial node scripts/e2e/android-continuous-capture.mjs
 
 The analog camera and redevelopment tests compare each built-in filter with its original combination and check additional colors. The finder menu integration covers fisheye, grain, glow and favorite colors. Camera integration checks dismissal by tapping outside the quick panel. The updated android-camera-layout.mjs checks both gestures on a Spanish QA phone with camera permission. Also compare all four filters with Cuarto oscuro. Xiaomi and iOS verification is pending.
 
+### Centered filters and effect reset
+
+The wheel test checks center alignment and room for the last filter. The effects test resets every adjustment while preserving favorites. On a phone, select the first, middle and last filters, change color, light and grain, then reset. Check that the chosen filter stays centered. Android and iOS verification pending.
+
 ### Exposure changes during live preview
+
+The viewfinder gesture integration checks vertical drags, limits, reversal, pinch and long press. The exposure scenario includes a tap and two drags on the live preview. Check the focus ring and brightness on a camera with exposure compensation.
 
 The camera integration suite simulates a rejected exposure request, checks that the preview remains mounted and resets exposure. Run `scripts/e2e/android-camera-exposure.mjs` from Home on a Spanish Android QA build with camera permission, rear exposure compensation. Device verification is pending, including repeated drags on Xiaomi and iOS.
 

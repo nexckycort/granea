@@ -22,7 +22,7 @@ import {cameraEdit,type CameraLook,type cameras} from './analog-camera';
 
 type Profile=typeof cameras[number];
 type Sample=Awaited<ReturnType<typeof assetFile>>;
-const step=72;
+const step=72,searchWidth=50,searchInset=6;
 const groups=['Todas','Vintage','Cálidos','Fríos','B&N'] as const;
 type Group=typeof groups[number];
 function group(id:Profile['id']):Group{
@@ -74,6 +74,9 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
    ?[{item,index,favorite}]:[];
  }):[];
  const side=Math.max(1,Math.floor((grid-16)/3));
+ // The search button occupies only the left edge. Center on the screen, not the remaining strip.
+ const leading=searchWidth+searchInset;
+ const paddingLeft=Math.max(0,(width-step-leading)/2);
  const close=()=>setOpen(false);
  return <><LinearGradient pointerEvents="none" colors={['#0000','#000A']} style={{position:'absolute',inset:0,top:-42}}/><View style={styles.actions}>
  <Press accessibilityRole="button" accessibilityLabel={t('Explorar cámaras')} onPress={()=>{setMode('Todos');setCategory('Todas');setQuery('');setOpen(true);}} style={styles.search}>
@@ -82,7 +85,7 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
  <View style={styles.wheel} onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
   {width>0?<FlatList ref={ref} key={width} horizontal data={items} initialScrollIndex={Math.max(0,current)}
    initialNumToRender={5} windowSize={3} keyExtractor={item=>item.id}
-   contentContainerStyle={{paddingRight:Math.max(0,width-step)}}
+   contentContainerStyle={{paddingLeft,paddingRight:Math.max(0,width-step-paddingLeft)}}
    showsHorizontalScrollIndicator={false} snapToInterval={step} decelerationRate="fast" disableIntervalMomentum
    getItemLayout={(_,index)=>({length:step,offset:step*index,index})}
    scrollEventThrottle={16}
@@ -92,7 +95,7 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
     if(!turning.current||!next||next.id===passed.current)return;
     passed.current=next.id;haptic('tick');
    }}
-   onScrollEndDrag={e=>{if(Math.abs(e.nativeEvent.velocity?.x??0)<.05)settle(e.nativeEvent.contentOffset.x);}}
+   onScrollEndDrag={e=>{if(Math.abs(e.nativeEvent.velocity?.x??0)<.05){turning.current=false;settle(e.nativeEvent.contentOffset.x);}}}
    onMomentumScrollEnd={e=>{turning.current=false;settle(e.nativeEvent.contentOffset.x);}}
    renderItem={({item,index})=>{
     const selected=index===current,favorite=favorites.includes(item.id);
@@ -147,9 +150,9 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
 }
 
 const styles=StyleSheet.create({
- actions:{flexDirection:'row',alignItems:'center',paddingLeft:6},
+ actions:{flexDirection:'row',alignItems:'center',paddingLeft:searchInset},
  wheel:{flex:1,height:74},
- search:{width:50,height:50,backgroundColor:'#121013ED',borderRadius:25,alignItems:'center',justifyContent:'center'},
+ search:{width:searchWidth,height:50,backgroundColor:'#121013ED',borderRadius:25,alignItems:'center',justifyContent:'center'},
  item:{width:step,alignItems:'center',justifyContent:'center'},
  frame:{width:72,height:72,alignItems:'center',justifyContent:'center',borderRadius:36,borderWidth:2.5,borderColor:'transparent'},
  photo:{width:64,height:64,borderRadius:32,overflow:'hidden',backgroundColor:C.surface},

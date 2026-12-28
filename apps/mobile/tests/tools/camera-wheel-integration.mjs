@@ -37,6 +37,9 @@ const button=label=>all(render(),item=>item.props.accessibilityLabel===label)[0]
 all(render(),item=>item.props.onLayout)[0].props.onLayout({nativeEvent:{layout:{width:400}}});
 const wheel=()=>{
  const list=all(render(),item=>item.type==='list'&&item.props.horizontal)[0].props;
+ const {paddingLeft,paddingRight}=list.contentContainerStyle;
+ assert.equal(56+paddingLeft+list.snapToInterval/2,(400+56)/2);
+ assert.equal(paddingLeft+paddingRight+list.snapToInterval,400);
  return index=>list.renderItem({item:cameras[index],index});
 };
 const sheet=()=>all(render(),item=>item.type==='list'&&item.props.numColumns)[0].props;

@@ -3,6 +3,7 @@ type Point={x:number;y:number};
 export type Gesture=
  |{kind:'idle'}
  |{kind:'pressed';at:Point}
+ |{kind:'exposure';from:number;initial:number}
  |{kind:'moved'}
  |{kind:'pinch';distance:number;zoom:number}
  |{kind:'formats';/** Where the finger would be on the first format shown. */from:number;start:number;index:number;count:number};
@@ -33,13 +34,20 @@ function slide(gesture:Extract<Gesture,{kind:'formats'}>,y:number):Gesture{
  return next===index&&from===gesture.from?gesture:{...gesture,from,index:next};
 }
 
-export function touch(gesture:Gesture,fingers:readonly Point[],zoom:number):Gesture{
+export function touch(gesture:Gesture,fingers:readonly Point[],zoom:number,ev?:number):Gesture{
  if(gesture.kind==='idle')return gesture;
  const distance=fingerGap(fingers);
  if(distance)return gesture.kind==='pinch'?gesture:{kind:'pinch',distance,zoom};
  const [finger]=fingers;
  switch(gesture.kind){
-  case 'pressed':return finger&&Math.hypot(finger.x-gesture.at.x,finger.y-gesture.at.y)>slop?{kind:'moved'}:gesture;
+  case 'pressed':{
+   if(!finger)return gesture;
+   const dx=finger.x-gesture.at.x,dy=finger.y-gesture.at.y;
+   if(Math.hypot(dx,dy)<=slop)return gesture;
+   if(ev!==undefined&&Math.abs(dy)>Math.abs(dx))return {kind:'exposure',from:gesture.at.y,initial:ev};
+   return {kind:'moved'};
+  }
+  case 'exposure':return gesture;
   case 'formats':return finger?slide(gesture,finger.y):gesture;
   case 'pinch':case 'moved':return {kind:'moved'};
  }

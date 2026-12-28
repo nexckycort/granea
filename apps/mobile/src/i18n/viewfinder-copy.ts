@@ -1,6 +1,7 @@
 export const viewfinderCopy: Readonly<Record<string, string>> = {
   "Buscar filtros": "Search filters", "Cálidos": "Warm", "Fríos": "Cool", "Vintage": "Vintage", "Opciones avanzadas": "Advanced options", "Disparo": "Shooting",
   "Cerrar ajustes de cámara":"Close camera settings",
+  "Restablecer valores":"Reset effects",
   "Fecha y firma":"Date and signature",
   "Guía de composición":"Composition guide",
   "Activado":"On",

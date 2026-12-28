@@ -5,7 +5,7 @@ import {beginRender,useState} from './hook-state.mjs';
 mock.module('react',()=>({useState}));
 mock.module('react-native',()=>({ScrollView:'scroll',View:'view',StyleSheet:{create:x=>x}}));
 mock.module('lucide-react-native',()=>({ChevronUp:'up',ChevronDown:'down',Heart:'heart'}));
-mock.module('../../src/components/ui/ui',()=>({Group:'group',ToggleRow:'toggle',Chips:'chips',Control:'control',Segments:'segments',IconButton:'icon',Txt:'txt'}));
+mock.module('../../src/components/ui/ui',()=>({Group:'group',ToggleRow:'toggle',Button:'button',Chips:'chips',Control:'control',Segments:'segments',IconButton:'icon',Txt:'txt'}));
 mock.module('../../src/components/ui/press',()=>({Press:'press'}));
 mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>key=>key}));
 const {CameraEffects}=await import('../../src/camera/finder-menu.tsx');
@@ -45,4 +45,9 @@ control('Resplandor').onChange(72);
 assert.deepEqual([prefs.grain,prefs.halation],[31,72]);
 control('Original').onPress();
 assert.deepEqual([prefs.temperature,prefs.grain,prefs.halation],[0,31,undefined]);
+assert.deepEqual(prefs.favoriteFilms,['Neón 800']);
+
+prefs={...prefs,fish:true,light:{kind:'prism',amount:40},grain:40,halation:42,push:1,film:'Neón 800'};
+render().find(node=>node.type==='button'&&node.props.children==='Restablecer valores').props.onPress();
+assert.deepEqual([prefs.film,prefs.fish,prefs.light,prefs.grain,prefs.push,prefs.halation],['Original',false,undefined,undefined,undefined,undefined]);
 assert.deepEqual(prefs.favoriteFilms,['Neón 800']);

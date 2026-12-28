@@ -2,8 +2,9 @@
 import {jest,mock} from 'bun:test';
 import assert from 'node:assert/strict';
 import {beginRender,useRef,useState} from './hook-state.mjs';
+mock.module('lucide-react-native',()=>({SunMedium:'sun'}));
 mock.module('react',()=>({useState,useRef,useEffect(){},useImperativeHandle(){}}));
-mock.module('react-native',()=>({View:'view',StyleSheet:{create:x=>x}}));
+mock.module('react-native',()=>({Platform:{OS:'android'},View:'view',StyleSheet:{create:x=>x}}));
 mock.module('react-native-reanimated',()=>({default:{View:'animated'},useAnimatedStyle:()=>({}),useSharedValue:()=>({get:()=>0,set(){}}),
  withDelay(){},withSequence(){},withSpring(){},withTiming(){}}));
 const felt=[];
@@ -16,7 +17,7 @@ const {ViewfinderTouch}=await import('../../src/camera/viewfinder-touch.tsx');
 const {formatStride,holdDelay}=await import('../../src/camera/viewfinder-gesture.ts');
 
 const steps=['9:16','2:3','3:4','1:1','3:2'];
-let selected,zoom=1;
+let selected,zoom=1,exposure;
 const focused=[],changes=[];
 function render(){
  beginRender();
@@ -28,7 +29,7 @@ function render(){
   if(item.type==='txt')views.label=item.props.children;
   visit(item.props.children);
  };
- visit(ViewfinderTouch({focus:point=>focused.push(point),zoom:{value:zoom,range:{min:1,max:5},change:value=>{zoom=value;}},
+ visit(ViewfinderTouch({exposure,focus:point=>focused.push(point),zoom:{value:zoom,range:{min:1,max:5},change:value=>{zoom=value;}},
   formats:{selected,shown:selected??'3:2',steps,change:format=>{changes.push(format);selected=format;}}}));
  return views;
 }
@@ -82,4 +83,14 @@ press();move([100,280]);await wait();move([100,100]);release();
 press();render().touch.onResponderStart(event([100,300],[100,400]));await wait();move([100,100]);release();
 press();render().touch.onResponderTerminate();await wait();
 assert.deepEqual([changes,render().label,focused.length],[[],undefined,1]);
+let ev=0;
+exposure={value:0,min:-3,max:3,change:value=>{ev=value;exposure.value=value;}};
+press();move([100,250]);assert.equal(ev,1);
+await wait();move([100,40]);assert.equal(ev,3);
+move([100,550]);assert.equal(ev,-3);
+move([100,300]);assert.equal(ev,0);
+release();
+assert.equal(changes.length,0);
+press();move([100,300],[100,400]);move([100,240]);release();
+assert.equal(ev,0);
 process.exit(0);

@@ -2,7 +2,14 @@
 import {find,findStill,run,tap,wait} from './device.mjs';
 
 await tap('Cámara');
-await find('Capturar foto');
+const shutter=(await findStill('Capturar foto')).rect;
+const centerX=String(Math.round(shutter.x+shutter.width/2));
+const centerY=Math.round(shutter.y*.45);
+run('press',centerX,String(centerY));
+for(const delta of [-100,100]){
+ run('swipe',centerX,String(centerY),centerX,String(centerY+delta),'220');
+ await find('Capturar foto');
+}
 await tap('Ajustes de cámara');
 await tap('Exposición');
 const {x,y,width,height}=(await findStill('Exposición de cámara')).rect;

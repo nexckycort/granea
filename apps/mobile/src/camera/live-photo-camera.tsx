@@ -26,7 +26,7 @@ import {createLiveFrameRenderer} from './live-camera-renderer';
 import {jump,menu,nextTimer,visibleLight,type OpenControl} from './look-controls';
 import type {LookPatch} from './look-draft';
 import {flashKind} from './screen-flash';
-import {SessionControls,type QuickShutter} from './session-controls';
+import {SessionControls,exposureBias,type QuickShutter} from './session-controls';
 import {useCameraSession,type CameraSession} from './use-camera-session';
 import {useLookDraft} from './use-look-draft';
 import {useShutter,type Capture} from './use-shutter';
@@ -150,6 +150,8 @@ export function LivePhotoCamera({gear,count=1,look:stored,timer,onCapture,onShoo
    {compatibility?<NativeCamera ref={session.nativeCamera} key={session.mode} {...shared} {...session.native} enableNativeZoomGesture enableNativeTapToFocusGesture={device.supportsFocusMetering}/>
    :<SkiaCamera key={session.mode} {...shared} {...session.skia} ref={session.camera} targetResolution={nativePreview} onFrame={onFrame}/>}
    {!compatibility&&started&&!busy&&!adjusting?<ViewfinderTouch formats={formats}
+    exposure={filters&&iso===undefined&&device.supportsExposureBias&&device.maxExposureBias>device.minExposureBias?
+     {value:exposureBias(session),min:device.minExposureBias,max:device.maxExposureBias,change:session.setEv}:undefined}
     focus={iso===undefined&&device.supportsFocusMetering?point=>{session.camera.current?.focusTo(point).catch(()=>{});}:undefined}
     zoom={gear?{value:zoomed(zoom??1),range:{min:minimum,max:Math.min(maximum,longestZoom)},change:setZoom}:undefined}/>:null}
    {alignment&&showGuide&&<View pointerEvents="none" style={StyleSheet.absoluteFill}>
