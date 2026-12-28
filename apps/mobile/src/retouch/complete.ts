@@ -1,3 +1,4 @@
+import {timerPause} from '../lib/pause';
 import {withResources} from '../render/resources';
 import {AlphaType,type SkImage} from '@shopify/react-native-skia';
 import {chooseSources,colorTexture,guideTexture,makeLevels,settleOffsets,startMatches,type Matches,type Offsets} from './erase';
@@ -86,8 +87,6 @@ half4 main(float2 p){
  return half4(half3(sum/total),1.);
 }`;
 
-const pause=()=>new Promise<void>(resolve=>{setTimeout(resolve,0);});
-
 /** Finds where to copy each cell of the hole from. `undefined` when nothing around it is usable. */
 export async function completeHole(field:Field,cancelled:()=>boolean):Promise<Offsets|undefined>{
  const levels=makeLevels(field);
@@ -125,7 +124,7 @@ export async function completeHole(field:Field,cancelled:()=>boolean):Promise<Of
     }
     target=runShader(vote(radius),[cols,rows],[target,source,guide,matches],cols,rows);
     kept.push(target);
-    await pause();
+    await timerPause();
     if(cancelled())return;
    }
    const data=pixelsOf(matches);
