@@ -1,4 +1,4 @@
-/** Names and descriptions of the looks in `colombia-looks.ts`. Place names stay the same in both languages. */
+/** Names and descriptions of the built-in looks. */
 export const looksCopy={
  'Colombia':'Colombia',
  'Tatacoa':'Tatacoa',
@@ -13,4 +13,13 @@ export const looksCopy={
  'Noche de faroles ámbar y sombras azul petróleo':'Night of amber lanterns and petrol blue shadows',
  'Salina':'Salt Mine',
  'Blanco y negro de sal y roca, negros densos y grises de plata':'Black and white of salt and rock, dense blacks and silver grays',
+ 'Tropical':'Tropical',
+ 'Brisa':'Breeze',
+ 'Arena dorada y cielos azul petróleo con grano suave':'Golden sand and deep teal skies with subtle grain',
+ 'Palma':'Palm',
+ 'Verdes oliva, sombras densas y luz de tarde':'Olive greens, deep shadows and afternoon light',
+ 'Muelle':'Pier',
+ 'Turquesas intensos, madera cálida y blancos crema':'Rich turquoise, warm wood and creamy whites',
+ 'Sol':'Sun',
+ 'Piel luminosa y colores vivos bajo el sol':'Glowing skin and vivid colors in sunlight',
 };
