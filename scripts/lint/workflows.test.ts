@@ -66,3 +66,19 @@ test('the Android build cache is keyed on native inputs that exist, not on the r
  expect(inputs).toContain('apps/mobile/modules');
  expect(inputs.filter(path=>!existsSync(join(workflows,'../..',path)))).toEqual([]);
 });
+
+test('native builds skip standalone Bun tests but include the Vision check and its inputs',()=>{
+ const native=readFileSync(join(workflows,'native.yml'),'utf8');
+ const paths=[...native.matchAll(/^      - '([^']+)'$/gm)].map(match=>match[1]);
+ function triggers(file:string){
+  let included=false;
+  for(const path of paths){
+   if(new Bun.Glob(path.replace(/^!/, '')).match(file))included=!path.startsWith('!');
+  }
+  return included;
+ }
+ for(const file of ['tests/export-format.test.ts','tests/tools/export-formats.mjs'])
+  expect(triggers('apps/mobile/'+file)).toBe(false);
+ for(const file of ['src/render/engine.tsx','tests/image-quality.test.ts','tests/vision/main.swift','tests/fixtures/face.ts','assets/portrait.jpg'])
+  expect(triggers('apps/mobile/'+file)).toBe(true);
+});

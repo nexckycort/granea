@@ -24,7 +24,7 @@ for(const [path,exports] of Object.entries({
 // CanvasKit cannot read into an existing buffer. Small tiles put seams in a photo that is quick to render.
 const plan=await import('../../src/export/export-plan');
 mock.module('../../src/export/export-plan',()=>({...plan,
- *exportTiles(w,h){for(let y=0;y<h;y+=160)for(let x=0;x<w;x+=160)yield {x,y,width:Math.min(160,w-x),height:Math.min(160,h-y)};},
+ *exportTiles(w,h){for(let y=0;y<h;y+=120)for(let x=0;x<w;x+=120)yield {x,y,width:Math.min(120,w-x),height:Math.min(120,h-y)};},
  readTile(canvas,rgba,size,tile){plan.copyTile(rgba,size.width,tile,canvas.readPixels(0,0,{...size,width:tile.width,height:tile.height}));return true;},
 }));
 
@@ -37,7 +37,7 @@ const {loadMaskTexture}=await import('../../src/masks/mask-texture');
 const {areaSize}=await import('../../src/masks/mask-shader');
 const {signedDistance}=await import('../../src/cutout/mask-math');
 
-const width=360,height=270,info=(w,h)=>({width:w,height:h,colorType:skiaModule.ColorType.RGBA_8888,alphaType:skiaModule.AlphaType.Unpremul});
+const width=256,height=192,info=(w,h)=>({width:w,height:h,colorType:skiaModule.ColorType.RGBA_8888,alphaType:skiaModule.AlphaType.Unpremul});
 /** Dark photo with a bright rectangle off centre, which is the subject. */
 const subject=(u,v)=>u>.3&&u<.55&&v>.2&&v<.7;
 function picture(w,h){
