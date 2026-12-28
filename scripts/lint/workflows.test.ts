@@ -82,3 +82,30 @@ test('native builds skip standalone Bun tests but include the Vision check and i
  for(const file of ['src/render/engine.tsx','tests/image-quality.test.ts','tests/vision/main.swift','tests/fixtures/face.ts','assets/portrait.jpg'])
   expect(triggers('apps/mobile/'+file)).toBe(true);
 });
+
+test('only submitted native fingerprints can receive mobile updates',()=>{
+ const script=join(workflows,'../../scripts/release/mobile-mode.sh');
+ for(const platform of ['android','ios']){
+  const hash='a'.repeat(40);
+  const tag='mobile-'+platform+'-build/'+hash;
+  const reason=platform==='ios'?'expoAutolinkingIos':'expoAutolinkingAndroid';
+  const sources=[{id:'expoConfig'},{reasons:[reason]},...['plugins','modules','../../patches'].map(filePath=>({filePath,hash}))];
+  function route(mode:string,refs:string,inputs=sources){
+   const result=Bun.spawnSync(['bash','-c',`
+    gh(){ printf '%s' "$REFS"; }
+    source "$1" "$2" "$3" /dev/stdin
+   `,'test',script,platform,mode],{
+    env:{...process.env,REFS:refs,GITHUB_REPOSITORY:'test/granea'},
+    stdin:Buffer.from(JSON.stringify({hash,sources:inputs})),
+   });
+   return result.success?result.stdout.toString().trim():null;
+  }
+  const submitted=JSON.stringify([{ref:'refs/tags/'+tag}]);
+  expect(route('auto','[]')).toBe(platform+'=build\n'+platform+'_tag='+tag);
+  expect(route('auto',submitted)).toBe(platform+'=update\n'+platform+'_tag=');
+  expect(route('build',submitted)).toBe(platform+'=build\n'+platform+'_tag=');
+  expect(route('update','[]')).toBeNull();
+  expect(route('auto',submitted,sources.slice(1))).toBeNull();
+  expect(route('auto',submitted,sources.slice(0,-1))).toBeNull();
+ }
+});

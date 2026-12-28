@@ -1,32 +1,34 @@
 # AGENTS.md
 
-Granea is a local photo editor for iOS and Android. Editing should stay responsive on low- and mid-range phones. Judge performance on a release build running on a representative device.
+Granea edits locally on iOS and Android. Check responsiveness on representative low- and mid-range devices with release builds.
 
 ## Architecture
+
+App files are relative to `apps/mobile/`.
 
 | Path | Responsibility |
 | --- | --- |
 | `apps/mobile` | Expo and React Native app |
-| `apps/mobile/src/app/` | Expo Router routes and native stack layout |
-| `apps/mobile/src/editor/model.ts` | Pure edit model, adjustments, recipes, and history |
-| `apps/mobile/src/editor/presets.ts` and `apps/mobile/src/editor/colombia-looks.ts` | Pure presets and looks. Saved edits store only the preset id, so changing a released value changes them |
-| `apps/mobile/src/render/shader.ts` | SkSL source and uniforms shared by preview and export |
-| `apps/mobile/src/render/engine.tsx` | Skia preview and offscreen export |
-| `apps/mobile/src/library/storage.ts` | Local photo files, previews, library file, and other persisted preferences |
-| `apps/mobile/src/library/library-codec.ts` and `apps/mobile/src/editor/edit-codec.ts` | Pure validation, migration, and serialization of persisted data |
-| `apps/mobile/src/makeup/face.ts`, `apps/mobile/src/makeup/makeup.ts`, `apps/mobile/src/makeup/makeup-geometry.ts`, and `apps/mobile/src/makeup/makeup-shader.ts` | Pure face landmarks, makeup settings, shapes, and SkSL |
-| `apps/mobile/src/camera/develop-queue.ts`, `develop-runner.ts`, and `darkroom-queue.ts` | Pure state of the photos still to develop, the serial runner, and the import of each one |
-| `apps/mobile/src/film/` | Simulated films: pure parameters, table generator and halation maths, plus textures and controls. The data has its own license in `NOTICE.md` |
-| `apps/mobile/src/masks/` | Local masks: pure list model, codec, SkSL and area maths, plus detection, files, texture, and panel |
-| `apps/mobile/src/frames/` | Film borders in millimetres: pure geometry, edge lettering and SkSL, plus the text texture and controls. See [docs/film-frames.md](docs/film-frames.md) |
-| `apps/mobile/src/lens/` | Lens blur: pure settings and depth model, map refinement, SkSL passes, scans, and panel. See [ADR 8](docs/adr/0008-lens-blur-from-estimated-depth.md) |
-| `apps/mobile/modules/granea-face-landmarks` | On-device face landmark detector (MediaPipe Face Landmarker on Android, Vision on iOS), and the segmentation and depth models |
-| `apps/mobile/src/backup` and `apps/mobile/modules/granea-backup` | Backup manifest, merge plan, journaled restore, and the streaming ZIP reader and writer |
-| `apps/mobile/modules/granea-photo-encoder` | HEIF encoder and Ultra HDR writer. See [ADR 5](docs/adr/0005-heif-and-hdr-export.md) |
-| `apps/mobile/src/widget` and `apps/mobile/modules/granea-widget` | Home screen widget with the latest photos: pure selection and sync, and the native widget. See [docs/widget.md](docs/widget.md) |
-| `apps/mobile/src/camera/use-volume-shutter.ts` and `apps/mobile/modules/granea-volume-shutter` | Volume buttons as the shutter: activity keys on Android, `AVCaptureEventInteraction` on iOS 17.2 and later |
-| `apps/mobile/src/components/ui/ui.tsx` and `apps/mobile/src/theme/theme.ts` | Shared controls, typography, colors, and styling |
-| `apps/mobile/src/components/ui/motion.ts`, `press.tsx`, `haptics.ts`, and `toast.tsx` | Shared durations and easings, touch feedback, haptics, and short messages. Use these instead of a raw `Pressable`, `Vibration`, or local timings |
+| `src/app/` | Expo Router routes and native stack layout |
+| `src/editor/model.ts` | Pure edit model, adjustments, recipes, and history |
+| `src/editor/presets.ts` and `src/editor/colombia-looks.ts` | Pure presets and looks. Saved edits store only the preset id, so changing a released value changes them |
+| `src/render/shader.ts` | SkSL source and uniforms shared by preview and export |
+| `src/render/engine.tsx` | Skia preview and offscreen export |
+| `src/library/storage.ts` | Local photo files, previews, library file, and other persisted preferences |
+| `src/library/library-codec.ts` and `src/editor/edit-codec.ts` | Pure persistence validation, migration and serialization |
+| `src/makeup/face.ts`, `src/makeup/makeup.ts`, `src/makeup/makeup-geometry.ts`, and `src/makeup/makeup-shader.ts` | Pure face landmarks, makeup settings, shapes, and SkSL |
+| `src/camera/develop-queue.ts`, `develop-runner.ts`, and `darkroom-queue.ts` | Pending photo state, serial development and import |
+| `src/film/` | Simulated films: pure parameters, table generator and halation maths, plus textures and controls. The data has its own license in `NOTICE.md` |
+| `src/masks/` | Local masks: pure list model, codec, SkSL and area maths, plus detection, files, texture, and panel |
+| `src/frames/` | Film borders in millimetres: pure geometry, edge lettering and SkSL, plus the text texture and controls. See [docs/film-frames.md](docs/film-frames.md) |
+| `src/lens/` | Lens blur: pure settings and depth model, map refinement, SkSL passes, scans, and panel. See [ADR 8](docs/adr/0008-lens-blur-from-estimated-depth.md) |
+| `modules/granea-face-landmarks` | On-device face landmark detector (MediaPipe Face Landmarker on Android, Vision on iOS), and the segmentation and depth models |
+| `src/backup` and `modules/granea-backup` | Backup manifest, merge plan, journaled restore, and the streaming ZIP reader and writer |
+| `modules/granea-photo-encoder` | HEIF encoder and Ultra HDR writer. See [ADR 5](docs/adr/0005-heif-and-hdr-export.md) |
+| `src/widget` and `modules/granea-widget` | Home screen widget with the latest photos: pure selection and sync, and the native widget. See [docs/widget.md](docs/widget.md) |
+| `src/camera/use-volume-shutter.ts` and `modules/granea-volume-shutter` | Volume buttons as the shutter: activity keys on Android, `AVCaptureEventInteraction` on iOS 17.2 and later |
+| `src/components/ui/ui.tsx` and `src/theme/theme.ts` | Shared controls, typography, colors, and styling |
+| `src/components/ui/motion.ts`, `press.tsx`, `haptics.ts`, and `toast.tsx` | Shared durations and easings, touch feedback, haptics, and short messages. Use these instead of a raw `Pressable`, `Vibration`, or local timings |
 | `packages/*` | Workspace libraries when shared code is needed |
 | `apps/mobile/src/components/ui/tab-header.tsx` and `empty-state.tsx` | The bar on top of every tab, and the notice that fills an empty place. Pushed pages and modals use `Header`, which has the same height |
 | `docs/adr` | Architecture decisions |
@@ -96,7 +98,7 @@ Use Argent on a supported device to investigate UI and performance issues. Follo
 - Fonts are imported one weight at a time. The `@expo-google-fonts/*` package root bundles every weight.
 - Translation keys passed to `t()` must exist in `localization/copy.ts`. A unit test scans the source for missing keys.
 - GitHub Actions are pinned to a commit SHA with the tag in a comment. `scripts/lint/workflows.test.ts` rejects tags and branches.
-- Release builds can reach only Nexo (`nexo.evuo.cc`), for error reports and feedback. `plugins/with-release-network.cjs` trusts no certificate for any other host. Granea must keep working without network access. See [ADR 6](docs/adr/0006-error-reports-and-feedback.md).
+- Release builds can reach only Nexo (`nexo.evuo.cc`) for diagnostics, flags and feedback and Expo (`u.expo.dev`, `assets.eascdn.net`) for OTA updates. `plugins/with-release-network.cjs` trusts no certificate for any other host. Granea must keep working without network access. See [ADR 6](docs/adr/0006-error-reports-and-feedback.md).
 - Report handled failures with `reportError(area, error)` from `lib/report-error.ts`, next to the dialog or fallback. It skips cancellations and denied permissions. Never put photos, file names, or face data in a report.
 - MediaPipe reports usage to Google in two ways. The Java uploader stays out of the Android app: the face landmarks module excludes `com.google.android.datatransport` and replaces it with no-op classes. The native Clearcut client inside `libmediapipe_tasks_jni.so` cannot be removed, so it ships, and only the network configuration of release builds stops it. Release manifests also drop `ACCESS_NETWORK_STATE`. `scripts/lint/androidTelemetry.test.ts` checks the configuration, and `bun scripts/release/check-android-artifact.ts <apk or aab>` checks a built release. Run the second one before changing the MediaPipe version.
 - Face detection can fail only in release builds, when R8 removes a class MediaPipe finds by name. After changing the MediaPipe version, the R8 rules, or the face landmarks module, run `pnpm run test:release-face <release apk>` with one Android emulator running. It installs the APK, starts it with the `cc.evuo.granea.faceCheck` extra, and fails unless the app logs landmarks for the bundled portrait.

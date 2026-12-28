@@ -3,6 +3,11 @@
     "name": "Granea",
     "slug": "granea",
     "version": "0.3.3",
+    "runtimeVersion": { "policy": "fingerprint" },
+    "updates": {
+      "url": "https://u.expo.dev/fe9091fb-04d6-4e31-b52b-5148b0d85f3e",
+      "fallbackToCacheTimeout": 0
+    },
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "scheme": "granea",

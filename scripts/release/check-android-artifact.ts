@@ -1,13 +1,13 @@
 /**
- * Inspects a built Android release artifact (APK or AAB) and fails when it could send data to anyone but Nexo:
+ * Inspects a built Android release artifact (APK or AAB) and fails when it could send data to unapproved hosts:
  *
  *   bun scripts/release/check-android-artifact.ts apps/mobile/android/app/build/outputs/apk/release/app-release.apk
  *
- * Granea connects only to Nexo, for error reports and feedback. MediaPipe Tasks reports usage metrics to Google in two ways: its Java logger
+ * Granea connects to Nexo and EAS Update. MediaPipe Tasks reports usage metrics to Google in two ways: its Java logger
  * uploads through Google's datatransport libraries, and from 1.2.0 its native library carries a
  * Clearcut client of its own. The build leaves datatransport out. The native client cannot be
  * removed, so it is in the app. It posts through HttpURLConnection, and what keeps it from sending
- * anything is a network security configuration that trusts no certificate for any host but Nexo's.
+ * anything is a network security configuration that trusts no certificate for any host outside the allowlist.
  * This check proves on the artifact that the configuration is there, that the Java uploader is absent,
  * and that the native client is nowhere but in the one library known to carry it. The artifact is the only place where a dependency upgrade that changes this would show.
  */
@@ -33,8 +33,8 @@ const nativeUploaderStrings=['play.googleapis.com/log','PortableClearcutUploader
  */
 const nativeUploaderAllowed=['libmediapipe_tasks_jni.so'];
 const forbiddenManifestStrings=['android.permission.ACCESS_NETWORK_STATE','com.google.android.datatransport'];
-/** The only host release builds may reach. The same one as in plugins/with-release-network.cjs. */
-const allowedHost='nexo.evuo.cc';
+/** The hosts release builds may reach. The same list as in plugins/with-release-network.cjs. */
+const allowedHosts=['assets.eascdn.net','nexo.evuo.cc','u.expo.dev'].join();
 const requiredClasses=['Lcom/google/mediapipe/framework/Graph;'];
 // `libmediapipe_tasks_jni.so` links against `libLiteRt.so` since 1.5.0 and fails to load without it.
 const requiredFiles=['libmediapipe_tasks_jni.so','libLiteRt.so','assets/face_landmarker.task'];
@@ -74,7 +74,7 @@ function namedHosts(config:Uint8Array){
  return [...new Set(texts.flatMap(text=>text.match(/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/g)??[]))];
 }
 
-/** Reasons the artifact must not ship. Empty when it can only reach Nexo and still has face detection. */
+/** Reasons the artifact must not ship. Empty when it can only reach approved hosts and still has face detection. */
 export function artifactProblems({manifest,dex,files,libraries,networkConfigs}:Artifact):string[]{
  const problems:string[]=[];
  for(const text of forbiddenManifestStrings)if(contains(manifest,text))problems.push('The manifest contains '+text+'.');
@@ -83,7 +83,7 @@ export function artifactProblems({manifest,dex,files,libraries,networkConfigs}:A
  if(!config||others.length)problems.push('Expected one network security configuration and found '+networkConfigs.length+'.');
  else{
   const hosts=namedHosts(config);
-  if(hosts.join()!==allowedHost)problems.push('The network security configuration must name only '+allowedHost+', and it names '+(hosts.join(', ')||'nothing')+'.');
+  if(hosts.sort((a,b)=>a.localeCompare(b)).join()!==allowedHosts)problems.push('The network security configuration must name only '+allowedHosts+', and it names '+(hosts.join(', ')||'nothing')+'.');
   if(!contains(config,'base-config')||!contains(config,'trust-anchors'))problems.push('The network security configuration does not restrict other hosts.');
  }
  const classes=new Set(dex.flatMap(definedClasses));
@@ -139,5 +139,5 @@ if(import.meta.main){
  const problems=artifactProblems(readArtifact(path));
  for(const problem of problems)console.error('✗ '+problem);
  if(problems.length)process.exit(1);
- console.log('✓ '+path+' can only reach '+allowedHost+', has no Java metrics uploader, no Clearcut client outside '+nativeUploaderAllowed.join(', ')+', and includes MediaPipe face detection.');
+ console.log('✓ '+path+' can only reach '+allowedHosts+', has no Java metrics uploader, no Clearcut client outside '+nativeUploaderAllowed.join(', ')+', and includes MediaPipe face detection.');
 }

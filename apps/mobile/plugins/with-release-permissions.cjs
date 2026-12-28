@@ -2,8 +2,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { withDangerousMod } = require('expo/config-plugins');
 
-// Debug builds need SYSTEM_ALERT_WINDOW for the dev overlay. INTERNET stays for error reports and feedback,
-// limited to one server by `with-release-network.cjs`. Nothing reads the network state.
+// Debug builds need SYSTEM_ALERT_WINDOW for the dev overlay. INTERNET stays for Nexo and EAS Update,
+// limited to approved hosts by `with-release-network.cjs`. Nothing reads the network state.
 const removedPermissions = [
   'android.permission.SYSTEM_ALERT_WINDOW',
   'android.permission.ACCESS_NETWORK_STATE',

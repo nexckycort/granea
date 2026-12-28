@@ -3,12 +3,22 @@ name: Mobile release build
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: Choose automatically, force a store build or require a compatible OTA
+        type: choice
+        options: [auto, build, update]
+        default: auto
+        required: true
       platform:
-        description: Platform to build
+        description: Platform to release
         required: true
         type: choice
         options: [all, android, ios]
         default: all
+
+concurrency:
+  group: granea-mobile-release
+  cancel-in-progress: false
 
 permissions:
   actions: read
@@ -21,9 +31,75 @@ jobs:
     with:
       reuse_quality: true
 
-  build-ios:
+  decide:
     needs: check
-    if: github.ref == 'refs/heads/main' && (inputs.platform == 'all' || inputs.platform == 'ios')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      android: ${{ steps.route.outputs.android }}
+      ios: ${{ steps.route.outputs.ios }}
+      android_tag: ${{ steps.route.outputs.android_tag }}
+      ios_tag: ${{ steps.route.outputs.ios_tag }}
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3
+        with:
+          cache: true
+          install: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.5.0
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
+        with:
+          eas-version: 28.5.0
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Compare native fingerprints with successful store submissions
+        id: route
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM: ${{ inputs.platform }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          for target in android ios; do
+            if [[ "$PLATFORM" != all && "$PLATFORM" != "$target" ]]; then continue; fi
+            file="$RUNNER_TEMP/$target.json"
+            eas fingerprint:generate --platform "$target" --environment production --json --non-interactive | sed -n '/^{/,$p' > "$file"
+            bash ../../scripts/release/mobile-mode.sh "$target" "$MODE" "$file" | tee -a "$GITHUB_OUTPUT"
+          done
+      - name: Publish compatible updates
+        if: steps.route.outputs.android == 'update' || steps.route.outputs.ios == 'update'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANDROID: ${{ steps.route.outputs.android }}
+          IOS: ${{ steps.route.outputs.ios }}
+        run: |
+          target=all
+          if [[ "$ANDROID" != update ]]; then target=ios; fi
+          if [[ "$IOS" != update ]]; then target=android; fi
+          # An unrelated push (e.g. landing page) does not dispatch a replacement release.
+          gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...main" | jq -e '
+            .status == "identical" or
+            (.status == "ahead" and (.files | length) < 300 and
+              all(.files[] | (.filename, .previous_filename // empty);
+                test("^(apps/mobile/|packages/|patches/|package[.]json$|pnpm-(lock|workspace)[.]yaml$)") | not))
+          ' >/dev/null || { echo "::error::Cannot confirm this is the latest mobile revision"; exit 1; }
+          eas update --platform "$target" --channel production --environment production --message "main $GITHUB_SHA" --non-interactive
+
+  build-ios:
+    needs: decide
+    if: needs.decide.outputs.ios == 'build'
     uses: ./.github/workflows/mobile-build.yml
     with:
       platform: ios
@@ -44,8 +120,8 @@ jobs:
       ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
 
   build-android:
-    needs: check
-    if: github.ref == 'refs/heads/main' && (inputs.platform == 'all' || inputs.platform == 'android')
+    needs: decide
+    if: needs.decide.outputs.android == 'build'
     uses: ./.github/workflows/mobile-build.yml
     with:
       platform: android
@@ -64,3 +140,29 @@ jobs:
       run_id: ${{ github.run_id }}
     secrets:
       ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+
+  record-android:
+    needs: [decide, submit-android]
+    if: needs.decide.outputs.android_tag != ''
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record submitted native fingerprint
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.decide.outputs.android_tag }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+
+  record-ios:
+    needs: [decide, submit-ios]
+    if: needs.decide.outputs.ios_tag != ''
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record submitted native fingerprint
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.decide.outputs.ios_tag }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"

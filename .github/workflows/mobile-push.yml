@@ -1,0 +1,22 @@
+name: Dispatch mobile release
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/**'
+      - 'patches/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+
+# Store submission checks the workflow_dispatch event, including in Google's OIDC policy.
+permissions:
+  actions: write
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run mobile-release.yml --repo "$GITHUB_REPOSITORY" --ref main -f mode=auto -f platform=all

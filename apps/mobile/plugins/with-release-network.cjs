@@ -4,7 +4,7 @@ const { withDangerousMod } = require('expo/config-plugins');
 
 // Error reports and feedback go to Nexo, so release builds keep the INTERNET permission. MediaPipe's native
 // library also carries a usage reporter that posts to Google through HttpURLConnection and cannot be removed.
-// This configuration trusts no certificate for any host but Nexo, so every other secure connection made
+// This configuration trusts no certificate for any host outside Nexo and EAS Update, so every other secure connection made
 // through Android's own network stack fails before a request is sent. `scripts/release/check-android-artifact.ts`
 // checks it on the built app.
 const host = 'nexo.evuo.cc';
@@ -15,6 +15,8 @@ const networkConfig = `<?xml version="1.0" encoding="utf-8"?>
   </base-config>
   <domain-config cleartextTrafficPermitted="false">
     <domain includeSubdomains="false">${host}</domain>
+    <domain includeSubdomains="false">u.expo.dev</domain>
+    <domain includeSubdomains="false">assets.eascdn.net</domain>
     <trust-anchors>
       <certificates src="system"/>
     </trust-anchors>

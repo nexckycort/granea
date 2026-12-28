@@ -17,7 +17,7 @@ The production profile builds a signed Android App Bundle and an App Store distr
 2. Upload the first signed AAB manually in Play Console. Use internal testing to verify import, editing, export and sharing on Android before promoting a build. Play may require closed testing and production access, depending on the developer account.
 3. Complete the Main store listing and App content forms, including Data safety, ads, app access, target audience and content rating. Use the [listing copy](../apps/mobile/store/listing.md) and [privacy policy](../apps/mobile/store/privacy.md) as source material. Add device screenshots and a feature graphic for the release build.
 4. **Submit mobile build** downloads the signed AAB from the selected GitHub Actions run and uploads it to internal testing. Promote the tested release in Play Console when ready.
-5. Android submission exchanges GitHub OIDC for a short-lived Android Publisher token. Enable IAM Service Account Credentials and Security Token Service in `granea-play`. The `github-actions/github` provider maps `google.subject` to `assertion.repository_id`. Restrict it to manual releases from `nexckycort/granea` (ID `1503842843`) on main through `store-submit.yml`. Grant that subject Workload Identity User on the Granea Play service account. Both caller and submit job need `id-token: write`.
+5. Android submission exchanges GitHub OIDC for a short-lived Android Publisher token. Enable IAM Service Account Credentials and Security Token Service in `granea-play`. The `github-actions/github` provider maps `google.subject` to `assertion.repository_id`. Restrict it to workflow_dispatch releases from `nexckycort/granea` (ID `1503842843`) on main through `store-submit.yml`. Grant that subject Workload Identity User on the Granea Play service account. Both caller and submit job need `id-token: write`.
 
 [Google Play app setup](https://support.google.com/googleplay/android-developer/answer/9859152) · [Expo Submit for Android](https://docs.expo.dev/submit/android/)
 
@@ -55,9 +55,15 @@ The extension is left out because it breaks the release build until it is signed
 
 ## GitHub Actions
 
-Run **Mobile release build** from `main` for Android, iOS or both. GitHub runs `eas build --local` on Ubuntu and macOS in parallel. Expo manages signing credentials and build numbers. The workflow verifies native modules before compilation and checks each signed binary before retaining it for 14 days.
+Each mobile push to `main` dispatches **Mobile release build** for both platforms. Dispatch preserves the store OIDC restrictions. Runs are serialized. Manual runs can select either platform or both and use `auto`, `build` or `update`.
 
-Once all selected builds pass, GitHub sends the AAB to Google Play internal testing and the IPA to TestFlight directly. Public release and review are separate store actions.
+After checks, CI generates a production fingerprint per platform. The first run builds both binaries. A successful submission records a `mobile-<platform>-build/<fingerprint>` tag. Auto mode publishes an EAS Update for each matching platform and builds the others. Forced updates fail without a match. A standalone submission retry does not create a tag, so the next automatic run may rebuild.
+
+The production profile and updates share the `production` channel. **Promoting a binary to the public store also gives compatible public installations access to future main updates.** Older binaries without expo-updates cannot receive them. Check the channel mapping in EAS before promotion. Test by opening a fresh internal build offline, then online and restarting after an OTA download. Confirm a JS-only change keeps the runtime and a native plugin change triggers a build.
+
+For native releases, GitHub runs `eas build --local` on Ubuntu and macOS in parallel. Expo manages signing credentials and build numbers. The workflow verifies native modules before compilation and checks each signed binary before retaining it for 14 days.
+
+As each build passes, GitHub sends the AAB to Google Play internal testing and the IPA to TestFlight directly. Public release and review are separate store actions.
 
 If an upload fails, check the destination for the build number before retrying. Run **Submit mobile build** on `main` with the platform and the numeric GitHub Actions run ID of the original release. The retry downloads the verified artifact without rebuilding it.
 

@@ -26,10 +26,11 @@ test('release builds remove unused permissions and the metrics scheduler from th
  expect(plugin.releaseManifest).toContain('android:networkSecurityConfig="@xml/granea_network"');
 });
 
-test('release builds trust one host, the one the app reports to',()=>{
+test('release builds trust only Nexo and the two Expo update endpoints',()=>{
  const {host,networkConfig}=require(join(mobile,'plugins/with-release-network.cjs')) as {host:string;networkConfig:string};
  expect(readFileSync(join(mobile,'src/diagnostics/nexo.ts'),'utf8')).toContain("endpoint='https://"+host+"'");
- expect([...networkConfig.matchAll(/<domain [^>]*>([^<]+)</g)].map(match=>match[1])).toEqual([host]);
+ expect([...networkConfig.matchAll(/<domain [^>]*>([^<]+)</g)].map(match=>match[1])).toEqual([host,'u.expo.dev','assets.eascdn.net']);
+ expect(networkConfig).not.toContain('includeSubdomains="true"');
  expect(networkConfig).toMatch(/<base-config cleartextTrafficPermitted="false">\s*<trust-anchors\/>\s*<\/base-config>/);
  expect(networkConfig).not.toContain('src="user"');
  const config=JSON.parse(readFileSync(join(mobile,'app.json'),'utf8')) as {expo:{plugins:unknown[]}};
@@ -112,20 +113,20 @@ test('the artifact check reads the classes a dex file defines, not the ones it m
 });
 
 const secured=bytes('android.permission.INTERNET','networkSecurityConfig');
-const networkConfigs=[bytes('network-security-config','base-config','trust-anchors','domain','nexo.evuo.cc')];
+const networkConfigs=[bytes('network-security-config','base-config','trust-anchors','domain','nexo.evuo.cc','u.expo.dev','assets.eascdn.net')];
 
-test('the artifact check accepts a build that only reaches Nexo and has face detection',()=>{
+test('the artifact check accepts a build that only reaches Nexo and EAS Update and has face detection',()=>{
  expect(artifactProblems({networkConfigs,manifest:secured,dex:[dex([face,stand])],files,libraries:library('mediapipe')})).toEqual([]);
 });
 
 test('the artifact check rejects an open network, an uploader, and a missing detector',()=>{
  const clean={networkConfigs,manifest:secured,dex:[dex([face])],files,libraries:library()};
  const utf16=(...texts:string[])=>new Uint8Array(Buffer.from(texts.join('\0'),'utf16le'));
- expect(artifactProblems({...clean,manifest:utf16('networkSecurityConfig'),networkConfigs:[utf16('network-security-config','base-config','trust-anchors','nexo.evuo.cc')]})).toEqual([]);
+ expect(artifactProblems({...clean,manifest:utf16('networkSecurityConfig'),networkConfigs:[utf16('network-security-config','base-config','trust-anchors','nexo.evuo.cc','u.expo.dev','assets.eascdn.net')]})).toEqual([]);
  expect(artifactProblems({...clean,manifest:bytes('android.permission.INTERNET')})).toEqual(['The manifest has no network security configuration.']);
  expect(artifactProblems({...clean,networkConfigs:[]})).toHaveLength(1);
- expect(artifactProblems({...clean,networkConfigs:[bytes('base-config','trust-anchors','nexo.evuo.cc','play.googleapis.com')]})).toHaveLength(1);
- expect(artifactProblems({...clean,networkConfigs:[bytes('nexo.evuo.cc')]})).toHaveLength(1);
+ expect(artifactProblems({...clean,networkConfigs:[bytes('base-config','trust-anchors','nexo.evuo.cc','u.expo.dev','assets.eascdn.net','play.googleapis.com')]})).toHaveLength(1);
+ expect(artifactProblems({...clean,networkConfigs:[bytes('nexo.evuo.cc','u.expo.dev','assets.eascdn.net')]})).toHaveLength(1);
  expect(artifactProblems({...clean,manifest:bytes('networkSecurityConfig','android.permission.ACCESS_NETWORK_STATE','com.google.android.datatransport.runtime.backends.TransportBackendDiscovery')}).length).toBe(2);
  const uploader='Lcom/google/android/datatransport/cct/internal/LogRequest;';
  expect(artifactProblems({...clean,dex:[dex([face]),dex([uploader])]})).toEqual(['The metrics uploader class '+uploader+' is in the app.']);
