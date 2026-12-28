@@ -6,7 +6,7 @@ function integration(name:string,...args:string[]){
  if(result.exitCode!==0)throw new Error(result.stderr.toString());
 }
 
-test('finder menus load films, favorites and kits and close after framing',()=>integration('finder-menu'));
+test('camera settings load films, favorites and kits',()=>integration('finder-menu'));
 test('camera only forwards user controls to a started foreground session',()=>integration('camera'),30_000);
 test('holding the viewfinder changes the format without disturbing focus and zoom',()=>integration('viewfinder-touch'),30_000);
 test('camera settings toggle the horizon and forward only shared gravity readings',()=>integration('level'));

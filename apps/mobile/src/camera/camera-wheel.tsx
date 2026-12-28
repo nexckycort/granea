@@ -28,7 +28,7 @@ const Thumbnail=memo(function Thumbnail({sample,edit}:{sample:Sample;edit:Return
 
 const loadSample=()=>assetFile(images.portrait);
 
-export function CameraWheel({variant,items,look,select,favorites,toggleFavorite}:{variant:'strip'|'catalog';favorites:Profile['id'][];toggleFavorite:(id:Profile['id'])=>void;items:Profile[];look:CameraLook;select:(item:Profile)=>void}){
+export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favorites:Profile['id'][];toggleFavorite:(id:Profile['id'])=>void;items:Profile[];look:CameraLook;select:(item:Profile)=>void}){
  const t=useTranslation();
  const ref=useRef<FlatList<Profile>>(null);
  const [open,setOpen]=useState(false);
@@ -59,7 +59,8 @@ export function CameraWheel({variant,items,look,select,favorites,toggleFavorite}
   return matchesCamera(query,item.name,t(item.name),item.format,t(item.format),finders[item.id].code,t(item.tip),t(decadeOf[item.id]))
    ?[{item,index,favorite}]:[];
  }):[];
- if(variant==='strip')return <View style={styles.wheel} onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
+ return <><View style={styles.actions}>
+ <View style={styles.wheel} onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
   {width>0?<FlatList ref={ref} key={width} horizontal data={items} initialScrollIndex={Math.max(0,current)}
    initialNumToRender={5} windowSize={3} keyExtractor={item=>item.id}
    contentContainerStyle={{paddingHorizontal:(width-step)/2}}
@@ -85,18 +86,16 @@ export function CameraWheel({variant,items,look,select,favorites,toggleFavorite}
      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name,selected&&{color:finders[item.id].accent}]}>{t(item.name)}</Text>
     </Press>;
    }}/> :null}
- </View>;
- return <>
- <View style={styles.actions}>
- <Press accessibilityRole="button" accessibilityState={{selected:favorites.includes(profile)}} accessibilityLabel={t('Cambiar cámara favorita')} onPress={()=>{toggleFavorite(profile);haptic('tap');}} style={styles.browse}>
-  <Heart size={16} color={favorites.includes(profile)?C.amber:C.sand} fill={favorites.includes(profile)?C.amber:'none'}/><Txt size={14} color={favorites.includes(profile)?C.amber:C.sand}>{t('Favorita')}</Txt>
- </Press>
- <Press accessibilityRole="button" onPress={()=>{setMode('Todas');setDecade(allDecades);setQuery('');setOpen(true);}} style={styles.browse}>
-  <LayoutGrid size={16} color={C.sand}/><Txt size={14} color={C.sand}>{t('Explorar cámaras')}</Txt>
+ </View>
+ <Press accessibilityRole="button" accessibilityLabel={t('Explorar cámaras')} onPress={()=>{setMode('Todas');setDecade(allDecades);setQuery('');setOpen(true);}} style={styles.browse}>
+  <LayoutGrid size={20} color={C.sand}/>
  </Press>
  </View>
  <Sheet visible={open} title={t('Explorar cámaras')} onClose={()=>setOpen(false)}>
-  <TextInput cursorColor={C.amber} selectionColor={C.amber} style={s.textInput} accessibilityLabel={t('Buscar cámara')} placeholder={t('Nombre, formato o escena')} placeholderTextColor={C.muted}
+  <Press accessibilityRole="button" accessibilityState={{selected:favorites.includes(profile)}} accessibilityLabel={t('Cambiar cámara favorita')} onPress={()=>{toggleFavorite(profile);haptic('tap');}} style={styles.browse}>
+  <Heart size={16} color={favorites.includes(profile)?C.amber:C.sand} fill={favorites.includes(profile)?C.amber:'none'}/><Txt size={14} color={favorites.includes(profile)?C.amber:C.sand}>{t('Favorita')}</Txt>
+ </Press>
+ <TextInput cursorColor={C.amber} selectionColor={C.amber} style={s.textInput} accessibilityLabel={t('Buscar cámara')} placeholder={t('Nombre, formato o escena')} placeholderTextColor={C.muted}
    autoCorrect={false} value={query} onChangeText={setQuery} returnKeyType="search"/>
   <Segments items={['Todas','Favoritas']} value={mode} onChange={setMode} underline/>
   <View style={styles.decades}><Chips items={[allDecades,...decades]} value={decade} onChange={setDecade}/></View>
@@ -118,10 +117,10 @@ export function CameraWheel({variant,items,look,select,favorites,toggleFavorite}
 const styles=StyleSheet.create({
  // The keyboard leaves little height, and only the list may give some up.
  decades:{flexShrink:0},
- actions:{flexDirection:'row',justifyContent:'center',gap:26},
- browse:{flexDirection:'row',alignItems:'center',gap:7,minHeight:44},
+ actions:{flexDirection:'row',alignItems:'center'},
+ browse:{minWidth:44,justifyContent:'center',flexDirection:'row',alignItems:'center',gap:7,minHeight:44},
  card:{width:'48%',margin:'1%',padding:9,gap:5,alignItems:'center',borderRadius:14,borderWidth:1,borderColor:C.line,backgroundColor:C.surface},
- wheel:{height:78},
+ wheel:{flex:1,height:78},
  item:{width:step,alignItems:'center',gap:3},
  frame:{padding:2,borderRadius:11,borderWidth:2,borderColor:'transparent'},
  photo:{width:size,height:size,borderRadius:7,overflow:'hidden',backgroundColor:C.surface},

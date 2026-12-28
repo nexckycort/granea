@@ -7,7 +7,7 @@ import {shots,type Gear} from './film';
 import {dates,inks,fonts} from '../stamp/photo-stamp';
 import {finders} from './finder';
 import {SignatureControl} from '../signature/signature-ui';
-import {FinderMenu} from './finder-menu';
+import {FilmSettings} from './finder-menu';
 import {CameraWheel} from './camera-wheel';
 import {LivePhotoCamera} from './live-photo-camera';
 import {CameraBusy,PendingRolls,useRollLab} from './roll-lab';
@@ -128,6 +128,7 @@ export function AnalogCameraScreen({back,onUse,onCapture,onPick,openLast,develop
      <Txt size={17} color={finders[profile.id].accent}>{t(profile.name)}</Txt>
      <Txt size={14} color={C.ink}>{t(profile.tip)}</Txt>
     </View>
+    <FilmSettings prefs={prefs} look={look} change={patch=>setPrefs(p=>({...p,...patch}))}/>
     <Button secondary disabled={locked} onPress={()=>{pickAfterClose.current=true;setSettings(false);}}>{t('Importar')}</Button>
     <Txt size={13} color={C.muted}>{t('Formato')}</Txt>
     <Chips items={[profileFormat,...formats.map(formatLabel)]} value={prefs.format?formatLabel(prefs.format):profileFormat}
@@ -159,15 +160,13 @@ export function AnalogCameraScreen({back,onUse,onCapture,onPick,openLast,develop
  const formatName=prefs.format?t(formatLabel(prefs.format)):t(profile.format);
  const minimalButton=<IconButton icon={prefs.minimal?Maximize2:Minimize2} label={t(prefs.minimal?'Mostrar todos los controles':'Modo mínimo')} haptic="tap" size={19}
   onPress={()=>setPrefs(p=>({...p,minimal:!p.minimal}))}/>;
- const wheel=(variant:'strip'|'catalog')=><CameraWheel variant={variant} favorites={prefs.favorites} toggleFavorite={toggleFavorite} look={look} key={first.join(',')} items={ordered} select={item=>setPrefs(p=>({...p,profile:item.id}))}/>;
+ const wheel=<CameraWheel favorites={prefs.favorites} toggleFavorite={toggleFavorite} look={look} key={first.join(',')} items={ordered} select={item=>setPrefs(p=>({...p,profile:item.id}))}/>;
  const deck=prefs.minimal
   ?<View accessible accessibilityLabel={t('Cámara actual: {name}',{name:t(profile.name)})} accessibilityValue={{text:formatName}} style={styles.deck}>
    <Txt color={accent}>{t(profile.name)}</Txt>
    <Txt color={accent} size={11} style={styles.format}>{formatName}</Txt>
   </View>
-  :<FinderMenu prefs={prefs} look={look} profile={profile} formats={steps} change={patch=>setPrefs(p=>({...p,...patch}))}>
-   {wheel('catalog')}
-  </FinderMenu>;
+  :prefs.roll?<Txt size={12} color={accent} style={{textAlign:'center'}}>{prefs.roll.used} / {prefs.roll.size}</Txt>:null;
  return <View style={s.screen} onLayout={({nativeEvent:{layout:{width,height}}})=>setArea({width,height})}>
   <View pointerEvents="box-none" style={full?styles.over:undefined} onLayout={event=>setHeaderHeight(event.nativeEvent.layout.height)}>
    <View pointerEvents="box-none">
@@ -179,7 +178,7 @@ export function AnalogCameraScreen({back,onUse,onCapture,onPick,openLast,develop
   <View style={{flex:1,paddingBottom:full?0:8}}>
    {ready&&!developing&&!lab.progress&&<LivePhotoCamera renderSettings={cameraSettings} look={look} timer={prefs.timer} gear={prefs} count={shots(prefs)} durable onShoot={onUse} onCapture={(asset,rest,shotAt)=>capture([asset,...rest],shotAt)}
     quick={{on:!!prefs.fast,change:fast=>setPrefs(p=>({...p,fast}))}}
-    filters={wheel('strip')} showDials={prefs.dials} minimal={prefs.minimal} top={full?headerHeight:0} onAdjust={patch=>setPrefs(p=>({...p,...patch}))}
+    filters={wheel} showDials={prefs.dials} minimal={prefs.minimal} top={full?headerHeight:0} onAdjust={patch=>setPrefs(p=>({...p,...patch}))}
     formats={{selected:prefs.format,shown:prefs.format??profile.crop,steps,change:format=>setPrefs(p=>({...p,format}))}}
     leading={<Press accessibilityRole="button" accessibilityLabel={t('Fotos tomadas')} disabled={locked} onPress={openCaptures} style={styles.captures}>
      {latest?<Thumbnail key={latest.id} photo={latest} style={StyleSheet.absoluteFill}/>:<ImageIcon size={24} color={C.ink}/>}

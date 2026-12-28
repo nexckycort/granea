@@ -118,16 +118,14 @@ render().button.onPress();
 idle(render().native);
 
 
-const portrait={deck:'profiles',look:{profile:'field',crop:'9:16'},renderSettings:controls=>jsx('settings',{children:controls})};
+const portrait={filters:'profiles',look:{profile:'field',crop:'9:16'},renderSettings:controls=>jsx('settings',{children:controls})};
 for(const [width,height] of [[360,310],[320,560],[430,400]]){
  render(portrait).slot.onLayout({nativeEvent:{layout:{width,height}}});
- const {frame,settings,scroll}=render(portrait);
+ const {frame,settings,texts}=render(portrait);
  assert.equal(frame.width,Math.min(width,height*9/16));
  assert.equal(frame.aspectRatio,9/16);
  assert.ok(settings.children);
- assert.equal(scroll.children,'profiles');
- // The catalogue sheet opens from the deck. Its first tap must reach the button, not only hide the keyboard.
- assert.equal(scroll.keyboardShouldPersistTaps,'handled');
+ assert.ok(texts.includes('profiles'));
 }
 
 // A session that fails while an ISO request is pending must not lock the shutter after a retry.
@@ -182,7 +180,7 @@ let requests=0;
 permission={hasPermission:false,canRequestPermission:true,requestPermission:async()=>{requests++;return false;}};
 let view=render(portrait);
 assert.equal(view.empty.title,'Tu cámara de película');
-assert.equal(view.scroll.children,'profiles');
+assert.ok(view.texts.includes('profiles'));
 assert.equal(view.press.disabled,true);
 await view.permission.request();
 assert.equal(requests,1);
@@ -199,7 +197,7 @@ permission={hasPermission:true};
 platform.OS='android';
 device.hasFlash=true;
 const patches=[];
-const adjustable={deck:'profiles',onAdjust:patch=>patches.push(patch)};
+const adjustable={filters:'profiles',onAdjust:patch=>patches.push(patch)};
 render(adjustable).slot.onLayout({nativeEvent:{layout:{width:300,height:500}}});
 render(adjustable).labels.Temporizador.onPress();
 assert.deepEqual(patches.pop(),{timer:3});
@@ -231,6 +229,7 @@ render(adjustable).labels['Variar la luz'].onPress();
 assert.equal(patches.pop().light.variant,1);
 render(adjustable).labels['Activar flash'].onPress();
 view=render({...adjustable,minimal:true});
+assert.ok(!view.texts.includes('profiles'));
 assert.equal(view.ruler,undefined);
 assert.equal(view.chips,undefined);
 assert.equal(view.labels['Cambiar cámara'],undefined);
@@ -454,6 +453,6 @@ await tick();
 assert.equal(late,0);
 
 state.length=0;
-assert.equal(render({deck:'profiles'}).labels['Exposición de cámara'],undefined);
-await checkDials(()=>render({deck:'profiles',showDials:true}),device);
+assert.equal(render({filters:'profiles'}).labels['Exposición de cámara'],undefined);
+await checkDials(()=>render({filters:'profiles',showDials:true}),device);
 process.exit(0);

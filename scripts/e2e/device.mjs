@@ -66,7 +66,6 @@ export async function tapWithValue(label){
 export async function searchCamera(query){
  await tap('Cámara');
  await find('Capturar foto');
- await tapWithValue('Cámaras analógicas');
  await tap('Explorar cámaras');
  const input=await find('Nombre, formato o escena');
  run('press','@'+input.ref);

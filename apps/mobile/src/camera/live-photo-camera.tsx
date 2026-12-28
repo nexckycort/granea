@@ -1,5 +1,5 @@
 import React,{useMemo,useState} from 'react';
-import {Image,ScrollView,StyleSheet,View,useWindowDimensions} from 'react-native';
+import {Image,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {Camera,CameraOff} from 'lucide-react-native';
 import {Camera as NativeCamera} from 'react-native-vision-camera';
 import {SkiaCamera} from 'react-native-vision-camera-skia';
@@ -89,14 +89,14 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
  const {width:screenWidth}=useWindowDimensions();
  const [slot,setSlot]=useState({width:0,height:0});
  const format=look.crop??profile.crop;
- const full=!!deck&&isScreenFormat(format);
+ const full=!!filters&&isScreenFormat(format);
  const aspect=alignment?.aspect??formatRatio(format);
  // Measure after the header, pending rolls, film wheel and shutter take their space.
- const previewWidth=deck?Math.min(slot.width,slot.height*aspect):Math.min(screenWidth,380*aspect);
+ const previewWidth=filters?Math.min(slot.width,slot.height*aspect):Math.min(screenWidth,380*aspect);
  const open=onAdjust&&!minimal?control:menu;
  function place(patch:LookPatch){adjust(patch);flush();setControl(jump);}
 
- const dials=showDials&&!!deck&&!minimal&&!!gear&&!!device&&permission.hasPermission&&!session.failed;
+ const dials=showDials&&!!filters&&!minimal&&!!gear&&!!device&&permission.hasPermission&&!session.failed;
  const minimum=session.controller?.minZoom??device?.minZoom??1;
  const maximum=session.controller?.maxZoom??device?.maxZoom??1;
  const zoomed=(value:number)=>Math.max(minimum,Math.min(maximum,value));
@@ -118,7 +118,8 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
     change={setZoom} tap={()=>setZoomMenu(value=>!value)} hint={t('Desliza para ajustar. Toca para elegir un aumento.')}/>:trailing}
   </View>
  </View>;
- const header=deck?<ScrollView style={[styles.deck,{top}]} keyboardShouldPersistTaps="handled" contentContainerStyle={{width:'100%'}} bounces={false} pointerEvents={busy?'none':'auto'}>{deck}</ScrollView>:null;
+ const inset=minimal?50:gear?.roll?22:0;
+ const header=deck?<View pointerEvents="none" style={[styles.deck,{top}]}>{deck}</View>:null;
  const panel=(strip:React.ReactNode)=><View pointerEvents="box-none" style={[styles.panel,full?styles.scrim:null]}>
   {strip}
   {filters&&!minimal?<View pointerEvents={busy?'none':'auto'} style={{width:'100%'}}>{filters}</View>:null}
@@ -133,7 +134,7 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
   {shutterRow}
  </View>;
  // Without an image the notice takes the place of the viewfinder and everything else stays where it will be.
- const unavailable=(notice:React.ReactNode)=><View style={styles.unavailable}>{header}{notice}{deck?panel(null):null}{renderSettings?.(null)}</View>;
+ const unavailable=(notice:React.ReactNode)=><View style={styles.unavailable}>{header}{notice}{filters?panel(null):null}{renderSettings?.(null)}</View>;
  if(!permission.hasPermission)return unavailable(permission.canRequestPermission
   ?<EmptyState icon={Camera} title={t('Tu cámara de película')}>
    <CameraPermission reason={t('Granea usa la cámara para tomar fotos, que se guardan en este dispositivo.')} request={permission.requestPermission}/>
@@ -149,14 +150,14 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
 
  const ruler=open.kind==='ruler'?open.control:undefined;
  const floating=ruler==='light'?<LightKinds look={look} place={place}/>
-  :gear&&!compatibility&&!minimal&&(!deck||(zoomDial&&zoomMenu))?<ZoomSteps value={zoom??1} min={minimum} max={maximum} change={setZoom}/>:null;
+  :gear&&!compatibility&&!minimal&&(!filters||(zoomDial&&zoomMenu))?<ZoomSteps value={zoom??1} min={minimum} max={maximum} change={setZoom}/>:null;
  const strip=floating?<View style={[styles.strip,full?null:styles.floating]} pointerEvents={busy?'none':'auto'}>{floating}</View>:null;
  const controls=<SessionControls session={session} busy={busy} manual={!alignment} compatibility={compatibility} quick={quick}
   switchCompatibility={()=>{session.stop();setCompatibility(value=>!value);}}/>;
  const shared={device,isActive:foreground,outputs:session.outputs,constraints:session.constraints,style:StyleSheet.absoluteFill};
- return <View style={[{gap:6,alignItems:'center'},deck?styles.camera:{flexShrink:1}]}>
+ return <View style={[{gap:6,alignItems:'center'},filters?styles.camera:{flexShrink:1}]}>
   {header}
-  <View style={deck?full?styles.full:[styles.slot,{marginTop:gear?.roll?68:50}]:undefined} onLayout={deck?({nativeEvent:{layout:{width,height}}})=>setSlot({width,height}):undefined}>
+  <View style={filters?full?styles.full:[styles.slot,{marginTop:inset}]:undefined} onLayout={filters?({nativeEvent:{layout:{width,height}}})=>setSlot({width,height}):undefined}>
    {previewWidth>0&&(
   <View style={{width:previewWidth,aspectRatio:aspect,overflow:'hidden',backgroundColor:'#111'}}>
    {compatibility?<NativeCamera ref={session.nativeCamera} key={session.mode} {...shared} {...session.native} enableNativeZoomGesture enableNativeTapToFocusGesture={device.supportsFocusMetering}/>
@@ -173,11 +174,11 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
    {look.signature?<SignatureGuide width={previewWidth} height={previewWidth/aspect} share={alignment?1:filmShare(cameraEdit(look).layers)}/>:null}
   </View>)}
    {/* The tools span the screen, because a narrow photo has no room for them. */}
-   {previewWidth>0&&<View pointerEvents="box-none" style={deck?[styles.tools,{height:previewWidth/aspect}]:StyleSheet.absoluteFill}>
+   {previewWidth>0&&<View pointerEvents="box-none" style={filters?[styles.tools,{height:previewWidth/aspect}]:StyleSheet.absoluteFill}>
     {full?null:strip}
     {/* The value takes the place of the camera code. */}
-    {ruler?<View pointerEvents="none" style={[styles.value,full?{top:top+64}:null]}><ValuePill control={ruler} look={look}/></View>:null}
-    <View pointerEvents="box-none" style={[styles.overlay,{top:full?top+(gear?.roll?76:58):8}]}>
+    {ruler?<View pointerEvents="none" style={[styles.value,full?{top:top+inset+14}:null]}><ValuePill control={ruler} look={look}/></View>:null}
+    <View pointerEvents="box-none" style={[styles.overlay,{top:full?top+inset+8:8}]}>
      {/* A flash that is on stays in sight, or the next photo would surprise. */}
      {flashKind(device)&&(!minimal||flash)?<FlashButton on={flash} toggle={()=>setFlash(value=>!value)} disabled={busy}/>:<View/>}
      {session.other&&!minimal?<SwitchButton disabled={busy||adjusting} onPress={()=>{setFlash(false);session.switchCamera();}}/>:null}

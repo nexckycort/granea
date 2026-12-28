@@ -3,8 +3,7 @@ import Animated,{SensorType,useAnimatedSensor,useAnimatedStyle} from 'react-nati
 import {Chips,Txt,Button,Group,ToggleRow} from '../components/ui/ui';
 import {C} from '../theme/theme';
 import {useTranslation} from '../i18n/language-provider';
-import {flashes,drives,loadedFilm,loadFilm,stocks,type Gear} from './film';
-import {FilmControls} from '../film/film-controls';
+import {flashes,drives,type Gear} from './film';
 
 function Horizon(){
  const {sensor}=useAnimatedSensor(SensorType.GRAVITY,{interval:80});
@@ -29,11 +28,7 @@ type Controls={gear:Gear;change:(patch:Gear)=>void};
 export function GearSettings({gear,change}:Controls){
  const t=useTranslation();
  const {roll}=gear;
- const loaded=loadedFilm(gear);
  return <>
-  <Txt color={C.muted}>{t('Película')}</Txt>
-  <Chips items={stocks} value={gear.film??stocks[0]} onChange={film=>change(loadFilm(film))}/>
-  {loaded&&<FilmControls {...loaded} onChange={change}/>}
   <Txt color={C.muted}>{t('Simulación de flash')}</Txt>
   <Chips items={flashes} value={gear.flashTone??flashes[0]} onChange={flashTone=>change({flashTone})}/>
   <Txt color={C.muted}>{t('Modo de disparo')}</Txt>

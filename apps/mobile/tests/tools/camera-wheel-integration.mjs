@@ -26,14 +26,14 @@ function all(item,match,found=[]){
  else if(item?.props){if(match(item))found.push(item);all(item.props.children,match,found);}
  return found;
 }
-function render(variant='catalog'){
+function render(){
  beginRender();
- return CameraWheel({variant,items:cameras,favorites,toggleFavorite,select:item=>chosen.push(item.id),look:{profile:first.id,seed:1,exposure:0,temperature:0}});
+ return CameraWheel({items:cameras,favorites,toggleFavorite,select:item=>chosen.push(item.id),look:{profile:first.id,seed:1,exposure:0,temperature:0}});
 }
 const button=label=>all(render(),item=>item.props.accessibilityLabel===label)[0].props;
-all(render('strip'),item=>item.props.onLayout)[0].props.onLayout({nativeEvent:{layout:{width:400}}});
+all(render(),item=>item.props.onLayout)[0].props.onLayout({nativeEvent:{layout:{width:400}}});
 const wheel=()=>{
- const list=all(render('strip'),item=>item.type==='list'&&item.props.horizontal)[0].props;
+ const list=all(render(),item=>item.type==='list'&&item.props.horizontal)[0].props;
  return index=>list.renderItem({item:cameras[index],index});
 };
 const sheet=()=>all(render(),item=>item.type==='list'&&item.props.numColumns)[0].props;
@@ -58,7 +58,7 @@ assert.deepEqual(favorites,[first.id]);
 assert.equal(badges(wheel()(1)),0);
 
 // The list of all cameras answers to the same gesture and stays open.
-all(render(),item=>item.type==='press'&&all(item,child=>child.type==='grid').length)[0].props.onPress();
+button('Explorar cámaras').onPress();
 const card=()=>{const {data,renderItem}=sheet();return renderItem({item:data[1]});};
 card().props.onLongPress();
 assert.deepEqual(favorites,[first.id,second.id]);
