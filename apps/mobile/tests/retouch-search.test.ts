@@ -129,7 +129,7 @@ test('a slow phone gets its turns during the whole search, with the same result'
  const timers=spyOn(globalThis,'setTimeout');
  spies.push(timers);
  expect(await erase('Borrar',going)).toEqual(expected!);
- // One for every small part. The released search gave way at most once for each displacement and round.
+ // One for every small part, made with a timer because Bun has no idle time. The released search gave way at most once for each displacement and round.
  expect(timers.mock.calls.length).toBeGreaterThan(200);
 });
 

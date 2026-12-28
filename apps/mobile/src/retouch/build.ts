@@ -1,3 +1,4 @@
+import {pause,timerPause} from '../lib/pause';
 import {withResources} from '../render/resources';
 import type {SkImage} from '@shopify/react-native-skia';
 import {referenceColor} from './color';
@@ -13,7 +14,6 @@ import {readArea,readMask,shrinkArea} from './raster';
 import {rebuildHole} from './rebuild';
 import {smoothTone} from './smooth';
 import {underEyeTone} from './tone';
-import {pause} from './turns';
 
 const maskMargin=1.5;
 const cells=(area:Box,size:number)=>({cols:Math.max(1,Math.round(area.width/size)),rows:Math.max(1,Math.round(area.height/size))});
@@ -38,8 +38,13 @@ async function patch(image:SkImage,strokes:Stroke[],erase:boolean,cancelled:()=>
   const detail={pixels:readArea(image,window,cols*scale,rows*scale),cols:cols*scale,rows:rows*scale,scale};
   offsets=await rebuildHole(field,detail,cancelled);
   if(cancelled())return;
-  offsets??=await completeHole(field,cancelled);
-  if(cancelled())return;
+  if(!offsets){
+   // This other search draws on the GPU, which the first one may have reached in the background.
+   await timerPause();
+   if(cancelled())return;
+   offsets=await completeHole(field,cancelled);
+   if(cancelled())return;
+  }
  }else{
   await pause();
   if(cancelled())return;
@@ -49,6 +54,8 @@ async function patch(image:SkImage,strokes:Stroke[],erase:boolean,cancelled:()=>
  await pause();
  if(cancelled())return;
  const result=offsets&&await blendPatch(field,offsets.dx,offsets.dy,erase?48:100,erase?.03:0,cancelled);
+ // All of this may end in the background. What follows draws on the GPU.
+ await timerPause();
  if(cancelled())return;
  if(!result)throw noSource();
  return {
@@ -134,6 +141,8 @@ export async function addHairSelection({operations,face,settings,open,select,ren
  const width=image.width(),height=image.height();
  const read=(box:Box,cols:number,rows:number)=>readArea(image,scaled(box,width,height),cols,rows);
  const selection=await select({face,width,height,read,cancelled});
+ // The selection may end in the background. What follows draws on the GPU.
+ await timerPause();
  if(cancelled())return;
  const color=selection&&referenceColor(read(selection.box,selection.cols,selection.rows),selection.alpha);
  if(!color)throw new Error('No se distinguió el cabello en esta foto. Píntalo con el pincel.');

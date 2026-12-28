@@ -1,5 +1,6 @@
 import type {ConfidenceMask} from '../cutout/confidence';
 import {cleanRegions,colorEvidence,colorFeatures,neighborLinks,palette,relax,squaredDistance,type Raster} from '../cutout/mask-math';
+import {pause} from '../lib/pause';
 import type {Face} from '../makeup/face';
 import type {Box,HairMask} from './model';
 
@@ -114,7 +115,6 @@ function keepAttached(inside:Uint8Array,seed:Uint8Array,width:number){
  return kept;
 }
 
-const pause=()=>new Promise<void>(resolve=>{setTimeout(resolve,0);});
 /**
  * Selects hair without a trained model. The face says where hair can be and what skin looks like there,
  * then color and texture learned from around the head decide each cell, in a few rounds.

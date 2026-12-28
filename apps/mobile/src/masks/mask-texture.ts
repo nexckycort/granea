@@ -1,5 +1,6 @@
 import type {SkImage} from '@shopify/react-native-skia';
 import {useEffect,useMemo,useState} from 'react';
+import {pause} from '../lib/pause';
 import {createAreaCache} from './area-cache';
 import {dataImage,readArea} from './mask-files';
 import {rasterAreas,type LocalMask} from './mask-model';
@@ -9,7 +10,6 @@ import {areaSize} from './mask-shader';
 const areas=createAreaCache(readArea);
 // Evicted images may still be used by a mounted canvas. Leave their lifetime to Skia and GC.
 const textures:{parts:Distances[];image:SkImage}[]=[];
-const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
 
 function pack(parts:Distances[],width:number,height:number){
  const index=textures.findIndex(item=>item.parts.length===parts.length&&item.parts.every((part,i)=>part===parts[i]));
