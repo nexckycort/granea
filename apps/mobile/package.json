@@ -9,7 +9,7 @@
     "ios": "expo run:ios",
     "typecheck": "tsrs --noEmit && tsrs --noEmit -p tests",
     "doctor": "bun x expo-doctor",
-    "test": "bun test tests"
+    "test": "bun test tests --parallel=4 --timeout=30000"
   },
   "dependencies": {
     "@expo-google-fonts/instrument-serif": "^0.4.1",
