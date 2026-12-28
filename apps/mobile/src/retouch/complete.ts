@@ -3,6 +3,7 @@ import {AlphaType,type SkImage} from '@shopify/react-native-skia';
 import {chooseSources,colorTexture,guideTexture,makeLevels,settleOffsets,startMatches,type Matches,type Offsets} from './erase';
 import {distanceInside,type Field} from './field';
 import {makeImage,pixelsOf,runShader} from './raster';
+import {pause} from './turns';
 
 const patchSearch=(radius:number)=>`
 uniform shader target;
@@ -85,8 +86,6 @@ half4 main(float2 p){
  }
  return half4(half3(sum/total),1.);
 }`;
-
-const pause=()=>new Promise<void>(resolve=>{setTimeout(resolve,0);});
 
 /** Finds where to copy each cell of the hole from. `undefined` when nothing around it is usable. */
 export async function completeHole(field:Field,cancelled:()=>boolean):Promise<Offsets|undefined>{

@@ -13,6 +13,7 @@ import {readArea,readMask,shrinkArea} from './raster';
 import {rebuildHole} from './rebuild';
 import {smoothTone} from './smooth';
 import {underEyeTone} from './tone';
+import {pause} from './turns';
 
 const maskMargin=1.5;
 const cells=(area:Box,size:number)=>({cols:Math.max(1,Math.round(area.width/size)),rows:Math.max(1,Math.round(area.height/size))});
@@ -40,10 +41,15 @@ async function patch(image:SkImage,strokes:Stroke[],erase:boolean,cancelled:()=>
   offsets??=await completeHole(field,cancelled);
   if(cancelled())return;
  }else{
+  await pause();
+  if(cancelled())return;
   const found=healOffset(field);
   if(found)offsets={dx:new Float32Array(cols*rows).fill(found[0]),dy:new Float32Array(cols*rows).fill(found[1])};
  }
- const result=offsets&&blendPatch(field,offsets.dx,offsets.dy,erase?48:100,erase?.03:0);
+ await pause();
+ if(cancelled())return;
+ const result=offsets&&await blendPatch(field,offsets.dx,offsets.dy,erase?48:100,erase?.03:0,cancelled);
+ if(cancelled())return;
  if(!result)throw noSource();
  return {
   kind:'patch',strokes,offsets:result.offsets,tone:result.tone,range:result.range,

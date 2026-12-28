@@ -1,0 +1,101 @@
+// Frozen copy of the blend released before it was made faster. Tests compare against it, so never change it.
+import {holeBounds,type Field} from '../../src/retouch/field';
+import {encodeOffset,type Patch} from '../../src/retouch/membrane';
+
+/** Packs signed RGB differences around mid-grey, using the whole byte range for the largest one. */
+export function encodeTone(values:Float32Array){
+ let range=1;
+ for(const value of values)range=Math.max(range,Math.abs(value));
+ const output=new Uint8Array(values.length/3*4);
+ for(let i=0;i<values.length/3;i++){
+  for(let c=0;c<3;c++)output[i*4+c]=Math.round((values[i*3+c]!/range*.5+.5)*254);
+  output[i*4+3]=255;
+ }
+ return {tone:output,range:range/255};
+}
+
+/**
+ * Solves the smooth color correction that makes copied cells meet the photo at the edge of the hole and
+ * each other at seams (Poisson blending). The correction has no detail of its own, so it can be
+ * computed on the small grid and added to the full-resolution texture. `pull` draws it towards zero
+ * away from the edges, which stops the color of a touching object from tinting a whole fill.
+ */
+export function blendPatch(field:Field,dx:Float32Array,dy:Float32Array,limit=100,pull=0):Patch|undefined{
+ const {cols,rows,rgb,hole}=field;
+ const bounds=holeBounds(field);
+ if(!bounds)return;
+ const left=Math.max(0,bounds.left-2),top=Math.max(0,bounds.top-2);
+ const width=Math.min(cols-1,bounds.right+2)-left+1,height=Math.min(rows-1,bounds.bottom+2)-top+1;
+ const near=(x:number,y:number)=>Math.max(0,Math.min(rows-1,y))*cols+Math.max(0,Math.min(cols-1,x));
+ /** Color of a place between cells, as the shader will copy it. */
+ function read(x:number,y:number,c:number){
+  const left=Math.floor(x),top=Math.floor(y),fx=x-left,fy=y-top;
+  if(!fx&&!fy)return rgb[near(x,y)*3+c]!;
+  const row=(at:number)=>rgb[near(left,at)*3+c]!*(1-fx)+rgb[near(left+1,at)*3+c]!*fx;
+  return row(top)*(1-fy)+row(top+1)*fy;
+ }
+ // A larger jump at the edge is a line that does not meet, not a different tone to spread inwards.
+ const step=limit*.75;
+ const tone=new Float32Array(cols*rows*3);
+ const cells:number[]=[];
+ for(let y=bounds.top;y<=bounds.bottom;y++)for(let x=bounds.left;x<=bounds.right;x++)if(hole[y*cols+x])cells.push(y*cols+x);
+
+ // Per cell: up to four neighbours, and the constant part of its equation.
+ const links=new Int32Array(cells.length*4).fill(-1),degree=new Uint8Array(cells.length),constant=new Float32Array(cells.length*3);
+ cells.forEach((p,index)=>{
+  const x=p%cols,y=p/cols|0;
+  for(let side=0;side<4;side++){
+   const nx=x+[1,-1,0,0][side]!,ny=y+[0,0,1,-1][side]!;
+   if(nx<0||ny<0||nx>=cols||ny>=rows)continue;
+   const q=ny*cols+nx;
+   degree[index]!++;
+   if(!hole[q]){
+    for(let c=0;c<3;c++)constant[index*3+c]!+=Math.max(-step,Math.min(step,rgb[q*3+c]!-read(nx+dx[p]!,ny+dy[p]!,c)));
+    continue;
+   }
+   links[index*4+side]=q;
+   if(dx[p]===dx[q]&&dy[p]===dy[q])continue;
+   for(let c=0;c<3;c++){
+    const own=read(x+dx[p]!,y+dy[p]!,c),beside=read(nx+dx[p]!,ny+dy[p]!,c);
+    const across=read(x+dx[q]!,y+dy[q]!,c),theirs=read(nx+dx[q]!,ny+dy[q]!,c);
+    constant[index*3+c]!+=.5*(own-beside+across-theirs)-own+theirs;
+   }
+  }
+ });
+ const side=Math.max(bounds.right-bounds.left,bounds.bottom-bounds.top)+1;
+ const spread=Math.cos(Math.PI/(side+1))*4/(4+pull);
+ const relaxation=2/(1+Math.sqrt(1-spread*spread));
+ for(let pass=0;pass<Math.min(260,40+side*2);pass++){
+  let change=0;
+  for(let index=0;index<cells.length;index++){
+   if(!degree[index])continue;
+   const p=cells[index]!*3;
+   for(let c=0;c<3;c++){
+    let sum=constant[index*3+c]!;
+    for(let k=index*4;k<index*4+4;k++)if(links[k]!>=0)sum+=tone[links[k]!*3+c]!;
+    const delta=(sum/(degree[index]!+pull)-tone[p+c]!)*relaxation;
+    tone[p+c]!+=delta;
+    change=Math.max(change,Math.abs(delta));
+   }
+  }
+  if(change<.25)break;
+ }
+
+ // The shader blends neighbouring cells, so cells just outside continue the nearest copy.
+ const offsets=new Uint8Array(width*height*4),values=new Float32Array(width*height*3);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const gx=left+x,gy=top+y,p=gy*cols+gx,cell=y*width+x;
+  let from=hole[p]?p:-1;
+  for(let reach=1;from<0&&reach<=2;reach++)for(let oy=-reach;oy<=reach&&from<0;oy++)for(let ox=-reach;ox<=reach&&from<0;ox++){
+   const nx=gx+ox,ny=gy+oy;
+   if(nx>=0&&ny>=0&&nx<cols&&ny<rows&&hole[ny*cols+nx])from=ny*cols+nx;
+  }
+  if(from<0){encodeOffset(offsets,cell,0,0);continue;}
+  encodeOffset(offsets,cell,dx[from]!,dy[from]!);
+  for(let c=0;c<3;c++){
+   const value=hole[p]?tone[p*3+c]!:rgb[p*3+c]!-read(gx+dx[from]!,gy+dy[from]!,c);
+   values[cell*3+c]=Math.max(-limit,Math.min(limit,value));
+  }
+ }
+ return {left,top,cols:width,rows:height,offsets,...encodeTone(values)};
+}
