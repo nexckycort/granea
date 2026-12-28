@@ -15,8 +15,8 @@ export {framedEdit as undevelopedEdit} from '../editor/model';
 /** Replaces the color look of a photo. Work tied to its content, such as framing, noise and haze correction, retouching, masks and captions, stays. */
 export function redevelop(current:Edit,look:CameraLook,camera:CameraId,film:Stock,strength:number,{push,halation}:Development=look):Edit{
  const {stamp,masks,makeup,eyes,cleanup}=current;
- const {exposure,temperature,layers}=scaleRecipe(cameraEdit({...look,profile:camera,film,push,halation}),strength);
- return {...framedEdit(current),points:current.points,people:current.people,stamp,masks,makeup,eyes,cleanup,exposure,temperature,layers};
+ const {exposure,temperature,layers,curves,hsl,contrast,saturation,vibrance,highlights}=scaleRecipe(cameraEdit({...look,profile:camera,film,push,halation}),strength);
+ return {...framedEdit(current),points:current.points,people:current.people,stamp,masks,makeup,eyes,cleanup,exposure,temperature,layers,curves,hsl,contrast,saturation,vibrance,highlights};
 }
 
 /** Only share the camera choice. Each negative retains its own seed, optics and local edits. */

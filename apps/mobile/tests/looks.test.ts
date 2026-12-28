@@ -11,7 +11,7 @@ import {decodeRecipe,portableRecipe} from '../src/presets/recipe-file';
 import {singleSampleSource,uniforms} from '../src/render/shader';
 
 const channels=['RGB','R','G','B'] as const;
-const looks=[...colombiaLooks,...tropicalLooks];
+const looks:typeof colombiaLooks=[...colombiaLooks,...tropicalLooks];
 const older=presets.filter(preset=>!looks.includes(preset));
 const look=(filter:string,intensity=100):Edit=>({...freshEdit(),filter,intensity});
 /** An edit with curves, colors and sliders of its own, as a saved photo can have. */

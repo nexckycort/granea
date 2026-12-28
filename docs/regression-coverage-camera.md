@@ -31,3 +31,11 @@ ANDROID_SERIAL=serial node scripts/e2e/android-continuous-capture.mjs
 | The counter of a roll after the app is closed. It was stored half a second after the last shot, so a roll of 24 could take 25 photos | tools/save-preferences-integration.mjs: each shot stores the counter at once, and slider drags still wait | android-roll-counter.mjs failed on a Xiaomi 2107113SG with Android 14, release build, with a counter of 2 for 3 photos, and passes with the fix. Not checked: iOS |
 | The shutter after opening the app again on the camera. A short pause left it disabled, because CameraX reports no new start | camera-integration.mjs: the session stays started unless the camera says it stopped | By hand on a Xiaomi 2107113SG with Android 14, release build: five opens over the running app and three returns from the home screen. Not checked: iOS |
 | Updating a version 15 library | library-codec.test.ts | By hand on a Xiaomi 2107113SG with Android 14, release builds of 2ab8ec2 and of this version: the photos, a roll of 24 with one photo, and three edits (Cine 800, the style F200, and Archivo 72 with its old frame) stay, and the editor draws them the same to the pixel. Not checked: iOS |
+
+### Exposure changes during live preview
+
+The camera integration suite simulates a rejected exposure request, checks that the preview remains mounted and resets exposure. Run `scripts/e2e/android-camera-exposure.mjs` from Home on a Spanish Android QA build with camera permission, rear exposure compensation, dials enabled at zero and minimal mode off. Device verification is pending, including repeated drags on Xiaomi and iOS.
+
+### Zoom while the viewfinder is running
+
+The camera integration suite rejects zoom requests from the dial and pinch handler, then checks the next request and live preview. Run `scripts/e2e/android-camera-zoom.mjs` on an Android QA phone with zoom below 1× and dials enabled. Check repeated pinches with the dials hidden on Android and iOS. Both device checks remain pending.

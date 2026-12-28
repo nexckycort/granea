@@ -1,6 +1,6 @@
 import type {Preset} from './presets';
 
-export const tropicalLooks:Preset[]=[
+export const tropicalLooks=[
  {id:'tr-brisa',name:'Brisa',category:'Tropical',description:'Arena dorada y cielos azul petróleo con grano suave',values:{
   temperature:9,highlights:-18,grain:15,saturation:-8,
   curves:{RGB:[.025,.21,.49,.765,.965],R:[0,.235,.515,.78,1],G:[.015,.26,.51,.75,.985],B:[.025,.245,.455,.685,.91]},
@@ -21,4 +21,4 @@ export const tropicalLooks:Preset[]=[
   curves:{RGB:[.02,.205,.535,.845,.99],R:[0,.26,.53,.785,1],B:[.01,.235,.475,.745,.965]},
   hsl:{Rojo:[2,-5,4],Naranja:[-2,-9,9],Amarillo:[2,8,5],Verde:[-17,15,-8],Azul:[-9,12,3]},
  }},
-];
+] as const satisfies Preset[];

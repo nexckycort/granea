@@ -1,7 +1,8 @@
 import {useIsFocused} from 'expo-router';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {AppState,Platform} from 'react-native';
-import {useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-vision-camera';
+import {reportError} from '../lib/report-error';
+import {type CameraRef,useCameraDevice,useCameraPermission,usePhotoOutput} from 'react-native-vision-camera';
 import type {SkiaCameraRef} from 'react-native-vision-camera-skia';
 import {showDialog} from '../components/ui/dialog';
 import {useTranslation} from '../i18n/language-provider';
@@ -14,6 +15,7 @@ export type CameraSession=ReturnType<typeof useCameraSession>;
 export function useCameraSession({fast=false,flash=false}:{/** Asks for the shortest wait after pressing the shutter. */fast?:boolean;flash?:boolean}={}){
  const t=useTranslation();
  const [facing,setFacing]=useState<'back'|'front'>('back');
+ const nativeCamera=useRef<CameraRef>(null);
  const camera=useRef<SkiaCameraRef>(null);
  const [controller,setController]=useState<SkiaCameraRef['controller']>();
  const [isoState,setExposure]=useState<{iso?:number;phase:'ready'|'adjusting'}>({phase:'ready'});
@@ -67,6 +69,33 @@ export function useCameraSession({fast=false,flash=false}:{/** Asks for the shor
  // The new controller arrives in the same render as `started`.
  useEffect(()=>{if(started)setController(camera.current?.controller);},[started]);
 
+ // CameraX cancels a previous exposure request when a drag supplies a newer one.
+ // The declarative exposure prop forwards that cancellation to the session error handler.
+ const bias=started&&foreground&&device?.supportsExposureBias&&iso===undefined&&ev!==undefined
+  ?Math.max(device.minExposureBias,Math.min(device.maxExposureBias,Platform.OS==='android'?Math.round(ev):ev)):undefined;
+ useEffect(()=>{
+  if(bias===undefined)return;
+  const target=camera.current?.controller??nativeCamera.current?.controller;
+  if(!target)return;
+  let current=true;
+  target.setExposureBias(bias).catch((error:unknown)=>{
+   if(current){reportError('camera-exposure',error);setEv(undefined);}
+  });
+  return ()=>{current=false;};
+ },[bias,device,mode]);
+
+ // Pinches and dials can supersede a pending zoom. Keep those rejections out of onError.
+ useEffect(()=>{
+  const target=camera.current?.controller;
+  if(!started||!foreground||zoom===undefined||!target)return;
+  const value=Math.max(target.minZoom,Math.min(target.maxZoom,zoom));
+  let current=true;
+  target.setZoom(value).catch((error:unknown)=>{
+   if(current)reportError('camera-zoom',error);
+  });
+  return ()=>{current=false;};
+ },[started,foreground,zoom,device,mode]);
+
  // CameraX forgets the zoom when it stops and opens the camera at 1×. Moving to an ultra-wide lens during that
  // first frame is not always obeyed, so the stopped camera gets the zoom before it opens. CameraX keeps
  // the value for the first frame but answers that the camera is not active, so that rejection is expected.
@@ -95,7 +124,7 @@ export function useCameraSession({fast=false,flash=false}:{/** Asks for the shor
   void update.then(()=>settle(next),()=>{settle(iso);showDialog(t('No se pudo ajustar el ISO'));});
  }
  return {
-  camera,controller,device,other,permission,photoOutput,outputs,constraints,mode,rate,slowDown,fallBack,started,failed:state==='failed',
+  camera,nativeCamera,controller,device,other,permission,photoOutput,outputs,constraints,mode,rate,slowDown,fallBack,started,failed:state==='failed',
   foreground,iso,adjusting:isoState.phase==='adjusting',changeIso,ev,setEv,zoom,setZoom,
   /** Starts a shot. The answer turns false once the session is interrupted or the screen closes. */
   begin(){const token=++generation.current;return ()=>active.current&&generation.current===token;},

@@ -1,3 +1,4 @@
+// Requires exposure and zoom dials enabled in camera settings.
 import {find,run,tap,tapWithValue} from './device.mjs';
 const ready=()=>find('Capturar foto');
 await tap('Cámara');

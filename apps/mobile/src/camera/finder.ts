@@ -7,6 +7,10 @@ function finder(code:string,accent:string,guide:Guide,radius:number){
 }
 
 export const finders={
+ 'tr-brisa':finder('BRISA','#8BCAC9','horizon',30),
+ 'tr-palma':finder('PALMA','#B8CB81','range',30),
+ 'tr-muelle':finder('MUELLE','#75CADD','brackets',30),
+ 'tr-sol':finder('SOL 35','#FFBC70','circle',30),
  field:finder('F–35',C.amber,'range',30),
  square:finder('P–120',C.sand,'square',14),
  wide:finder('V–120','#A0D8CF','horizon',30),

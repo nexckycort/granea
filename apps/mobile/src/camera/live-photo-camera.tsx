@@ -48,13 +48,14 @@ type Props={
  /** Offers the quick shutter on the cameras that have it. */
  quick?:QuickShutter;
  alignment?:{uri:string;aspect:number};
- deck?:React.ReactNode;leading?:React.ReactNode;trailing?:React.ReactNode;
+ filters?:React.ReactNode;deck?:React.ReactNode;leading?:React.ReactNode;trailing?:React.ReactNode;
  renderSettings?:(controls:React.ReactNode)=>React.ReactNode;
  /** Adds the row of adjustments next to the shutter. */
  onAdjust?:(patch:LookPatch&Partial<Pick<CameraPreferences,'timer'>>)=>void;
  formats?:FormatChoice;
  /** Hides the tools over the photo and the row of adjustments. */
  minimal?:boolean;
+ showDials?:boolean;
  /** Height covered by the header when the photo reaches behind it. */
  top?:number;
 };
@@ -68,7 +69,7 @@ function useLiveFilter({profile,crop,film,push,halation,flashTone,fish,seed,expo
  return useMemo(()=>rate>steadyRate?pacedFrames(draw,mode,slowDown):draw,[draw,rate,mode,slowDown]);
 }
 
-export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCapture,onShoot,durable,quick,alignment,deck,leading,trailing,renderSettings,onAdjust,formats,minimal=false,top=0}:Props){
+export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCapture,onShoot,durable,quick,alignment,filters,deck,leading,trailing,renderSettings,onAdjust,formats,showDials=false,minimal=false,top=0}:Props){
  const t=useTranslation();
  const [zoomMenu,setZoomMenu]=useState(false);
  const [flash,setFlash]=useState(false);
@@ -95,7 +96,7 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
  const open=onAdjust&&!minimal?control:menu;
  function place(patch:LookPatch){adjust(patch);flush();setControl(jump);}
 
- const dials=!!deck&&!minimal&&!!gear&&!!device&&permission.hasPermission&&!session.failed;
+ const dials=showDials&&!!deck&&!minimal&&!!gear&&!!device&&permission.hasPermission&&!session.failed;
  const minimum=session.controller?.minZoom??device?.minZoom??1;
  const maximum=session.controller?.maxZoom??device?.maxZoom??1;
  const zoomed=(value:number)=>Math.max(minimum,Math.min(maximum,value));
@@ -120,6 +121,7 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
  const header=deck?<ScrollView style={[styles.deck,{top}]} keyboardShouldPersistTaps="handled" contentContainerStyle={{width:'100%'}} bounces={false} pointerEvents={busy?'none':'auto'}>{deck}</ScrollView>:null;
  const panel=(strip:React.ReactNode)=><View pointerEvents="box-none" style={[styles.panel,full?styles.scrim:null]}>
   {strip}
+  {filters&&!minimal?<View pointerEvents={busy?'none':'auto'} style={{width:'100%'}}>{filters}</View>:null}
   <View style={styles.adjustments} pointerEvents={busy?'none':'auto'}>
   {evDial?leading:null}
   <View style={{flex:1,alignItems:'center'}}>
@@ -144,23 +146,21 @@ export function LivePhotoCamera({gear,count=1,look:stored,finderId,timer,onCaptu
   <Button onPress={session.retry}>{t('Reintentar cámara')}</Button>
  </EmptyState>);
 
- // CameraX rejects even neutral zoom and EV requests before the session starts.
- const interactive=foreground&&started;
- const bias=interactive&&session.ev!==undefined&&device.supportsExposureBias&&iso===undefined?exposureBias(session):undefined;
+
  const ruler=open.kind==='ruler'?open.control:undefined;
  const floating=ruler==='light'?<LightKinds look={look} place={place}/>
-  :gear&&!compatibility&&!minimal&&(!deck||zoomMenu)?<ZoomSteps value={zoom??1} min={minimum} max={maximum} change={setZoom}/>:null;
+  :gear&&!compatibility&&!minimal&&(!deck||(zoomDial&&zoomMenu))?<ZoomSteps value={zoom??1} min={minimum} max={maximum} change={setZoom}/>:null;
  const strip=floating?<View style={[styles.strip,full?null:styles.floating]} pointerEvents={busy?'none':'auto'}>{floating}</View>:null;
  const controls=<SessionControls session={session} busy={busy} manual={!alignment} compatibility={compatibility} quick={quick}
   switchCompatibility={()=>{session.stop();setCompatibility(value=>!value);}}/>;
- const shared={exposure:bias,device,isActive:foreground,outputs:session.outputs,constraints:session.constraints,style:StyleSheet.absoluteFill};
+ const shared={device,isActive:foreground,outputs:session.outputs,constraints:session.constraints,style:StyleSheet.absoluteFill};
  return <View style={[{gap:6,alignItems:'center'},deck?styles.camera:{flexShrink:1}]}>
   {header}
   <View style={deck?full?styles.full:[styles.slot,{marginTop:gear?.roll?68:50}]:undefined} onLayout={deck?({nativeEvent:{layout:{width,height}}})=>setSlot({width,height}):undefined}>
    {previewWidth>0&&(
   <View style={{width:previewWidth,aspectRatio:aspect,overflow:'hidden',backgroundColor:'#111'}}>
-   {compatibility?<NativeCamera key={session.mode} {...shared} {...session.native} enableNativeZoomGesture enableNativeTapToFocusGesture={device.supportsFocusMetering}/>
-   :<SkiaCamera key={session.mode} {...shared} {...session.skia} zoom={gear&&interactive&&zoom!==undefined?zoomed(zoom):undefined} ref={session.camera} targetResolution={nativePreview} onFrame={onFrame}/>}
+   {compatibility?<NativeCamera ref={session.nativeCamera} key={session.mode} {...shared} {...session.native} enableNativeZoomGesture enableNativeTapToFocusGesture={device.supportsFocusMetering}/>
+   :<SkiaCamera key={session.mode} {...shared} {...session.skia} ref={session.camera} targetResolution={nativePreview} onFrame={onFrame}/>}
    {!compatibility&&started&&!busy&&!adjusting?<ViewfinderTouch formats={formats}
     focus={iso===undefined&&device.supportsFocusMetering?point=>{session.camera.current?.focusTo(point).catch(()=>{});}:undefined}
     zoom={gear?{value:zoomed(zoom??1),range:{min:minimum,max:Math.min(maximum,longestZoom)},change:setZoom}:undefined}/>:null}

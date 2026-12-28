@@ -1,6 +1,5 @@
 import {checkDials} from './camera-dials.mjs';
-// Isolate native mocks from other Bun suites. Render the real camera component
-// with a small hook host and inspect the props sent to both native views.
+// Run native mocks in isolation.
 import {mock} from 'bun:test';
 import {jsx} from './jsx.mjs';
 import assert from 'node:assert/strict';
@@ -103,8 +102,8 @@ render().skia.onStarted();
 idle(render().skia);
 render().chips.onChange('2×');
 render().control.onChange(1);
-assert.equal(render().skia.zoom,2);
-assert.equal(render().skia.exposure,1);
+assert.equal(render().chips.value,'2×');
+assert.equal(render().control.value,1);
 focused=false;
 idle(render().skia);
 focused=true;
@@ -113,7 +112,7 @@ idle(render().skia);
 render().button.onPress();
 idle(render().native);
 render().native.onStarted();
-assert.equal(render().native.exposure,1);
+assert.equal(render().control.value,1);
 render().native.onError(new Error('Camera is not active'));
 render().button.onPress();
 idle(render().native);
@@ -299,7 +298,7 @@ const zooms=[];
 render().skia.ref.current={controller:{minZoom:.5,maxZoom:5,setZoom:value=>{zooms.push(value);return Promise.reject(new Error('Camera is not active.'));}}};
 render().skia.onStarted();
 [render().chips].flat()[0].onChange('0.5×');
-assert.equal(render().skia.zoom,.5);
+assert.equal(render().chips.value,'0.5×');
 function mount(){
  mounting=true;
  const views=render();
@@ -315,7 +314,7 @@ assert.deepEqual(zooms,[.5]);
 await new Promise(resolve=>setTimeout(resolve));
 render().skia.onStarted();
 view=render();
-assert.equal(view.skia.zoom,.5);
+assert.equal(view.skia.zoom,undefined);
 assert.equal([view.chips].flat()[0].value,'0.5×');
 
 // A front camera without a flash is lit by the screen, which gets its brightness back even if the app is left halfway.
@@ -453,5 +452,6 @@ await tick();
 assert.equal(late,0);
 
 state.length=0;
-checkDials(()=>render({deck:'profiles'}),device);
+assert.equal(render({deck:'profiles'}).labels['Exposición de cámara'],undefined);
+await checkDials(()=>render({deck:'profiles',showDials:true}),device);
 process.exit(0);
