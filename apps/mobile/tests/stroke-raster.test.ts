@@ -60,3 +60,16 @@ test('long strokes keep their bytes at the size of a real area',()=>{
   area=applyStroke(area,stroke);
  }
 });
+
+test('a long and wide stroke does not block the editor',()=>{
+ // Compared in the same run, because the speed of the computer varies. The margin is about seven times.
+ const area=emptyArea(512,384);
+ const stroke=compactStroke({size:.3,add:true,path:Array.from({length:maxPathPoints},(_,i)=>[.1+.8*i/maxPathPoints,.5+.35*Math.sin(i/9)]).flat()});
+ const fastest=(draw:typeof applyStroke)=>Math.min(...Array.from({length:3},()=>{
+  const start=performance.now();
+  draw(area,stroke);
+  return performance.now()-start;
+ }));
+ fastest(applyStroke);
+ expect(fastest(applyStroke)*5).toBeLessThan(fastest(releasedStroke));
+});
