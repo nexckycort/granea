@@ -2,6 +2,7 @@ import {checkDials} from './camera-dials.mjs';
 // Isolate native mocks from other Bun suites. Render the real camera component
 // with a small hook host and inspect the props sent to both native views.
 import {mock} from 'bun:test';
+import {jsx} from './jsx.mjs';
 import assert from 'node:assert/strict';
 const state=[];
 let cursor=0;
@@ -28,9 +29,6 @@ useEffect(run,deps=[]){
  },useCallback:fn=>fn,useRef:current=>hooks.useState(()=>({current}))[0],useMemo:fn=>fn(),
  createElement:(type,props,...children)=>({type,props:{...props,children}}),
 };
-const jsx=(type,props)=>({type,props});
-mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
-mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 mock.module('react',()=>({...hooks,default:hooks}));
 mock.module('react-native-svg',()=>({default:'svg',Path:'path'}));
 mock.module('react-native',()=>({

@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
-import {AlphaType,ColorType,Skia,type SkImage} from '@shopify/react-native-skia';
+import {opaqueImage} from './opaque-image';
+import type {SkImage} from '@shopify/react-native-skia';
 import {blurred} from '../editor/develop-render';
 import {hazeMap,hazeMapEdge} from './haze-map';
 
@@ -11,12 +12,7 @@ export function makeHazeTexture(photo:SkImage):HazeTexture{
   const pixels=small.readPixels();
   if(!pixels)throw new Error('No se pudo analizar la neblina de la foto.');
   const {bytes,width,height,airlight}=hazeMap(pixels,small.width(),small.height(),pixels instanceof Float32Array?1:255);
-  const data=Skia.Data.fromBytes(bytes);
-  try{
-   const image=Skia.Image.MakeImage({width,height,colorType:ColorType.RGBA_8888,alphaType:AlphaType.Opaque},data,width*4);
-   if(!image)throw new Error('No se pudo analizar la neblina de la foto.');
-   return {image,airlight};
-  }finally{data.dispose();}
+  return {image:opaqueImage(bytes,{width,height},'No se pudo analizar la neblina de la foto.'),airlight};
  }finally{small.dispose();}
 }
 

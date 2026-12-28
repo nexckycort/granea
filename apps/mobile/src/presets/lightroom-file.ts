@@ -79,7 +79,7 @@ export function parseLrtemplate(source:string):LightroomSettings{
   if(typeof key!=='string')continue;
   if(typeof value!=='object'){result.values[key]=value;continue;}
   if(maskKeys.test(key)){
-   if(luaEntries(value).some(([name,entry])=>typeof entry!=='object'&&isActiveLocal(name,String(entry))))extras.add('masks');
+   if(luaEntries(value).some(([name,entry])=>isActiveLocal(name,String(entry))))extras.add('masks');
    continue;
   }
   if(key==='Look'){

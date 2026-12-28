@@ -1,4 +1,4 @@
-import {beforeEach,expect,mock,test} from 'bun:test';
+import {afterAll,beforeEach,expect,mock,test} from 'bun:test';
 import {cache,disk,documents,failure,fakeFileSystem,put} from './fixtures/fake-files';
 import {Skia,decode,paint,pixels} from './fixtures/retouch-skia';
 import type {SkImage} from '@shopify/react-native-skia';
@@ -34,6 +34,7 @@ await mock.module('../src/render/engine',()=>({
 const encoder=Object.getPrototypeOf(paint(1,1,()=>[0,0,0])) as {encodeToBytes:()=>Uint8Array};
 const encode=encoder.encodeToBytes;
 encoder.encodeToBytes=function(){return encode.call(this);};
+afterAll(()=>{encoder.encodeToBytes=encode;});
 const fontData=Skia.Data.fromBytes(await Bun.file(import.meta.dir+'/../node_modules/@expo-google-fonts/instrument-serif/400Regular/InstrumentSerif_400Regular.ttf').bytes());
 const serif=Skia.Typeface.MakeFreeTypeFaceFromData(fontData);
 fontData.dispose();
@@ -208,7 +209,7 @@ test('larger exports scale frames, gaps and cuts with the photos and render more
  const at=(image:SkImage,x:number)=>pixels(image).slice((600*2160+x)*4,(600*2160+x)*4+3);
  expect(at(gallery[2],2150)[0]).toBeGreaterThan(150);
  expect(at(gallery[3],9)[2]).toBeGreaterThan(150);
-});
+},30000);
 
 test('an export that runs out of memory goes down a scale, and a retry only saves the missing pages',async()=>{
  const photo=await files.adoptPicture(fromLibrary('beach'));

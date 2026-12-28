@@ -5,7 +5,7 @@
 // Leaves the photo and its copy in the gallery, and one photo in the test library.
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-import {appId,find,snapshot,tap,wait} from './device.mjs';
+import {appId,find,labels as deviceLabels,tap,wait} from './device.mjs';
 
 const photo=process.env.GRANEA_JPEG;
 assert.match(photo??'',/[.]jpe?g$/i,'Set GRANEA_JPEG to a JPEG file');
@@ -40,7 +40,7 @@ await wait(2000);
 const start=Date.now();
 await tap('Exportar');
 const message=await until(()=>{
- const labels=snapshot().map(node=>node.label??'');
+ const labels=deviceLabels();
  assert.ok(!labels.some(text=>text.startsWith('No se pudo exportar')),'Export failed');
  return labels.find(text=>text.startsWith('Exportación completada'));
 },'Export did not finish');

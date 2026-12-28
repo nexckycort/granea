@@ -152,13 +152,16 @@ export const findHair:HairSelector=async({face,width,height,read,cancelled})=>{
 };
 
 /** Share of the outline that no change of color explains. High when a plain wall was taken for hair. */
-function blurredEdge(inside:Uint8Array,features:Float32Array,sure:Uint8Array,cols:number){
+export function blurredEdge(inside:Uint8Array,features:Float32Array,sure:Uint8Array,cols:number){
  let edges=0,weak=0;
- for(let i=cols+1;i<inside.length-cols-1;i++)for(const step of [1,cols]){
-  if(inside[i]===inside[i+step]||sure[i]===2&&sure[i+step]===2)continue;
+ for(let i=cols+1;i<inside.length-cols-1;i++)for(let axis=0;axis<2;axis++){
+  const stride=axis?cols:1;
+  if(!axis&&(i+1)%cols===0)continue;
+  if(inside[i]===inside[i+stride]||sure[i]===2&&sure[i+stride]===2)continue;
   edges++;
-  // One cell further on each side, because an edge is about two cells wide after shrinking the photo.
-  const from=Math.max(0,i-step),to=Math.min(inside.length-1,i+step*2);
+  // One cell further on each side, clamped within the same row or column.
+  const from=!axis&&i%cols===0?i:i-stride;
+  const to=i+2*stride>=inside.length||(!axis&&(i+2)%cols===0)?i+stride:i+2*stride;
   if(squaredDistance(features,from,to)<.0025)weak++;
  }
  return edges?weak/edges:1;

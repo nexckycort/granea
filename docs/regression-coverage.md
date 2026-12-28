@@ -1,6 +1,6 @@
 # Regression coverage through build 17
 
-The Android flows require an unlocked, onboarded Spanish QA phone, camera permission, the bundled Retrato.jpg sample and a 2× rear camera. Start on Fotos. Set AGENT_DEVICE to the executable bound to that phone. Run each flow separately.
+Android needs an unlocked, onboarded Spanish QA phone with camera permission, Retrato.jpg and 2× rear zoom. Start on Fotos. Set AGENT_DEVICE to the bound executable. Run flows separately.
 
 ```sh
 node scripts/e2e/android-library-back.mjs
@@ -109,6 +109,6 @@ Bun covers chronological placement, page-specific grids, resizing, project reloa
 2. Open the banner, fill one month and try both choices in the incomplete export warning. Check three ordered images with labels and no plus buttons.
 3. Reopen each legacy project. Add a grid, a strip and a free page. Take four shots, retake one, add text, span a cut, duplicate, move and delete pages. Resize the carousel and compare the exported cuts with the preview. Repeat in both themes.
 
-[Gallery and thumbnail checks](gallery-coverage.md)
+[Gallery](gallery-coverage.md) · [Audit QA](audit-qa.md)
 
 [Recovery, privacy and import scenarios](recovery-qa.md) need isolated debug builds. Device checks pending.

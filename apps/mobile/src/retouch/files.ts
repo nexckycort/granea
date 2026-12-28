@@ -1,17 +1,11 @@
-import {ImageFormat,Skia} from '@shopify/react-native-skia';
+import {ImageFormat} from '@shopify/react-native-skia';
 import {File,Paths} from 'expo-file-system';
 import {uid,type Photo} from '../editor/model';
+import {decodeFile} from '../render/decode-file';
 import type {Operation} from './model';
 import {createRenderer,renderCopy} from './raster';
 
-async function decode(uri:string){
- const data=Skia.Data.fromBytes(await new File(uri).bytes());
- try{
-  const image=Skia.Image.MakeImageFromEncoded(data);
-  if(!image)throw new Error('No se pudo abrir la foto para retocarla.');
-  return image;
- }finally{data.dispose();}
-}
+const decode=(uri:string)=>decodeFile(new File(uri),'No se pudo abrir la foto para retocarla.');
 export async function openPhoto(uri:string){
  const image=await decode(uri);
  try{return createRenderer(image);}finally{image.dispose();}

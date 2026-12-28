@@ -1,9 +1,7 @@
 import {mock} from 'bun:test';
+import './jsx.mjs';
 import assert from 'node:assert/strict';
 import {photoSelection} from '../../src/library/photo-selection';
-const jsx=(type,props)=>({type,props});
-mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
-mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 let place=null;
 mock.module('react',()=>({useRef:()=>({current:place}),useEffect(){}}));
 mock.module('react-native',()=>({View:'view',StyleSheet:{create:x=>x}}));

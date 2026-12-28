@@ -34,7 +34,7 @@ export function formatSteps<T extends string>(formats:readonly T[]):T[]{
  return [...formats].sort((a,b)=>formatRatio(a)-formatRatio(b));
 }
 
-const cropFormats=['Libre','1:1','4:5','3:4','2:3','9:16','16:9','3:2','65:24','24:65'];
+const cropFormats=['Libre','1:1','4:5','3:4','2:3','9:16','16:9','3:2','4:3','65:24','24:65'];
 /** The crops the editor offers. A photo taken at full screen can also return to the framing of its viewfinder. */
 export function cropChoices(crop:string,captured:string|undefined){
  const screen=[crop,captured].find(isScreenFormat);

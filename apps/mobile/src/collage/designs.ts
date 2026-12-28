@@ -34,6 +34,7 @@ export function resize(board:Board,ratio:Ratio){
  return next;
 }
 export function redesign(board:Board,page:number,target:Board){
+ if(board.pages+target.pages-1>1000)return board;
  const base=resize(board,target.ratio),w=dimensions[target.ratio][0];
  const photos=localItems(base,page).flatMap(p=>p.photo?[p.photo]:[]).concat(base.spare??[]);
  const filled=fill(target,photos);

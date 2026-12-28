@@ -1,10 +1,8 @@
 // Drive the installed SkiaCamera with fake frame outputs. A texture disposed
 // on the JS thread can leave its UI wrapper charged to Hermes for every frame.
 import {mock} from 'bun:test';
+import {jsx} from './jsx.mjs';
 import assert from 'node:assert/strict';
-const jsx=(type,props)=>({type,props});
-mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
-mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 mock.module('react',()=>({
  default:{memo:fn=>fn,createElement:jsx},useRef:()=>({}),useMemo:fn=>fn(),
  useCallback:fn=>fn,useEffect(){},useImperativeHandle(){},

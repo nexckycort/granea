@@ -63,7 +63,7 @@ function Preview({photo,edit,view}:{photo:Photo;edit:Edit;view:typeof views[numb
    <View pointerEvents="none" style={[styles.badge,{right:8}]}><Txt size={11}>{t('Después')}</Txt></View>
    <View accessible accessibilityLabel={t('Desliza sobre la foto para comparar.')} style={StyleSheet.absoluteFill}
     onStartShouldSetResponder={()=>true} onMoveShouldSetResponder={()=>true} onResponderTerminationRequest={()=>false}
-    onResponderGrant={drag} onResponderMove={drag}/>
+    onResponderGrant={event=>{drag(event);return true;}} onResponderMove={drag}/>
   </>}
  </View>;
 }

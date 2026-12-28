@@ -62,5 +62,5 @@ export function readTile<Info extends {width:number;height:number}>(canvas:Pixel
 }
 
 export function checkExportSignal(signal?:AbortSignal){
- if(signal?.aborted)throw new Error('Exportación cancelada.');
+ if(signal?.aborted)throw Object.assign(new Error('Exportación cancelada.'),{name:'AbortError'});
 }

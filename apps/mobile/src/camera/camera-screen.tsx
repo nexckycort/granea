@@ -13,9 +13,9 @@ import {useTranslation} from '../i18n/language-provider';
 import {useCatalog} from '../library/catalog-provider';
 import {useLatest} from '../lib/use-latest';
 
-type Props={back:()=>void;/** Reports when leaving would interrupt photos being stored. */onLock?:(locked:boolean)=>void};
+type Props={back:()=>void};
 
-export function CameraScreen({back,onLock}:Props){
+export function CameraScreen({back}:Props){
  const t=useTranslation();
  const {db,setDB,importBlocked}=useCatalog();
  const {openPhoto}=useEditing();
@@ -43,7 +43,7 @@ export function CameraScreen({back,onLock}:Props){
  useEffect(()=>developer.onDeveloped((id,photos)=>developed.current(id,photos)),[developer,developed]);
 
  return <>
-  <AnalogCameraScreen latest={db.photos.find(isCapture)} openCaptures={()=>{stay();router.push('/captures');}} developing={!!print} back={back} onLock={onLock} onUse={stay}
+  <AnalogCameraScreen latest={db.photos.find(isCapture)} openCaptures={()=>{stay();router.push('/captures');}} developing={!!print} back={back} onUse={stay}
    openLast={last!==undefined&&db.photos.some(photo=>photo.id===last)?()=>openPhoto(last):undefined}
    onCapture={async(assets,shot)=>{
     if(importBlocked())return false;

@@ -65,7 +65,7 @@ function BrushCanvas({area,masks,photo,edit,width,height}:Frame&{area:RasterArea
   if(!points||!selected)return;
   if(area.strokes.length>=maxStrokes){showDialog(t('Llegaste al máximo de trazos. Deshaz alguno para continuar.'));return;}
   const placed=points.flatMap((_,i)=>i%2?[]:map(points[i]/width,points[i+1]/height));
-  change(list=>addStroke(list,selected.id,{path:placed,size:diameter*photoScale(map,width,height,photo.width,photo.height),add:brush==='add'}));
+  change(list=>addStroke(list,selected.id,{path:placed,size:diameter*photoScale(map,height,photo.width,photo.height),add:brush==='add'}));
  }
  const color=brush==='add'?C.danger:C.paper;
  const line=live.reduce((text,value,i)=>text+value+(i%2?' ':','),'');

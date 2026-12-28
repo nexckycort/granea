@@ -139,7 +139,7 @@ test('grading tints with gains that keep luminance, so a yellow highlight turns 
  const retro=post(grade({highlight:[61,40,0]}),sky);
  assert.ok(retro[2]<sky[2]-25&&retro[1]>=sky[1],`${retro.join()}`);
  assert.ok(Math.abs(luminance(retro)/luminance(sky)-1)<.05);
- near(post(grade({highlight:[61,40,0]}),[128,128,128]).map((value,index)=>index===2?128:value) as RGB,[134,134,128],8);
+ near(post(grade({highlight:[61,40,0]}),[128,128,128]),[134,134,108],8);
  const wide=post(grade({shadow:[220,60,0],blending:100}),[190,190,190]),tight=post(grade({shadow:[220,60,0],blending:0}),[190,190,190]);
  assert.ok(spread(wide)>spread(tight)+4,'blending widens a region');
  const toShadows=post(grade({shadow:[220,60,0],blending:50,balance:-80}),[128,128,128]),toHighlights=post(grade({shadow:[220,60,0],blending:50,balance:80}),[128,128,128]);

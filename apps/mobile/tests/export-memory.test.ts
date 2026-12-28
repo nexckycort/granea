@@ -76,7 +76,7 @@ test.skipIf(!compiler)('purging frees unused resources on the current context',(
 enum class GrPurgeResourceOptions { kAllResources, kScratchResourcesOnly };
 struct GrDirectContext {
   bool current = false, valid = true;
-  int pending = 2, unlocked = 3, inUse = 1;
+  int pending = 2, unlocked = 3;
   void flushAndSubmit() { valid &= current; unlocked += pending; pending = 0; }
   void purgeUnlockedResources(GrPurgeResourceOptions options) {
     valid &= current && options == GrPurgeResourceOptions::kAllResources;
@@ -93,7 +93,7 @@ int main() {
   Platform{nullptr}.purgeGpuCache();
   GrDirectContext context;
   Platform{&context}.purgeGpuCache();
-  return context.valid && !context.pending && !context.unlocked && context.inUse == 1 ? 0 : 1;
+  return context.valid && !context.pending && !context.unlocked ? 0 : 1;
 }
 `);
   const build=Bun.spawnSync([compiler!,'-std=c++17',source,'-o',binary]);

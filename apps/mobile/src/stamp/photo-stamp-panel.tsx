@@ -1,4 +1,3 @@
-import React from 'react';
 import {ScrollView,TextInput} from 'react-native';
 import {inks,fonts,dates,blankStamp,stampPositions,type PhotoStamp} from './photo-stamp';
 import {C} from '../theme/theme';

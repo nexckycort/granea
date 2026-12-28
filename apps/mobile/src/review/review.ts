@@ -10,10 +10,12 @@ let pendingReview:ReviewState|undefined;
 /** Time for the export dialog to leave the screen, because the store draws its own over the app. */
 const settle=700;
 
+function unavailable(error:unknown){
+ console.warn('Granea: review request unavailable',error instanceof Error?error.message:error);
+}
+
 function quietly(work:()=>Promise<void>){
- void inOrder(work).catch((error:unknown)=>{
-  console.warn('Granea: review request unavailable',error instanceof Error?error.message:error);
- });
+ void inOrder(work).catch(unavailable);
 }
 
 export function noteExport(saved:boolean){
@@ -44,9 +46,7 @@ export function askForReview(){
   if(AppState.currentState!=='active')return;
   // Saved first, so a store that fails or never answers is not asked again after every export.
   await saveReviewState(asked(version,Date.now()));
-  store.requestReview().catch((error:unknown)=>{
-   console.warn('Granea: review request unavailable',error instanceof Error?error.message:error);
-  });
+  store.requestReview().catch(unavailable);
  });
 }
 

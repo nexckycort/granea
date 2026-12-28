@@ -72,7 +72,8 @@ export const isFileLink=(path:string)=>/^(content|file):/i.test(path);
 export type Place='free'|'covered'|'importing'|'busy';
 export function placeOf({pathname,modal,importing}:{pathname:string;modal:boolean;importing:boolean}):Place{
  if(importing||pathname==='/import')return 'importing';
- // Settings are saved as they change, so leaving them loses nothing.
+ // A draft or a running backup would be lost on dismissal.
+ if(pathname==='/settings/feedback'||pathname==='/settings/backup')return modal?'covered':'busy';
  if(pathname==='/'||/^\/settings(\/|$)/.test(pathname))return modal?'covered':'free';
  return 'busy';
 }

@@ -1,4 +1,5 @@
-import {FilterMode,MipmapMode,Skia,TileMode,processUniforms,type SkImage,type SkRuntimeEffect,type SkShader} from '@shopify/react-native-skia';
+import {imageShader} from './image-shader';
+import {FilterMode,MipmapMode,TileMode,processUniforms,type SkImage,type SkRuntimeEffect,type SkShader} from '@shopify/react-native-skia';
 import {compositionUniforms} from '../composition/composition';
 import {cropSize,type Edit} from '../editor/model';
 import {developPostShader,developPreShader,type DetailTextures} from '../editor/develop-render';
@@ -21,7 +22,6 @@ import {lensStages} from '../lens/lens-render';
 import type {DepthTexture} from '../lens/depth-image';
 import {lutUniforms,makeLutTexture} from './lut-texture';
 import {needsNeighbors,uniforms} from './shader';
-import {needsMipmaps} from './texture-limit';
 import {spatialSamples,spatialUniforms} from './spatial-effects';
 import {planStages,sourceStageSize,type Link} from './stage-plan';
 
@@ -52,15 +52,6 @@ const maxStagePixels=36_000_000;
 
 const run=(own:Own,effect:SkRuntimeEffect,values:Parameters<typeof processUniforms>[1],children:SkShader[])=>
  own(effect.makeShaderWithChildren(processUniforms(effect,values),children));
-
-/** `share` is the part of the output that shows the image, when film around it shrinks it further. */
-function imageShader(own:Own,image:SkImage,width:number,height:number,share=1){
- const x=width/image.width(),y=height/image.height();
- const matrix=own(Skia.Matrix());
- matrix.scale(x,y);
- const mipmap=needsMipmaps(image,width,height,share)?MipmapMode.Linear:MipmapMode.None;
- return own(image.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,mipmap,matrix));
-}
 
 function sourceSteps({image,second,haze,edit,face,sourceW,sourceH,preview}:PhotoInput,width:number,height:number){
  const {composition}=edit;

@@ -1,12 +1,10 @@
 import {mock} from 'bun:test';
+import './jsx.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {freshEdit} from '../../src/editor/model';
 import {folders,home,pixels,realFileSystem,shoot,until} from '../fixtures/real-files.mjs';
-const jsx=(type,props)=>({type,props});
-mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
-mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 // A small hook host. Changing its state is seen by the next render.
 let slots=[],cursor=0,cleanups=[];
 mock.module('react',()=>({

@@ -1,14 +1,12 @@
 // App Review 5.1.1(iv) rejected 0.2.2 because this step told people to allow the camera.
 import {mock} from 'bun:test';
+import './jsx.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {translators} from '../../src/i18n/copy.ts';
 
 let language='es';
 let denied=0;
-const jsx=(type,props)=>({type,props});
-mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
-mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 mock.module('react-native',()=>({View:'view'}));
 mock.module('../../src/components/ui/ui',()=>({Button:'button',Txt:'txt'}));
 mock.module('../../src/i18n/language-provider',()=>({useTranslation:()=>translators[language]}));

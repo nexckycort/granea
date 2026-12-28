@@ -1,9 +1,7 @@
 import {mock} from 'bun:test';
+import './jsx.mjs';
 import assert from 'node:assert/strict';
 import {photoSelection} from '../../src/library/photo-selection';
-const jsx=(type,props)=>({type,props});
-mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
-mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 // Enough of React to keep hooks between renders: one slot per hook call, and effects that run after the render.
 let slots=[],at=0,effects=[];
 const slot=initial=>{const index=at++;if(!(index in slots))slots[index]=initial();return slots[index];};

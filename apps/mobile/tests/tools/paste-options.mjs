@@ -1,10 +1,8 @@
 import {mock} from 'bun:test';
+import './jsx.mjs';
 import assert from 'node:assert/strict';
 import {groupNames} from '../../src/editor/selective-paste';
 
-const jsx=(type,props)=>({type,props});
-mock.module('react/jsx-dev-runtime',()=>({jsxDEV:jsx}));
-mock.module('react/jsx-runtime',()=>({jsx,jsxs:jsx}));
 let state;
 mock.module('react',()=>({useState:initial=>[state??=initial,next=>{state=typeof next==='function'?next(state):next;}]}));
 mock.module('react-native',()=>({View:'view',ScrollView:'scroll'}));

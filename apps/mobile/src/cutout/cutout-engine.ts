@@ -1,8 +1,11 @@
 import {AlphaType,ColorType,FilterMode,ImageFormat,MipmapMode,PaintStyle,Skia,StrokeCap,TileMode,processUniforms,type SkCanvas,type SkImage,type SkSurface} from '@shopify/react-native-skia';
+import {grayImage,opaqueImage} from '../render/opaque-image';
+import {readRaster as rasterize} from '../render/read-raster';
+import {writeCutout} from './write-cutout';
 import {decodeFile} from '../render/decode-file';
 import {File,Paths} from 'expo-file-system';
 import {checkExportSignal,copyTile,exportTiles,photoExportPlan,tileEdge} from '../export/export-plan';
-import {defaults,freshEdit,uid,type Edit,type Photo,type Settings} from '../editor/model';
+import {defaults,framedEdit,uid,type Photo,type Settings} from '../editor/model';
 import {addToGallery} from '../lib/gallery';
 import {pause,timerPause} from '../lib/pause';
 import {renderFile} from '../render/engine';
@@ -25,17 +28,10 @@ export function cutoutEffect(){
  return runtime;
 }
 
-const rgba=(size:Size,alphaType=AlphaType.Premul)=>({...size,colorType:ColorType.RGBA_8888,alphaType});
+const rgba=(size:Size)=>({...size,colorType:ColorType.RGBA_8888,alphaType:AlphaType.Premul});
 const sizeOf=(image:SkImage):Size=>({width:image.width(),height:image.height()});
 
-function imageFrom(pixels:Uint8Array,size:Size){
- const data=Skia.Data.fromBytes(pixels);
- try{
-  const image=Skia.Image.MakeImage(rgba(size,AlphaType.Opaque),data,size.width*4);
-  if(!image)throw new Error('No se pudo preparar el recorte.');
-  return image;
- }finally{data.dispose();}
-}
+const failed='No se pudo preparar el recorte.';
 
 /** Renders the photo with its saved edits to a cache file, which the caller deletes. */
 const editedFile=async(photo:Photo,size:Settings['size'],signal?:AbortSignal,edge?:number)=>
@@ -54,35 +50,19 @@ export async function openWorkspace(photo:Photo,signal?:AbortSignal):Promise<Wor
  checkExportSignal(signal);
  const {guide,raster}=reduce(image);
  let file:Promise<File>|undefined;
- const source=async()=>(await (file??=editedFile({...photo,edit:framing(photo.edit)},'Original',signal,previewEdge))).uri;
+ // Strong looks hide people and skies from the models, so preserve only the framing.
+ const source=async()=>(await (file??=editedFile({...photo,edit:framedEdit(photo.edit)},'Original',signal,previewEdge))).uri;
  const close=()=>{file?.then(item=>{if(item.exists)item.delete();}).catch(()=>{});};
  return {photo:image,guide,raster,find:maskFinder(source,{width:raster.width,height:raster.height}),close};
-}
-
-/** Strong looks hide people and skies from the models, so they see the photo framed as edited but in its own colours. */
-function framing({crop,rotation,flip,straighten,perspective,composition}:Edit):Edit{
- return {...freshEdit(),crop,rotation,flip,straighten,perspective,composition};
 }
 
 /** The small copy that is analysed, as pixels and as the image the shader compares colours with. */
 function reduce(image:SkImage){
  const raster=readRaster(image,fitEdge(image.width(),image.height(),maskEdge));
- return {guide:imageFrom(raster.pixels,{width:raster.width,height:raster.height}),raster};
+ return {guide:opaqueImage(raster.pixels,raster,failed),raster};
 }
 
-/** The pixels of a copy of the image at the given size. */
-export function readRaster(image:SkImage,size:Size):Raster{
- const surface=Skia.Surface.Make(size.width,size.height);
- if(!surface)throw new Error('No se pudo preparar el recorte.');
- try{
-  const canvas=surface.getCanvas();
-  canvas.drawImageRectOptions(image,Skia.XYWHRect(0,0,image.width(),image.height()),Skia.XYWHRect(0,0,size.width,size.height),FilterMode.Linear,MipmapMode.Linear);
-  surface.flush();
-  const pixels=canvas.readPixels(0,0,rgba(size));
-  if(!(pixels instanceof Uint8Array))throw new Error('No se pudo preparar el recorte.');
-  return {...size,pixels};
- }finally{surface.dispose();}
-}
+export const readRaster=(image:SkImage,size:Size)=>rasterize(image,size,failed);
 
 /** Runs the segmentation in short slices. Resolves to undefined when a newer request replaced it. */
 export async function runSegmentation({raster,find}:Pick<Workspace,'raster'|'find'>,base:Base,points:readonly Point[],face:Photo['face'],signal:AbortSignal):Promise<Segmentation|undefined>{
@@ -95,14 +75,7 @@ export async function runSegmentation({raster,find}:Pick<Workspace,'raster'|'fin
  }
 }
 
-export function maskImage(mask:Uint8Array,{width,height}:Size){
- const pixels=new Uint8Array(mask.length*4);
- for(let i=0,p=0;i<mask.length;i++,p+=4){
-  pixels[p]=pixels[p+1]=pixels[p+2]=mask[i];
-  pixels[p+3]=255;
- }
- return imageFrom(pixels,{width,height});
-}
+export const maskImage=(mask:Uint8Array,size:Size)=>grayImage(mask,size,failed);
 
 // A canvas keeps its surface alive until garbage collection, so strokes reuse one surface per size.
 let brushSurface:{surface:SkSurface;canvas:SkCanvas;size:Size}|undefined;
@@ -217,7 +190,6 @@ export async function exportCutout({photo,look,mask,guide,brush,backdrop,size,si
   // The prefix lets `clearStaleCache` remove the file later.
   const file=new File(Paths.cache,'granea-'+uid()+'.png');
   file.create({overwrite:true});
-  await file.write(encoded);
-  return file.uri;
+  return await writeCutout(file,encoded,signal);
  }finally{release();}
 }

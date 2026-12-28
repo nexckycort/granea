@@ -68,7 +68,6 @@ export function deviceWorkshop(module:BackupModule):Workshop{
   clean:async()=>{
    const directory=temporary();
    if(directory.exists)directory.delete();
-   return Promise.resolve();
   },
   write:(uri,files,onBytes)=>withProgress(module,onBytes,()=>module.write(uri,files.map(({path})=>path),files.map(({size})=>size))),
   choose:async(name,bytes):Promise<Destination|null>=>{
@@ -84,7 +83,7 @@ export function deviceWorkshop(module:BackupModule):Workshop{
    // iOS hands over a finished file, which moves instead of being copied when both places share a volume.
    requireSpace(bytes);
    const file=new File(temporary(),name);
-   return {uri:file.uri,finish:async()=>await module.handOver?.(file.uri)!=null,discard:async()=>{if(file.exists)file.delete();return Promise.resolve();}};
+   return {uri:file.uri,finish:async()=>await module.handOver?.(file.uri)!=null,discard:async()=>{if(file.exists)file.delete();}};
   },
  };
 }

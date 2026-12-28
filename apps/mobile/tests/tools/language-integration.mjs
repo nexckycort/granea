@@ -1,4 +1,5 @@
 import {mock} from 'bun:test';
+import './storage-dependencies.mjs';
 import assert from 'node:assert/strict';
 
 const key='granea.language';
@@ -10,8 +11,6 @@ mock.module('@react-native-async-storage/async-storage',()=>({default:{
  getItem:async name=>{guard();return stored.get(name)??null;},
  setItem:async(name,value)=>{guard();stored.set(name,value);},
 }}));
-mock.module('expo-file-system',()=>({File:class{},Directory:class{create(){} list(){return [];}},Paths:{document:{uri:'file:///docs/'}}}));
-mock.module('expo-image-manipulator',()=>({ImageManipulator:{},SaveFormat:{}}));
 mock.module('expo-constants',()=>({default:{expoConfig:{version:'1'}}}));
 mock.module('expo-localization',()=>({useLocales:()=>[{languageCode:'es'}]}));
 mock.module('react-native',()=>({
@@ -19,9 +18,6 @@ mock.module('react-native',()=>({
  Linking:{openSettings:()=>assert.fail('The language sent the user to the system settings')},
 }));
 mock.module('lucide-react-native',()=>Object.fromEntries(['Archive','Check','Code2','Download','History','Info','Palette','SettingsIcon','Star','Trash2'].map(name=>[name,name])));
-mock.module('../../src/lib/images',()=>({images:{}}));
-mock.module('../../src/lib/asset-file',()=>({assetFile:()=>assert.fail('unused')}));
-mock.module('../../src/raw/raw-files',()=>({removeUnusedNegatives:()=>assert.fail('unused')}));
 mock.module('../../src/components/ui/dialog',()=>({showDialog:()=>{}}));
 mock.module('../../src/components/ui/ui',()=>({...Object.fromEntries(['Brand','Group','Header','Row','Segments','ToggleRow','Txt'].map(name=>[name,name])),s:{}}));
 mock.module('../../src/settings/export-config',()=>({ExportConfig:'ExportConfig'}));

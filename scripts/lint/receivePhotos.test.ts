@@ -33,7 +33,13 @@ test('iOS hands over copies of photos instead of the originals',()=>{
 
 test('the native module and JavaScript agree on limits, codes and folder',()=>{
  const incoming=read('src/import/incoming.ts'),copier=native('PhotoCopier'),store=native('Incoming');
- const number=(source:string,name:string)=>Number(source.match(new RegExp(name+'\\s*=\\s*([\\d_]+)'))?.[1]?.replaceAll('_',''));
+ function number(source:string,name:string){
+  const match=source.match(new RegExp(name+'\\s*=\\s*([\\d_]+)'));
+  if(!match)throw new Error('Missing limit '+name);
+  const value=Number(match[1].replaceAll('_',''));
+  expect(Number.isFinite(value)).toBe(true);
+  return value;
+ }
  expect(number(native('ReceivedIntent'),'MAX_FILES')).toBe(number(incoming,'maxReceivedFiles'));
  expect(number(copier,'MAX_PIXELS')).toBe(number(read('src/library/storage.ts'),'maxImportPixels'));
  expect(copier).toContain('MAX_BYTES = 256L * 1024 * 1024');

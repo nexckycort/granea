@@ -1,4 +1,4 @@
-// Creates three photos in the QA library. Use a non-private scene, single-shot mode and no timer.
+// Creates three photos in the QA library. Use a non-private scene, single-shot mode and no timer, with a camera other than Postal inmediata.
 // Needs a phone whose back camera zooms below 1×. ADB_SERIAL selects it when several are connected.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -17,8 +17,8 @@ assert.ok(wide,'This camera has no zoom below 1×');
 await tap(wide);
 for(let photo=0;photo<3;photo++){
  await tap('Capturar foto');
- await find('Exportar');
- await tap('Volver');
+ await find('Abrir última foto');
+ assert.ok(!snapshot().some(node=>node.label==='Exportar'),'The viewfinder closed after capture');
  await find('Capturar foto');
  await find(wide,true);
  await wait(1000);

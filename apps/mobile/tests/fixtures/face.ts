@@ -16,3 +16,4 @@ export const frontalFace:Face={
  noseBridge:[.5,.42,.5,.53],
  noseBase:[.465,.55,.5,.56,.535,.55],
 };
+export const iris=(x:number)=>[x,.42,x+.012,.42,x,.408,x-.012,.42,x,.432].map(value=>Math.round(value*1e4)/1e4);

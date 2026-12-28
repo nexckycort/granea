@@ -7,7 +7,7 @@ import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {find,openPhoto,run,snapshot,tap,wait} from './device.mjs';
+import {find,openPhoto,run,labels,snapshot,tap,wait} from './device.mjs';
 
 const label=process.env.GRANEA_PHOTO;
 assert.ok(label,'Set GRANEA_PHOTO to the label of an Ultra HDR photo');
@@ -20,7 +20,6 @@ function newest(){
  assert.ok(match,'The gallery is empty or adb cannot read it');
  return {id:Number(match[1]),type:match[2],width:Number(match[3]),height:Number(match[4]),file:match[5]};
 }
-const labels=()=>snapshot().map(node=>node.label??'');
 async function toggleHdr(on){
  const node=snapshot().filter(item=>item.label==='Conservar HDR').at(-1);
  assert.ok(node,'Conservar HDR is missing. Use Android 14 or later');

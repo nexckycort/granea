@@ -32,9 +32,9 @@ import {reportError} from '../lib/report-error';
 const profileFormat='Del perfil';
 type Asset=ImagePicker.ImagePickerAsset;
 
-export function AnalogCameraScreen({back,onLock,onUse,onCapture,onPick,openLast,developing,latest,openCaptures}:{
+export function AnalogCameraScreen({back,onUse,onCapture,onPick,openLast,developing,latest,openCaptures}:{
  latest?:Photo;openCaptures:()=>void;
- developing:boolean;back:()=>void;onLock?:(locked:boolean)=>void;
+ developing:boolean;back:()=>void;
  /** Called when the user goes on using the camera. */onUse:()=>void;
  /** Stores one press of the shutter, to be developed later. Resolves to false if it was not accepted. */
  onCapture:(assets:Asset[],shot:{prefs:CameraPreferences;seed:number;created:number})=>Promise<boolean>;
@@ -67,10 +67,9 @@ export function AnalogCameraScreen({back,onLock,onUse,onCapture,onPick,openLast,
  const locked=busy||!!lab.progress;
  useEffect(()=>{
   if(!locked)return undefined;
-  onLock?.(true);
   const subscription=BackHandler.addEventListener('hardwareBackPress',()=>true);
-  return()=>{subscription.remove();onLock?.(false);};
- },[locked,onLock]);
+  return()=>{subscription.remove();};
+ },[locked]);
  const active=useRef(false);
  useEffect(()=>{
   active.current=true;
