@@ -5,6 +5,7 @@ export const decades=['Años 60','Años 70','Años 80','Años 90','Años 2000'] 
 
 /** The decade each fictional camera takes its look from. */
 export const decadeOf:Record<CameraId,typeof decades[number]>={
+ portrait:'Años 70',landscape:'Años 80',night:'Años 90',street:'Años 60',
  square:'Años 60',silver:'Años 60',slide:'Años 60',
  field:'Años 70',instant:'Años 70',archive:'Años 70',burn:'Años 70',
  wide:'Años 80',toy:'Años 80',

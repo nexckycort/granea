@@ -5,7 +5,7 @@ import type {EffectId} from '../layers/layers';
 import {decodeViewfinderLook,shotLayers} from './shot-layers';
 import {filmKind} from '../frames/film-geometry';
 import {addStep,clamp,effective,freshEdit,type Edit,type Photo} from '../editor/model';
-import {stocks,type Stock,filmLayers,loadedFilm,optics,drives,type Gear,type Optics} from './film';
+import {stocks,type Stock,filmLayers,loadedFilm,optics,burstModes,drives,type Gear,type Optics} from './film';
 import type {ViewfinderLook} from './viewfinder-look';
 import {bounded,isObject,oneOf} from '../lib/validate';
 import {timers,visibleLight} from './look-controls';
@@ -22,7 +22,7 @@ type CameraProfile = {
  effects:readonly (readonly [EffectId,number])[];
 };
 
-export const cameras = [
+const baseCameras = [
  {id:'field',tip:'Busca luz lateral para resaltar la textura de la piel.',name:'Campo 35',format:'35 mm · 3:2',crop:'3:2',exposure:3,temperature:7,effects:[['contrast',12],['fade',8],['grain',22]]},
  {id:'square',tip:'Centra el sujeto y deja aire a ambos lados.',name:'Patio 120',format:'120 · 1:1',crop:'1:1',exposure:4,temperature:4,effects:[['highlights',-14],['vibrance',12],['grain',9]]},
  {id:'wide',tip:'Incluye un primer plano para dar profundidad al paisaje.',name:'Valle 120',format:'120 · 4:3',crop:'4:3',exposure:2,temperature:-6,effects:[['shadows',11],['contrast',8],['grain',12]]},
@@ -42,6 +42,17 @@ export const cameras = [
  } as const)),
 ] as const satisfies readonly CameraProfile[];
 
+const filters=[
+ {id:'portrait',name:'Retrato',base:'field',stock:'Piel 400'},
+ {id:'landscape',name:'Paisaje',base:'wide',stock:'Guacamaya 50'},
+ {id:'night',name:'Nocturna',base:'disposable',stock:'Neón 800'},
+ {id:'street',name:'Calle',base:'silver',stock:'Carbón 400'},
+] as const;
+
+export const cameras=[...baseCameras,...filters.map(({id,name,base})=>({
+ ...baseCameras.find(camera=>camera.id===base)!,id,name,
+}))] as const;
+
 export type CameraId = typeof cameras[number]['id'];
 /** The screen format is missing here because its proportions come from the phone. */
 export const captureFormats:readonly (FramedFormat|ScreenFormat)[] = framedFormats;
@@ -56,8 +67,23 @@ export function cameraSeed(value:string){
  return hash>>>0;
 }
 
+function filterStock(profile:CameraId){
+ return filters.find(filter=>filter.id===profile)?.stock;
+}
+
+// One stock supplies grain and glow, even when an extra color is applied.
+export function cameraFilm(look:CameraLook){
+ const color=loadedFilm(look);
+ if(color)return color;
+ const film=filterStock(look.profile);
+ return film?{film,halation:look.halation}:undefined;
+}
+
 export function cameraEdit(look:CameraLook):Edit{
  const profile=cameras.find(camera=>camera.id===look.profile)??cameras[0];
+ const loaded=cameraFilm(look);
+ const extra=loadedFilm(look)?filterStock(look.profile):undefined;
+ const glow=!loaded&&look.halation?[['film-halation',look.halation] as const]:[];
  const variation=(look.seed%101-50)/50;
  const base=freshEdit();
  // Use the editor's color curves, leaving grain to the camera's adjustable film layer.
@@ -67,7 +93,7 @@ export function cameraEdit(look:CameraLook):Edit{
   crop:isCaptureFormat(look.crop)?look.crop:profile.crop,
   exposure:clamp(color.exposure+profile.exposure+look.exposure+variation*3,-100,100),
   temperature:clamp(color.temperature+profile.temperature+look.temperature+variation*4,-100,100),
-  layers:shotLayers([...profile.effects,...filmLayers(look)],look,variation*3,loadedFilm(look)).map(({amount,...layer},index)=>({
+  layers:shotLayers([...glow,...profile.effects,...filmLayers(look)],look,variation*3,loaded,extra).map(({amount,...layer},index)=>({
    id:profile.id+'-'+index,...layer,amount,intensity:layer.type==='posterize'?25:100,enabled:true,
    // Each shot gets a number of a 36 exposure roll, and the edge names the camera.
    ...(filmKind(layer.type)?{amount:1+look.seed%36,label:profile.name}:{}),
@@ -120,8 +146,8 @@ export function makeNegative(photo:Photo,{dateStamp,stampStyle,surprise,vary,...
  return {...addStep(photo,edit,camera?.name??'Cámara analógica'),cameraLook};
 }
 
-export type CameraPreferences=Gear&ViewfinderLook&{/** Leaves only the essential controls around the viewfinder. */minimal?:boolean;dials?:boolean;/** Trades some detail for a shorter wait, on cameras that can. */fast?:boolean;stampStyle?:StampStyle;hideGuide?:boolean;dateStamp?:boolean;surprise?:boolean;vary?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];favoriteFilms?:Stock[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
-export const defaultCameraPreferences:CameraPreferences={profile:'field',format:'9:16',hideGuide:true,favorites:[],exposure:0,temperature:0,timer:0};
+export type CameraPreferences=Gear&ViewfinderLook&{/** Trades some detail for a shorter wait, on cameras that can. */fast?:boolean;stampStyle?:StampStyle;dateStamp?:boolean;surprise?:boolean;vary?:boolean;profile:CameraId;signature?:boolean;favorites:CameraId[];favoriteFilms?:Stock[];exposure:number;temperature:number;timer:number;format?:CaptureFormat};
+export const defaultCameraPreferences:CameraPreferences={profile:'field',format:'9:16',favorites:[],exposure:0,temperature:0,timer:0};
 
 /** With per-shot variation the seed comes from each photo, otherwise every shot matches the viewfinder. */
 export function captureOptions(prefs:CameraPreferences,seed:number):CaptureOptions{
@@ -131,17 +157,25 @@ export function captureOptions(prefs:CameraPreferences,seed:number):CaptureOptio
 }
 
 export function decodeCameraPreferences(value:unknown):CameraPreferences{
+ // Pending negatives keep the settings in effect at capture time.
+ const {roll:_roll,flashTone:_flashTone,...prefs}=decodeShotPreferences(value);
+ const surprise=!!(prefs.surprise||prefs.vary);
+ return {...prefs,drive:oneOf(burstModes,prefs.drive,'Una foto'),keepOriginal:false,exposure:0,temperature:0,surprise,vary:surprise};
+}
+
+// Undeveloped rolls retain the two independent choices made at capture time.
+export function decodeShotPreferences(value:unknown):CameraPreferences{
  if(!isObject(value))return defaultCameraPreferences;
  const favorites:unknown[]=Array.isArray(value.favoriteFilms)?value.favoriteFilms:[];
  const id=(item:unknown)=>cameras.find(camera=>camera.id===item)?.id;
  return {
-  ...optics(value),...decodeViewfinderLook(value),dials:value.dials===true,minimal:value.minimal===true,fast:value.fast===true,grid:value.grid===true,level:value.level===true,drive:oneOf(drives,value.drive,'Una foto'),
+  ...optics(value),...decodeViewfinderLook(value),fast:value.fast===true,grid:value.grid===true,level:value.level===true,drive:oneOf(drives,value.drive,'Una foto'),
   roll:isObject(value.roll)&&typeof value.roll.id==='string'&&value.roll.id.startsWith('roll-')&&(value.roll.size===24||value.roll.size===36)
    ?{id:value.roll.id,size:value.roll.size,used:Math.floor(bounded(value.roll.used,0,value.roll.size,0)),deferred:value.roll.deferred===true}:undefined,
   stampStyle:isObject(value.stampStyle)?{
    font:oneOf(fonts,value.stampStyle.font,'Inter'),ink:oneOf(inks,value.stampStyle.ink,'Classic'),format:oneOf(dates,value.stampStyle.format,dates[0]),
   }:undefined,
-  hideGuide:value.hideGuide===true,
+  guideOff:value.guideOff===true,
   dateStamp:value.dateStamp===true,surprise:value.surprise===true,vary:value.vary===true,
   keepOriginal:value.keepOriginal===true,keepDeveloped:value.keepDeveloped===true,
   signature:value.signature===true,

@@ -36,7 +36,7 @@ mock.module('../../src/library/storage',()=>({importOne:async asset=>{
 }}));
 const {createDeveloper}=await import('../../src/camera/develop-runner.ts');
 const {createDarkroom}=await import('../../src/camera/darkroom-queue.ts');
-const {decodeCameraPreferences}=await import('../../src/camera/analog-camera.ts');
+const {decodeShotPreferences}=await import('../../src/camera/analog-camera.ts');
 const {developing}=await import('../../src/camera/develop-queue.ts');
 const {CameraScreen}=await import('../../src/camera/camera-screen.tsx');
 developer=createDeveloper(createDarkroom(()=>({db,setDB,t:s=>s})));
@@ -51,7 +51,7 @@ let clock=5000;
 /** What the camera does for one press: it announces it, and hands over the frames. */
 async function press(names,prefs={}){
  render().onUse();
- return await render().onCapture(names.map(name=>shoot(name,800,600)),{prefs:decodeCameraPreferences(prefs),seed:1,created:clock++});
+ return await render().onCapture(names.map(name=>shoot(name,800,600)),{prefs:decodeShotPreferences(prefs),seed:1,created:clock++});
 }
 async function developed(){await until(()=>!developing(developer.queue()));const seen=opened;opened=[];return seen;}
 const roll={id:'roll-1',size:24,used:0};
@@ -120,13 +120,7 @@ assert.equal(await press(['s']),false);
 assert.equal(folders().length,before);
 blocked=false;
 
-// Photos picked from the gallery still open, and wait for the camera to finish with its own.
-const latestCapture=render().latest.id;
-const look={profile:'field',exposure:0,temperature:0};
-await render().onPick([{uri:shoot('t').uri,width:800,height:600}],look);
-assert.deepEqual(await developed(),[['t']]);
-assert.equal(db.photos[0].created,1000);
-assert.equal(render().latest.id,latestCapture);
+assert.equal(render().onPick,undefined);
 
 // Each photo gets the light where it was found in it. A photo that cannot be read keeps the fixed place.
 const light={kind:'prism',amount:40,variant:1};

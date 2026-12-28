@@ -1,12 +1,21 @@
 import {expect,test} from 'bun:test';
 import {readFileSync} from 'node:fs';
-import {cameras,captureOptions,decodeCameraPreferences,makeNegative,varyShot,cameraEdit} from '../src/camera/analog-camera';
+import {cameras,captureOptions,decodeCameraPreferences,decodeShotPreferences,makeNegative,varyShot,cameraEdit} from '../src/camera/analog-camera';
 import {decadeOf,decades} from '../src/camera/collections';
 import {freshEdit,type Photo} from '../src/editor/model';
 import {rollsCopy} from '../src/i18n/rolls-copy';
 import {hasTranslation} from '../src/i18n/copy';
 
 const photo=(id:string):Photo=>({id,uri:id+'.jpg',preview:id+'-preview.jpg',name:id,width:4000,height:3000,created:0,favorite:false,edit:freshEdit(),history:[]});
+
+test('surprise effects combine old preferences without changing pending shots',()=>{
+ for(const surprise of [true,false])for(const vary of [true,false]){
+  const saved={surprise,vary};
+  const enabled=surprise||vary;
+  expect(captureOptions(decodeCameraPreferences(saved),7)).toMatchObject({surprise:enabled,vary:enabled});
+  expect(captureOptions(decodeShotPreferences(saved),7)).toMatchObject(saved);
+ }
+});
 
 test('shots of one roll differ only when variation is on',()=>{
  const steady=captureOptions(decodeCameraPreferences({profile:'toy'}),7);
@@ -29,10 +38,18 @@ test('variation stays within the range of every effect and keeps the layer order
 });
 
 test('new camera preferences are off until chosen and survive a restart',()=>{
- const old=decodeCameraPreferences({profile:'field',roll:{id:'roll-1',size:24,used:3}});
+ const old=decodeShotPreferences({profile:'field',roll:{id:'roll-1',size:24,used:3}});
  expect([old.vary,old.keepOriginal,old.keepDeveloped,old.roll?.deferred]).toEqual([false,false,false,false]);
  const chosen={vary:true,keepOriginal:true,keepDeveloped:true,roll:{id:'roll-1',size:36,used:3,deferred:true}};
- expect(decodeCameraPreferences(JSON.parse(JSON.stringify(decodeCameraPreferences(chosen))))).toMatchObject(chosen);
+ expect(decodeShotPreferences(JSON.parse(JSON.stringify(decodeShotPreferences(chosen))))).toMatchObject(chosen);
+ const prior={...chosen,fish:true,temperature:7,exposure:8,flashTone:'Flash vintage',grid:true,guideOff:true};
+ const current=decodeCameraPreferences(prior);
+ expect(current.roll).toBeUndefined();
+ expect(current.flashTone).toBeUndefined();
+ expect(current.fish).toBe(true);
+ expect(current).toMatchObject({exposure:0,temperature:0,keepOriginal:false});
+ expect(decodeCameraPreferences(JSON.parse(JSON.stringify(current)))).toMatchObject({grid:true,guideOff:true,keepOriginal:false,keepDeveloped:true});
+ expect(decodeShotPreferences(prior)).toMatchObject(prior);
 });
 
 test('every decade has cameras',()=>{

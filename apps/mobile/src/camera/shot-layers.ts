@@ -24,8 +24,8 @@ function withFilmLast(recipe:Recipe):Recipe{
  * A light enters through the lens, before the film gives it its color and grain.
  * A simulated film brings its own grain, which takes the place of the grain of the camera, and leaves frames clean.
  */
-export function shotLayers(recipe:Recipe,{grain,light}:ViewfinderLook,uneven:number,loaded?:LoadedFilm):ShotLayer[]{
- const film=loaded?simulated(recipe,loaded,grain===undefined?uneven:undefined):withFilmLast(recipe).flatMap(([type,amount]):ShotLayer[]=>{
+export function shotLayers(recipe:Recipe,{grain,light}:ViewfinderLook,uneven:number,loaded?:LoadedFilm,filter?:FilmId):ShotLayer[]{
+ const film=loaded?simulated(recipe,loaded,grain===undefined?uneven:undefined,filter):withFilmLast(recipe).flatMap(([type,amount]):ShotLayer[]=>{
   if(type!=='grain')return [{type,amount}];
   return grain===undefined?[{type:'organic-grain',amount:amount+uneven}]:[];
  });
@@ -40,9 +40,10 @@ export function shotLayers(recipe:Recipe,{grain,light}:ViewfinderLook,uneven:num
 }
 
 /** The camera and the flash shape the light, the film records it, and frames and the lens go over the finished photo. */
-function simulated(recipe:Recipe,loaded:LoadedFilm,uneven:number|undefined):ShotLayer[]{
+function simulated(recipe:Recipe,loaded:LoadedFilm,uneven:number|undefined,filter?:FilmId):ShotLayer[]{
  const layers=withFilmLast(recipe).flatMap(([type,amount])=>type==='grain'?[]:[{type,amount}]);
  return [...layers.filter(layer=>!framing.has(layer.type)),...stockLayers(loaded),
+  ...(filter?[{type:'film-stock' as const,film:filter,amount:0}]:[]),
   ...(uneven===undefined?[]:[{type:'organic-grain' as const,amount:bounded(stockGrain(loaded.film,loaded.push)+uneven,0,100,0)}]),
   ...layers.filter(layer=>framing.has(layer.type))];
 }

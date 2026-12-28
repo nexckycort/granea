@@ -1,6 +1,6 @@
 # Cámaras analógicas de Granea
 
-En la biblioteca, abre el menú de importación y elige **Cámaras analógicas**. Las miniaturas procesan una foto de ejemplo local con el mismo shader de capas que usa el editor. Puedes elegir un perfil, guardar favoritos, ajustar exposición y temperatura digitales, y abrir la cámara del sistema o seleccionar una foto. Mantén pulsada una cámara para marcarla como favorita o quitarla. Las favoritas llevan un corazón y pasan al principio la próxima vez que abras la cámara. Al abrir el visor integrado puedes cambiar de perfil mientras ves la cámara, usar el temporizador de disparo, alternar entre cámara frontal y trasera si están disponibles, y activar flash en dispositivos compatibles. Si la cámara frontal no tiene flash propio, la pantalla se pone en blanco con el brillo al máximo mientras se toma la foto. La captura guarda el JPEG original y aplica al negativo la misma semilla, exposición digital, temperatura y perfil del visor.
+Abre **Cámara** y elige un filtro en la rueda. Para una foto de la galería, impórtala desde la biblioteca y abre **Cuarto oscuro** en el editor. Las miniaturas procesan una foto de ejemplo local con el mismo shader de capas que usa el editor. Puedes elegir un perfil, guardar favoritos, ajustar la exposición de cámara y elegir tonos de color. Mantén pulsada una cámara para marcarla como favorita o quitarla. Las favoritas llevan un corazón y pasan al principio la próxima vez que abras la cámara. Al abrir el visor integrado puedes cambiar de perfil mientras ves la cámara, usar el temporizador de disparo, alternar entre cámara frontal y trasera si están disponibles, y activar flash en dispositivos compatibles. Si la cámara frontal no tiene flash propio, la pantalla se pone en blanco con el brillo al máximo mientras se toma la foto. La captura guarda el JPEG original y aplica al negativo la misma semilla, exposición digital, temperatura y perfil del visor.
 
 Cada negativo conserva la fuente importada, el ID del perfil, una semilla derivada del ID de la captura, los ajustes iniciales y el encuadre. La semilla modifica la respuesta tonal y la amplitud del grano. El editor permite cambiar el encuadre y los ajustes sin reemplazar la fuente. El marco de la instantánea es una capa de píxeles ajustable que se puede ocultar antes de exportar. El marco oscuro está disponible en la biblioteca de capas. Las tiras de 35 mm y 120 y la placa 4×5 rodean la foto sin taparla, con su número y su texto. Archivo 72 usa la tira de 35 mm en las capturas nuevas. El visor la muestra sin el texto. Los formatos 65:24 y 24:65 están en el gesto del visor, en los ajustes de la cámara y en el recorte del editor. [Bordes de película](film-frames.md) explica las medidas.
 
@@ -33,7 +33,11 @@ El visor se configura únicamente con salida de fotografía y los fotogramas nec
 
 Mantén pulsado el visor y desliza hacia arriba o hacia abajo para recorrer los formatos, del más alto al más ancho. Un segundo dedo cancela el cambio y hace zoom. Todos los formatos están también en **Ajustes de cámara**. **Pantalla completa** guarda las proporciones del área que ocupa la cámara en ese teléfono como una relación normal, por ejemplo `9:17.250`, para que el editor y la exportación la traten como cualquier otro recorte.
 
-La fila junto al disparador abre una regla para la exposición digital, el grano y la luz, y alterna el temporizador entre 0, 3 y 10 segundos. Mientras la regla se mueve, `look-draft.ts` limita las reconstrucciones del filtro en vivo y solo guarda el valor cuando se detiene o al disparar. El modo mínimo oculta la rueda, el cuerpo de la cámara y las acciones secundarias.
+La fila junto al disparador abre una regla para la exposición digital, el grano y la luz, y alterna el temporizador entre 0, 3 y 10 segundos. Mientras la regla se mueve, `look-draft.ts` limita las reconstrucciones del filtro en vivo y solo guarda el valor cuando se detiene o al disparar.
+
+En el menú rápido, cada toque en Disparo cambia entre una foto y ráfagas de 5, 10 y 20 fotos. El siguiente toque vuelve a una foto.
+
+En Opciones avanzadas, Fecha y firma reúne el sello de fecha y la firma de Granea. La guía de composición permite mostrar la cuadrícula, el nivel o ambos. Guardar en la galería permite guardar la foto revelada. Revelar con efectos variados modifica la luz y el color y añade una textura por foto. Se activa si alguna de las dos opciones anteriores estaba activa. Las nuevas capturas no tienen límite de rollo ni simulación de flash. Los negativos pendientes conservan los ajustes del disparo.
 
 ## Disparo continuo
 
@@ -41,9 +45,13 @@ El disparador queda libre en cuanto los fotogramas están en `granea-rolls/queue
 
 **Disparo rápido**, en Ajustes de cámara, está desactivado al instalar y solo aparece en cámaras compatibles. Con flash, o si la cámara falla, se usa el modo normal.
 
+## Filtros y efectos
+
+Retrato, Paisaje, Nocturna y Calle aparecen en la rueda y en Cuarto oscuro. Cada uno conserva su combinación de cámara y película. En **Efectos**, Original conserva el color del filtro elegido. Los demás tonos se aplican junto al filtro. Se pueden ajustar el grano, el resplandor y las luces sin cambiar de filtro.
+
 ## Películas simuladas
 
-Además de los rollos clásicos, que siguen siendo recetas de capas simples y no cambian, la cámara tiene doce películas: Piel 400, Bruma 400, Miel 200, Selva 400, Carnaval 100, Ocaso 400, Guacamaya 50, Rocío 100, Neón 800, Carbón 400, Vela 3200 y Ceniza 100. Se eligen en el cuerpo de la cámara, en sus ajustes o en el cuarto oscuro. En el editor están en **Capas → Agregar efecto → Película simulada**, también para fotos importadas.
+Además de los rollos clásicos, que siguen siendo recetas de capas simples y no cambian, la cámara tiene doce películas: Piel 400, Bruma 400, Miel 200, Selva 400, Carnaval 100, Ocaso 400, Guacamaya 50, Rocío 100, Neón 800, Carbón 400, Vela 3200 y Ceniza 100. Se eligen en **Efectos → Tonos de color** o en el cuarto oscuro. En el editor están en **Capas → Agregar efecto → Película simulada**, también para fotos importadas.
 
 - `src/film/stocks.ts` guarda los parámetros. `film-table.ts` genera con ellos una tabla sRGB de 25 puntos por lado: mezcla de canales, curvas, saturación, contraste de copia, forzado y curva característica. Los valores provienen de GlassMeter. El crédito y la licencia están en `src/film/NOTICE.md` y en **Configuración → Código abierto**.
 - La capa `film-stock` guarda el id de la película y los pasos de forzado, nunca la tabla. Un id desconocido elimina la capa. En las preferencias de la cámara equivale a Original.

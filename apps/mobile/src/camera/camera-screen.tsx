@@ -4,20 +4,17 @@ import {useEffect,useRef,useState} from 'react';
 import {AnalogCameraScreen} from './analog-camera-screen';
 import {DevelopPrint} from './develop-print';
 import {useDeveloper} from './develop-provider';
-import {addCapture,importCapture} from './import-capture';
 import {queueNegative} from './pending-rolls';
 import {useModalOpen} from '../components/ui/dialog';
 import {useEditing} from '../editor/editing-provider';
 import type {Photo} from '../editor/model';
-import {useTranslation} from '../i18n/language-provider';
 import {useCatalog} from '../library/catalog-provider';
 import {useLatest} from '../lib/use-latest';
 
 type Props={back:()=>void};
 
 export function CameraScreen({back}:Props){
- const t=useTranslation();
- const {db,setDB,importBlocked}=useCatalog();
+ const {db,importBlocked}=useCatalog();
  const {openPhoto}=useEditing();
  const developer=useDeveloper();
  const focused=useIsFocused();
@@ -53,18 +50,6 @@ export function CameraScreen({back}:Props){
      return {id,frames:assets.length};
     });
     return true;
-   }}
-   onPick={async(assets,look)=>{
-    if(importBlocked())return;
-    const resume=await developer.hold();
-    try{
-     const photos=await importCapture(assets.map(({uri,fileName,width,height})=>({uri,name:fileName??undefined,width,height})),look,{},t);
-     const first=photos[0];
-     if(!first)return;
-     setDB(library=>addCapture(library,photos,undefined,t));
-     if(look.profile==='instant')setPrint(first);
-     else openPhoto(first.id);
-    }finally{resume();}
    }}/>
   {print&&<DevelopPrint photo={print} done={()=>{setPrint(undefined);openPhoto(print.id);}}/>}
  </>;

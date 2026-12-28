@@ -2,7 +2,7 @@ import {useEffect,useState,type ReactNode} from 'react';
 import {StyleSheet,View} from 'react-native';
 import {Canvas,useCanvasRef,AlphaType,ColorType} from '@shopify/react-native-skia';
 import Svg,{Circle,G,Path} from 'react-native-svg';
-import {Group,Segments,ToggleRow,Txt} from '../components/ui/ui';
+import {Segments,ToggleRow,Txt} from '../components/ui/ui';
 import {useTranslation} from '../i18n/language-provider';
 import {C} from '../theme/theme';
 import {amber,art,ivory,opacity,signatureBox,signatureInk} from './signature';
@@ -10,7 +10,7 @@ import {wordmark} from './wordmark';
 
 export function SignatureControl({value,onChange}:{value:boolean;onChange:(enabled:boolean)=>void}){
  const t=useTranslation();
- return <Group><ToggleRow title={t('Firma de Granea')} subtitle={t('Marfil o carbón según el fondo al guardar.')} value={value} onChange={onChange} divider={false}/></Group>;
+ return <ToggleRow title={t('Firma de Granea')} subtitle={t('Marfil o carbón según el fondo al guardar.')} value={value} onChange={onChange} divider={false}/>;
 }
 
 const choices=['Por foto','Todas','Ninguna'] as const;

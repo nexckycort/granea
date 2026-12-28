@@ -109,17 +109,17 @@ test('the editor offers 2:3, and full screen only where the photo has it',()=>{
 
 test('camera preferences bound the grain and the light and drop what they do not know',()=>{
  const light={kind:'prism',amount:40,variant:3};
- const saved=decodeCameraPreferences({profile:'field',format:'9:19.512',minimal:true,grain:30,light});
- expect(saved).toMatchObject({format:'9:19.512',minimal:true,grain:30,light});
+ const saved=decodeCameraPreferences({profile:'field',format:'9:19.512',minimal:true,dials:true,grain:30,light});
+ expect(saved).toMatchObject({format:'9:19.512',grain:30,light});
  expect(decodeCameraPreferences(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
  expect(decodeCameraPreferences({grain:900,light:{kind:'prism',amount:-4,variant:2.7,x:3,y:.5}}))
   .toMatchObject({grain:100,light:{kind:'prism',amount:0,variant:2}});
  expect(decodeCameraPreferences({light:{kind:'prism',amount:4,variant:0,x:3,y:.5}}).light).toEqual({kind:'prism',amount:4,variant:0});
  const old=decodeCameraPreferences({profile:'field'});
  expect('grain' in old||'light' in old).toBe(false);
- expect(old.minimal).toBe(false);
+ expect('minimal' in saved||'dials' in saved).toBe(false);
  const bad=decodeCameraPreferences({format:'9:999',minimal:'yes',grain:'40',light:{kind:'laser',amount:10,variant:0}});
- expect([bad.format,bad.minimal,bad.grain,bad.light]).toEqual([undefined,false,undefined,undefined]);
+ expect([bad.format,bad.grain,bad.light]).toEqual([undefined,undefined,undefined]);
 });
 
 test('a photo carries its grain and light, and a light at zero stays in the preferences',()=>{

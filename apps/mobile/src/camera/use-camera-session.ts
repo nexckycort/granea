@@ -84,7 +84,7 @@ export function useCameraSession({fast=false,flash=false}:{/** Asks for the shor
   return ()=>{current=false;};
  },[bias,device,mode]);
 
- // Pinches and dials can supersede a pending zoom. Keep those rejections out of onError.
+ // Pinches and zoom steps can supersede a pending zoom. Keep those rejections out of onError.
  useEffect(()=>{
   const target=camera.current?.controller;
   if(!started||!foreground||zoom===undefined||!target)return;

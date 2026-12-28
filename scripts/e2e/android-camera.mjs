@@ -1,9 +1,7 @@
-// Requires exposure and zoom dials enabled in camera settings.
-import {find,run,tap,tapWithValue} from './device.mjs';
+import {find,run,tap} from './device.mjs';
 const ready=()=>find('Capturar foto');
 await tap('Cámara');
 await ready();
-await tapWithValue('Ampliación');
 await tap('2×');
 await find('2×',true);
 await tap('1×');

@@ -50,8 +50,6 @@ export { default as Images } from './node_modules/lucide-react-native/dist/esm/i
 export { default as Info } from './node_modules/lucide-react-native/dist/esm/icons/info.js';
 export { default as LayoutGrid } from './node_modules/lucide-react-native/dist/esm/icons/layout-grid.js';
 export { default as Lightbulb } from './node_modules/lucide-react-native/dist/esm/icons/lightbulb.js';
-export { default as Maximize2 } from './node_modules/lucide-react-native/dist/esm/icons/maximize-2.js';
-export { default as Minimize2 } from './node_modules/lucide-react-native/dist/esm/icons/minimize-2.js';
 export { default as Palette } from './node_modules/lucide-react-native/dist/esm/icons/palette.js';
 export { default as PanelsTopLeft } from './node_modules/lucide-react-native/dist/esm/icons/panels-top-left.js';
 export { default as Pencil } from './node_modules/lucide-react-native/dist/esm/icons/pencil.js';

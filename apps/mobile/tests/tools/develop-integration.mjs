@@ -33,7 +33,7 @@ const {createDeveloper}=await import('../../src/camera/develop-runner.ts');
 const {createDarkroom}=await import('../../src/camera/darkroom-queue.ts');
 const {queueNegative}=await import('../../src/camera/pending-rolls.ts');
 const {savedPhotos}=await import('../../src/library/saved-photos.ts');
-const {decodeCameraPreferences}=await import('../../src/camera/analog-camera.ts');
+const {decodeShotPreferences}=await import('../../src/camera/analog-camera.ts');
 const {developing,undeveloped}=await import('../../src/camera/develop-queue.ts');
 
 const blank=()=>({photos:[],albums:[],settings:{size:'Original'}});
@@ -50,7 +50,7 @@ function launch(){
 }
 const save=()=>savedPhotos.publish(db.photos);
 const press=(name,prefs={},created=Date.now(),frames=1)=>developer.keep(async()=>({
- id:await queueNegative(Array.from({length:frames},(_,index)=>shoot(frames>1?name+index:name)),{prefs:decodeCameraPreferences(prefs),seed:7,created}),frames,
+ id:await queueNegative(Array.from({length:frames},(_,index)=>shoot(frames>1?name+index:name)),{prefs:decodeShotPreferences(prefs),seed:7,created}),frames,
 }));
 const idle=()=>until(()=>!developing(developer.queue()));
 const taken=()=>db.photos.map(photo=>pixels(photo.uri));
@@ -157,14 +157,14 @@ save();
 assert.deepEqual([taken(),folders().length],[['heavy'],0]);
 
 // A backup made before a photo was developed, and merged later, does not add it twice.
-const again=await queueNegative([shoot('heavy')],{prefs:decodeCameraPreferences(both),seed:7,created:12000});
+const again=await queueNegative([shoot('heavy')],{prefs:decodeShotPreferences(both),seed:7,created:12000});
 const before=copies.length;
 await developer.find();
 await idle();
 assert.deepEqual([db.photos.length,copies.length,folders().includes(again)],[1,before,false]);
 
 // Damaged settings lose the look and never the photo. A folder without photos is only cleaned.
-const damaged=await queueNegative([shoot('damaged')],{prefs:decodeCameraPreferences({profile:'toy'}),seed:7,created:13000});
+const damaged=await queueNegative([shoot('damaged')],{prefs:decodeShotPreferences({profile:'toy'}),seed:7,created:13000});
 fs.writeFileSync(inFolder(damaged,'shot.json'),'{broken');
 fs.mkdirSync(inFolder('queue.empty',''));
 fs.writeFileSync(inFolder('queue.empty','shot.json'),'{}');

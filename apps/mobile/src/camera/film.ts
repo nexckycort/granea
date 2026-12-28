@@ -8,17 +8,18 @@ const classicStocks=['Original','Sol 100','Cine 800','Plata 320','Digi 2003','Di
 export type Stock=typeof classicStocks[number]|FilmId;
 export const stocks:readonly Stock[]=[...classicStocks,...filmIds];
 export const flashes=['Natural','Flash cálido','Flash vintage'] as const;
-export const drives=['Una foto','Ráfaga ×3','Ráfaga ×6','Movimiento ×2','Medio fotograma ×2'] as const;
+export const burstModes=['Una foto','Ráfaga ×5','Ráfaga ×10','Ráfaga ×20'] as const;
+export const drives=[...burstModes,'Ráfaga ×3','Ráfaga ×6','Movimiento ×2','Medio fotograma ×2'] as const;
 /** `push` and `halation` belong to the simulated films. Without `halation`, the film keeps its own glow. */
 export type Optics={film?:Stock;push?:number;halation?:number;flashTone?:typeof flashes[number];fish?:boolean};
 /** Photos on a deferred roll stay out of the library until the roll is developed. */
 export type Roll={id:string;size:24|36;used:number;deferred?:boolean};
-export type Gear=Optics&{grid?:boolean;level?:boolean;drive?:typeof drives[number];roll?:Roll;keepOriginal?:boolean;keepDeveloped?:boolean};
+export type Gear=Optics&{grid?:boolean;level?:boolean;guideOff?:boolean;drive?:typeof drives[number];roll?:Roll;keepOriginal?:boolean;keepDeveloped?:boolean};
 export function optics(v:Record<string,unknown>):Optics{
  const film=oneOf(stocks,v.film,'Original');
  const flashTone=oneOf(flashes,v.flashTone,'Natural');
  const push=isFilmId(film)?filmPush(film,v.push):0;
- return {...(film!=='Original'?{film}:{}),...(push?{push}:{}),...(isFilmId(film)&&finite(v.halation)?{halation:bounded(v.halation,0,100,0)}:{}),...(flashTone!=='Natural'?{flashTone}:{}),...(v.fish===true?{fish:true}:{})};
+ return {...(film!=='Original'?{film}:{}),...(push?{push}:{}),...(finite(v.halation)?{halation:bounded(v.halation,0,100,0)}:{}),...(flashTone!=='Natural'?{flashTone}:{}),...(v.fish===true?{fish:true}:{})};
 }
 export type Recipe=readonly (readonly [EffectId,number])[];
 const emulsions:Record<typeof classicStocks[number],Recipe>={
@@ -47,7 +48,16 @@ export function filmName({film='Original',push}:Optics,t:(name:string)=>string){
 export function loadedFilm({film,push,halation}:Optics):LoadedFilm|undefined{
  return isFilmId(film)?{film,push,...(halation===undefined?{}:{halation})}:undefined;
 }
+export function nextDrive(drive:Gear['drive']='Una foto'){
+ const index=burstModes.findIndex(mode=>mode===drive);
+ return burstModes[index+1]??burstModes[0];
+}
+
+const counts:Record<typeof drives[number],number>={
+ 'Una foto':1,'Ráfaga ×5':5,'Ráfaga ×10':10,'Ráfaga ×20':20,
+ 'Ráfaga ×3':3,'Ráfaga ×6':6,'Movimiento ×2':2,'Medio fotograma ×2':2,
+};
 export function shots(gear:Gear){
- const count=gear.drive==='Ráfaga ×6'?6:gear.drive==='Ráfaga ×3'?3:(gear.drive==='Movimiento ×2'||gear.drive==='Medio fotograma ×2')?2:1;
+ const count=counts[gear.drive??'Una foto'];
  return gear.roll&&gear.roll.size-gear.roll.used<count?0:count;
 }

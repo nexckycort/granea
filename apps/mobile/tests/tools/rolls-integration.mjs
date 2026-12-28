@@ -44,11 +44,11 @@ mock.module('../../src/library/catalog-provider',()=>({useCatalog:()=>({db,setDB
 
 const {keepNegative,queueNegative,pendingRolls,markDeveloped,sweepDeveloped}=await import('../../src/camera/pending-rolls.ts');
 const {useRollLab}=await import('../../src/camera/roll-lab.tsx');
-const {decodeCameraPreferences}=await import('../../src/camera/analog-camera.ts');
+const {decodeShotPreferences}=await import('../../src/camera/analog-camera.ts');
 
 const none=new Set();
 const roll={id:'roll-1',size:24,used:0,deferred:true};
-const prefs=decodeCameraPreferences({profile:'silver',dateStamp:true,roll});
+const prefs=decodeShotPreferences({profile:'silver',dateStamp:true,roll});
 
 assert.deepEqual(await pendingRolls(none),[]);
 await sweepDeveloped();

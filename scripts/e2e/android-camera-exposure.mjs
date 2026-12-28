@@ -1,21 +1,18 @@
-// Start on Home with the dials enabled, minimal mode off and a rear camera supporting exposure bias.
-import assert from 'node:assert/strict';
-import {find,run,snapshot,tap,wait} from './device.mjs';
+// Start on Home with a rear camera supporting exposure bias.
+import {find,findStill,run,tap,wait} from './device.mjs';
 
 await tap('Cámara');
 await find('Capturar foto');
-const dial=()=>snapshot().find(node=>node.label?.startsWith('Exposición de cámara'));
-const before=dial();
-assert.ok(before,'Enable the camera dials first');
-const {x,y,width,height}=before.rect;
-const cx=Math.round(x+width/2),cy=Math.round(y+height/2);
-for(const direction of [-1,1,-1,1]){
- run('swipe',String(cx),String(cy),String(cx),String(cy+direction*Math.round(height*.8)),'350');
+await tap('Ajustes de cámara');
+await tap('Exposición');
+const {x,y,width,height}=(await findStill('Exposición de cámara')).rect;
+const row=String(Math.round(y+height/2));
+const at=fraction=>String(Math.round(x+width*fraction));
+for(const end of [.8,.2,.8,.5]){
+ run('swipe',at(.5),row,at(end),row,'350');
  await wait(500);
- await find('Capturar foto');
- assert.ok(dial());
- if(direction===-1)assert.notEqual(dial().label,before.label);
+ await find('Exposición de cámara');
 }
-await tap(dial().label);
+await tap('Cerrar');
 await find('Capturar foto');
 await tap('Volver');

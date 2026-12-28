@@ -1,7 +1,6 @@
-import {kits,loadKit} from '../src/camera/kits';
 import assert from 'node:assert/strict';
 import {expect,test} from 'bun:test';
-import {cameraEdit,cameras,decodeCameraPreferences,makeNegative} from '../src/camera/analog-camera';
+import {cameraEdit,cameras,decodeCameraPreferences,decodeShotPreferences,makeNegative} from '../src/camera/analog-camera';
 import {tropicalLooks} from '../src/editor/tropical-looks';
 import {effective,freshEdit,type Photo} from '../src/editor/model';
 
@@ -68,16 +67,16 @@ test('optional film texture and local date are editable and leave the source unc
 test('each camera has a unique finder and hiding guides stays out of the edit',async()=>{
  const {finders}=await import('../src/camera/finder');
  assert.equal(new Set(cameras.map(camera=>finders[camera.id].code)).size,cameras.length);
- const visible=decodeCameraPreferences({profile:'tape',hideGuide:'true'});
- const hidden=decodeCameraPreferences({profile:'tape',hideGuide:true});
- assert.equal(visible.hideGuide,false);
- assert.equal(hidden.hideGuide,true);
+ const visible=decodeCameraPreferences({profile:'tape',guideOff:'true'});
+ const hidden=decodeCameraPreferences({profile:'tape',guideOff:true});
+ assert.equal(visible.guideOff,false);
+ assert.equal(hidden.guideOff,true);
  assert.deepEqual(cameraEdit({...visible,seed:1}),cameraEdit({...hidden,seed:1}));
 });
 
 test('roll limits reject partial bursts and invalid preferences fall back safely',async()=>{
  const {shots}=await import('../src/camera/film');
- const prefs=decodeCameraPreferences({drive:'Ráfaga ×6',roll:{id:'roll-1',size:24,used:18}});
+ const prefs=decodeShotPreferences({drive:'Ráfaga ×6',roll:{id:'roll-1',size:24,used:18}});
  assert.equal(shots(prefs),6);
  assert.equal(shots({...prefs,roll:{id:'roll-2',size:36,used:31}}),0);
  assert.equal(shots({drive:'Movimiento ×2'}),2);
@@ -113,16 +112,20 @@ test('camera preferences keep valid film favorites separately from camera profil
  assert.equal(decodeCameraPreferences({favoriteFilms:'Piel 400'}).favoriteFilms,undefined);
 });
 
-test('kits load a fresh film without disturbing a roll or the chosen framing',()=>{
- for(const kit of kits){
-  const previous={format:'2:3',grain:77,halation:99,push:1,roll:{id:'roll-1',used:4,size:24}};
-  const prefs=decodeCameraPreferences({...previous,...loadKit(kit)});
-  assert.equal(prefs.profile,kit.profile);
-  assert.equal(prefs.film,kit.film);
-  assert.equal(prefs.roll?.used,4);
-  assert.equal(prefs.format,'2:3');
-  assert.deepEqual([prefs.grain,prefs.halation,prefs.push],[undefined,undefined,undefined]);
-  assert.ok(cameraEdit({...prefs,seed:1}).layers?.some(layer=>layer.type==='film-stock'&&layer.film===kit.film));
+test('built-in filters reproduce the original camera and film combinations',()=>{
+ for(const [profile,base,film] of [['portrait','field','Piel 400'],['landscape','wide','Guacamaya 50'],['night','disposable','Neón 800'],['street','silver','Carbón 400']] as const){
+  const look={seed:81,exposure:0,temperature:0};
+  const original=cameraEdit({...look,profile:base,film});
+  const current=cameraEdit({...look,profile});
+  expect(current).toEqual({...original,layers:original.layers?.map(layer=>({...layer,id:layer.id.replace(base,profile)}))});
+  expect(cameraEdit({...look,profile,film:'Bruma 400'}).layers?.filter(layer=>layer.type==='film-stock').map(layer=>layer.film)).toEqual(['Bruma 400',film]);
+ }
+});
+
+test('glow survives reopening even without a simulated film',()=>{
+ for(const film of ['Original','Sol 100','Neón 800']){
+  const prefs=decodeCameraPreferences({profile:'field',film,halation:39});
+  expect(cameraEdit({...prefs,seed:50}).layers?.filter(layer=>layer.type==='film-halation')).toMatchObject([{amount:39}]);
  }
 });
 
@@ -134,5 +137,16 @@ test('Tropical cameras keep editor colors and use the adjustable camera grain',(
   expect(edit).toEqual({...preset,filter:'Original',intensity:80,grain:0,crop:'3:2',layers:edit.layers});
   expect(edit.layers).toMatchObject([{type:'organic-grain',amount:values.grain}]);
   expect(cameraEdit({...look,grain:0}).layers).toEqual([]);
+ }
+});
+
+test('quick shooting cycles through burst sizes and restores single shot',async()=>{
+ const {nextDrive,shots}=await import('../src/camera/film');
+ let prefs=decodeCameraPreferences({drive:'Ráfaga ×6'});
+ assert.equal(shots(prefs),1);
+ for(const count of [5,10,20,1]){
+  prefs=decodeCameraPreferences({...prefs,drive:nextDrive(prefs.drive)});
+  assert.equal(shots(prefs),count);
+  assert.equal(shots(decodeShotPreferences(prefs)),count);
  }
 });

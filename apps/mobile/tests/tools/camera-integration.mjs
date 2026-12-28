@@ -1,4 +1,4 @@
-import {checkDials} from './camera-dials.mjs';
+import {checkSessionControls} from './camera-session-controls.mjs';
 // Run native mocks in isolation.
 import {jest,mock} from 'bun:test';
 import {jsx} from './jsx.mjs';
@@ -61,7 +61,6 @@ mock.module('../../src/camera/viewfinder-touch',()=>({ViewfinderTouch:'touch',Sh
 mock.module('../../src/camera/ruler',()=>({Ruler:'ruler'}));
 mock.module('../../src/lib/use-latest',()=>({useLatest:value=>hooks.useMemo(()=>{const ref=hooks.useRef(value);ref.current=value;return ref;})}));
 mock.module('../../src/lib/report-error',()=>({reportError(){}}));
-mock.module('../../src/camera/finder-guide',()=>({FinderGuide:'finder'}));
 mock.module('../../src/signature/signature-ui',()=>({SignatureGuide:'signature'}));
 mock.module('../../src/camera/live-camera-renderer',()=>({createLiveFrameRenderer:()=>()=>{}}));
 mock.module('../../src/components/ui/ui',()=>({Button:'button',Chips:'chips',Control:'control',Group:'group',ToggleRow:'toggle',IconButton:'icon',Txt:'txt'}));
@@ -121,6 +120,13 @@ idle(render().native);
 device.maxZoom=1;
 assert.equal(render({filters:'profiles'}).chips,undefined);
 device.maxZoom=5;
+let closed=0;
+const menu=render({filters:'profiles',quickPanel:{content:jsx('menu',{}),close:()=>closed++}});
+assert.ok(menu.menu);
+assert.ok(!menu.texts.includes('profiles'));
+menu.labels['Cerrar ajustes de cámara'].onPress();
+assert.equal(closed,1);
+assert.equal(render({filters:'profiles'}).labels['Cerrar ajustes de cámara'],undefined);
 const portrait={filters:'profiles',look:{profile:'field',crop:'9:16'},renderSettings:controls=>jsx('settings',{children:controls})};
 for(const [width,height] of [[360,310],[320,560],[430,400]]){
  render(portrait).slot.onLayout({nativeEvent:{layout:{width,height}}});
@@ -129,6 +135,7 @@ for(const [width,height] of [[360,310],[320,560],[430,400]]){
  assert.equal(frame.aspectRatio,9/16);
  assert.ok(settings.children);
  assert.ok(texts.includes('profiles'));
+ assert.ok(!texts.includes('F–35'));
 }
 
 // A session that fails while an ISO request is pending must not lock the shutter after a retry.
@@ -194,7 +201,7 @@ view.button.onPress();
 assert.equal(settingsOpened,1);
 assert.equal(requests,1);
 
-// The row of adjustments: the timer cycles, a ruler takes the place of the row, and minimal mode hides them with the tools.
+// The row of adjustments: the timer cycles, a ruler takes the place of the row.
 state.length=0;
 permission={hasPermission:true};
 platform.OS='android';
@@ -231,15 +238,8 @@ assert.deepEqual(patches.pop(),{light:{kind:'prism',amount:50,variant:0}});
 render(adjustable).labels['Variar la luz'].onPress();
 assert.equal(patches.pop().light.variant,1);
 render(adjustable).labels['Activar flash'].onPress();
-view=render({...adjustable,minimal:true});
-assert.ok(!view.texts.includes('profiles'));
-assert.equal(view.ruler,undefined);
-assert.equal(view.chips,undefined);
-assert.equal(view.labels['Cambiar cámara'],undefined);
-assert.ok(view.labels['Desactivar flash']);
-assert.ok(view.labels['Capturar foto']);
-view.labels['Desactivar flash'].onPress();
-assert.equal(render({...adjustable,minimal:true}).labels['Activar flash'],undefined);
+
+render(adjustable).labels['Desactivar flash'].onPress();
 
 // Full screen puts the photo behind the controls at the exact proportions that are stored.
 const fullLook={profile:'field',seed:1,temperature:0,exposure:0,crop:'9:19.512'};
@@ -439,6 +439,14 @@ await tick();
 store();
 await tick();
 assert.deepEqual([kept,shutterCalls.length],[[['file:///cache/0.jpg'],['file:///cache/1.jpg']],2]);
+for(const count of [5,10,20]){
+ trigger(count).onPress();
+ await tick();
+ assert.equal(new Set(kept.at(-1)).size,count);
+ store();
+ await tick();
+ assert.equal(trigger(count).disabled,false);
+}
 // The session is interrupted between two frames of a burst.
 shoot=async()=>{render(pressing(3)).skia.onError(new Error('interrupted'));return {filePath:'/cache/burst.jpg',width:40,height:30,orientation:'up'};};
 trigger(3).onPress();
@@ -457,5 +465,6 @@ assert.equal(late,0);
 
 state.length=0;
 assert.equal(render({filters:'profiles'}).labels['Exposición de cámara'],undefined);
-await checkDials(()=>render({filters:'profiles',showDials:true}),device);
+const camera=()=>render(portrait);
+await checkSessionControls(camera);
 process.exit(0);

@@ -1,9 +1,10 @@
 import {View,StyleSheet} from 'react-native';
 import Animated,{SensorType,useAnimatedSensor,useAnimatedStyle} from 'react-native-reanimated';
-import {Chips,Txt,Button,Group,ToggleRow} from '../components/ui/ui';
+import {Press} from '../components/ui/press';
+import {Txt,Group,ToggleRow} from '../components/ui/ui';
 import {C} from '../theme/theme';
 import {useTranslation} from '../i18n/language-provider';
-import {flashes,drives,type Gear} from './film';
+import type {Gear} from './film';
 
 function Horizon(){
  const {sensor}=useAnimatedSensor(SensorType.GRAVITY,{interval:80});
@@ -25,39 +26,49 @@ export function Guides({grid,level}:Gear){
 }
 
 type Controls={gear:Gear;change:(patch:Gear)=>void};
-export function GearSettings({gear,change}:Controls){
+const choices=[
+ {title:'Líneas de cuadrícula y nivel',grid:true,level:true},
+ {title:'Solo líneas de cuadrícula',grid:true,level:false},
+ {title:'Solo nivel',grid:false,level:true},
+] as const;
+
+export function CompositionGuide({gear,change}:Controls){
  const t=useTranslation();
- const {roll}=gear;
+ const grid=!!gear.grid,level=!!gear.level;
+ const enabled=!gear.guideOff&&(grid||level);
  return <>
-  <Txt color={C.muted}>{t('Simulación de flash')}</Txt>
-  <Chips items={flashes} value={gear.flashTone??flashes[0]} onChange={flashTone=>change({flashTone})}/>
-  <Txt color={C.muted}>{t('Modo de disparo')}</Txt>
-  <Chips items={drives} value={gear.drive??drives[0]} onChange={drive=>change({drive})}/>
-  <Txt color={C.muted}>{t('Capacidad del rollo')}</Txt>
-  <Chips items={['∞','24','36']} value={String(gear.roll?.size??'∞')} onChange={n=>{
-   if(String(gear.roll?.size)===n)return;
-   change({roll:n==='∞'?undefined:{size:n==='24'?24:36,id:'roll-'+Date.now(),used:0,deferred:gear.roll?.deferred}});
-  }}/>
-  {roll&&<>
-   <Button secondary onPress={()=>change({roll:{...roll,id:'roll-'+Date.now(),used:0}})}>{t('Cargar otro rollo')}</Button>
-   <Group><ToggleRow title={t('Revelar al terminar el rollo')} value={!!roll.deferred} onChange={deferred=>change({roll:{...roll,deferred}})} divider={false}/></Group>
-   {roll.deferred&&<Txt size={13} color={C.muted}>{t('Las fotos se guardan sin mostrarse y llegan a la biblioteca cuando revelas el rollo.')}</Txt>}
-  </>}
+  <Txt size={17}>{t('Guía de composición')}</Txt>
+  <Group>
+   <ToggleRow title={t(enabled?'Activado':'Desactivado')} value={enabled} divider={false}
+    onChange={on=>change({guideOff:!on,grid:grid||!level,level})}/>
+  </Group>
+  {enabled&&<Group>
+   {choices.map(option=>{
+    const checked=grid===option.grid&&level===option.level;
+    return <Press key={option.title} accessibilityRole="radio" accessibilityLabel={t(option.title)} accessibilityState={{checked}}
+     haptic="tick" style={styles.option} onPress={()=>change({grid:option.grid,level:option.level})}>
+     <View style={[styles.radio,{borderColor:checked?C.amber:C.muted}]}>{checked&&<View style={styles.dot}/>}</View>
+     <Txt style={{flex:1}}>{t(option.title)}</Txt>
+    </Press>;
+   })}
+  </Group>}
+ </>;
+}
+
+export function GallerySettings({gear,change}:Controls){
+ const t=useTranslation();
+ return <>
   <Txt color={C.muted}>{t('Guardar en la galería')}</Txt>
   <Group>
-   <ToggleRow title={t('Foto original')} value={!!gear.keepOriginal} onChange={keepOriginal=>change({keepOriginal})}/>
    <ToggleRow title={t('Foto revelada')} value={!!gear.keepDeveloped} onChange={keepDeveloped=>change({keepDeveloped})} divider={false}/>
-  </Group>
-  <Txt color={C.muted}>{t('Visor')}</Txt>
-  <Group>
-   <ToggleRow title={t('Cuadrícula')} value={!!gear.grid} onChange={grid=>change({grid})}/>
-   <ToggleRow title={t('Nivel')} value={!!gear.level} onChange={level=>change({level})}/>
-   <ToggleRow title={t('Ojo de pez')} value={!!gear.fish} onChange={fish=>change({fish})} divider={false}/>
   </Group>
  </>;
 }
 
 const styles=StyleSheet.create({
+ option:{flexDirection:'row',alignItems:'center',gap:14,minHeight:52,paddingHorizontal:14,paddingVertical:10},
+ radio:{width:21,height:21,borderWidth:2,borderRadius:11,alignItems:'center',justifyContent:'center'},
+ dot:{width:11,height:11,borderRadius:6,backgroundColor:C.amber},
  guides:{position:'absolute',inset:0,alignItems:'center',justifyContent:'center'},
  column:{position:'absolute',width:1,height:'100%',backgroundColor:'#ffffff75'},
  row:{position:'absolute',height:1,width:'100%',backgroundColor:'#ffffff75'},

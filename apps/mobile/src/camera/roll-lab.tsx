@@ -19,7 +19,7 @@ import {reportError} from '../lib/report-error';
 /** The library is written shortly after it changes. A sweep that runs too early only leaves the work to the next visit. */
 const sweepDelay=2000;
 
-export function useRollLab(gear:Gear,onDeveloped:(rollId:string)=>void){
+export function useRollLab(gear:Gear,onDeveloped?:(rollId:string)=>void){
  const t=useTranslation();
  const {db,setDB,importBlocked}=useCatalog();
  const photos=useLatest(db.photos);
@@ -68,7 +68,7 @@ export function useRollLab(gear:Gear,onDeveloped:(rollId:string)=>void){
      const {saveToGallery}=await import('./gallery');
      await saveToGallery(developed,gear,db.settings,t);
     }
-    onDeveloped(roll.id);
+    onDeveloped?.(roll.id);
     setTimeout(()=>{void sweepDeveloped().catch(()=>{});},sweepDelay);
    }
    await refresh(developed);

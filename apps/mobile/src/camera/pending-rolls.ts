@@ -2,7 +2,7 @@ import {Directory,File,Paths} from 'expo-file-system';
 import {uid} from '../editor/model';
 import {finite,isObject} from '../lib/validate';
 import {load,type ImportItem} from '../library/storage';
-import {decodeCameraPreferences,type CameraPreferences} from './analog-camera';
+import {decodeShotPreferences,type CameraPreferences} from './analog-camera';
 import type {Roll} from './film';
 
 /**
@@ -64,7 +64,7 @@ export async function readNegative(directory:Directory):Promise<Negative|undefin
  const shot=isObject(saved)?saved:{};
  const sizes:unknown[]=Array.isArray(shot.frames)?shot.frames:[];
  const developed=await readJson(new File(directory,'developed.json'));
- const prefs=decodeCameraPreferences(shot.prefs);
+ const prefs=decodeShotPreferences(shot.prefs);
  return {
   directory,prefs,
   frames:files.map((file,index)=>{

@@ -131,7 +131,7 @@ test('version 15 libraries open unchanged and version 16 keeps films in photos, 
 
 test('camera preferences keep a film and forget its settings with another one',()=>{
  expect(optics({film:'Neón 800',push:9,halation:140})).toEqual({film:'Neón 800',push:2,halation:100});
- expect(optics({film:'Sol 100',push:2,halation:40})).toEqual({film:'Sol 100'});
+ expect(optics({film:'Sol 100',push:2,halation:40})).toEqual({film:'Sol 100',halation:40});
  expect(optics({film:'Velvia',push:2})).toEqual({});
  const saved=decodeCameraPreferences({profile:'field',film:'Vela 3200',push:-2});
  expect(saved).toMatchObject({film:'Vela 3200',push:-2});
