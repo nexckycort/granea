@@ -39,8 +39,9 @@ const at=(data:ArrayLike<number>,width:number,x:number,y:number)=>[0,1,2].map(c=
 // This preview is far smaller than the one of the app, and its lamps are a few pixels wide, so part of the gap is lost detail.
 test('the film glow looks the same in a preview and in 3× and 4× exports',()=>{
  const width=320,height=240;
+ const preview=night(width,height),plain=renderPhoto(preview,{}).data;
  for(const [settings,factor] of [[{},4],[{radius:80,threshold:50},3]] as const){
-  const plain=renderPhoto(night(width,height),{}).data,small=renderPhoto(night(width,height),{layers:[glow(settings)]}).data;
+  const small=renderPhoto(preview,{layers:[glow(settings)]}).data;
   const large=reduce(renderPhoto(night(width*factor,height*factor),{layers:[glow(settings)]}).data,width,height,factor);
   let effect=0,difference=0,worst=0;
   // A pixel that a lamp covers in part has no equal in the export, so the edges of the lamps stay out.
@@ -104,15 +105,15 @@ test('the glow is round and smooth, warm outside the lamp, and leaves the lamp a
 
 test('the glow is neutral over a photo without color, and nothing at zero',()=>{
  const photo=night(160,120),mono:EffectLayer={id:'m',type:'monochrome',amount:100,intensity:100,enabled:true};
- const bare=renderPhoto(photo,{layers:[mono]}).data;
- for(const below of [mono,stock('Ceniza 100')]){
-  const {data}=renderPhoto(photo,{layers:[below,glow()]});
+ const plain=renderPhoto(photo,{}).data,bare=renderPhoto(photo,{layers:[mono]}).data;
+ const monochrome=renderPhoto(photo,{layers:[mono,glow()]}).data;
+ for(const data of [monochrome,renderPhoto(photo,{layers:[stock('Ceniza 100'),glow()]}).data]){
   for(let i=0;i<data.length;i+=4)assert.ok(Math.abs(data[i]!-data[i+1]!)<=1&&Math.abs(data[i]!-data[i+2]!)<=1);
  }
  const sum=(data:ArrayLike<number>)=>Array.from(data).reduce((a,b)=>a+b,0);
- const color=sum(renderPhoto(photo,{layers:[glow()]}).data)-sum(renderPhoto(photo,{}).data),grey=sum(renderPhoto(photo,{layers:[mono,glow()]}).data)-sum(bare);
+ const color=sum(renderPhoto(photo,{layers:[glow()]}).data)-sum(plain),grey=sum(monochrome)-sum(bare);
  assert.ok(grey>0&&grey<color,`${grey} is not weaker than ${color}`);
- assert.deepEqual(renderPhoto(photo,{layers:[glow({amount:0})]}).data,renderPhoto(photo,{}).data);
+ assert.deepEqual(renderPhoto(photo,{layers:[glow({amount:0})]}).data,plain);
 });
 
 test('the blur keeps the amount of light, and a larger glow shrinks the map instead of losing its shape',()=>{

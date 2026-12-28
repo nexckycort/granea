@@ -150,7 +150,8 @@ function legacySample({name,width,height}:Record<string,unknown>){
  return typeof name==='string'&&sampleNames.has(name)&&width===1080&&height===1350;
 }
 
-export type DecodedLibrary={library:Library;dropped:number};
+/** `current` tells that the text already has the format this build writes. */
+export type DecodedLibrary={library:Library;dropped:number;current:boolean};
 
 /** Validates every persisted record. Invalid records are dropped one by one instead of failing the whole library. */
 export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
@@ -243,7 +244,7 @@ export function decodeLibrary(raw:string,documentRoot:string):DecodedLibrary{
   };
  });
  const settings=isObject(data.settings)?data.settings:{};
- return {dropped,library:{
+ return {dropped,current:version===libraryVersion,library:{
   photos:photos.map(photo=>photo.albumId&&!albumIds.has(photo.albumId)?{...photo,albumId:undefined}:photo),
   albums,recipes,onboarded:data.onboarded===true||photos.length>0,
   settings:{
@@ -271,15 +272,22 @@ export function referencedFiles(library:Library){
  return files;
 }
 
-export type StoredFile={path:string;lastModified:number|null};
+const hour=60*60*1000;
+/** The name also counts, because it starts with the time from `uid` and a copy on iOS keeps the date of its source. */
+function recent({path,lastModified}:StoredFile,now:number){
+ return (lastModified??now)>now-hour||Math.abs(now-parseInt(path.slice(path.lastIndexOf('/')+1).slice(0,8),36))<hour;
+}
+
+export type StoredFile={path:string;readonly lastModified:number|null};
 /**
  * Picks photo files that the saved library no longer references. Recent files may belong to an import
- * in progress. Nothing is picked when the library is empty or when most files would go, because that
- * points to a library that lost records rather than to deleted photos.
+ * in progress. Nothing is picked when the library is empty or when most files are not referenced, because
+ * that points to a library that lost records rather than to deleted photos. Reading `lastModified` can be
+ * a native call, so it is read only for the files that may go.
  */
 export function orphanFiles(library:Library,files:StoredFile[],now:number){
  if(library.photos.length===0)return [];
  const referenced=referencedFiles(library);
- const orphans=files.filter(file=>!referenced.has(storedPath(file.path))&&(file.lastModified??now)<=now-60*60*1000);
- return orphans.length>files.length/2?[]:orphans;
+ const unused=files.filter(file=>!referenced.has(storedPath(file.path)));
+ return unused.length>files.length/2?[]:unused.filter(file=>!recent(file,now));
 }

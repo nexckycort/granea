@@ -325,6 +325,8 @@
         "apps/mobile/src/memories/year-review.ts",
         "apps/mobile/src/memories/year-layout.ts",
         "apps/mobile/src/library/capture-date.ts",
+        "apps/mobile/src/library/photo-format.ts",
+        "apps/mobile/src/import/import-batch.ts",
         "apps/mobile/src/render/shader.ts",
         "apps/mobile/src/layers/layers.ts",
         "apps/mobile/src/layers/layer-shader.ts",

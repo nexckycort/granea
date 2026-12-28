@@ -168,9 +168,9 @@ test('history and slider changes never alter earlier steps',()=>{
  expect(retune(operation,'Cabello',defaults.Cabello)).toBe(operation);
 });
 
-test('offsets survive packing into color bytes',()=>{
+test('whole and quarter-cell offsets survive packing into color bytes',()=>{
  const data=new Uint8Array(4);
- for(const [x,y] of [[0,0],[-511,511],[37,-202],[3,-3]] as const){
+ for(const [x,y] of [[0,0],[-511,511],[37,-202],[3,-3],[.25,-.75],[-511.5,511.75],[37,-202.25]] as const){
   encodeOffset(data,0,x,y);
   expect(decodeOffset(data,0)).toEqual([x,y]);
  }

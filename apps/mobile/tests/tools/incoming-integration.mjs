@@ -58,7 +58,7 @@ mock.module('../../src/editor/recovery',()=>({recovery:{snapshot:value=>{saved++
 mock.module('../../src/library/storage',()=>({importOne:async({uri,name})=>{
  assert.ok(disk.has(uri),'the copy must exist until it is imported');
  if(name==='rota.jpg')throw new Error('java.io.IOException: decode');
- return {id:name,uri};
+ return {id:name,uri,created:Date.now(),history:[]};
 }}));
 mock.module('../../src/raw/raw-files',()=>({discardDeveloped(){},keepNegative:async()=>false,stageNegative(){}}));
 let pending=[];
