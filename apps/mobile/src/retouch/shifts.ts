@@ -1,3 +1,4 @@
+import {pause} from '../lib/pause';
 import {createCut} from './cut';
 import {cellsOf,distanceInside,type Field} from './field';
 
@@ -230,7 +231,6 @@ export function seamCosts(field:Field,features:Float32Array,valid:Uint8Array,shi
  };
 }
 
-export const pause=()=>new Promise<void>(resolve=>{setTimeout(resolve,0);});
 /** Chooses one displacement per hole cell so the seams between copies are hidden (alpha expansion). */
 export async function assignShifts(field:Field,cancelled:()=>boolean):Promise<ShiftMap|undefined>{
  const {cols,hole}=field,features=featuresOf(field),valid=copyable(field);

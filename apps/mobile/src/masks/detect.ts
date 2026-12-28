@@ -4,6 +4,7 @@ import {fitEdge} from '../cutout/cutout-model';
 import {maskFinder} from '../cutout/detect-masks';
 import {maskEdge} from '../cutout/segment';
 import {defaults,freshEdit,type Edit,type Photo} from '../editor/model';
+import {pause} from '../lib/pause';
 import {renderFile} from '../render/engine';
 import {uniforms} from '../render/shader';
 import type {Found} from './detection';
@@ -12,8 +13,6 @@ import {photoMapper} from './mask-geometry';
 import type {FoundKind} from './mask-model';
 import {refineEdges,turnBack} from './mask-raster';
 import {areaSize} from './mask-shader';
-
-const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
 
 /** A photo standing on its side hides people and skies from the models, and a composition is what the masks lie on. */
 async function uprightFile(photo:Photo,edit:Edit,signal:AbortSignal){

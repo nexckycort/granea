@@ -1,3 +1,4 @@
+import {timerPause} from '../lib/pause';
 import {withResources} from '../render/resources';
 import type {SkImage} from '@shopify/react-native-skia';
 import {referenceColor} from './color';
@@ -36,6 +37,8 @@ async function patch(image:SkImage,strokes:Stroke[],erase:boolean,cancelled:()=>
   const scale=[4,2,1].find(value=>value<=cell&&Math.max(cols,rows)*value<=1024)??1;
   const detail={pixels:readArea(image,window,cols*scale,rows*scale),cols:cols*scale,rows:rows*scale,scale};
   offsets=await rebuildHole(field,detail,cancelled);
+  // The search may end in the background. What follows draws on the GPU.
+  await timerPause();
   if(cancelled())return;
   offsets??=await completeHole(field,cancelled);
   if(cancelled())return;
@@ -128,6 +131,8 @@ export async function addHairSelection({operations,face,settings,open,select,ren
  const width=image.width(),height=image.height();
  const read=(box:Box,cols:number,rows:number)=>readArea(image,scaled(box,width,height),cols,rows);
  const selection=await select({face,width,height,read,cancelled});
+ // The selection may end in the background. What follows draws on the GPU.
+ await timerPause();
  if(cancelled())return;
  const color=selection&&referenceColor(read(selection.box,selection.cols,selection.rows),selection.alpha);
  if(!color)throw new Error('No se distinguió el cabello en esta foto. Píntalo con el pincel.');

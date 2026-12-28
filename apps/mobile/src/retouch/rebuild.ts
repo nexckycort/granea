@@ -1,6 +1,7 @@
+import {pause} from '../lib/pause';
 import type {Offsets} from './erase';
 import {cellsOf,distanceInside,holeBounds,shrinkField,type Field} from './field';
-import {assignShifts,copyable,featuresOf,pause,seamCosts,type Shift} from './shifts';
+import {assignShifts,copyable,featuresOf,seamCosts,type Shift} from './shifts';
 
 /** RGBA copy of the same area with `scale` pixels per cell, used to line up copies between cells. */
 export type Detail={pixels:Uint8Array;cols:number;rows:number;scale:number};

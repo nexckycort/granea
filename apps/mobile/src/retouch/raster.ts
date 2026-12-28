@@ -1,6 +1,7 @@
 import {AlphaType,BlendMode,BlurStyle,ColorType,FilterMode,ImageFormat,MipmapMode,PaintStyle,Skia,StrokeCap,StrokeJoin,TileMode,type SkCanvas,type SkImage,type SkRuntimeEffect,type SkShader,type SkSurface} from '@shopify/react-native-skia';
 import {clip,grow,operationBounds,scaled,type Box,type Grid,type HairMask,type Operation,type Stroke} from './model';
 import {cloneSource,hairSource,hairUniforms,patchSource,teethSource,toneSource} from './shaders';
+import {timerPause} from '../lib/pause';
 import {withResources,type Own} from '../render/resources';
 
 const rect=(box:Box)=>Skia.XYWHRect(box.x,box.y,box.width,box.height);
@@ -264,7 +265,6 @@ export function outputSize(width:number,height:number){
  const ratio=Math.min(1,Math.sqrt(maximumPixels/(width*height)));
  return {width:Math.floor(width*ratio),height:Math.floor(height*ratio)};
 }
-const pause=()=>new Promise<void>(resolve=>{setTimeout(resolve,0);});
 
 /**
  * Applies every operation to the original photo and encodes the result as a new image. Disposes the
@@ -276,11 +276,11 @@ export async function renderCopy(image:SkImage,operations:Operation[],format:Ima
  try{
   try{drawPhoto(target,image,width,height);}finally{image.dispose();}
   for(const operation of operations){
-   await pause();
+   await timerPause();
    if(cancelled())return;
    applyOperation(target,width,height,operation);
   }
-  await pause();
+  await timerPause();
   if(cancelled())return;
   const snapshot=target.surface.makeImageSnapshot();
   try{return snapshot.encodeToBytes(format,97);}finally{snapshot.dispose();}
