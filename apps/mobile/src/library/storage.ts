@@ -24,7 +24,7 @@ const legacyKey='granea.library.1';
 export const maxImportPixels=150_000_000;
 
 const libraryDirectory=()=>{const dir=new Directory(Paths.document,'granea-library');dir.create({idempotent:true,intermediates:true});return dir;};
-const libraryFile=(name:'library'|'backup'|'next')=>new File(libraryDirectory(),name+'.json');
+const libraryFile=(name:'library'|'backup'|'next',dir=libraryDirectory())=>new File(dir,name+'.json');
 const documentRoot=()=>Paths.document.uri;
 const root=()=>{const dir=new Directory(Paths.document,photoFolder);dir.create({idempotent:true,intermediates:true});return dir;};
 
@@ -97,10 +97,11 @@ export async function load():Promise<LoadResult>{
 
 /** Writes a complete copy before replacing the library, keeping the previous version as a backup. */
 export async function store(value:Library,rotate=true){
- const next=libraryFile('next');
+ const dir=libraryDirectory();
+ const next=libraryFile('next',dir);
  await next.write(encodeLibrary(value));
- const current=libraryFile('library');
- if(rotate&&current.exists)current.copySync(libraryFile('backup'),{overwrite:true});
+ const current=libraryFile('library',dir);
+ if(rotate&&current.exists)current.copySync(libraryFile('backup',dir),{overwrite:true});
  next.moveSync(current,{overwrite:true});
 }
 
@@ -301,8 +302,21 @@ export function saveLanguageChoice(value:LanguageChoice){
 
 const galleryAlbumKey='granea.galleryAlbum';
 const parseGalleryAlbum=(raw:string|null)=>raw==='true';
-export const loadGalleryAlbum=async()=>parseGalleryAlbum(await AsyncStorage.getItem(galleryAlbumKey));
-export const saveGalleryAlbum=(on:boolean)=>AsyncStorage.setItem(galleryAlbumKey,String(on));
+export type GalleryBatch={album?:{revision:number;on:boolean}};
+let albumRevision=0;
+export async function loadGalleryAlbum(batch?:GalleryBatch){
+ const revision=albumRevision;
+ if(batch?.album?.revision===revision)return batch.album.on;
+ const on=parseGalleryAlbum(await AsyncStorage.getItem(galleryAlbumKey));
+ if(batch)batch.album={revision,on};
+ return on;
+}
+export async function saveGalleryAlbum(on:boolean){
+ // Invalidate both prior reads and any that start while the write is pending.
+ albumRevision++;
+ try{await AsyncStorage.setItem(galleryAlbumKey,String(on));}
+ finally{albumRevision++;}
+}
 
 /** The preferences kept outside the library, for a backup. Add new ones here and in `applyPreferences`. */
 export async function readPreferences(){

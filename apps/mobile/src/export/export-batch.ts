@@ -8,6 +8,7 @@ import {availableFormat,fileType} from './export-format';
 import {heifSupported} from './photo-encoder';
 import {checkExportSignal} from './export-plan';
 import type {Photo,Settings} from '../editor/model';
+import type {GalleryBatch} from '../library/storage';
 
 export async function exportBatch({photos,settings:chosen,share,shareTitle,signal,onProgress,prepare,onSaved}:{
  photos:Photo[];settings:Settings;share:boolean;shareTitle:string;signal:AbortSignal;onProgress:(complete:number)=>void;
@@ -24,6 +25,7 @@ export async function exportBatch({photos,settings:chosen,share,shareTitle,signa
   await requireGallery();
  }
  const settings={...chosen,format:availableFormat(chosen.format,heifSupported())};
+ const galleryBatch:GalleryBatch={};
  let complete=0;
  for(const photo of photos){
   checkExportSignal(signal);
@@ -38,7 +40,7 @@ export async function exportBatch({photos,settings:chosen,share,shareTitle,signa
     output.handOff();
     await Sharing.shareAsync(uri,{mimeType,UTI,dialogTitle:shareTitle});
    }
-   else{await addToGallery(uri);onSaved?.(photo,hdr);}
+   else{await addToGallery(uri,galleryBatch);onSaved?.(photo,hdr);}
    checkExportSignal(signal);
    onProgress(++complete);
   }finally{

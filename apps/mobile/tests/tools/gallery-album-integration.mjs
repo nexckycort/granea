@@ -5,11 +5,11 @@ import './jsx.mjs';
 import assert from 'node:assert/strict';
 
 const stored=new Map(),key='granea.galleryAlbum';
-let storageFails=false;
+let storageFails=false,albumReads=0,waitForWrite;
 mock.module('@react-native-async-storage/async-storage',()=>({default:{
  multiGet:async names=>{if(storageFails)throw new Error('disk');return names.map(name=>[name,stored.get(name)??null]);},
- getItem:async name=>{if(storageFails)throw new Error('disk');return stored.get(name)??null;},
- setItem:async(name,value)=>{stored.set(name,value);},
+ getItem:async name=>{if(name===key)albumReads++;if(storageFails)throw new Error('disk');return stored.get(name)??null;},
+ setItem:async(name,value)=>{if(waitForWrite)await waitForWrite;stored.set(name,value);},
 }}));
 const platform={OS:'ios'};
 mock.module('react-native',()=>({Platform:platform,Image:{},Linking:{openSettings:async()=>{}}}));
@@ -53,6 +53,7 @@ mock.module('expo-media-library',()=>({
  Asset:{async create(uri){await tick();if(library.failSave)throw new Error('full');const id=uri+'#'+library.next++;library.photos.push(id);return {id};}},
  getPermissionsAsync:async writeOnly=>{assert.equal(writeOnly,false);assert.equal(platform.OS,'ios','Android must never look at the read permission');return permission();},
  requestPermissionsAsync:async writeOnly=>{
+  if(writeOnly)return {granted:true};
   assert.equal(platform.OS,'ios','Android must never ask to read photos');
   assert.equal(writeOnly,false);
   library.asked++;
@@ -65,7 +66,7 @@ const {translators}=await import('../../src/i18n/copy.ts');
 const {sendErrorsTo}=await import('../../src/lib/report-error.ts');
 const {PermissionError}=await import('../../src/lib/permission-error.ts');
 const {addToGallery,galleryAlbumState,setGalleryAlbum}=await import('../../src/lib/gallery.ts');
-const {applyPreferences,loadGalleryAlbum,readPreferences}=await import('../../src/library/storage.ts');
+const {applyPreferences,loadGalleryAlbum,readPreferences,saveGalleryAlbum}=await import('../../src/library/storage.ts');
 const reported=[];
 const reset=(os,change={})=>{
  platform.OS=os;stored.clear();reported.length=dialogs.length=0;storageFails=false;
@@ -85,7 +86,7 @@ for(const os of ['ios','android']){
  await setGalleryAlbum(true);
  assert.equal(await galleryAlbumState(),'on');
  assert.equal(library.asked,os==='ios'?1:0);
- await Promise.all(['b','c','d','e'].map(addToGallery));
+ await Promise.all(['b','c','d','e'].map(uri=>addToGallery(uri)));
  assert.deepEqual([library.photos.length,inAlbum()],[5,[4]]);
 
  // An album the user deleted comes back with the next photo.
@@ -185,3 +186,43 @@ library.access='limited';
 row=await open();
 assert.equal(row.value,false);
 assert.match(row.subtitle,/saved outside the album/);
+
+
+// Batch exports reuse only the preference. Access and the album can change between saves.
+mock.module('expo-sharing',()=>({}));
+mock.module('../../src/render/engine',()=>({exportFile:async photo=>({uri:photo.uri,hdr:false})}));
+mock.module('../../src/export/photo-encoder',()=>({heifSupported:()=>false}));
+const {exportBatch}=await import('../../src/export/export-batch.ts');
+const batch=(count,onProgress=()=>{},prepare)=>exportBatch({
+ photos:Array.from({length:count},(_,i)=>({uri:String(i)})),settings:{format:'jpeg'},
+ share:false,shareTitle:'',signal:new AbortController().signal,onProgress,prepare,
+});
+reset('ios');
+albumReads=0;
+await batch(20);
+assert.equal(albumReads,1);
+await setGalleryAlbum(true);
+albumReads=0;
+await batch(20,i=>{if(i===5)library.access='none';if(i===10)library.access='all';});
+assert.equal(albumReads,1);
+assert.deepEqual([library.photos.length,inAlbum()],[40,[15]]);
+
+reset('android');
+await setGalleryAlbum(true);
+storageFails=true;
+albumReads=0;
+await batch(4,i=>{if(i===1)storageFails=false;});
+assert.deepEqual([albumReads,inAlbum()],[2,[3]]);
+
+let finishWrite,writing;
+albumReads=0;
+await batch(5,()=>{},async photo=>{
+ if(photo.uri==='1'){
+  waitForWrite=new Promise(resolve=>{finishWrite=resolve;});
+  writing=saveGalleryAlbum(false);
+ }
+ if(photo.uri==='2'){finishWrite();await writing;waitForWrite=undefined;}
+ if(photo.uri==='3')await applyPreferences(backup,true);
+ return photo;
+});
+assert.deepEqual([albumReads,inAlbum()],[4,[7]]);
