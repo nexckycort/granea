@@ -1,6 +1,6 @@
 import * as MediaLibrary from 'expo-media-library';
 import {Platform} from 'react-native';
-import {loadGalleryAlbum,saveGalleryAlbum} from '../library/storage';
+import {loadGalleryAlbum,saveGalleryAlbum,type GalleryBatch} from '../library/storage';
 import {PermissionError} from './permission-error';
 import {albumAccess} from './permissions';
 import {reportError} from './report-error';
@@ -14,10 +14,10 @@ const inAlbum=createQueue();
  * Saves a file to the system gallery, which every save of the app goes through. It settles once the photo is
  * there. The album comes after, on its own, so a failure in it never loses the photo or saves it twice.
  */
-export async function addToGallery(uri:string){
+export async function addToGallery(uri:string,batch?:GalleryBatch){
  const asset=await MediaLibrary.Asset.create(uri);
  try{
-  if(await loadGalleryAlbum())await inAlbum(()=>addToAlbum(asset));
+  if(await loadGalleryAlbum(batch))await inAlbum(()=>addToAlbum(asset));
  }catch(error){reportError('gallery-album',error);}
 }
 

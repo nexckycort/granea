@@ -301,8 +301,21 @@ export function saveLanguageChoice(value:LanguageChoice){
 
 const galleryAlbumKey='granea.galleryAlbum';
 const parseGalleryAlbum=(raw:string|null)=>raw==='true';
-export const loadGalleryAlbum=async()=>parseGalleryAlbum(await AsyncStorage.getItem(galleryAlbumKey));
-export const saveGalleryAlbum=(on:boolean)=>AsyncStorage.setItem(galleryAlbumKey,String(on));
+export type GalleryBatch={album?:{revision:number;on:boolean}};
+let albumRevision=0;
+export async function loadGalleryAlbum(batch?:GalleryBatch){
+ const revision=albumRevision;
+ if(batch?.album?.revision===revision)return batch.album.on;
+ const on=parseGalleryAlbum(await AsyncStorage.getItem(galleryAlbumKey));
+ if(batch)batch.album={revision,on};
+ return on;
+}
+export async function saveGalleryAlbum(on:boolean){
+ // Invalidate both prior reads and any that start while the write is pending.
+ albumRevision++;
+ try{await AsyncStorage.setItem(galleryAlbumKey,String(on));}
+ finally{albumRevision++;}
+}
 
 /** The preferences kept outside the library, for a backup. Add new ones here and in `applyPreferences`. */
 export async function readPreferences(){
