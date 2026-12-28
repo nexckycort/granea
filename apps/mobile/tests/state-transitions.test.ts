@@ -49,6 +49,28 @@ test('a superseded snapshot never drives orphan cleanup',async()=>{
  expect(swept).toBe(false);
 });
 
+test('cleanup that waits is finished before the sweep is, and a write made meanwhile is not held back',async()=>{
+ const writes:typeof blank[]=[];
+ const writer=createPersister(async value=>{writes.push(value);},()=>{});
+ const newer={...blank};
+ const steps:string[]=[];
+ let listed=()=>{};
+ const sweeping=writer.saveAndSweep(blank,async saved=>{
+  expect(saved).toBe(blank);
+  steps.push('listing');
+  await new Promise<void>(resolve=>{listed=resolve;});
+  steps.push('deleting');
+ }).then(()=>steps.push('swept'));
+ await writer.flush();
+ await Promise.resolve();
+ expect(await writer.save(newer)).toBe(newer);
+ expect(writes).toEqual([blank,newer]);
+ expect(steps).toEqual(['listing']);
+ listed();
+ await sweeping;
+ expect(steps).toEqual(['listing','deleting','swept']);
+});
+
 test('photo files retain only the final outputs and rollback is idempotent',()=>{
  const removed:string[]=[];
  const files=photoFiles();

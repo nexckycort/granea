@@ -104,6 +104,10 @@ test('orphan cleanup never removes most of the library at once',()=>{
  const many=Array.from({length:6},(_,index)=>file('lost'+index+'.jpg'));
  assert.deepEqual(orphanFiles(library,[...kept,...many],now),[]);
  assert.deepEqual(orphanFiles(blank,[file('a.jpg')],now),[]);
+ // On iOS a copied photo keeps its old date, but its name tells when Granea made it.
+ const today=Date.now(),named=(age:number)=>({path:newRoot+'granea-photos/'+(today-age).toString(36)+'abc1234.jpg',lastModified:0});
+ const [copied,left]=[named(60_000),named(2*hour)];
+ assert.deepEqual(orphanFiles(library,[...kept,copied,left],today),[left]);
 });
 
 test('grid thumbnails round-trip and are protected from orphan cleanup',()=>{

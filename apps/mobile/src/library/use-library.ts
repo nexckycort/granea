@@ -13,7 +13,8 @@ import {useLatest} from '../lib/use-latest';
 import { AppState } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
 import {clearStaleCache} from '../lib/picked-files';
-import {blank,store,refreshDerivedFiles,load,starterLibrary,removeOrphanFiles,type Library} from './storage';
+import {blank,store,refreshDerivedFiles,load,starterLibrary,hasPreservedData,type Library} from './storage';
+import {removeOrphanFiles} from './orphan-sweep';
 import type {Translate} from '../i18n/copy';
 import {reportError} from '../lib/report-error';
 import {photoWidget} from '../widget/photo-widget';
@@ -74,7 +75,10 @@ export function useLibrary(t:Translate){
    if(session.persistence==='protect-backup')persister.protectBackup();
    setDB(library);setStatus('ready');
    if(session.persistence==='protect-backup')showDialog(t('Biblioteca recuperada'),t('Algunos datos dañados no se pudieron recuperar.'));
-   else persister.saveAndSweep(library,removeOrphanFiles).catch(()=>{});
+   else{
+    const shown=()=>active&&!held.current&&latest.current!==superseded.current?latest.current:undefined;
+    persister.saveAndSweep(library,stored=>removeOrphanFiles(stored,shown,hasPreservedData)).catch(()=>{});
+   }
    try{clearStaleCache();}catch{}
    void backfillThumbnails(library,()=>active,(id,files)=>setDB(d=>({...d,photos:d.photos.map(p=>p.id===id?{...p,...files}:p)})));
    void backfillCaptureDates(library.photos,()=>active,dates=>setDB(d=>({...d,photos:withCaptureDates(d.photos,dates)})));

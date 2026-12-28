@@ -8,6 +8,8 @@ export const failure={write:false};
 
 /** Files opened to read their metadata, in order. */
 export const reads:string[]=[];
+/** Files whose date was read, which is a native call each. */
+export const dated:string[]=[];
 
 type Part=string|{uri:string};
 const join=(parts:Part[])=>parts.map(part=>typeof part==='string'?part:part.uri).reduce((path,part)=>path.replace(/\/$/,'')+'/'+part);
@@ -16,7 +18,7 @@ class FakeFile{
  constructor(...parts:Part[]){this.uri=join(parts);}
  get name(){return this.uri.slice(this.uri.lastIndexOf('/')+1);}
  get exists(){return disk.has(this.uri);}
- get lastModified(){return this.entry().lastModified;}
+ get lastModified(){dated.push(this.uri);return this.entry().lastModified;}
  private entry(){const entry=disk.get(this.uri);if(!entry)throw new Error('missing '+this.uri);return entry;}
  /** Text entries stand for their Latin-1 bytes. */
  open(){
@@ -48,6 +50,10 @@ class FakeDirectory{
  constructor(...parts:Part[]){this.uri=join(parts).replace(/\/$/,'')+'/';}
  get exists(){return [...disk.keys()].some(uri=>uri.startsWith(this.uri));}
  create(){}
- list(){return [...disk.keys()].filter(uri=>uri.startsWith(this.uri)&&!uri.slice(this.uri.length).includes('/')).map(uri=>new FakeFile(uri));}
+ list(){
+  const names=[...disk.keys()].filter(uri=>uri.startsWith(this.uri)).map(uri=>uri.slice(this.uri.length));
+  const folders=new Set(names.filter(name=>name.includes('/')).map(name=>name.slice(0,name.indexOf('/'))));
+  return [...names.filter(name=>!name.includes('/')).map(name=>new FakeFile(this.uri+name)),...[...folders].map(name=>new FakeDirectory(this.uri+name))];
+ }
 }
 export const fakeFileSystem={FileMode:{ReadOnly:'r'},File:FakeFile,Directory:FakeDirectory,Paths:{cache:{uri:cache},document:{uri:documents}}};
