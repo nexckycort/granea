@@ -27,7 +27,8 @@ const documentRoot=()=>Paths.document.uri;
 const root=()=>{const dir=new Directory(Paths.document,photoFolder);dir.create({idempotent:true,intermediates:true});return dir;};
 
 export class LibraryLoadError extends Error{}
-export type LoadResult={library:Library;dropped:number;recovered:boolean;firstRun?:boolean};
+/** `stored` tells that the main file already holds exactly this library, so nothing has to be written. */
+export type LoadResult={library:Library;dropped:number;recovered:boolean;firstRun?:boolean;stored?:boolean};
 
 const preservedName=/^(corrupt|dropped)-.*\.json$/;
 /**
@@ -73,7 +74,7 @@ async function readFile(file:File):Promise<DecodedLibrary|null|undefined>{
  */
 export async function load():Promise<LoadResult>{
  const main=await readFile(libraryFile('library'));
- if(main)return {...main,recovered:false};
+ if(main)return {...main,recovered:false,stored:main.current&&!main.dropped};
  const backup=await readFile(libraryFile('backup'));
  if(backup)return {...backup,recovered:true};
  if(main===null||backup===null)throw new LibraryLoadError('No se pudo leer la biblioteca');

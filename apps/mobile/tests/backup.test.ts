@@ -149,7 +149,7 @@ test('a restored library holds back automatic saves and keeps what changed meanw
   await Promise.resolve();
   if(fails)throw new Error('ENOSPC');
   written.push(value);
- },()=>{});
+ },()=>{},()=>{});
  const build=(current:Library):Library=>({...current,albums:[{id:'x',name:'x'}]});
  const commit=()=>commitLibrary({read:()=>shown,writer,hold:held=>{events.push('hold '+held);},show:update=>{events.push('show');shown=update(shown);}},
   build,()=>{events.push('before');return Promise.resolve();},()=>{events.push('after');return Promise.resolve();});

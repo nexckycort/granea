@@ -13,7 +13,7 @@ import {useLatest} from '../lib/use-latest';
 import { AppState } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
 import {clearStaleCache} from '../lib/picked-files';
-import {blank,store,refreshDerivedFiles,load,starterLibrary,hasPreservedData,type Library} from './storage';
+import {blank,store,sealBackup,refreshDerivedFiles,load,starterLibrary,hasPreservedData,type Library} from './storage';
 import {removeOrphanFiles} from './orphan-sweep';
 import type {Translate} from '../i18n/copy';
 import {reportError} from '../lib/report-error';
@@ -28,6 +28,12 @@ async function backfillThumbnails(library:Library,active:()=>boolean,apply:(id:s
   if(!active())return;
   try{const files=await refreshDerivedFiles(photo);if(active())apply(photo.id,files);}catch{}
  }
+}
+
+/** Tells the rest of the app which photos the library file on disk holds. */
+function announce({photos}:Library){
+ photoWidget?.saved(photos);
+ savedPhotos.publish(photos);
 }
 
 /**
@@ -45,9 +51,8 @@ export function useLibrary(t:Translate){
  const [writeError,setWriteError]=useState<unknown>(null);
  const [persister]=useState(()=>createPersister(async(library,rotate)=>{
   await store(library,rotate);
-  photoWidget?.saved(library.photos);
-  savedPhotos.publish(library.photos);
- },setWriteError));
+  announce(library);
+ },setWriteError,sealBackup));
 
  /** Keeps automatic saves out while a restored library takes the place of this one. */
  const held=useRef(false);
@@ -63,7 +68,7 @@ export function useLibrary(t:Translate){
  useEffect(()=>{
   let active=true;
   const t=tRef.current;
-  load().then(async ({library:saved,dropped,recovered,firstRun})=>{
+  load().then(async ({library:saved,dropped,recovered,firstRun,stored})=>{
    const library=firstRun?await starterLibrary(t,()=>active):saved;
    if(!active)return;
    const session=librarySession(library,recovered,dropped);
@@ -76,8 +81,15 @@ export function useLibrary(t:Translate){
    setDB(library);setStatus('ready');
    if(session.persistence==='protect-backup')showDialog(t('Biblioteca recuperada'),t('Algunos datos dañados no se pudieron recuperar.'));
    else{
-    const shown=()=>active&&!held.current&&latest.current!==superseded.current?latest.current:undefined;
-    persister.saveAndSweep(library,stored=>removeOrphanFiles(stored,shown,hasPreservedData)).catch(()=>{});
+    if(stored)persister.adopt(library);
+    const shown=()=>{
+     if(!active||held.current||latest.current===superseded.current)return undefined;
+     // The sweep can get here before React shows the library that was just loaded.
+     return latest.current===blank?library:latest.current;
+    };
+    persister.saveAndSweep(library,saved=>removeOrphanFiles(saved,shown,hasPreservedData)).catch(()=>{});
+    // After the backup is sealed, because captures are deleted once their photos are known to be on disk.
+    if(stored)announce(library);
    }
    try{clearStaleCache();}catch{}
    void backfillThumbnails(library,()=>active,(id,files)=>setDB(d=>({...d,photos:d.photos.map(p=>p.id===id?{...p,...files}:p)})));
