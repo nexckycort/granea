@@ -1,6 +1,6 @@
 import {LinearGradient} from 'expo-linear-gradient';
 import {useResource} from '../lib/use-resource';
-import {Search,Heart,Check} from 'lucide-react-native';
+import {LayoutDashboard,Search,Heart,Check} from 'lucide-react-native';
 import {Modal} from '../components/ui/dialog';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Header,Title,Txt} from '../components/ui/ui';
@@ -80,7 +80,7 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
  const close=()=>setOpen(false);
  return <><LinearGradient pointerEvents="none" colors={['#0000','#000A']} style={{position:'absolute',inset:0,top:-42}}/><View style={styles.actions}>
  <Press accessibilityRole="button" accessibilityLabel={t('Explorar cámaras')} onPress={()=>{setMode('Todos');setCategory('Todas');setQuery('');setOpen(true);}} style={styles.search}>
-  <Search size={23} color={C.ink}/>
+  <LayoutDashboard size={23} color={C.ink}/>
  </Press>
  <View style={styles.wheel} onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
   {width>0?<FlatList ref={ref} key={width} horizontal data={items} initialScrollIndex={Math.max(0,current)}
@@ -134,8 +134,8 @@ export function CameraWheel({items,look,select,favorites,toggleFavorite}:{favori
     renderItem={({item:{item,index,favorite}})=><View style={{width:side,marginBottom:14}}>
      <Press accessibilityRole="button" accessibilityState={{selected:index===current}} accessibilityLabel={label(item,favorite)} accessibilityHint={hint(favorite)}
       onLongPress={()=>hold(item.id)} onPress={()=>{select(item);close();}}>
-      <View style={[styles.card,{height:side*1.1},index===current&&styles.active]}>
-       {sample&&grid>0?<Thumbnail sample={sample} size={Math.ceil(side*1.1)} edit={edits[index]}/>:null}
+      <View style={[styles.card,{height:side},index===current&&styles.active]}>
+       {sample&&grid>0?<Thumbnail sample={sample} size={Math.ceil(side)} edit={edits[index]}/>:null}
        {index===current&&<View style={styles.check}><Check size={16} color={gold}/></View>}
       </View>
       <Txt size={13} lines={1} color={index===current?gold:C.ink} style={{textAlign:'center',marginTop:4}}>{t(item.name)}</Txt>
@@ -154,9 +154,9 @@ const styles=StyleSheet.create({
  wheel:{flex:1,height:74},
  search:{width:searchWidth,height:50,backgroundColor:'#121013ED',borderRadius:25,alignItems:'center',justifyContent:'center'},
  item:{width:step,alignItems:'center',justifyContent:'center'},
- frame:{width:72,height:72,alignItems:'center',justifyContent:'center',borderRadius:36,borderWidth:2.5,borderColor:'transparent'},
- photo:{width:64,height:64,borderRadius:32,overflow:'hidden',backgroundColor:C.surface},
- small:{width:52,height:52,opacity:.78},
+ frame:{width:72,height:72,alignItems:'center',justifyContent:'center',borderRadius:19,borderWidth:2.5,borderColor:'transparent'},
+ photo:{width:64,height:64,borderRadius:15,overflow:'hidden',backgroundColor:C.surface},
+ small:{width:52,height:52,borderRadius:12,opacity:.78},
  caption:{textAlign:'center',textShadowColor:'#000',textShadowRadius:4,marginBottom:6},
  page:{backgroundColor:'#090708',flex:1,paddingHorizontal:9},
  input:{marginHorizontal:6,flexDirection:'row',alignItems:'center',backgroundColor:C.raised,paddingHorizontal:14,borderRadius:24,gap:10},

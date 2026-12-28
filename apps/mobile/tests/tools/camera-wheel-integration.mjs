@@ -5,7 +5,7 @@ import {beginRender,useRef,useState} from './hook-state.mjs';
 mock.module('expo-linear-gradient',()=>({LinearGradient:'gradient'}));
 mock.module('react',()=>({useState,useRef,useEffect:run=>run(),useMemo:run=>run(),memo:type=>type}));
 mock.module('react-native',()=>({ScrollView:'scroll',FlatList:'list',StyleSheet:{create:x=>x},Text:'text',TextInput:'input',View:'view'}));
-mock.module('lucide-react-native',()=>({Timer:'timer',Sparkles:'sparkles',Copy:'copy',Ellipsis:'ellipsis',SunMedium:'sun',Search:'search',Check:'check',Heart:'heart'}));
+mock.module('lucide-react-native',()=>({Timer:'timer',Sparkles:'sparkles',Copy:'copy',Ellipsis:'ellipsis',SunMedium:'sun',LayoutDashboard:'dashboard',Search:'search',Check:'check',Heart:'heart'}));
 mock.module('../../src/lib/use-resource',()=>({useResource:()=>({kind:'loading'})}));
 mock.module('../../src/lib/asset-file',()=>({assetFile(){}}));
 mock.module('../../src/lib/images',()=>({images:{}}));
@@ -57,7 +57,17 @@ assert.equal(wheel()(1).props.accessibilityLabel,second.name+', Favoritas');
 assert.equal(wheel()(1).props.accessibilityHint,'Quitar de favoritas');
 
 // The button keeps marking the selected camera.
-button('Explorar cámaras').onPress();
+const catalog=button('Explorar cámaras');
+assert.equal(all(catalog.children,node=>node.type==='dashboard').length,1);
+assert.equal(all(catalog.children,node=>node.type==='search').length,0);
+for(const index of [0,1]){
+ const photo=all(wheel()(index),node=>node.props.style?.[0]?.overflow==='hidden')[0];
+ const {width,height,borderRadius}=Object.assign({},...photo.props.style);
+ assert.equal(width,height);
+ assert.ok(borderRadius>0&&borderRadius<width/2);
+}
+catalog.onPress();
+assert.equal(all(render(),node=>node.type==='search').length,1);
 const firstCard=sheet().renderItem({item:sheet().data[0]});
 all(firstCard,item=>item.props.accessibilityLabel==='Añadir a favoritas · '+first.name)[0].props.onPress();
 assert.deepEqual(favorites,[second.id,first.id]);

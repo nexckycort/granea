@@ -48,6 +48,7 @@ export { default as Image } from './node_modules/lucide-react-native/dist/esm/ic
 export { default as ImageIcon } from './node_modules/lucide-react-native/dist/esm/icons/image.js';
 export { default as Images } from './node_modules/lucide-react-native/dist/esm/icons/images.js';
 export { default as Info } from './node_modules/lucide-react-native/dist/esm/icons/info.js';
+export { default as LayoutDashboard } from './node_modules/lucide-react-native/dist/esm/icons/layout-dashboard.js';
 export { default as LayoutGrid } from './node_modules/lucide-react-native/dist/esm/icons/layout-grid.js';
 export { default as Lightbulb } from './node_modules/lucide-react-native/dist/esm/icons/lightbulb.js';
 export { default as Palette } from './node_modules/lucide-react-native/dist/esm/icons/palette.js';
