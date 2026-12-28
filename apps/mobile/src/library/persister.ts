@@ -51,10 +51,10 @@ export function createPersister(store:(value:Library,rotate:boolean)=>Promise<vo
   protectBackup(){rotate=false;backupMatches=false;},
   save,
   checkpoint:cover,
-  async saveAndSweep(value:Library,sweep:(saved:Library)=>void){
+  async saveAndSweep(value:Library,sweep:(saved:Library)=>unknown){
    // The backup must not name files the sweep deletes.
    const saved=await cover(value);
-   if(saved===value)sweep(saved);
+   if(saved===value)await sweep(saved);
   },
   /** Forgets a value that could not be written, so a later flush cannot save it. */
   abandon(value:Library){if(latest===value)latest=null;},

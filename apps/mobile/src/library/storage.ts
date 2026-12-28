@@ -1,4 +1,3 @@
-import {removeUnusedNegatives} from '../raw/raw-files';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {assetFile} from '../lib/asset-file';
 import {Directory,File,Paths} from 'expo-file-system';
@@ -6,7 +5,7 @@ import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
 import {Image} from 'react-native';
 import {photoFiles} from './library-session';
 import {readCaptureDate} from './photo-dates';
-import {NewerLibraryError,blank,contentKey,decodeLibrary,encodeLibrary,orphanFiles,photoFolder,type DecodedLibrary,type Library} from './library-codec';
+import {NewerLibraryError,blank,contentKey,decodeLibrary,encodeLibrary,photoFolder,type DecodedLibrary,type Library} from './library-codec';
 import {images} from '../lib/images';
 import {freshEdit,uid,type Photo} from '../editor/model';
 import {decodeCameraPreferences,defaultCameraPreferences,type CameraPreferences} from '../camera/analog-camera';
@@ -230,29 +229,6 @@ export async function recipeThumbnail(preview:string){
  const file=new File(dir,uid()+'.jpg');
  await new File(preview).copy(file);
  return file.uri;
-}
-
-/**
- * Deletes files in the photo folder that the saved library no longer references, such as originals
- * from interrupted imports and replaced composition sources. Run it only after the library is stored.
- */
-export function removeOrphanFiles(library:Library){
- const dir=new Directory(Paths.document,photoFolder);
- const preserved=hasPreservedData();
- if(!dir.exists||preserved)return 0;
- const files=new Map<string,File>();
- const collect=(folder:Directory)=>{
-  for(const entry of folder.list()){
-   if(entry instanceof Directory)collect(entry);
-   else files.set(entry.uri,entry);
-  }
- };
- collect(dir);
- let removed=removeUnusedNegatives({photos:library.photos,preserved});
- for(const orphan of orphanFiles(library,[...files.values()].map(file=>({path:file.uri,lastModified:file.lastModified})),Date.now())){
-  try{files.get(orphan.path)?.delete();removed++;}catch{}
- }
- return removed;
 }
 
 const cameraKey='granea.analog-camera.1';

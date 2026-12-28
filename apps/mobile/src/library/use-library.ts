@@ -13,7 +13,8 @@ import {useLatest} from '../lib/use-latest';
 import { AppState } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
 import {clearStaleCache} from '../lib/picked-files';
-import {blank,store,sealBackup,refreshDerivedFiles,load,starterLibrary,removeOrphanFiles,type Library} from './storage';
+import {blank,store,sealBackup,refreshDerivedFiles,load,starterLibrary,hasPreservedData,type Library} from './storage';
+import {removeOrphanFiles} from './orphan-sweep';
 import type {Translate} from '../i18n/copy';
 import {reportError} from '../lib/report-error';
 import {photoWidget} from '../widget/photo-widget';
@@ -81,7 +82,12 @@ export function useLibrary(t:Translate){
    if(session.persistence==='protect-backup')showDialog(t('Biblioteca recuperada'),t('Algunos datos dañados no se pudieron recuperar.'));
    else{
     if(stored)persister.adopt(library);
-    persister.saveAndSweep(library,removeOrphanFiles).catch(()=>{});
+    const shown=()=>{
+     if(!active||held.current||latest.current===superseded.current)return undefined;
+     // The sweep can get here before React shows the library that was just loaded.
+     return latest.current===blank?library:latest.current;
+    };
+    persister.saveAndSweep(library,saved=>removeOrphanFiles(saved,shown,hasPreservedData)).catch(()=>{});
     // After the backup is sealed, because captures are deleted once their photos are known to be on disk.
     if(stored)announce(library);
    }
