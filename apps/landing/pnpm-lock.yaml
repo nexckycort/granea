@@ -4,12 +4,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-catalogs:
-  astro:
-    typescript:
-      specifier: ~6.0.3
-      version: 6.0.3
-
 patchedDependencies:
   '@react-native-community/slider@5.2.1': 6a311fd0ccff259906a1662f743d640e5fd276f4c89a1f601c81af428a2f48dc
   '@shopify/react-native-skia@2.14.0': f1b122635450ac25c8e496567261d9c2402f3bb0caf81a324ba4f00dcbf12072
@@ -29,9 +23,6 @@ importers:
       '@astrojs/sitemap':
         specifier: 3.7.3
         version: 3.7.3
-      typescript:
-        specifier: catalog:astro
-        version: 6.0.3
       wrangler:
         specifier: ^4.115.0
         version: 4.176.0(@types/node@26.6.12)

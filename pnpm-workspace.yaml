@@ -13,11 +13,6 @@ catalog:
   tsrs: 7.1.0-beta.tsrs5
   typescript: ~7.1.2
 
-# @astrojs/check supports TypeScript 5 and 6.
-catalogs:
-  astro:
-    typescript: ~6.0.3
-
 patchedDependencies:
   '@react-native-community/slider@5.2.1': patches/@react-native-community__slider@5.2.1.patch
   '@shopify/react-native-skia@2.14.0': patches/@shopify__react-native-skia@2.14.0.patch
