@@ -1,8 +1,5 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "compilerOptions": {
-    "ignoreDeprecations": "6.0"
-  },
   "include": [".astro/types.d.ts", "**/*"],
   "exclude": ["dist"]
 }
