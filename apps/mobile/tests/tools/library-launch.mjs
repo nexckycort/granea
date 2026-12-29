@@ -170,3 +170,28 @@ for(const [index,kill] of kills.entries()){
 disk.clear();
 assert.deepEqual((await launch()).slice(0,1),['write next.json']);
 close();
+
+store(library,older);
+put(main,'{broken main');
+put(backup,'{broken backup');
+put(folder+'next.json',encodeLibrary(library));
+await launch();
+assert.deepEqual(dialogs,['Biblioteca recuperada']);
+assert.deepEqual(view.db.photos.map(item=>item.id),['a','b']);
+assert.equal(decodeLibrary(text(main),documents).library.photos.length,2);
+assert.equal([...disk.keys()].filter(uri=>uri.includes('/corrupt-')).length,2);
+
+store(library,older);
+put(main,'{broken main');
+put(folder+'next.json',encodeLibrary(library));
+await launch();
+assert.deepEqual(view.db.photos.map(item=>item.id),older.photos.map(item=>item.id));
+
+store(library);
+put(main,'{broken main');
+put(folder+'next.json','{interrupted');
+await launch();
+assert.deepEqual(dialogs,['No se pudo leer la biblioteca']);
+assert.equal(text(main),'{broken main');
+assert.equal(text(folder+'next.json'),'{interrupted');
+close();

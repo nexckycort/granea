@@ -110,4 +110,4 @@ Bun covers chronological placement, page-specific grids, resizing, project reloa
 
 [Gallery](gallery-coverage.md) · [Audit QA](audit-qa.md)
 
-[Recovery, privacy and import scenarios](recovery-qa.md) need isolated debug builds. Device checks pending.
+[Library recovery, privacy and import scenarios](recovery-qa.md) need isolated debug builds. Device checks pending.
