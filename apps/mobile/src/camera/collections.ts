@@ -11,5 +11,6 @@ export const decadeOf:Record<CameraId,typeof decades[number]>={
  wide:'Años 80',toy:'Años 80',
  disposable:'Años 90',tape:'Años 90',dawn:'Años 90',
  'tr-brisa':'Años 90','tr-palma':'Años 90','tr-muelle':'Años 90','tr-sol':'Años 90',
+ 'via-panela':'Años 90','via-bahia':'Años 60','via-cordillera':'Años 80','via-recreo':'Años 2000','via-salitre':'Años 2000',
  C8:'Años 2000',G8:'Años 2000',C7:'Años 2000',G4:'Años 2000',G6:'Años 2000',L9:'Años 2000',ccd:'Años 2000',coast:'Años 2000',
 };
