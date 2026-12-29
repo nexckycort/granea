@@ -7,7 +7,7 @@ node scripts/e2e/android-library-back.mjs
 node scripts/e2e/android-camera.mjs
 node scripts/e2e/android-camera-link.mjs
 node scripts/e2e/android-guides.mjs
-# Single-shot mode, non-private scene. Leaves a new photo in the test library.
+# Single-shot mode, non-private scene, at least one previous capture. Leaves a new photo in the test library.
 node scripts/e2e/android-capture.mjs
 node scripts/e2e/android-makeup.mjs
 # Needs a fresh install with only the samples, and camera permission not granted yet.

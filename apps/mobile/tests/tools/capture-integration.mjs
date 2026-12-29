@@ -8,7 +8,8 @@ import {folders,home,pixels,realFileSystem,shoot,until} from '../fixtures/real-f
 // A small hook host. Changing its state is seen by the next render.
 let slots=[],cursor=0,cleanups=[];
 mock.module('react',()=>({
- useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;return [slots[i],value=>{slots[i]=value;}];},
+ useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=typeof initial==='function'?initial():initial;return [slots[i],value=>{slots[i]=value;}];},
+ memo:fn=>fn,useCallback:fn=>fn,useMemo:fn=>fn(),
  useRef:initial=>{const i=cursor++;return slots[i]??={current:initial};},
  useEffect:fn=>{const i=cursor++;if(!slots[i]){slots[i]=true;cleanups.push(fn());}},
 }));
@@ -145,4 +146,35 @@ cleanups.forEach(clean=>clean());
 open();
 await developed();
 assert.ok(shown('y'));
+// Exercise the viewer with the actual developed captures and a late insertion.
+slots=[];
+const exportsSeen=[];
+mock.module('react-native',()=>({View:'view',FlatList:'list',StyleSheet:{create:s=>s},useWindowDimensions:()=>({width:360})}));
+mock.module('lucide-react-native',()=>({Camera:1,Download:2,LayoutGrid:3,Pencil:4,Share2:5}));
+mock.module('../../src/camera/capture-grid',()=>({CaptureGrid:'grid'}));
+mock.module('../../src/components/ui/empty-state',()=>({EmptyState:'empty'}));
+mock.module('../../src/components/ui/press',()=>({Press:'press'}));
+mock.module('../../src/components/ui/ui',()=>({Header:'header',IconButton:'button',Txt:'text',s:{}}));
+mock.module('../../src/export/export-result',()=>({ExportPreview:'preview',ExportResultDialog:'dialog'}));
+mock.module('../../src/export/use-photo-export',()=>({usePhotoExport:()=>({exportPhotos:([photo],share=false)=>exportsSeen.push([photo.id,share])})}));
+mock.module('../../src/library/photo-cells',()=>({photoKey:p=>p.id}));
+mock.module('../../src/render/engine',()=>({PhotoRender:'photo'}));
+mock.module('../../src/theme/theme',()=>({C:{}}));
+const {default:Viewer}=await import('../../src/app/captures');
+function viewer(){
+ cursor=0;
+ const [page,actions]=Viewer().props.children[1].props.children;
+ return {page:page.props,press:label=>actions.props.children.find(a=>a.props.accessibilityLabel===label).props.onPress()};
+}
+viewer().page.onLayout({nativeEvent:{layout:{height:600}}});
+const list=viewer().page.children.props;
+assert.equal(list.data[0].id,'y');
+const second=list.data[1].id;
+list.onMomentumScrollEnd({nativeEvent:{contentOffset:{x:360}}});
+db={...db,photos:[{...db.photos[0],id:'late'},...db.photos]};
+viewer().press('Compartir…');
+viewer().press('Guardar');
+viewer().press('Editar');
+assert.deepEqual(exportsSeen,[[second,true],[second,false]]);
+assert.deepEqual(opened.at(-1),[second]);
 process.exit(0);
