@@ -46,7 +46,7 @@ type Props={
  /** Offers the quick shutter on the cameras that have it. */
  quick?:QuickShutter;
  alignment?:{uri:string;aspect:number};
- quickPanel?:{content:React.ReactElement;close:()=>void};filters?:React.ReactNode;leading?:React.ReactNode;trailing?:React.ReactNode;
+ quickPanel?:{content:React.ReactElement;close:()=>void};filters?:React.ReactNode;effectButton?:React.ReactNode;leading?:React.ReactNode;trailing?:React.ReactNode;
  renderSettings?:(controls:React.ReactNode)=>React.ReactNode;
  /** Adds the row of adjustments next to the shutter. */
  onAdjust?:(patch:LookPatch&Partial<Pick<CameraPreferences,'timer'>>)=>void;
@@ -56,15 +56,15 @@ type Props={
 };
 
 /** Rebuilds the live filter only when something it draws changes. Lights and frames are placed on the framed photo. */
-function useLiveFilter({profile,crop,film,push,halation,flashTone,fish,seed,exposure,temperature,grain,light:chosen}:CameraLook,neutral:boolean,{rate,mode,slowDown}:CameraSession){
+function useLiveFilter({effect,profile,crop,film,push,halation,flashTone,fish,seed,exposure,temperature,grain,light:chosen}:CameraLook,neutral:boolean,{rate,mode,slowDown}:CameraSession){
  const light=visibleLight(chosen);
  const draw=useMemo(()=>createLiveFrameRenderer(neutral?freshEdit():cameraEdit({
-  profile,crop,film,push,halation,flashTone,fish,seed,exposure,temperature,...(grain===undefined?{}:{grain}),...(light?{light}:{}),
- })),[neutral,profile,crop,film,push,halation,flashTone,fish,seed,exposure,temperature,grain,light]);
+  effect,profile,crop,film,push,halation,flashTone,fish,seed,exposure,temperature,...(grain===undefined?{}:{grain}),...(light?{light}:{}),
+ })),[neutral,effect,profile,crop,film,push,halation,flashTone,fish,seed,exposure,temperature,grain,light]);
  return useMemo(()=>rate>steadyRate?pacedFrames(draw,mode,slowDown):draw,[draw,rate,mode,slowDown]);
 }
 
-export function LivePhotoCamera({gear,count=1,look:stored,timer,onCapture,onShoot,durable,quick,alignment,quickPanel,filters,leading,trailing,renderSettings,onAdjust,formats,top=0}:Props){
+export function LivePhotoCamera({gear,count=1,look:stored,timer,onCapture,onShoot,durable,quick,alignment,quickPanel,filters,effectButton,leading,trailing,renderSettings,onAdjust,formats,top=0}:Props){
  const t=useTranslation();
  const [flash,setFlash]=useState(false);
  const session=useCameraSession({fast:quick?.on,flash});
@@ -171,7 +171,7 @@ export function LivePhotoCamera({gear,count=1,look:stored,timer,onCapture,onShoo
    {flashKind(device)?<FlashButton on={flash} toggle={()=>setFlash(value=>!value)} disabled={busy}/>:<View/>}
    {filters?<View pointerEvents={busy?'none':'auto'}>{trailing}</View>:flip}
   </View>}
-  {panel(filters?strip:null)}
+  {panel(filters&&effectButton?<View pointerEvents={busy?"none":"auto"} style={styles.zoomRow}>{strip}{effectButton}</View>:filters&&effectButton!==null?strip:null)}
   {renderSettings?renderSettings(controls):controls}
   {alignment&&<Button secondary onPress={()=>setShowGuide(value=>!value)}>{t(showGuide?'Ocultar guía de alineación':'Mostrar guía de alineación')}</Button>}
  </View>;
@@ -187,7 +187,8 @@ const styles=StyleSheet.create({
  shutterRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',width:'92%'},
  tools:{position:'absolute',left:0,right:0},
  // Without a height, the scroll view inside grows over the shutter.
- strip:{height:44,maxWidth:'94%',backgroundColor:'#151313B8',paddingHorizontal:16,borderRadius:24},
+ zoomRow:{width:"100%",alignItems:"center",justifyContent:"center",height:44,paddingHorizontal:60},
+ strip:{height:44,maxWidth:'94%',backgroundColor:'#151313B8',paddingHorizontal:9,borderRadius:24},
  floating:{position:'absolute',bottom:6,alignSelf:'center'},
  value:{position:'absolute',top:14,left:52,right:52,alignItems:'center'},
  overlay:{position:'absolute',left:14,right:14,flexDirection:'row',justifyContent:'space-between'},

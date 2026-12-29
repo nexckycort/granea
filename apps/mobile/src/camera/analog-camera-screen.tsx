@@ -7,9 +7,10 @@ import {nextDrive,shots,type Gear} from './film';
 import {dates,inks,fonts} from '../stamp/photo-stamp';
 import {SignatureControl} from '../signature/signature-ui';
 import {QuickSettings,type CameraSection} from './quick-settings';
-import {nextTimer,withLightAmount} from './look-controls';
-import {LightKinds} from './adjust-bar';
-import {CameraEffects} from './finder-menu';
+import {nextTimer} from './look-controls';
+import {EffectStrip,EffectButton,EffectEditor} from './effect-strip';
+import {selectedEffect,type CameraEffect} from './camera-effect';
+import {FilmTones} from './finder-menu';
 import {CameraWheel} from './camera-wheel';
 import {LivePhotoCamera} from './live-photo-camera';
 import {CameraBusy,PendingRolls,useRollLab} from './roll-lab';
@@ -26,7 +27,7 @@ import {useOrientation} from 'react-native-vision-camera';
 import {nextFormat,orientedFormat,formatSteps,isScreenFormat,screenFormat} from './capture-format';
 import {loadCameraPreferences} from '../library/storage';
 import {C} from '../theme/theme';
-import {Chips,Control,Group,Header,IconButton,Sheet,ToggleRow,Txt,s} from '../components/ui/ui';
+import {Chips,Group,Header,IconButton,Sheet,ToggleRow,Txt,s} from '../components/ui/ui';
 import {useSavePreferences} from './use-save-preferences';
 import {useTranslation} from '../i18n/language-provider';
 
@@ -54,14 +55,22 @@ export function AnalogCameraScreen({back,onUse,onCapture,developing,latest,openC
  const prefs=useMemo(()=>full&&screen&&stored.format!==screen?{...stored,format:screen}:stored,[stored,full,screen]);
  const setPrefs=(update:(prefs:typeof defaults)=>typeof defaults)=>{onUse();overridePrefs(value=>update(value??stored));};
  const [settings,setSettings]=useState<'menu'|Exclude<CameraSection,'Formato'|'Temporizador'|'Disparo'>>();
+ const [effects,setEffects]=useState<{kind:'filters'|'effects'}|{kind:'edit';draft:CameraEffect}>({kind:'filters'});
+ const selected=selectedEffect(prefs);
+ const draft=effects.kind==='edit'?effects.draft:undefined;
+ const effect=draft??prefs.effect;
+ const showList=()=>setEffects({kind:'effects'});
+ const showFilters=()=>setEffects({kind:'filters'});
+ const selectEffect=(next:CameraEffect)=>setPrefs(p=>({...p,effect:next,grain:undefined,fish:false,light:undefined,halation:undefined}));
+ const editEffect=(value:CameraEffect)=>setEffects({kind:'edit',draft:value});
  useEffect(()=>{
-  if(settings!=='menu')return;
-  const handler=BackHandler.addEventListener('hardwareBackPress',()=>{setSettings(undefined);return true;});
+  if(settings!=='menu'&&effects.kind==='filters')return;
+  const handler=BackHandler.addEventListener('hardwareBackPress',()=>{if(settings)setSettings(undefined);else setEffects({kind:effects.kind==='edit'?'effects':'filters'});return true;});
   return ()=>handler.remove();
- },[settings]);
+ },[settings,effects.kind]);
  const [seed]=useState(()=>Math.floor(Math.random()*0x100000000));
  const change=(patch:Gear)=>setPrefs(p=>({...p,...patch}));
- const look=useMemo<CameraLook>(()=>({film:prefs.film,push:prefs.push,halation:prefs.halation,fish:prefs.fish,profile:prefs.profile,signature:prefs.signature,seed,exposure:prefs.exposure,temperature:prefs.temperature,grain:prefs.grain,light:prefs.light,crop:prefs.format}),[prefs.film,prefs.push,prefs.halation,prefs.fish,prefs.signature,prefs.profile,prefs.exposure,prefs.temperature,prefs.grain,prefs.light,prefs.format,seed]);
+ const look=useMemo<CameraLook>(()=>({effect,film:prefs.film,push:prefs.push,halation:prefs.halation,fish:prefs.fish,profile:prefs.profile,signature:prefs.signature,seed,exposure:prefs.exposure,temperature:prefs.temperature,grain:prefs.grain,light:prefs.light,crop:prefs.format}),[effect,prefs.film,prefs.push,prefs.halation,prefs.fish,prefs.signature,prefs.profile,prefs.exposure,prefs.temperature,prefs.grain,prefs.light,prefs.format,seed]);
  const formats=useMemo(()=>[...captureFormats,...(screen?[screen]:[])],[screen]);
  const steps=useMemo(()=>formatSteps(formats),[formats]);
  const lab=useRollLab(prefs);
@@ -94,12 +103,7 @@ export function AnalogCameraScreen({back,onUse,onCapture,developing,latest,openC
  const cameraSettings=(controls:React.ReactNode)=>(
   <Sheet visible={!!settings&&settings!=='menu'} title={settings&&settings!=='menu'?t(settings):t('Ajustes de cámara')} onClose={()=>setSettings(undefined)}>
    <ScrollView contentContainerStyle={{gap:12}}>
-    {settings==='Efectos'&&<>
-     <CameraEffects prefs={prefs} look={look} change={patch=>setPrefs(p=>({...p,...patch}))}/>
-     <Txt>{t('Luces')}</Txt>
-     <LightKinds look={look} place={patch=>setPrefs(p=>({...p,...patch}))}/>
-     <Control name={t('Luz')} min={0} value={prefs.light?.amount??0} onChange={amount=>setPrefs(p=>({...p,light:withLightAmount(p.light,amount)}))}/>
-    </>}
+    {settings==='Tonos de color'&&<FilmTones prefs={prefs} change={patch=>setPrefs(p=>({...p,...patch}))}/>}
     {settings==='Opciones avanzadas'&&<>
     <CompositionGuide gear={prefs} change={change}/>
     <Group>
@@ -137,10 +141,12 @@ export function AnalogCameraScreen({back,onUse,onCapture,developing,latest,openC
    {ready&&!developing&&!lab.progress&&<LivePhotoCamera renderSettings={cameraSettings} look={look} timer={prefs.timer} gear={prefs} count={shots(prefs)} durable onShoot={onUse} onCapture={async(asset,rest,shotAt)=>{
      // The device can turn while the camera finishes writing the file.
      const format=prefs.format&&orientedFormat(prefs.format,asset.width>asset.height);
-     await onCapture([asset,...rest],{prefs:{...prefs,format},seed,created:shotAt});
+     await onCapture([asset,...rest],{prefs:{...prefs,effect,format},seed,created:shotAt});
     }}
     quick={{on:!!prefs.fast,change:fast=>setPrefs(p=>({...p,fast}))}}
-    filters={wheel} top={headerHeight}
+    effectButton={draft?null:<EffectButton open={effects.kind==='effects'} toggle={effects.kind==='effects'?showFilters:showList}/>}
+    filters={draft?<EffectEditor effect={draft} update={editEffect} cancel={showList} save={()=>{selectEffect(draft);showList();}}/>:
+     effects.kind==='effects'?<EffectStrip effect={selected} edit={editEffect} select={selectEffect} close={showFilters}/>:wheel} top={headerHeight}
     quickPanel={settings==='menu'?{close:closeMenu,content:<QuickSettings count={shots(prefs)} timer={prefs.timer} format={orientedFormat(prefs.format??profile.crop,landscape)} close={closeMenu}
      choose={choose}/>}:undefined} onAdjust={patch=>setPrefs(p=>({...p,...patch}))}
     formats={{selected:prefs.format,shown:prefs.format??profile.crop,steps,change:format=>setPrefs(p=>({...p,format}))}}

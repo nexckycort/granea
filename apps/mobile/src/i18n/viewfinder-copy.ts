@@ -1,4 +1,6 @@
 export const viewfinderCopy: Readonly<Record<string, string>> = {
+  "Aplicar":"Apply",
+  "Editar {name}":"Edit {name}", "Ninguno":"None", "Kira":"Kira","Destellos":"Glints","Tipo":"Type","Forma":"Shape","Posición":"Position","Cantidad":"Amount","Radio":"Radius","Distorsión":"Distortion","Dirección":"Direction","Cruz":"Cross","Estrella":"Star","Diamante":"Diamond","Polvo fino":"Fine dust","Kira · Cruz":"Kira · Cross","Kira · Estrella":"Kira · Star","Kira · Diamante":"Kira · Diamond","Ojo de pez circular":"Circular fisheye",
   "Buscar filtros": "Search filters", "Cálidos": "Warm", "Fríos": "Cool", "Vintage": "Vintage", "Opciones avanzadas": "Advanced options", "Disparo": "Shooting",
   "Cerrar ajustes de cámara":"Close camera settings",
   "Restablecer valores":"Reset effects",

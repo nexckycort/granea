@@ -279,9 +279,10 @@ test('inactive eye and detail tools do not multiply makeup samples or change pix
 });
 
 test('camera fisheye maps matching sample centers identically at preview and export sizes',async()=>{
+ for(const type of ['fisheye','round-lens','prism'] as const){
  const {spatialShaderSource,spatialUniforms}=await import('../src/render/spatial-effects');
- const lens=CK.RuntimeEffect.Make(spatialShaderSource('fisheye'))!;
- const layer={id:'lens',type:'fisheye',amount:65,intensity:100,enabled:true} as const;
+ const lens=CK.RuntimeEffect.Make(spatialShaderSource(type))!;
+ const layer={id:'lens',type,amount:65,intensity:100,enabled:true} as const;
  const sample=(scale:number)=>{
   const width=201*scale,height=151*scale;
   const input=source.makeShader([width,height,0,0,0,10]);
@@ -302,6 +303,7 @@ test('camera fisheye maps matching sample centers identically at preview and exp
  assert.ok(new Set(preview).size>1);
  assert.deepEqual(sample(3),preview);
  lens.delete();
+ }
 },30_000);
 
 test('selective edits keep their position and feather at export resolution',()=>{

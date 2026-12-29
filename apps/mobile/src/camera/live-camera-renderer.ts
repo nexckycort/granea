@@ -7,7 +7,7 @@ import {layerPasses} from '../layers/layers';
 import {filmTexture,filmUniforms} from '../film/film-texture';
 import {lutShaderSource} from '../presets/cube-lut';
 import {liveEffect,liveEffects,pack,programList} from './live-effects';
-import {liveGlow,prepareGlow} from './live-glow';
+import {drawn,sampled,liveGlow,prepareGlow} from './live-glow';
 import {pointKinds,specializeLayerShader} from '../layers/layer-shader';
 import {lightKind,lightPlacement} from '../layers/layer-lights';
 import {followedPlace,lightGrid,lightGridSource,moveLight,newLightTrack,noteRead,type FoundLight,type LightTrack} from './find-light';
@@ -46,7 +46,7 @@ type Step={kind:'point';effect:number;values:number[];lights:Spot[];layerSize:nu
 
 /** The passes of a look. Each reads the picture below it once, except the glow, which needs it finished. */
 function prepareSteps(edit:Edit,list:ReturnType<typeof programList>){
- return layerPasses(edit.layers?.filter(layer=>layer.type!=='fisheye')??[],1,1)
+ return layerPasses(edit.layers?.filter(layer=>layer.type!=='fisheye'&&layer.type!=='round-lens'&&layer.type!=='prism')??[],1,1)
  .flatMap((pass):Step[]=>{
   switch(pass.kind){
    case 'point':{
@@ -77,9 +77,10 @@ export function createLiveFrameRenderer(edit:Edit):SkiaCameraProps['onFrame']{
  const base=pack(shaderSource,uniforms({...edit,crop:'Libre'},1,1,1,1));
  const baseEffect=list.add(shaderSource),basePacked=base.values,baseSize=base.slots.size!;
  const steps=prepareSteps(edit,list);
- const fish=edit.layers?.find(layer=>layer.type==='fisheye');
- const lensSource=spatialShaderSource('fisheye');
- const lens=fish?{effect:list.add(lensSource),values:pack(lensSource,spatialUniforms(fish,1,1)).values}:undefined;
+ const optical=edit.layers?.find(layer=>layer.type==='fisheye'||layer.type==='round-lens'||layer.type==='prism');
+ const prism=optical?.type==='prism';
+ const lensSource=spatialShaderSource(prism?'prism':optical?.type==='round-lens'?'round-lens':'fisheye',true);
+ const lens=optical?{effect:list.add(lensSource),values:pack(lensSource,{...spatialUniforms(optical,1,1),shortSide:1}).values}:undefined;
  const {programs}=list,key=programs.join('\n');
  const {w,h}=cropSize(1,1,edit);
  const aspect=edit.crop==='Libre'?0:w/h;
@@ -138,6 +139,13 @@ export function createLiveFrameRenderer(edit:Edit):SkiaCameraProps['onFrame']{
       const values=lens.values.slice();
       values[0]=width;
       values[1]=height;
+      values[8]=Math.min(view.width,view.height);
+      if(prism){
+       const a=values[5]!*Math.PI/180;
+       const x=Math.cos(a)/view.width,y=Math.sin(a)/view.height;
+       values[5]=Math.atan2(height*(view.turn[2]!*x+view.turn[3]!*y),width*(view.turn[0]!*x+view.turn[1]!*y))*180/Math.PI;
+      }
+      shader=sampled(drawn(shader,width+1,height,owned),FilterMode.Linear,owned);
       shader=lensEffect.makeShaderWithChildren(values,[shader]);
       owned.push(shader);
      }

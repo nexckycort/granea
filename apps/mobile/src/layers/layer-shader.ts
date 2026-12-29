@@ -90,7 +90,26 @@ const organicGrainKind=38;
 const organicGrainCode=`float unit=min(layerSize.x,layerSize.y);
    next=c+organicGrain(uv*layerSize/unit,mix(1400.,280.,sqrt(op.w)),unit)*amount*.37*grainWeight(c);`;
 
+function particles(type:string){
+ const dust=type==='camera-dust';
+ const rays=type==='kira-diamond'?'max(0.,1.-pow(sqrt(q.x)+sqrt(q.y),2.))':
+  'exp(-min(q.x,q.y)*42.)*max(0.,1.-r)'+(type==='kira-star'?'+exp(-abs(q.x-q.y)*32.)*max(0.,.85-r)':'');
+ return `
+   float2 grid=uv*layerSize/min(layerSize.x,layerSize.y)*${dust?'98.':'9.'};
+   float2 cell=floor(grid);
+   float2 jitter=float2(hashCell(cell+12.),hashCell(cell+71.));
+   float2 q=abs(fract(grid)-.5-(jitter-.5)*.32)/(.03+op.w*.3);
+   float r=length(q);
+   float hit=step(hashCell(cell+3.),amount*${dust?'.11':type==='glints'?'(.12+.88*y)':'.65'})*sign(amount);
+   ${dust?'next=c+hit*(jitter.x-.35)*(1.-smoothstep(.22,.74,r));':
+   `float sparkle=(${rays})+exp(-r*9.)+.17*max(0.,1.-r);
+   next=c+hit*sparkle*float3(1.,.91,.73);`}
+ `;
+}
+
 function codeOf(kind:number,index:number){
+ const type=pointEffects[kind-1]?.id;
+ if(type&&(type==="glints"||type==="camera-dust"||type.startsWith("kira-")))return particles(type);
  if(kind===organicGrainKind)return organicGrainCode;
  const light=lightKind(pointEffects[kind-1]?.id??'');
  return light?lightCode(light,index):pointCode[kind]??'';

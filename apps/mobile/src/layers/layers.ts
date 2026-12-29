@@ -59,6 +59,11 @@ export const pointEffects = [
  {id:'film-135',name:'Tira de 35 mm',min:0,max:99,initial:1},
  {id:'film-120',name:'Tira de 120',min:0,max:99,initial:1},
  {id:'film-4x5',name:'Placa 4×5',min:0,max:99,initial:1},
+ {id:'camera-dust',name:'Polvo fino',min:0,max:100,initial:45},
+ {id:'glints',name:'Destellos',min:0,max:100,initial:40},
+ {id:'kira-cross',name:'Kira · Cruz',min:0,max:100,initial:40},
+ {id:'kira-star',name:'Kira · Estrella',min:0,max:100,initial:40},
+ {id:'kira-diamond',name:'Kira · Diamante',min:0,max:100,initial:40},
 ] as const;
 
 export const effects=[...pointEffects,...spatialEffects,...gradingEffects,{id:'cube-lut',name:'3D LUT',min:0,max:100,initial:100},

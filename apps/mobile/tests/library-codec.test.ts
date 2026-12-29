@@ -204,7 +204,7 @@ test('older Lightroom edits keep legacy HSL when saved alongside warm imports',(
   const warm={...develop,warmHsl:true as const};
   library.photos.push(photo('new',{...freshEdit(),develop:warm}));
   const raw=encodeLibrary(library);
-  assert.equal(libraryVersion,16);
+  assert.equal(libraryVersion,17);
   const saved=decodeLibrary(raw,newRoot).library.photos;
   assert.deepEqual(saved.map(item=>item.edit.develop),[develop,warm]);
   assert.deepEqual(saved[1].history[1].edit.develop,warm);
@@ -318,4 +318,11 @@ test('version 12 keeps its export settings and version 13 adds HEIF and HDR',()=
  const damaged=decodeLibrary(JSON.stringify({...blank,settings:{...settings,format:'AVIF',keepHdr:'yes'}}),newRoot).library.settings;
  assert.equal(damaged.format,'JPEG');
  assert.equal(damaged.keepHdr,undefined);
+});
+
+test('version 16 cameras keep their original lens',async()=>{
+ const {cameraEdit}=await import('../src/camera/analog-camera');
+ const original=cameraEdit({profile:'field',seed:50,exposure:0,temperature:0,fish:true});
+ const old=decodeLibrary(JSON.stringify({...blank,version:16,photos:[photo('old',original)]}),newRoot);
+ assert.deepEqual(old.library.photos[0]?.edit.layers,original.layers);
 });

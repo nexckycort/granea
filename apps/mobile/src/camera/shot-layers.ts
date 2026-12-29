@@ -1,3 +1,4 @@
+import {decodeEffect} from './camera-effect';
 import {decodeLight,lightId,type LightSettings} from '../layers/layer-lights';
 import type {EffectId} from '../layers/layers';
 import {filmKind} from '../frames/film-geometry';
@@ -49,9 +50,11 @@ function simulated(recipe:Recipe,loaded:LoadedFilm,uneven:number|undefined,filte
 }
 
 /** Reads the grain and the light of a stored look. Photos from before they existed have neither. */
-export function decodeViewfinderLook({grain,light}:Record<string,unknown>):ViewfinderLook{
+export function decodeViewfinderLook({grain,light,effect:raw}:Record<string,unknown>):ViewfinderLook{
  const kind=isObject(light)?lightKinds.find(item=>item===light.kind):undefined;
+ const effect=decodeEffect(raw);
  return {
+  ...(effect?{effect}:{}),
   ...(finite(grain)?{grain:bounded(grain,0,100,0)}:{}),
   ...(isObject(light)&&kind?{light:{variant:0,...decodeLight(light),kind,amount:bounded(light.amount,0,100,0)}}:{}),
  };
