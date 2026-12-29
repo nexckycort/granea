@@ -63,7 +63,7 @@ During the exposure flow, verify that tapping the same point immediately or afte
 
 The capture integration test checks that a swipe followed by new development keeps Edit, Share and Save on the selected photo. On a Xiaomi 2107113SG running Android 14, a separate release install opened the newest of two shots, paged both ways, returned from editing to shot two, opened the share chooser and confirmed one gallery save. The full automated scenario, rotation, low-end devices and iOS remain unverified. With automatic gallery saving off, share to an installed messaging app, cancel and confirm no gallery copy, then save and check one copy with the displayed edits.
 
-The Android viewer scenario deletes the newly taken shot and undoes it. Deletion and undo have not yet run on a device. The integration test covers a middle shot, the last page and a capture arriving during review.
+The Android viewer scenario cancels deletion, then confirms and undoes it. Device checks are pending on Android and iOS. The integration test covers a middle shot, the last page and a capture arriving during review.
 
 ### Quick framing
 

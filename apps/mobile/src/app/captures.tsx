@@ -5,7 +5,6 @@ import {memo,useCallback,useMemo,useState} from 'react';
 import {FlatList,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {isCapture} from '../camera/captured-photos';
 import {EmptyState} from '../components/ui/empty-state';
-import {haptic} from '../components/ui/haptics';
 import {useRemovePhotos} from '../library/use-remove-photos';
 import {Press} from '../components/ui/press';
 import {Header,IconButton,Txt,s} from '../components/ui/ui';
@@ -32,7 +31,7 @@ const Page=memo(function Page({photo,width,height}:{photo:Photo;width:number;hei
 export default function Captures(){
  const t=useTranslation();
  const {db}=useCatalog();
- const remove=useRemovePhotos();
+ const confirmRemoval=useRemovePhotos();
  const {openPhoto}=useEditing();
  const {exportPhotos,exportBusy,exportJob,result,close}=usePhotoExport();
  // Keep the pages in place while the camera finishes developing other shots.
@@ -55,15 +54,11 @@ export default function Captures(){
   setGrid(false);
  },[photos]);
  if(grid&&photo)return <CaptureGrid photos={photos} back={back} press={pick}/>;
- function deleteCurrent(){
-  haptic('warn');
-  remove([photo.id]);
- }
  const actions=[
   {icon:Pencil,label:t('Editar'),run:()=>openPhoto(photo.id)},
   {icon:Share2,label:t('Compartir…'),run:()=>void exportPhotos([photo],true)},
   {icon:Download,label:t('Guardar'),run:()=>void exportPhotos([photo])},
-  {icon:Trash2,label:t('Eliminar'),run:deleteCurrent},
+  {icon:Trash2,label:t('Eliminar'),run:()=>confirmRemoval([photo.id])},
  ];
  return <View style={s.screen}>
   <Header title={photo?`${current+1} / ${photos.length}`:t('Fotos tomadas')} back={()=>router.back()}

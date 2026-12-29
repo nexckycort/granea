@@ -17,7 +17,6 @@ import {
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
-import { showDialog } from '../components/ui/dialog';
 import { haptic } from '../components/ui/haptics';
 import { showToast } from '../components/ui/toast';
 import { useRemovePhotos } from './use-remove-photos';
@@ -43,7 +42,7 @@ import { useCatalog } from '../library/catalog-provider';
 import { LibraryScreen } from '../library/library-screen';
 import { usePresetDraft } from '../presets/preset-draft-provider';
 export function LibraryHome() {
-  const remove = useRemovePhotos();
+  const confirmRemoval = useRemovePhotos();
   const t = useTranslation();
   const { db, setDB, update, entry, markOnboard } = useCatalog();
   const { active, setCurrent, openPhoto, copiedEdit, setCopiedEdit } =
@@ -126,24 +125,10 @@ export function LibraryHome() {
     }
   }
   function removeSelected(ids: string[]) {
-    const run = () => {
-      remove(ids);
+    confirmRemoval(ids, () => {
       finishSelection();
       closeSheet('batchMenu');
-    };
-    if (ids.length === 1) {
-      haptic('warn');
-      run();
-      return;
-    }
-    showDialog(
-      t('Eliminar fotos'),
-      t('Se eliminarán {count} proyectos de Granea. Las fotos originales se conservarán.', { count: ids.length }),
-      [
-        { text: t('Cancelar'), style: 'cancel' },
-        { text: t('Eliminar'), style: 'destructive', onPress: run },
-      ],
-    );
+    });
   }
   if (entry==='welcome')
     return (
