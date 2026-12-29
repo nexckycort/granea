@@ -70,18 +70,26 @@ async function readFile(file:File):Promise<DecodedLibrary|null|undefined>{
 }
 
 /**
- * Loads the library from its file, falling back to the previous good copy and then to the legacy
- * AsyncStorage row. Throws LibraryLoadError when saved data exists but none of it can be read, so the
- * caller never overwrites it. Unreadable files stay in place, so every launch reaches the same answer.
+ * Prefer committed copies. With no readable library or eligible legacy row, a complete staged save
+ * can recover an interrupted write. Never start a blank library over damaged data.
  */
 export async function load():Promise<LoadResult>{
  const main=await readFile(libraryFile('library'));
  if(main)return {...main,recovered:false,stored:main.current&&!main.dropped};
  const backup=await readFile(libraryFile('backup'));
  if(backup)return {...backup,recovered:true};
- if(main===null||backup===null)throw new LibraryLoadError('No se pudo leer la biblioteca');
- const legacy=await AsyncStorage.getItem(legacyKey);
- if(!legacy)return {library:blank,dropped:0,recovered:false,firstRun:true};
+ const damaged=main===null||backup===null;
+ const legacy=damaged?null:await AsyncStorage.getItem(legacyKey);
+ if(!legacy){
+  const next=libraryFile('next');
+  const pending=await readFile(next);
+  if(pending&&!pending.dropped){
+   next.moveSync(libraryFile('library'),{overwrite:true});
+   return {...pending,recovered:true};
+  }
+  if(damaged||pending!==undefined)throw new LibraryLoadError('No se pudo leer la biblioteca');
+  return {library:blank,dropped:0,recovered:false,firstRun:true};
+ }
  let decoded;
  try{decoded=decodeLibrary(legacy,documentRoot());}
  catch{
