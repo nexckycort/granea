@@ -18,6 +18,7 @@ export const spatialEffects=[
  {id:'star-filter',name:'Destellos de estrella',min:0,max:100,initial:25},
  // Its shader reads a map of the highlights. See `film/halation.ts`. `halation` stays as it was for saved photos.
  {id:'film-halation',name:'Halación de película',min:0,max:100,initial:50},
+ {id:'round-lens',name:'Ojo de pez circular',min:0,max:100,initial:100},
 ] as const;
 
 export type SpatialId=typeof spatialEffects[number]['id'];
@@ -25,7 +26,7 @@ export type SpatialId=typeof spatialEffects[number]['id'];
 type SampledStep=SpatialId|'eye-sharpen'|'denoise'|'lens';
 const sampleCounts:Record<SampledStep,number>={
  'eye-sharpen':5,denoise:denoiseSamples,lens:joinSamples,'gaussian-blur':9,'directional-blur':5,bloom:5,halation:5,'detail-sharpen':5,mirror:2,pixelate:2,
- aberration:3,fisheye:2,'radial-distortion':2,prism:3,'star-filter':7,'film-halation':halationSamples,
+ aberration:3,fisheye:2,'round-lens':2,'radial-distortion':2,prism:3,'star-filter':7,'film-halation':halationSamples,
 };
 export const spatialSampleBudget=55;
 export const spatialSamples=(type:SampledStep)=>sampleCounts[type];
@@ -83,18 +84,29 @@ const bodies:Record<Exclude<SpatialId,'film-halation'>,string>={
  result=sourceImage.eval((floor(p/block)+.5)*block);`,
  aberration:shift('(p-size*.5)*amount*.04'),
  prism:shift('direction*amount*24.*scale'),
+ 'round-lens':`
+ float2 delta=p-size*.5;
+ float r=length(delta)*2./scale/600.;
+ float radius=mix(2.2,1.035,sqrt(amount));
+ float edge=r/radius;
+ float bend=detailParameters.x*.008;
+ float2 pos=size*.5+delta*(1.-bend*(1.-min(1.,edge*edge)))/radius;
+ float3 glass=sourceImage.eval(mix(p,pos,amount)).rgb;
+ float rim=exp(-abs(edge-.986)*105.);
+ glass=glass*(1.-.30*amount*smoothstep(.76,1.,edge))+rim*float3(.22,.14,.1);
+ result=half4(mix(glass,float3(.045),smoothstep(.98,1.015,edge)),base.a);`,
  fisheye:warp('1./(1.+amount*r2*2.8)'),
  'radial-distortion':warp('1.+amount*r2*.8'),
 };
 
 /** One effect per program: a driver compiles every branch, so unused effects would add their samples. */
-export const spatialShaderSource=(type:SpatialId)=>type==='film-halation'?halationSource:`${header}
+export const spatialShaderSource=(type:SpatialId,live=false)=>type==='film-halation'?halationSource:`${header}${live?"\nuniform float shortSide;":""}
 half4 main(float2 p){
  float amount=parameters.y;
  float strength=parameters.z;
  float a=parameters.w*.0174532925;
  float2 direction=float2(cos(a),sin(a));
- float scale=min(size.x,size.y)/600.;
+ float scale=${live?"shortSide":"min(size.x,size.y)"}/600.;
  float2 d=float2(max(.01,abs(amount)*detailParameters.x*.24*scale));
  half4 base=sourceImage.eval(p);
  if(amount==0.||strength==0.)return base;

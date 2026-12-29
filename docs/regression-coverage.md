@@ -110,4 +110,4 @@ Bun covers chronological placement, page-specific grids, resizing, project reloa
 
 [Gallery](gallery-coverage.md) · [Audit QA](audit-qa.md)
 
-[Library recovery, privacy and import scenarios](recovery-qa.md) need isolated debug builds. Device checks pending.
+[Camera effect strip](regression-coverage-camera.md#camera-effect-strip) needs a device with live filters enabled.

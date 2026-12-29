@@ -1,3 +1,4 @@
+import {applyEffect,effectOptics} from './camera-effect';
 import {neutralPortrait,coast,coolPortrait,chromatic,chromaticEight,warmPortrait} from '../editor/coastal-looks';
 import {tropicalLooks} from '../editor/tropical-looks';
 import {originalPanela,originalCordillera,originalRecreo,travelLooks} from '../editor/travel-looks';
@@ -92,7 +93,8 @@ export function cameraFilm(look:CameraLook){
  return film?{film,halation:look.halation}:undefined;
 }
 
-export function cameraEdit(look:CameraLook):Edit{
+export function cameraEdit(input:CameraLook):Edit{
+ const look=effectOptics(input);
  const profile=cameras.find(camera=>camera.id===look.profile)??cameras[0];
  const loaded=cameraFilm(look);
  const extra=loadedFilm(look)?filterStock(look.profile):undefined;
@@ -106,11 +108,11 @@ export function cameraEdit(look:CameraLook):Edit{
   crop:isCaptureFormat(look.crop)?look.crop:profile.crop,
   exposure:clamp(color.exposure+profile.exposure+look.exposure+variation*3,-100,100),
   temperature:clamp(color.temperature+profile.temperature+look.temperature+variation*4,-100,100),
-  layers:shotLayers([...glow,...profile.effects,...filmLayers(look)],look,variation*3,loaded,extra).map(({amount,...layer},index)=>({
+  layers:applyEffect(shotLayers([...glow,...profile.effects,...filmLayers(look)],look,variation*3,loaded,extra).map(({amount,...layer},index)=>({
    id:profile.id+'-'+index,...layer,amount,intensity:layer.type==='posterize'?25:100,enabled:true,
    // Each shot gets a number of a 36 exposure roll, and the edge names the camera.
    ...(filmKind(layer.type)?{amount:1+look.seed%36,label:profile.name}:{}),
-  })),
+  })),look.effect),
  };
 }
 
@@ -152,7 +154,7 @@ export function makeNegative(photo:Photo,{dateStamp,stampStyle,surprise,vary,...
   const seed=cameraSeed(photo.id);
   const type=(['dust','scratches','light-leak'] as const)[seed%3];
   const layers=edit.layers??[];
-  const index=look.fish?layers.length-1:layers.length;
+  const index=look.fish||look.effect?.name==='Ojo de pez'?layers.length-1:layers.length;
   layers.splice(index,0,{id:'surprise-'+seed,type,amount:12+Math.floor(seed/3)%24,intensity:100,enabled:true});
   edit.layers=layers;
  }
@@ -165,8 +167,8 @@ export const defaultCameraPreferences:CameraPreferences={profile:'field',format:
 /** With per-shot variation the seed comes from each photo, otherwise every shot matches the viewfinder. */
 export function captureOptions(prefs:CameraPreferences,seed:number):CaptureOptions{
  const {film,push,halation,fish,flashTone,profile,signature,exposure,temperature,format,stampStyle,dateStamp,surprise,vary,grain}=prefs;
- const light=visibleLight(prefs.light);
- return {...(grain===undefined?{}:{grain}),...(light?{light}:{}),...(push?{push}:{}),...(halation===undefined?{}:{halation}),film,fish,flashTone,profile,signature,exposure,temperature,crop:format,seed:vary?undefined:seed,stampStyle,dateStamp,surprise,vary};
+ const light=visibleLight(effectOptics(prefs).light);
+ return {...(prefs.effect?{effect:prefs.effect}:{}),...(grain===undefined?{}:{grain}),...(light?{light}:{}),...(push?{push}:{}),...(halation===undefined?{}:{halation}),film,fish,flashTone,profile,signature,exposure,temperature,crop:format,seed:vary?undefined:seed,stampStyle,dateStamp,surprise,vary};
 }
 
 export function decodeCameraPreferences(value:unknown):CameraPreferences{

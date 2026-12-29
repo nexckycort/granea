@@ -5,7 +5,7 @@ import {beginRender,useRef,useState} from './hook-state.mjs';
 mock.module('expo-linear-gradient',()=>({LinearGradient:'gradient'}));
 mock.module('react',()=>({useState,useRef,useEffect:run=>run(),useMemo:run=>run(),memo:type=>type}));
 mock.module('react-native',()=>({ScrollView:'scroll',FlatList:'list',StyleSheet:{create:x=>x},Text:'text',TextInput:'input',View:'view'}));
-mock.module('lucide-react-native',()=>({Timer:'timer',Sparkles:'sparkles',Copy:'copy',Ellipsis:'ellipsis',SunMedium:'sun',LayoutDashboard:'dashboard',Search:'search',Check:'check',Heart:'heart'}));
+mock.module('lucide-react-native',()=>({Timer:'timer',Palette:'palette',Copy:'copy',Ellipsis:'ellipsis',SunMedium:'sun',LayoutDashboard:'dashboard',Search:'search',Check:'check',Heart:'heart'}));
 mock.module('../../src/lib/use-resource',()=>({useResource:()=>({kind:'loading'})}));
 mock.module('../../src/lib/asset-file',()=>({assetFile(){}}));
 mock.module('../../src/lib/images',()=>({images:{}}));
@@ -103,7 +103,7 @@ const {QuickSettings}=await import('../../src/camera/quick-settings.tsx');
 const actions=[];
 const panel=QuickSettings({format:'9:16',timer:3,close:()=>actions.push('close'),choose:key=>actions.push(key)});
 for(const action of all(panel,node=>node.type==='press'))action.props.onPress();
-assert.deepEqual(actions,['close','Temporizador','Formato','Efectos','Exposición','Disparo','Opciones avanzadas']);
+assert.deepEqual(actions,['close','Temporizador','Formato','Tonos de color','Exposición','Disparo','Opciones avanzadas']);
 
 const {nextFormat,orientedFormat}=await import('../../src/camera/capture-format.ts');
 let chosenFormat='9:16';

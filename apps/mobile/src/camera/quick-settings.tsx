@@ -1,4 +1,4 @@
-import {Copy,Ellipsis,Sparkles,SunMedium,Timer} from 'lucide-react-native';
+import {Copy,Ellipsis,Palette,SunMedium,Timer} from 'lucide-react-native';
 import {StyleSheet,View} from 'react-native';
 import {Press} from '../components/ui/press';
 import {Txt} from '../components/ui/ui';
@@ -7,7 +7,7 @@ import {C} from '../theme/theme';
 import {isScreenFormat} from './capture-format';
 
 const entries=[
- ['Temporizador',Timer],['Formato',null],['Efectos',Sparkles],
+ ['Temporizador',Timer],['Formato',null],['Tonos de color',Palette],
  ['Exposición',SunMedium],['Disparo',Copy],['Opciones avanzadas',Ellipsis],
 ] as const;
 export type CameraSection=typeof entries[number][0];
@@ -34,7 +34,7 @@ export function QuickSettings({format,count,timer,choose,close}:{format:string;c
 }
 
 const styles=StyleSheet.create({
- panel:{backgroundColor:'#231F1DF2',borderTopLeftRadius:24,borderTopRightRadius:24,flexDirection:'row',flexWrap:'wrap',paddingBottom:8},
+ panel:{backgroundColor:'#231F1DF2',borderTopLeftRadius:24,borderTopRightRadius:24,flexDirection:'row',flexWrap:'wrap',justifyContent:'center',paddingBottom:8},
  handle:{width:'100%',height:26,alignItems:'center',justifyContent:'center'},
  line:{width:36,height:4,borderRadius:2,backgroundColor:'#fff7'},
  cell:{width:'33.333%',alignItems:'center',minHeight:78,paddingHorizontal:4},

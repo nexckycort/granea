@@ -19,7 +19,7 @@ export function prepareGlow(settings:HalationSettings,neutral:boolean,list:Retur
 }
 type Glow=ReturnType<typeof prepareGlow>;
 
-function drawn(shader:SkShader,width:number,height:number,owned:Disposable[]){
+export function drawn(shader:SkShader,width:number,height:number,owned:Disposable[]){
  'worklet';
  // The camera view keeps one surface per thread and size, and frees them when it closes.
  const surface=getSurface(width,height);
@@ -32,7 +32,7 @@ function drawn(shader:SkShader,width:number,height:number,owned:Disposable[]){
  owned.push(image);
  return image;
 }
-function sampled(image:SkImage,filter:FilterMode,owned:Disposable[]){
+export function sampled(image:SkImage,filter:FilterMode,owned:Disposable[]){
  'worklet';
  const shader=image.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,filter,MipmapMode.None);
  owned.push(shader);

@@ -290,3 +290,21 @@ test('version 14 libraries keep their grain and version 15 keeps the place of a 
  assert.deepEqual(saved!.edit.layers,[layer('light-prism',40,spot),layer('light-warm-veil',40),layer('light-edge-leak',40,{variant:2})]);
  assert.deepEqual([saved!.cameraLook?.grain,saved!.cameraLook?.light],[0,light]);
 });
+
+test('the effect strip renders on live frames and captures with the same colors',async()=>{
+ const {initialEffect,effectNames}=await import('../src/camera/camera-effect');
+ const width=128,height=96;
+ const frame={orientation:'up',isMirrored:false,width,height,getNativeBuffer:()=>({pointer:0n,release(){}}),dispose(){}};
+ for(const name of effectNames){
+  if(name==='Luces')continue; // The scene-dependent position is covered separately.
+  frameImage=paint(width,height,(u,v)=>lamp(u,v,4/3));
+  const edit=cameraEdit({profile:'field',seed:50,exposure:0,temperature:0,crop:'4:3',effect:initialEffect(name)});
+  let live=frameImage;
+  createLiveFrameRenderer(edit)!(frame as never,draw=>{live=renderToTexture(frame,draw as never);});
+  const saved=renderPhoto(paint(width,height,(u,v)=>lamp(u,v,4/3)),edit,width,height).data;
+  const actual=pixels(live);
+  const mean=actual.reduce((sum,v,i)=>sum+Math.abs(v-saved[i]!),0)/actual.length;
+  assert.ok(mean<3,name+' live and saved colors differ by '+mean);
+  if(name==='Ojo de pez')assert.ok(actual[0]!<20&&actual[(width*48+64)*4]!>30);
+ }
+});

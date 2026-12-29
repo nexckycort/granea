@@ -68,3 +68,14 @@ The Android viewer scenario cancels deletion, then confirms and undoes it. Devic
 ### Quick framing
 
 On a Spanish QA phone with camera permission and the initial 9:16 choice, run `node scripts/e2e/android-camera-layout.mjs`. The four taps keep the panel open. Verify the yellow value above Formato and the live frame cycle through 3:4, 4:5, 1:1 and 9:16. Reopen the camera after choosing 4:5. Turn the device both ways and check 5:4, then repeat with 3:4 and 9:16 for 4:3 and 16:9. Check the developed crop against the viewfinder and return upright. Physical rotation and capture checks are pending on Android and iOS.
+
+### Camera effect strip
+
+The camera integration harness exercises selection, edit, reset, cancellation and confirmation for all eight effects. CanvasKit checks live frames, saved layers, circular lens edges and scaled exports. Library tests cover version 16 captures and version 17 effect settings.
+
+Pending device scenario on Android and iOS with camera access and live filters enabled
+
+1. Select a filter and change zoom. Tap the stars on the right and verify the zoom stays centered and effects replace filter thumbnails.
+2. Select each effect and tap the selected thumbnail again. Move all controls, cancel, reopen, reset and confirm. Check that only confirmed changes persist after reopening.
+3. Capture a portrait and a landscape picture with the circular lens, then compare the dark rim and distortion with the viewfinder and export. Repeat with the prism at two angles.
+4. Select Ninguno, close the strip and verify the selected filter and zoom remain. Check shutter responsiveness on low- and mid-range release builds.
