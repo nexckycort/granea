@@ -3,7 +3,7 @@
 // ADB_SERIAL selects the phone when several are connected.
 import assert from 'node:assert/strict';
 import {execFileSync,spawn} from 'node:child_process';
-import {appId,find,tap,wait} from './device.mjs';
+import {appId,find,tap,wait,waitForDevelopment} from './device.mjs';
 
 const serial=process.env.ADB_SERIAL;
 const adb=(...args)=>execFileSync('adb',[...(serial?['-s',serial]:[]),...args],{maxBuffer:64_000_000});
@@ -41,7 +41,11 @@ await find('Capturar foto');
 await wait(500);
 assert.equal(bright(),false,'The brightness stayed at full');
 assert.ok(corner().some(channel=>channel<255),'The screen stayed white');
-await tap('Abrir última foto');
+await waitForDevelopment();
+await tap('Fotos tomadas');
+await tap('Editar');
 await find('Guardar');
+await tap('Volver');
+await find('Compartir…');
 await tap('Volver');
 console.log('Front screen flash passed');

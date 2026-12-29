@@ -62,3 +62,7 @@ During the exposure flow, verify that tapping the same point immediately or afte
 ### Camera capture viewer
 
 The capture integration test checks that a swipe followed by new development keeps Edit, Share and Save on the selected photo. The Android capture scenario checks paging and returning from the editor. Pending on Android and iOS release builds, including low- and mid-range phones, check swipe responsiveness and rotation. With automatic gallery saving off, share to an installed messaging app, cancel and confirm no gallery copy, then save and check one copy with the displayed edits.
+
+### Quick framing
+
+On a Spanish QA phone with camera permission and the initial 9:16 choice, run `node scripts/e2e/android-camera-layout.mjs`. The four taps keep the panel open. Verify the yellow value above Formato and the live frame cycle through 3:4, 4:5, 1:1 and 9:16. Reopen the camera after choosing 4:5. Turn the device both ways and check 5:4, then repeat with 3:4 and 9:16 for 4:3 and 16:9. Check the developed crop against the viewfinder and return upright. Physical rotation and capture checks are pending on Android and iOS.

@@ -1,6 +1,6 @@
 import {expect,test} from 'bun:test';
 import {cameraEdit,cameras,captureFormats,captureOptions,decodeCameraPreferences,isCaptureFormat,makeNegative,filmGrain} from '../src/camera/analog-camera';
-import {cropChoices,formatLabel,formatRatio,formatSteps,isScreenFormat,screenFormat} from '../src/camera/capture-format';
+import {nextFormat,orientedFormat,cropChoices,formatLabel,formatRatio,formatSteps,isScreenFormat,screenFormat} from '../src/camera/capture-format';
 import {jump,lightLabels,menu,nextTimer,noLight,openRuler,rulers,varyLight,visibleLight,withLightAmount,withLightKind} from '../src/camera/look-controls';
 import {createLookDraft,type LookPatch} from '../src/camera/look-draft';
 import {rulerOffset,rulerStep,rulerTicks,rulerValue} from '../src/camera/ruler-scale';
@@ -60,7 +60,7 @@ test('sliding steps one format per stride, resists a shaking hand and turns back
 test('the gesture goes from the tallest format to the widest and visits every one',()=>{
  const screen=screenFormat({width:393,height:852})!;
  const steps=formatSteps([...captureFormats,screen]);
- expect(steps).toEqual(['24:65',screen,'9:16','2:3','3:4','4:5','1:1','4:3','3:2','16:9','65:24']);
+ expect(steps).toEqual(['24:65',screen,'9:16','2:3','3:4','4:5','1:1','5:4','4:3','3:2','16:9','65:24']);
  for(const {crop} of cameras)expect(steps).toContain(crop);
 });
 
@@ -206,4 +206,21 @@ test('the grain ruler starts where the film of the camera is',()=>{
  expect(filmGrain({...look,profile:'silver'})).toBe(34);
  expect(filmGrain({...look,profile:'silver',grain:3})).toBe(34);
  expect(filmGrain({...look,profile:'ccd'})).toBe(0);
+});
+
+test('quick format cycles in place and the saved choice is independent of the capture orientation',()=>{
+ let format=nextFormat(undefined);
+ for(const [portrait,landscape] of [['9:16','16:9'],['3:4','4:3'],['4:5','5:4'],['1:1','1:1']] as const){
+  expect(format).toBe(portrait);
+  const prefs=decodeCameraPreferences(JSON.parse(JSON.stringify({format})));
+  expect(prefs.format).toBe(portrait);
+  expect(orientedFormat(format,false)).toBe(portrait);
+  const shot=orientedFormat(format,true);
+  expect(shot).toBe(landscape);
+  expect(isCaptureFormat(shot)).toBe(true);
+  expect(cameraEdit({...captureOptions({...prefs,format:shot},50),seed:50}).crop).toBe(landscape);
+  expect(formatRatio(shot)*formatRatio(format)).toBeCloseTo(1);
+  format=nextFormat(prefs.format);
+ }
+ expect(format).toBe('9:16');
 });

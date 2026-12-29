@@ -22,25 +22,26 @@ import {Press} from '../components/ui/press';
 import {Thumbnail} from '../library/thumbnail';
 import {ImageIcon,SlidersHorizontal} from 'lucide-react-native';
 import {cameras,captureFormats,defaultCameraPreferences as defaults,type CameraLook,type CameraPreferences} from './analog-camera';
-import {formatLabel,formatSteps,isScreenFormat,screenFormat} from './capture-format';
+import {useOrientation} from 'react-native-vision-camera';
+import {nextFormat,orientedFormat,formatSteps,isScreenFormat,screenFormat} from './capture-format';
 import {loadCameraPreferences} from '../library/storage';
 import {C} from '../theme/theme';
 import {Chips,Control,Group,Header,IconButton,Sheet,ToggleRow,Txt,s} from '../components/ui/ui';
 import {useSavePreferences} from './use-save-preferences';
 import {useTranslation} from '../i18n/language-provider';
 
-const profileFormat='Del perfil';
 type Asset=ImagePicker.ImagePickerAsset;
 
-export function AnalogCameraScreen({back,onUse,onCapture,openLast,developing,latest,openCaptures}:{
+export function AnalogCameraScreen({back,onUse,onCapture,developing,latest,openCaptures}:{
  latest?:Photo;openCaptures:()=>void;
  developing:boolean;back:()=>void;
  /** Called when the user goes on using the camera. */onUse:()=>void;
  /** Stores one press of the shutter, to be developed later. Resolves to false if it was not accepted. */
  onCapture:(assets:Asset[],shot:{prefs:CameraPreferences;seed:number;created:number})=>Promise<boolean>;
- openLast?:()=>void;
 }){
  const t=useTranslation();
+ const orientation=useOrientation('device');
+ const landscape=orientation==='left'||orientation==='right';
  const [override,overridePrefs]=useState<typeof defaults>();
  const loaded=useResource(loadCameraPreferences);
  const ready=loaded.kind!=='loading';
@@ -52,7 +53,7 @@ export function AnalogCameraScreen({back,onUse,onCapture,openLast,developing,lat
  // Full screen follows the area of this phone, which changes with a rotation or a restored backup.
  const prefs=useMemo(()=>full&&screen&&stored.format!==screen?{...stored,format:screen}:stored,[stored,full,screen]);
  const setPrefs=(update:(prefs:typeof defaults)=>typeof defaults)=>{onUse();overridePrefs(value=>update(value??stored));};
- const [settings,setSettings]=useState<'menu'|CameraSection>();
+ const [settings,setSettings]=useState<'menu'|Exclude<CameraSection,'Formato'|'Temporizador'|'Disparo'>>();
  useEffect(()=>{
   if(settings!=='menu')return;
   const handler=BackHandler.addEventListener('hardwareBackPress',()=>{setSettings(undefined);return true;});
@@ -83,6 +84,12 @@ export function AnalogCameraScreen({back,onUse,onCapture,openLast,developing,lat
   setPrefs(value=>({...value,favorites:value.favorites.includes(id)?value.favorites.filter(item=>item!==id):[...value.favorites,id]}));
  }
 
+ function choose(key:CameraSection){
+  if(key==='Formato')setPrefs(p=>({...p,format:nextFormat(p.format)}));
+  else if(key==='Temporizador')setPrefs(p=>({...p,timer:nextTimer(p.timer)}));
+  else if(key==='Disparo')setPrefs(p=>({...p,drive:nextDrive(p.drive)}));
+  else setSettings(key);
+ }
  const closeMenu=()=>setSettings(undefined);
  const cameraSettings=(controls:React.ReactNode)=>(
   <Sheet visible={!!settings&&settings!=='menu'} title={settings&&settings!=='menu'?t(settings):t('Ajustes de cámara')} onClose={()=>setSettings(undefined)}>
@@ -93,8 +100,6 @@ export function AnalogCameraScreen({back,onUse,onCapture,openLast,developing,lat
      <LightKinds look={look} place={patch=>setPrefs(p=>({...p,...patch}))}/>
      <Control name={t('Luz')} min={0} value={prefs.light?.amount??0} onChange={amount=>setPrefs(p=>({...p,light:withLightAmount(p.light,amount)}))}/>
     </>}
-    {settings==='Formato'&&<Chips items={[profileFormat,...formats.map(formatLabel)]} value={prefs.format?formatLabel(prefs.format):profileFormat}
-     onChange={label=>{setPrefs(value=>({...value,format:formats.find(format=>formatLabel(format)===label)}));setSettings(undefined);}}/>}
     {settings==='Opciones avanzadas'&&<>
     <CompositionGuide gear={prefs} change={change}/>
     <Group>
@@ -124,16 +129,20 @@ export function AnalogCameraScreen({back,onUse,onCapture,openLast,developing,lat
   <LinearGradient pointerEvents={settings==='menu'?'none':'box-none'} colors={['#0008','#0000']} style={styles.over} onLayout={event=>setHeaderHeight(event.nativeEvent.layout.height)}>
    <View pointerEvents="box-none">
     <Header title={title} back={locked?undefined:back}/>
-    <View pointerEvents="box-none" style={styles.status}><DevelopStatus openLast={locked?undefined:openLast}/></View>
+    <View pointerEvents="box-none" style={styles.status}><DevelopStatus/></View>
    </View>
    {lab.rolls.length>0&&<ScrollView horizontal style={{flexGrow:0}}><PendingRolls rolls={lab.rolls} onPress={lab.ask}/></ScrollView>}
   </LinearGradient>
   <View style={{flex:1,backgroundColor:'#000'}}>
-   {ready&&!developing&&!lab.progress&&<LivePhotoCamera renderSettings={cameraSettings} look={look} timer={prefs.timer} gear={prefs} count={shots(prefs)} durable onShoot={onUse} onCapture={async(asset,rest,shotAt)=>{await onCapture([asset,...rest],{prefs,seed,created:shotAt});}}
+   {ready&&!developing&&!lab.progress&&<LivePhotoCamera renderSettings={cameraSettings} look={look} timer={prefs.timer} gear={prefs} count={shots(prefs)} durable onShoot={onUse} onCapture={async(asset,rest,shotAt)=>{
+     // The device can turn while the camera finishes writing the file.
+     const format=prefs.format&&orientedFormat(prefs.format,asset.width>asset.height);
+     await onCapture([asset,...rest],{prefs:{...prefs,format},seed,created:shotAt});
+    }}
     quick={{on:!!prefs.fast,change:fast=>setPrefs(p=>({...p,fast}))}}
     filters={wheel} top={headerHeight}
-    quickPanel={settings==='menu'?{close:closeMenu,content:<QuickSettings count={shots(prefs)} timer={prefs.timer} format={prefs.format??profile.crop} close={closeMenu}
-     choose={key=>{if(key==='Temporizador')setPrefs(p=>({...p,timer:nextTimer(p.timer)}));else if(key==='Disparo')setPrefs(p=>({...p,drive:nextDrive(p.drive)}));else setSettings(key);}}/>}:undefined} onAdjust={patch=>setPrefs(p=>({...p,...patch}))}
+    quickPanel={settings==='menu'?{close:closeMenu,content:<QuickSettings count={shots(prefs)} timer={prefs.timer} format={orientedFormat(prefs.format??profile.crop,landscape)} close={closeMenu}
+     choose={choose}/>}:undefined} onAdjust={patch=>setPrefs(p=>({...p,...patch}))}
     formats={{selected:prefs.format,shown:prefs.format??profile.crop,steps,change:format=>setPrefs(p=>({...p,format}))}}
     leading={<Press accessibilityRole="button" accessibilityLabel={t('Fotos tomadas')} disabled={locked} onPress={openCaptures} style={styles.captures}>
      {latest?<Thumbnail key={latest.id} photo={latest} style={StyleSheet.absoluteFill}/>:<ImageIcon size={24} color={C.ink}/>}

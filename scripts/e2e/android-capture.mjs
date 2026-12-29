@@ -1,10 +1,10 @@
 // Creates a photo in the QA library. Use a non-private scene and single-shot mode.
 import assert from 'node:assert/strict';
-import {find,findStill,tap,run,labels,wait} from './device.mjs';
+import {find,findStill,tap,run,labels,wait,waitForDevelopment} from './device.mjs';
 await tap('Cámara');
 await tap('Capturar foto');
 // The photo develops behind the viewfinder, which stays open.
-await find('Abrir última foto');
+await waitForDevelopment();
 await tap('Fotos tomadas');
 await find('Compartir…');
 const {rect}=await findStill('Compartir…');
