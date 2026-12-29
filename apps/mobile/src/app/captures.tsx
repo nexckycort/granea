@@ -1,10 +1,12 @@
 import {CaptureGrid} from '../camera/capture-grid';
 import {router} from 'expo-router';
-import {Camera,Download,LayoutGrid,Pencil,Share2} from 'lucide-react-native';
+import {Camera,Download,LayoutGrid,Pencil,Share2,Trash2} from 'lucide-react-native';
 import {memo,useCallback,useMemo,useState} from 'react';
 import {FlatList,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {isCapture} from '../camera/captured-photos';
 import {EmptyState} from '../components/ui/empty-state';
+import {haptic} from '../components/ui/haptics';
+import {useRemovePhotos} from '../library/use-remove-photos';
 import {Press} from '../components/ui/press';
 import {Header,IconButton,Txt,s} from '../components/ui/ui';
 import {useEditing} from '../editor/editing-provider';
@@ -30,6 +32,7 @@ const Page=memo(function Page({photo,width,height}:{photo:Photo;width:number;hei
 export default function Captures(){
  const t=useTranslation();
  const {db}=useCatalog();
+ const remove=useRemovePhotos();
  const {openPhoto}=useEditing();
  const {exportPhotos,exportBusy,exportJob,result,close}=usePhotoExport();
  // Keep the pages in place while the camera finishes developing other shots.
@@ -52,17 +55,22 @@ export default function Captures(){
   setGrid(false);
  },[photos]);
  if(grid&&photo)return <CaptureGrid photos={photos} back={back} press={pick}/>;
+ function deleteCurrent(){
+  haptic('warn');
+  remove([photo.id]);
+ }
  const actions=[
   {icon:Pencil,label:t('Editar'),run:()=>openPhoto(photo.id)},
   {icon:Share2,label:t('Compartir…'),run:()=>void exportPhotos([photo],true)},
   {icon:Download,label:t('Guardar'),run:()=>void exportPhotos([photo])},
+  {icon:Trash2,label:t('Eliminar'),run:deleteCurrent},
  ];
  return <View style={s.screen}>
   <Header title={photo?`${current+1} / ${photos.length}`:t('Fotos tomadas')} back={()=>router.back()}
    right={photo&&<IconButton icon={LayoutGrid} label={t('Fotos tomadas')} onPress={()=>setGrid(true)}/>}/>
   {photo?<>
    <View style={styles.viewer} onLayout={event=>setHeight(event.nativeEvent.layout.height)}>
-    {height>0&&<FlatList key={width} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
+    {height>0&&<FlatList key={`${width}-${photos.length}`} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
      data={photos} keyExtractor={photoKey} renderItem={render} getItemLayout={layout}
      initialScrollIndex={current} initialNumToRender={2} windowSize={3} maxToRenderPerBatch={2}
      onMomentumScrollEnd={event=>setIndex(Math.max(0,Math.round(event.nativeEvent.contentOffset.x/width)))}/>}
