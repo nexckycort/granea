@@ -1,4 +1,6 @@
 export const photoTranslations: Readonly<Record<string, string>> = {
+  "¿Eliminar esta foto?":"Delete this photo?",
+  "La foto y sus ediciones se eliminarán de Granea. Las copias guardadas en tu galería se conservarán.":"This removes the photo and its edits from Granea. Copies saved to your gallery will be kept.",
   "Películas":"Films",
   "Tonos de color":"Color tones",
   "Cálido":"Warm",
