@@ -172,3 +172,36 @@ test('the original filter IDs reproduce the reference colors at full intensity',
   expect(render(look(id,0),input)).toEqual(input);
  }
 });
+
+test('Panela follows daylight and shade references while saved edits keep the first grade',()=>{
+ const [panela]=travelLooks;
+ expect(presets.filter(p=>p.name==='Panela')).toEqual([panela]);
+ const input=[[227,188,132],[194,131,55],[104,135,177],[60,51,54],[166,120,119],[196,164,159],[10,19,26],[179,135,134]];
+ const target=[[233,207,161],[206,152,64],[118,156,194],[61,53,56],[199,157,157],[220,201,198],[15,17,21],[209,174,174]];
+ expect(distance(render(look(panela.id),input),target)).toBeLessThan(9);
+ const saved=decodeEdit(JSON.parse(JSON.stringify(look('via-panela'))))!;
+ expect(saved.filter).toBe('via-panela');
+ expect(render(saved,input.slice(0,3))).toEqual([[244,198,98],[230,127,26],[108,138,152]]);
+});
+
+test('Recreo 00 matches skin, sky and shadows in both portraits and preserves the saved grade',()=>{
+ const recreo=travelLooks.find(p=>p.name==='Recreo 00')!;
+ expect(presets.filter(p=>p.name==='Recreo 00')).toEqual([recreo]);
+ const input=[[227,188,132],[194,131,55],[226,177,102],[104,135,177],[154,171,194],[60,51,54],[193,166,158],[166,120,119],[24,33,45],[185,117,139]];
+ const target=[[241,210,165],[229,165,61],[244,198,126],[75,141,188],[161,188,209],[51,52,59],[213,188,179],[192,151,141],[10,33,45],[212,125,128]];
+ expect(distance(render(look(recreo.id),input),target)).toBeLessThan(9);
+ const saved=decodeEdit(JSON.parse(JSON.stringify(look('via-recreo'))))!;
+ expect(saved.filter).toBe('via-recreo');
+ expect(render(saved,input.slice(0,3))).toEqual([[239,204,138],[226,150,60],[239,192,106]]);
+});
+
+test('Cordillera follows woodland and indoor colors without changing saved edits',()=>{
+ const cordillera=travelLooks.find(p=>p.name==='Cordillera')!;
+ expect(presets.filter(p=>p.name==='Cordillera')).toEqual([cordillera]);
+ const input=[[230,160,116],[251,180,150],[254,185,163],[129,135,32],[143,142,84],[72,86,48],[238,204,168],[158,127,98],[84,113,137],[166,137,145],[100,88,124]];
+ const target=[[247,183,140],[250,199,170],[249,200,176],[80,112,67],[123,135,101],[49,74,56],[243,215,191],[177,142,106],[72,106,125],[182,147,145],[120,91,121]];
+ expect(distance(render(look(cordillera.id),input),target)).toBeLessThan(11);
+ const saved=decodeEdit(JSON.parse(JSON.stringify(look('via-cordillera'))))!;
+ expect(saved.filter).toBe('via-cordillera');
+ expect(render(saved,input.slice(0,3))).toEqual([[244,175,121],[251,202,171],[251,207,188]]);
+});

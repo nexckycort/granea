@@ -2,7 +2,8 @@ import {formatBytes} from '../backup/errors';
 import {sameValue} from '../backup/same';
 import {cameras} from '../camera/analog-camera';
 import {filmName} from '../camera/film';
-import {builtInRecipes,cropSize,freshEdit,photoRecipeEdit,presets,recipeNumericKeys,type Edit,type Photo,type Recipe} from '../editor/model';
+import {presetById} from '../editor/presets';
+import {builtInRecipes,cropSize,freshEdit,photoRecipeEdit,recipeNumericKeys,type Edit,type Photo,type Recipe} from '../editor/model';
 import type {Language,Translate} from '../i18n/copy';
 import {captureDate} from './capture-date';
 
@@ -47,7 +48,7 @@ export function presetName(photo:Photo,recipes:readonly Recipe[],t:Translate){
  if(builtIn)return t(builtIn);
  const named=namedPreset(photo);
  if(named!==undefined)return builtInNames.has(named)&&!recipes.some(recipe=>recipe.name===named)?t(named):named;
- const filter=edit.filter==='Original'?undefined:presets.find(preset=>preset.id===edit.filter);
+ const filter=edit.filter==='Original'?undefined:presetById.get(edit.filter);
  return filter&&t(filter.name);
 }
 

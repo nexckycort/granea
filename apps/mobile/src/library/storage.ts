@@ -1,3 +1,4 @@
+import {currentTravelId} from '../editor/travel-looks';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {assetFile} from '../lib/asset-file';
 import {Directory,File,Paths} from 'expo-file-system';
@@ -290,7 +291,10 @@ export async function loadPresetFavorites(){
 function parsePresetFavorites(raw:string|null){
  if(!raw)return [];
  const ids:unknown=JSON.parse(raw);
- return Array.isArray(ids)?ids.filter((id:unknown):id is string=>typeof id==='string'):[];
+ if(!Array.isArray(ids))return [];
+ // Favorites follow the current look. Saved photo edits retain their original rendering.
+ const valid=ids.filter((id:unknown):id is string=>typeof id==='string');
+ return [...new Set(valid.map(currentTravelId))];
 }
 export function savePresetFavorites(ids:string[]){
  return AsyncStorage.setItem(presetKey,JSON.stringify(ids));

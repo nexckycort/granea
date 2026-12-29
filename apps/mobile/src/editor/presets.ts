@@ -1,7 +1,7 @@
 import {neutralPortrait,coast,coolPortrait,chromatic,chromaticEight,warmPortrait} from './coastal-looks';
 import type {Channel,ColorBand,Edit,recipeNumericKeys} from './model';
 import {tropicalLooks} from './tropical-looks';
-import {travelLooks} from './travel-looks';
+import {originalPanela,originalCordillera,originalRecreo,travelLooks} from './travel-looks';
 import {colombiaLooks} from './colombia-looks';
 
 /** `effective` adds these to the edit. A look names only the channels and colors it changes. */
@@ -93,3 +93,5 @@ export const presets:Preset[]=[
  ...tropicalLooks,
  ...travelLooks,
 ];
+
+export const presetById:ReadonlyMap<string,Preset>=new Map([...presets,originalPanela,originalCordillera,originalRecreo].map(preset=>[preset.id,preset]));
