@@ -1,11 +1,11 @@
-import {invalidPreset} from './lightroom-xml';
+import {InvalidPresetError} from './lightroom-xml';
 
 export type LuaValue=string|number|boolean|LuaTable;
 export type LuaTable={entries:[string|number,LuaValue][]};
 
 const depthLimit=32;
 const nodeLimit=200000;
-const fail=():never=>{throw new Error(invalidPreset);};
+const fail=():never=>{throw new InvalidPresetError();};
 
 /** Reads the Lua table literal of an .lrtemplate file without evaluating any code. */
 export function readLua(source:string):LuaValue{

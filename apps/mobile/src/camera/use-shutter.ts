@@ -61,7 +61,7 @@ export function useShutter({session,timer,count,flash,durable=false,onShoot,prep
    catch(reason){failure={reason};}
    const [first,...rest]=frames;
    if(first&&(durable||(valid()&&!failure)))await deliver.current(first,rest,shotAt);
-   if(failure)throw failure.reason;
+   if(failure&&valid())throw failure.reason;
   }catch(reason){
    reportError('capture',reason);
    if(valid())showDialog(t('No se pudo capturar la foto'),reason instanceof Error?reason.message:String(reason));
