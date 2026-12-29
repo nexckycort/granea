@@ -5,7 +5,8 @@ import {validateDevelop} from './develop';
 import {decodeCleanup} from './cleanup';
 import {decodeLens} from '../lens/lens';
 import {decodeMasks} from '../masks/mask-codec';
-import {line,presets,type Edit} from './model';
+import {presetById} from './presets';
+import {line,type Edit} from './model';
 import {validateStamp} from '../stamp/photo-stamp';
 import {decodeEyes} from '../makeup/eye-tools';
 import {validateMakeup} from '../makeup/makeup';
@@ -14,7 +15,6 @@ import {bounded,isObject} from '../lib/validate';
 
 const cropPattern=/^\d{1,3}(\.\d{1,3})?:\d{1,3}(\.\d{1,3})?$/;
 
-const presetIds=new Set(presets.map(preset=>preset.id));
 const absent:Record<string,unknown>={};
 
 // A large library holds tens of thousands of edits, read before the first screen. Valid numbers are compared here
@@ -50,7 +50,7 @@ export function decodeEdit(value:unknown):Edit|undefined{
  const {filter,crop}=value;
  const curves=isObject(value.curves)?value.curves:absent,hsl=isObject(value.hsl)?value.hsl:absent;
  const edit:Edit={
-  filter:typeof filter==='string'&&presetIds.has(filter)?filter:'Original',intensity:bounded(value.intensity,0,100,80),
+  filter:typeof filter==='string'&&presetById.has(filter)?filter:'Original',intensity:bounded(value.intensity,0,100,80),
   exposure:tone(value.exposure),contrast:tone(value.contrast),highlights:tone(value.highlights),shadows:tone(value.shadows),
   whites:tone(value.whites),blacks:tone(value.blacks),temperature:tone(value.temperature),tint:tone(value.tint),
   vibrance:tone(value.vibrance),saturation:tone(value.saturation),clarity:tone(value.clarity),sharpness:tone(value.sharpness),

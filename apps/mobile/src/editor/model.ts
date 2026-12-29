@@ -13,7 +13,7 @@ import {lensOnto,scaleLens,type Lens} from '../lens/lens';
 import type {PhotoDepth} from '../lens/depth';
 import type {LocalMask} from '../masks/mask-model';
 import {shareableEdit,type PersonRetouch} from '../makeup/person-edit';
-import {presets} from './presets';
+import {presetById} from './presets';
 
 export {categories,presets,type Preset} from './presets';
 
@@ -67,7 +67,7 @@ function curveOver(look:number[],curve:number[],scale:number){
 }
 /** The settings to render: those of the edit with its preset added at the chosen intensity. */
 export function effective(edit:Edit):Edit{
- const values=presets.find(x=>x.id===edit.filter)?.values;
+ const values=presetById.get(edit.filter)?.values;
  const result={...edit};
  if(!values)return result;
  const scale=edit.intensity/100;

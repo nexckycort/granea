@@ -138,7 +138,8 @@ test('glow survives reopening even without a simulated film',()=>{
 
 test('Tropical and travel cameras keep editor colors and use the adjustable camera grain',()=>{
  for(const {id,values} of [...tropicalLooks,...travelLooks]){
-  const look={profile:id,seed:50,exposure:0,temperature:0};
+  const profile=cameras.find(camera=>'preset' in camera&&camera.preset===id)!.id;
+  const look={profile,seed:50,exposure:0,temperature:0};
   const edit=cameraEdit(look);
   const preset=effective({...freshEdit(),filter:id,intensity:100});
   expect(edit).toEqual({...preset,filter:'Original',intensity:80,grain:0,crop:'3:2',layers:edit.layers});

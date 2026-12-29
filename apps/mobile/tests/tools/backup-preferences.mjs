@@ -33,6 +33,8 @@ assert.equal(saved.camera.profile,'square');
 assert.equal(saved.language,'en');
 assert.equal(saved.galleryAlbum,false);
 assert.deepEqual(saved.presetFavorites,['one','two']);
+stored.set(favorites,'["via-panela","F400","via-panela-v2","via-recreo","via-cordillera"]');
+assert.deepEqual((await backup()).presetFavorites,['via-panela-v2','F400','via-recreo-v2','via-cordillera-v2']);
 
 stored.set(camera,'{');
 stored.set(language,'unknown');
