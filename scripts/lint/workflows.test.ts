@@ -138,5 +138,36 @@ test('the OTA job publishes the selected platforms before tagging the release',(
  expect(publish).toContain("needs.decide.outputs.android == 'update' || needs.decide.outputs.ios == 'update'");
  expect(publish).toContain('eas update --platform "$target" --channel production');
  expect(publish).not.toContain('contents: write');
+ expect(publish).toContain("if: steps.revision.outputs.current == 'true'");
+ expect(publish).toContain("if: steps.publish.outputs.published == 'true'");
+ expect(job('record-update')).toContain("if: needs.publish-update.outputs.published == 'true'");
  expect(job('record-update')).toContain('needs: publish-update');
+});
+
+test('only a confirmed newer mobile change skips OTA without failing',()=>{
+ const script=join(workflows,'../../scripts/release/ota-revision.sh');
+ function check(response:unknown,exit=0){
+  const result=Bun.spawnSync(['bash','-c',`
+   gh(){ cat; return "$API_EXIT"; }
+   GITHUB_OUTPUT=$(mktemp)
+   trap 'rm -f "$GITHUB_OUTPUT"' EXIT
+   source "$1" >/dev/null
+   cat "$GITHUB_OUTPUT"
+  `,'test',script],{
+   env:{...process.env,GITHUB_SHA:'abc',GITHUB_REPOSITORY:'test/granea',
+    GITHUB_STEP_SUMMARY:'/dev/null',API_EXIT:String(exit)},
+   stdin:Buffer.from(JSON.stringify(response)),
+  });
+  return result.success?result.stdout.toString().split('\n')[0]:null;
+ }
+ const unrelated={filename:'apps/landing/index.html'};
+ const ahead=(...files:unknown[])=>({status:'ahead',files});
+ expect(check({status:'identical'})).toBe('current=true');
+ expect(check(ahead(unrelated))).toBe('current=true');
+ expect(check(ahead({filename:'apps/mobile/src/app/captures.tsx'}))).toBe('current=false');
+ expect(check(ahead({...unrelated,previous_filename:'packages/lib/index.ts'}))).toBe('current=false');
+ expect(check(ahead(...Array(300).fill(unrelated)))).toBeNull();
+ expect(check({status:'ahead'})).toBeNull();
+ expect(check({status:'diverged'})).toBeNull();
+ expect(check({status:'identical'},1)).toBeNull();
 });
