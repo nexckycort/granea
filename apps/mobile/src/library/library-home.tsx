@@ -20,7 +20,7 @@ import { ScrollView } from 'react-native';
 import { showDialog } from '../components/ui/dialog';
 import { haptic } from '../components/ui/haptics';
 import { showToast } from '../components/ui/toast';
-import { restorePhotos, takePhotos } from './remove-photos';
+import { useRemovePhotos } from './use-remove-photos';
 import { NameSheet } from '../components/name-sheet';
 import { Group, Row, Sheet } from '../components/ui/ui';
 import { useEditing } from '../editor/editing-provider';
@@ -43,6 +43,7 @@ import { useCatalog } from '../library/catalog-provider';
 import { LibraryScreen } from '../library/library-screen';
 import { usePresetDraft } from '../presets/preset-draft-provider';
 export function LibraryHome() {
+  const remove = useRemovePhotos();
   const t = useTranslation();
   const { db, setDB, update, entry, markOnboard } = useCatalog();
   const { active, setCurrent, openPhoto, copiedEdit, setCopiedEdit } =
@@ -95,19 +96,6 @@ export function LibraryHome() {
   function pasteEdit(source: Edit, ids: string[], groups?: PasteGroup[]) {
     editPhotos(ids, (photo) => groups ? pasteSelected(photo, source, groups) : pastePhotoEdit(photo, source));
     showToast(t('Edición pegada'));
-  }
-  // Files stay on disk until the sweep of the next launch, so undoing only puts the records back.
-  function remove(ids: string[]) {
-    const targets = new Set(ids);
-    const removed = takePhotos(db.photos, targets);
-    setDB((d) => ({ ...d, photos: d.photos.filter((p) => !targets.has(p.id)) }));
-    showToast(
-      t(removed.length === 1 ? 'Foto eliminada' : '{count} fotos eliminadas', { count: removed.length }),
-      {
-        text: t('Deshacer'),
-        onPress: () => setDB((d) => ({ ...d, photos: restorePhotos(d.photos, removed) })),
-      },
-    );
   }
   function removeRecipe(recipe: Recipe) {
     const index = db.recipes.findIndex((r) => r.id === recipe.id);
