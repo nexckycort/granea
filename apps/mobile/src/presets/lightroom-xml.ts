@@ -1,5 +1,6 @@
 export type XmlNode={name:string;attrs:Record<string,string>;children:XmlNode[];text:string;activeMask?:boolean};
 
+export class InvalidPresetError extends Error{constructor(){super(invalidPreset);}}
 export const invalidPreset='Este archivo no es un preset de Lightroom.';
 const depthLimit=32;
 const nodeLimit=20000;
@@ -8,7 +9,7 @@ export const maskKeys=/BasedCorrections$|^RetouchAreas$|^RetouchInfo$/;
 const attribute=/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 
 export const localName=(name:string)=>name.slice(name.indexOf(':')+1);
-const fail=():never=>{throw new Error(invalidPreset);};
+const fail=():never=>{throw new InvalidPresetError();};
 
 export function isActiveLocal(key:string,value:string){
  if(!key.startsWith('Local'))return false;

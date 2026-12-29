@@ -1,3 +1,4 @@
+import {InvalidPresetError} from './lightroom-xml';
 import {useRef,useState} from 'react';
 import {discardPicked} from '../lib/picked-files';
 import { showDialog } from '../components/ui/dialog';
@@ -29,7 +30,7 @@ export function usePresetImport(recipes:Recipe[],onChange:(recipes:Recipe[])=>vo
      const {recipe,report}=await importPresetFile(asset);
      imported.push(recipe);
      if(report)reports.push(report);
-    }catch(error){reportError('preset-import',error);failures.push(asset.name+': '+t(error instanceof Error?error.message:String(error)));}
+    }catch(error){if(!(error instanceof InvalidPresetError))reportError('preset-import',error);failures.push(asset.name+': '+t(error instanceof Error?error.message:String(error)));}
     finally{discardPicked(asset.uri);}
    }
    // Importing awaits file reads, so merge into the newest list rather than the one captured at the start.

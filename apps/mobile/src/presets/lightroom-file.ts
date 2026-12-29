@@ -1,5 +1,5 @@
 import {decodeUtf8,field,luaEntries,readLua} from './lightroom-lua';
-import {invalidPreset,isActiveLocal,localName,maskKeys,parseXml,walk,type XmlNode} from './lightroom-xml';
+import {InvalidPresetError,isActiveLocal,localName,maskKeys,parseXml,walk,type XmlNode} from './lightroom-xml';
 
 export type LightroomValue=string|number|boolean|number[];
 export type LightroomSettings={name?:string;group?:string;look?:string;values:Record<string,LightroomValue>;extras:('look'|'masks')[]};
@@ -32,10 +32,10 @@ export function parseXmpPreset(source:string):LightroomSettings{
  if(source.length>sourceLimit)throw new Error(tooLarge);
  const nodes=[...walk(parseXml(source))];
  const prefixes=new Set(nodes.flatMap(node=>Object.entries(node.attrs).filter(([key,value])=>key.startsWith('xmlns:')&&value===crsNamespace).map(([key])=>key.slice(6))));
- if(!prefixes.size)throw new Error(invalidPreset);
+ if(!prefixes.size)throw new InvalidPresetError();
  const isCrs=(name:string)=>prefixes.has(name.slice(0,name.indexOf(':')));
  const description=nodes.find(node=>localName(node.name)==='Description'&&(Object.keys(node.attrs).some(isCrs)||node.children.some(child=>isCrs(child.name))));
- if(!description)throw new Error(invalidPreset);
+ if(!description)throw new InvalidPresetError();
  const settings:LightroomSettings={values:{},extras:[]};
  const extras=new Set<'look'|'masks'>();
  for(const [key,value] of Object.entries(description.attrs))if(isCrs(key))settings.values[localName(key)]=scalar(value);
@@ -72,7 +72,7 @@ export function parseLrtemplate(source:string):LightroomSettings{
  if(source.length>sourceLimit)throw new Error(tooLarge);
  const root=readLua(source);
  const settings=field(field(root,'value'),'settings');
- if(typeof settings!=='object')throw new Error(invalidPreset);
+ if(typeof settings!=='object')throw new InvalidPresetError();
  const result:LightroomSettings={values:{},extras:[]};
  const extras=new Set<'look'|'masks'>();
  for(const [key,value] of settings.entries){
@@ -125,5 +125,5 @@ export function parseLightroomPreset(source:string):LightroomSettings{
  const text=source.replace(/^\uFEFF/,'').trimStart();
  if(text.startsWith('<'))return parseXmpPreset(text);
  if(/^(s\s*=|return)\s*\{/.test(text))return parseLrtemplate(text);
- throw new Error(invalidPreset);
+ throw new InvalidPresetError();
 }
