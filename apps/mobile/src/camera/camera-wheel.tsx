@@ -28,9 +28,10 @@ type Group=typeof groups[number];
 function group(id:Profile['id']):Group{
  switch(id){
   case 'street':case 'silver':return 'B&N';
+  case 'via-bahia':case 'via-cordillera':case 'via-salitre':
   case 'landscape':case 'coast':case 'tape':case 'wide':case 'C8':case 'C7':case 'G4':case 'G6':case 'L9':case 'tr-muelle':return 'Fríos';
-  case 'G8':case 'portrait':case 'burn':case 'dawn':case 'tr-sol':case 'tr-brisa':case 'tr-palma':case 'field':return 'Cálidos';
-  case 'night':case 'archive':case 'ccd':case 'disposable':case 'instant':case 'slide':case 'square':case 'toy':return 'Vintage';
+  case 'via-panela':case 'G8':case 'portrait':case 'burn':case 'dawn':case 'tr-sol':case 'tr-brisa':case 'tr-palma':case 'field':return 'Cálidos';
+  case 'via-recreo':case 'night':case 'archive':case 'ccd':case 'disposable':case 'instant':case 'slide':case 'square':case 'toy':return 'Vintage';
  }
 }
 const gold='#FFDD58';

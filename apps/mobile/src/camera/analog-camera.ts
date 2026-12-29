@@ -1,5 +1,6 @@
 import {neutralPortrait,coast,coolPortrait,chromatic,chromaticEight,warmPortrait} from '../editor/coastal-looks';
 import {tropicalLooks} from '../editor/tropical-looks';
+import {travelLooks} from '../editor/travel-looks';
 import {captureDate} from '../library/capture-date';
 import {blankStamp,dates,inks,fonts,type PhotoStamp} from '../stamp/photo-stamp';
 import type {EffectId} from '../layers/layers';
@@ -24,6 +25,7 @@ type CameraProfile = {
  effects:readonly (readonly [EffectId,number])[];
 };
 
+const sharedLooks=[...tropicalLooks,...travelLooks];
 const baseCameras = [
  {id:'field',tip:'Busca luz lateral para resaltar la textura de la piel.',name:'Campo 35',format:'35 mm · 3:2',crop:'3:2',exposure:3,temperature:7,effects:[['contrast',12],['fade',8],['grain',22]]},
  {id:'square',tip:'Centra el sujeto y deja aire a ambos lados.',name:'Patio 120',format:'120 · 1:1',crop:'1:1',exposure:4,temperature:4,effects:[['highlights',-14],['vibrance',12],['grain',9]]},
@@ -42,7 +44,7 @@ const baseCameras = [
  ...[neutralPortrait,coast,coolPortrait,chromatic,chromaticEight,warmPortrait].map(({id,name,description})=>({
   id,name,preset:id,tip:description,format:'35 mm · 3:2',crop:'3:2',exposure:0,temperature:0,effects:[],
  } as const)),
- ...tropicalLooks.map(({id,name,description,values})=>({
+ ...sharedLooks.map(({id,name,description,values})=>({
   id,name,preset:id,tip:description,format:'35 mm · 3:2',crop:'3:2',exposure:0,temperature:0,effects:[['grain',values.grain]],
  } as const)),
 ] as const satisfies readonly CameraProfile[];

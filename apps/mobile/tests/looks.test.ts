@@ -3,6 +3,7 @@ import {expect,test} from 'bun:test';
 import {createCanvasKit} from './fixtures/canvaskit';
 import {neutralPortrait,coast,coolPortrait,chromatic,chromaticEight,warmPortrait} from '../src/editor/coastal-looks';
 import {tropicalLooks} from '../src/editor/tropical-looks';
+import {travelLooks} from '../src/editor/travel-looks';
 import {colombiaLooks} from '../src/editor/colombia-looks';
 import {decodeEdit} from '../src/editor/edit-codec';
 import {applyPhotoRecipe,bands,categories,clamp,effective,freshEdit,line,pastedEdit,presets,recipeNumericKeys,type Edit,type Photo,type Recipe} from '../src/editor/model';
@@ -12,7 +13,7 @@ import {decodeRecipe,portableRecipe} from '../src/presets/recipe-file';
 import {singleSampleSource,uniforms} from '../src/render/shader';
 
 const channels=['RGB','R','G','B'] as const;
-const looks:typeof colombiaLooks=[...colombiaLooks,...tropicalLooks,neutralPortrait,coast,coolPortrait,chromatic,chromaticEight,warmPortrait];
+const looks:typeof colombiaLooks=[...colombiaLooks,...tropicalLooks,...travelLooks,neutralPortrait,coast,coolPortrait,chromatic,chromaticEight,warmPortrait];
 const older=presets.filter(preset=>!looks.includes(preset));
 const look=(filter:string,intensity=100):Edit=>({...freshEdit(),filter,intensity});
 /** An edit with curves, colors and sliders of its own, as a saved photo can have. */
@@ -75,6 +76,8 @@ test('the looks have their own category, valid values and translations',()=>{
  expect(colombiaLooks.length).toBe(6);
  expect(categories).toContain('Colombia');
  expect(categories).toContain('Tropical');
+ expect(categories).toContain('Viaje');
+ expect(travelLooks.length).toBe(5);
  for(const {id,name,category,description,values} of looks){
   expect(presets.some(preset=>preset.id===id)).toBe(true);
   for(const text of [name,category,description])expect(hasTranslation(text)).toBe(true);
