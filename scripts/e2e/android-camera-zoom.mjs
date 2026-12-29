@@ -2,7 +2,7 @@
 // Needs a phone whose back camera zooms below 1×. ADB_SERIAL selects it when several are connected.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {find,snapshot,tap,wait} from './device.mjs';
+import {find,snapshot,tap,wait,waitForDevelopment} from './device.mjs';
 
 const serial=process.env.ADB_SERIAL;
 const dump=()=>execFileSync('adb',[...(serial?['-s',serial]:[]),'shell','dumpsys','media.camera'],{encoding:'utf8',maxBuffer:32000000});
@@ -16,7 +16,7 @@ assert.ok(wide,'This camera has no zoom below 1×');
 await tap(wide);
 for(let photo=0;photo<3;photo++){
  await tap('Capturar foto');
- await find('Abrir última foto');
+ await waitForDevelopment();
  assert.ok(!snapshot().some(node=>node.label==='Guardar'),'The viewfinder closed after capture');
  await find('Capturar foto');
  await find(wide,true);

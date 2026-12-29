@@ -2,7 +2,7 @@
 // ADB_SERIAL selects the phone when several are connected.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {find,tap,wait} from './device.mjs';
+import {find,tap,wait,waitForDevelopment} from './device.mjs';
 
 const serial=process.env.ADB_SERIAL;
 const adb=(...args)=>execFileSync('adb',[...(serial?['-s',serial]:[]),'shell',...args],{encoding:'utf8'});
@@ -24,12 +24,16 @@ for(const key of ['KEYCODE_VOLUME_UP','KEYCODE_VOLUME_DOWN']){
  adb('input','keyevent',key);
  await wait(300);
  assert.ok(!panel(),key+' reached the system');
- await tap('Abrir última foto');
+ await waitForDevelopment();
+ await tap('Fotos tomadas');
+ await tap('Editar');
  await find('Guardar');
  adb('input','keyevent',key);
  await wait(500);
  assert.ok(panel(),key+' must change the volume in the editor');
  await panelGone();
+ await tap('Volver');
+ await find('Compartir…');
  await tap('Volver');
 }
 await tap('Ajustes de cámara');

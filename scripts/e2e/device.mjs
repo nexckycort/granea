@@ -71,3 +71,21 @@ export async function searchCamera(query){
  run('press','@'+input.ref);
  run('type',query);
 }
+
+// The header only reports pending work and failures. Completed shots stay in the bottom gallery.
+export async function waitForDevelopment(){
+ await find('Capturar foto');
+ await wait(500);
+ const deadline=Date.now()+18000;
+ while(Date.now()<deadline){
+  const visible=labels();
+  assert.ok(!visible.some(label=>label.startsWith('Sin revelar:')));
+  if(!visible.some(label=>label.startsWith('Fotos en revelado:'))){
+   assert.ok(!visible.includes('Abrir última foto'));
+   await find('Fotos tomadas');
+   return;
+  }
+  await wait(250);
+ }
+ throw new Error('Photo still developing');
+}

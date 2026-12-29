@@ -1,7 +1,7 @@
 // Upgrade a Spanish QA install with a full deferred roll and no other pending rolls.
 // The old roll must remain available without blocking a new single shot.
 import assert from 'node:assert/strict';
-import {find,snapshot,tap,wait} from './device.mjs';
+import {find,snapshot,tap,wait,waitForDevelopment} from './device.mjs';
 
 await tap('Cámara');
 await find('Capturar foto');
@@ -14,5 +14,5 @@ await find('Foto revelada');
 assert.ok(!snapshot().some(node=>['Capacidad del rollo','Simulación de flash'].includes(node.label)));
 await tap('Cerrar');
 await tap('Capturar foto');
-await find('Abrir última foto');
+await waitForDevelopment();
 await find(pending.label);

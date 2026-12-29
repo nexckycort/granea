@@ -104,3 +104,22 @@ const actions=[];
 const panel=QuickSettings({format:'9:16',timer:3,close:()=>actions.push('close'),choose:key=>actions.push(key)});
 for(const action of all(panel,node=>node.type==='press'))action.props.onPress();
 assert.deepEqual(actions,['close','Temporizador','Formato','Efectos','Exposición','Disparo','Opciones avanzadas']);
+
+const {nextFormat,orientedFormat}=await import('../../src/camera/capture-format.ts');
+let chosenFormat='9:16';
+for(const landscape of [false,true]){
+ for(const expected of landscape?['16:9','4:3','5:4','1:1']:['9:16','3:4','4:5','1:1']){
+  const quick=QuickSettings({format:orientedFormat(chosenFormat,landscape),timer:0,count:1,
+   close:()=>assert.fail('format closed the panel'),choose:key=>{
+    assert.equal(key,'Formato');
+    chosenFormat=nextFormat(chosenFormat);
+   }});
+  const cell=all(quick,n=>n.props.accessibilityLabel==='Formato')[0];
+  assert.equal(cell.props.accessibilityValue.text,expected);
+  const labels=all(cell,n=>n.type==='txt');
+  assert.deepEqual(labels.map(n=>n.props.children),[expected,'Formato']);
+  assert.ok(labels.every(n=>n.props.color==='#FFDA48'));
+  cell.props.onPress();
+ }
+ assert.equal(chosenFormat,'9:16');
+}

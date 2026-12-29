@@ -7,8 +7,8 @@ import {C,R} from '../theme/theme';
 import {developing,undeveloped} from './develop-queue';
 import {useDeveloper,useDevelopQueue} from './develop-provider';
 
-/** One quiet line about the photos already taken: how many are developing, those that failed, or a way to the last one. */
-export function DevelopStatus({openLast}:{openLast?:()=>void}){
+/** One quiet line about the photos already taken: how many are developing or failed. */
+export function DevelopStatus(){
  const t=useTranslation();
  const developer=useDeveloper();
  const queue=useDevelopQueue();
@@ -23,10 +23,7 @@ export function DevelopStatus({openLast}:{openLast?:()=>void}){
   ])}>
   <View style={styles.pill}><Txt size={12} lines={1} color={C.danger} style={styles.count}>{t('Sin revelar: {count}',{count:failed})}</Txt></View>
  </Press>;
- if(!openLast)return null;
- return <Press accessibilityRole="button" accessibilityLabel={t('Abrir última foto')} haptic="tap" style={styles.touch} onPress={openLast}>
-  <View style={styles.pill}><Txt size={12} lines={1} color={C.amber}>{t('Última foto')}</Txt></View>
- </Press>;
+ return null;
 }
 
 const styles=StyleSheet.create({

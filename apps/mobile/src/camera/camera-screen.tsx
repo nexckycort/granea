@@ -20,7 +20,6 @@ export function CameraScreen({back}:Props){
  const focused=useIsFocused();
  const modal=useModalOpen();
  const [print,setPrint]=useState<Photo>();
- const [last,setLast]=useState<string>();
  /** The press whose photo opens on its own, which any other use of the camera cancels. */
  const followed=useRef<string>(undefined);
  const stay=()=>{followed.current=undefined;};
@@ -32,7 +31,6 @@ export function CameraScreen({back}:Props){
  }
  const developed=useLatest((id:string,[first]:Photo[])=>{
   if(!first)return;
-  setLast(first.id);
   if(followed.current!==id)return;
   stay();
   if(focused&&!modal)show(first);
@@ -41,7 +39,6 @@ export function CameraScreen({back}:Props){
 
  return <>
   <AnalogCameraScreen latest={db.photos.find(isCapture)} openCaptures={()=>{stay();router.push('/captures');}} developing={!!print} back={back} onUse={stay}
-   openLast={last!==undefined&&db.photos.some(photo=>photo.id===last)?()=>openPhoto(last):undefined}
    onCapture={async(assets,shot)=>{
     if(importBlocked())return false;
     await developer.keep(async()=>{

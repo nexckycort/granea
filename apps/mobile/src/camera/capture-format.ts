@@ -1,4 +1,4 @@
-export const framedFormats=['1:1','4:5','9:16','2:3','3:4','16:9','3:2','4:3','65:24','24:65'] as const;
+export const framedFormats=['1:1','4:5','5:4','9:16','2:3','3:4','16:9','3:2','4:3','65:24','24:65'] as const;
 export type FramedFormat=typeof framedFormats[number];
 /**
  * The proportions of the area the camera fills on this phone. It is stored as an ordinary ratio, so every version that
@@ -34,7 +34,7 @@ export function formatSteps<T extends string>(formats:readonly T[]):T[]{
  return [...formats].sort((a,b)=>formatRatio(a)-formatRatio(b));
 }
 
-const cropFormats=['Libre','1:1','4:5','3:4','2:3','9:16','16:9','3:2','4:3','65:24','24:65'];
+const cropFormats=['Libre','1:1','4:5','5:4','3:4','2:3','9:16','16:9','3:2','4:3','65:24','24:65'];
 /** The crops the editor offers. A photo taken at full screen can also return to the framing of its viewfinder. */
 export function cropChoices(crop:string,captured:string|undefined){
  const screen=[crop,captured].find(isScreenFormat);
@@ -43,4 +43,19 @@ export function cropChoices(crop:string,captured:string|undefined){
   value:isScreenFormat(crop)?screenLabel:crop,
   crop:(label:string)=>label===screenLabel&&screen?screen:label,
  };
+}
+
+// Keep the preference in portrait coordinates, just like the locked viewfinder.
+const quickFormats=['9:16','3:4','4:5','1:1'] as const;
+export function nextFormat(format:string|undefined){
+ const index=quickFormats.findIndex(item=>item===format);
+ return quickFormats[(index+1)%quickFormats.length]??quickFormats[0];
+}
+
+export function orientedFormat(format:FramedFormat|ScreenFormat,landscape:boolean){
+ if(!landscape)return format;
+ if(format==='9:16')return '16:9';
+ if(format==='3:4')return '4:3';
+ if(format==='4:5')return '5:4';
+ return format;
 }

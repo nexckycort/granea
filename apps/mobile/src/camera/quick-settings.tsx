@@ -14,17 +14,18 @@ export type CameraSection=typeof entries[number][0];
 
 export function QuickSettings({format,count,timer,choose,close}:{format:string;count:number;timer:number;choose:(key:CameraSection)=>void;close:()=>void}){
  const t=useTranslation();
+ const ratio=isScreenFormat(format)?t('Pantalla completa'):format;
  return <View style={styles.panel}>
   <Press accessibilityRole="button" accessibilityLabel={t('Cerrar')} onPress={close} style={styles.handle}><View style={styles.line}/></Press>
   {entries.map(([key,Icon])=>{
    const value=key==='Temporizador'?timer:key==='Disparo'&&count>1?count:0;
-   const active=value>0;
+   const active=key==='Formato'||value>0;
    const color=active?'#FFDA48':C.ink;
-   return <Press key={key} accessibilityRole="button" accessibilityLabel={t(key)} accessibilityValue={key==='Temporizador'?{text:timer+' s'}:key==='Disparo'?{text:String(count)}:undefined}
+   return <Press key={key} accessibilityRole="button" accessibilityLabel={t(key)} accessibilityValue={key==='Formato'?{text:ratio}:key==='Temporizador'?{text:timer+' s'}:key==='Disparo'?{text:String(count)}:undefined}
     haptic="tick" onPress={()=>choose(key)} style={styles.cell}>
     <View style={styles.icon}>
-     {Icon?<Icon size={32} color={color} strokeWidth={1.5}/>:<Txt color={color} size={19}>{isScreenFormat(format)?t('Pantalla completa'):format}</Txt>}
-     {active&&<View style={styles.count}><Txt color={color} size={13}>{value}</Txt></View>}
+     {Icon?<Icon size={32} color={color} strokeWidth={1.5}/>:<Txt color={color} size={19}>{ratio}</Txt>}
+     {value>0&&<View style={styles.count}><Txt color={color} size={13}>{value}</Txt></View>}
     </View>
     <Txt size={13} color={color} style={{textAlign:'center'}}>{t(key)}</Txt>
    </Press>;
