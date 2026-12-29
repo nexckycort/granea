@@ -97,6 +97,8 @@ jobs:
 
   publish-update:
     name: Publish OTA
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
     needs: decide
     if: needs.decide.outputs.android == 'update' || needs.decide.outputs.ios == 'update'
     runs-on: ubuntu-latest
@@ -128,10 +130,17 @@ jobs:
           eas-version: 28.5.0
           packager: npm
           token: ${{ secrets.EXPO_TOKEN }}
+      - name: Check for newer mobile changes
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ../../scripts/release/ota-revision.sh
       - name: Publish compatible updates
+        id: publish
+        if: steps.revision.outputs.current == 'true'
+        shell: bash
         env:
           EXPO_PUBLIC_NEXO_KEY: ${{ vars.NEXO_KEY }}
-          GH_TOKEN: ${{ github.token }}
           ANDROID: ${{ needs.decide.outputs.android }}
           IOS: ${{ needs.decide.outputs.ios }}
         run: |
@@ -139,15 +148,10 @@ jobs:
           target=all
           if [[ "$ANDROID" != update ]]; then target=ios; fi
           if [[ "$IOS" != update ]]; then target=android; fi
-          # An unrelated push (e.g. landing page) does not dispatch a replacement release.
-          gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...main" | jq -e '
-            .status == "identical" or
-            (.status == "ahead" and (.files | length) < 300 and
-              all(.files[] | (.filename, .previous_filename // empty);
-                test("^(apps/mobile/|packages/|patches/|package[.]json$|pnpm-(lock|workspace)[.]yaml$)") | not))
-          ' >/dev/null || { echo "::error::Cannot confirm this is the latest mobile revision"; exit 1; }
           eas update --platform "$target" --channel production --environment production --message "main $GITHUB_SHA" --non-interactive --json | tee "$RUNNER_TEMP/update.json"
+          echo "published=true" >> "$GITHUB_OUTPUT"
       - name: Report published updates to Nexo
+        if: steps.publish.outputs.published == 'true'
         continue-on-error: true
         env:
           NEXO_URL: ${{ vars.NEXO_URL }}
@@ -157,6 +161,7 @@ jobs:
   record-update:
     name: Tag published OTA
     needs: publish-update
+    if: needs.publish-update.outputs.published == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
