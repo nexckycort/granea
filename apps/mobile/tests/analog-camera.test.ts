@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {expect,test} from 'bun:test';
 import {cameraEdit,cameras,decodeCameraPreferences,decodeShotPreferences,makeNegative} from '../src/camera/analog-camera';
 import {tropicalLooks} from '../src/editor/tropical-looks';
+import {travelLooks} from '../src/editor/travel-looks';
 import {effective,freshEdit,type Photo} from '../src/editor/model';
 
 test('virtual camera profiles produce distinct edits and deterministic variations',()=>{
@@ -135,8 +136,8 @@ test('glow survives reopening even without a simulated film',()=>{
  }
 });
 
-test('Tropical cameras keep editor colors and use the adjustable camera grain',()=>{
- for(const {id,values} of tropicalLooks){
+test('Tropical and travel cameras keep editor colors and use the adjustable camera grain',()=>{
+ for(const {id,values} of [...tropicalLooks,...travelLooks]){
   const look={profile:id,seed:50,exposure:0,temperature:0};
   const edit=cameraEdit(look);
   const preset=effective({...freshEdit(),filter:id,intensity:100});

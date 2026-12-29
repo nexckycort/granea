@@ -23,7 +23,6 @@ export const viewfinderCopy: Readonly<Record<string, string>> = {
   "Fotos tomadas": "Captured photos",
   "Todavía no hay capturas": "No captures yet",
   "Aquí aparecerán las fotos que tomes con Granea.": "Photos you take with Granea will appear here.",
-  "Abrir última foto": "Open last photo",
   "Última foto": "Last photo",
   "Disparo rápido": "Quick shutter",
   "Reduce la espera al disparar. Las fotos pueden perder algo de detalle y con flash no se aplica.": "Shortens the wait after you press the shutter. Photos may lose some detail, and it does not apply with flash.",

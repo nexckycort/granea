@@ -30,11 +30,12 @@ assert.ok(!snapshot().some(node=>['Foto original','Visor','Ojo de pez'].includes
 await tap('Cerrar');
 await wait(500);
 await tap('Ajustes de cámara');
-await tap('Formato');
-await find('Del perfil');
-await tap('Cerrar');
-await wait(500);
-await tap('Ajustes de cámara');
+for(let i=0;i<4;i++){
+ await tap('Formato');
+ await find('Temporizador');
+ await find('Opciones avanzadas');
+ assert.ok(!snapshot().some(node=>node.label==='Del perfil'));
+}
 await tap('Efectos');
 await find('Original');
 await find('Grano');

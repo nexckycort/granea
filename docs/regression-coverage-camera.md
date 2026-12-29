@@ -62,3 +62,7 @@ During the exposure flow, verify that tapping the same point immediately or afte
 ### Camera capture viewer
 
 The capture integration test checks that a swipe followed by new development keeps Edit, Share and Save on the selected photo. On a Xiaomi 2107113SG running Android 14, a separate release install opened the newest of two shots, paged both ways, returned from editing to shot two, opened the share chooser and confirmed one gallery save. The full automated scenario, rotation, low-end devices and iOS remain unverified. With automatic gallery saving off, share to an installed messaging app, cancel and confirm no gallery copy, then save and check one copy with the displayed edits.
+
+### Quick framing
+
+On a Spanish QA phone with camera permission and the initial 9:16 choice, run `node scripts/e2e/android-camera-layout.mjs`. The four taps keep the panel open. Verify the yellow value above Formato and the live frame cycle through 3:4, 4:5, 1:1 and 9:16. Reopen the camera after choosing 4:5. Turn the device both ways and check 5:4, then repeat with 3:4 and 9:16 for 4:3 and 16:9. Check the developed crop against the viewfinder and return upright. Physical rotation and capture checks are pending on Android and iOS.

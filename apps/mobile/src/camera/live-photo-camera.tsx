@@ -148,7 +148,7 @@ export function LivePhotoCamera({gear,count=1,look:stored,timer,onCapture,onShoo
    {previewWidth>0&&(
   <View style={{width:previewWidth,aspectRatio:aspect,overflow:'hidden',backgroundColor:'#111'}}>
    {compatibility?<NativeCamera ref={session.nativeCamera} key={session.mode} {...shared} {...session.native} enableNativeZoomGesture enableNativeTapToFocusGesture={device.supportsFocusMetering}/>
-   :<SkiaCamera key={session.mode} {...shared} {...session.skia} ref={session.camera} targetResolution={nativePreview} onFrame={onFrame}/>}
+   :<SkiaCamera orientationSource={filters?'device':undefined} key={session.mode} {...shared} {...session.skia} ref={session.camera} targetResolution={nativePreview} onFrame={onFrame}/>}
    {!compatibility&&started&&!busy&&!adjusting?<ViewfinderTouch formats={formats}
     exposure={filters&&iso===undefined&&device.supportsExposureBias&&device.maxExposureBias>device.minExposureBias?
      {value:exposureBias(session),min:device.minExposureBias,max:device.maxExposureBias,change:session.setEv}:undefined}

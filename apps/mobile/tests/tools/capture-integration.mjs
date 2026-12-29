@@ -57,7 +57,7 @@ async function press(names,prefs={}){
 async function developed(){await until(()=>!developing(developer.queue()));const seen=opened;opened=[];return seen;}
 const roll={id:'roll-1',size:24,used:0};
 
-// Ordinary photos and bursts leave the viewfinder alone and offer the last one.
+// Ordinary photos and bursts leave the viewfinder alone and update the thumbnail.
 assert.equal(render().openLast,undefined);
 assert.equal(render().latest,undefined);
 assert.equal(await press(['a','b','c'],{roll,drive:'Ráfaga ×3',dateStamp:true}),true);
@@ -66,8 +66,8 @@ assert.ok(db.photos.every(photo=>photo.albumId===roll.id&&photo.edit.stamp));
 assert.equal(render().latest.id,'a');
 render().openCaptures();
 assert.deepEqual(routes,['/captures']);
-render().openLast();
-assert.deepEqual(await developed(),[['a']]);
+assert.equal(render().openLast,undefined);
+assert.deepEqual(await developed(),[]);
 
 // A pair opens where its halves are placed.
 await press(['d','e'],{roll,drive:'Movimiento ×2'});
