@@ -58,3 +58,7 @@ The vintage camera switch is covered by camera-rolls.test.ts and android-camera-
 Run `node scripts/e2e/android-camera-exposure.mjs` with rear exposure compensation enabled on the Spanish QA phone. Verify the sun stays to the right and that dragging it up and down brightens and darkens the image without moving the focus ring. Repeat near the right edge and pause on the sun before dragging. A separate tap away from the meter should refocus. The touch integration test covers repeated drags, holding the meter, refocusing and edge placement. Physical Xiaomi and iOS verification is pending.
 
 During the exposure flow, verify that tapping the same point immediately or after the ring fades returns the sun to neutral and meters the scene again. Tap the sun after another drag to clear bias without moving the ring. Integration covers both taps and cancellation. These reset checks are pending on Xiaomi and iOS.
+
+### Camera capture viewer
+
+The capture integration test checks that a swipe followed by new development keeps Edit, Share and Save on the selected photo. The Android capture scenario checks paging and returning from the editor. Pending on Android and iOS release builds, including low- and mid-range phones, check swipe responsiveness and rotation. With automatic gallery saving off, share to an installed messaging app, cancel and confirm no gallery copy, then save and check one copy with the displayed edits.

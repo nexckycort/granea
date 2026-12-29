@@ -1,31 +1,87 @@
+import {CaptureGrid} from '../camera/capture-grid';
 import {router} from 'expo-router';
-import {Camera} from 'lucide-react-native';
-import {useCallback,useMemo} from 'react';
-import {FlatList,View,useWindowDimensions} from 'react-native';
+import {Camera,Download,LayoutGrid,Pencil,Share2} from 'lucide-react-native';
+import {memo,useCallback,useMemo,useState} from 'react';
+import {FlatList,StyleSheet,View,useWindowDimensions} from 'react-native';
 import {isCapture} from '../camera/captured-photos';
 import {EmptyState} from '../components/ui/empty-state';
-import {Header,s} from '../components/ui/ui';
+import {Press} from '../components/ui/press';
+import {Header,IconButton,Txt,s} from '../components/ui/ui';
 import {useEditing} from '../editor/editing-provider';
+import {cropSize,type Photo} from '../editor/model';
+import {ExportPreview,ExportResultDialog} from '../export/export-result';
+import {usePhotoExport} from '../export/use-photo-export';
 import {useTranslation} from '../i18n/language-provider';
+import {depthOf} from '../lens/depth';
 import {useCatalog} from '../library/catalog-provider';
-import {LibraryPhoto} from '../library/library-photo';
 import {photoKey} from '../library/photo-cells';
-import type {Origin} from '../editor/flight';
-import type {Photo} from '../editor/model';
+import {PhotoRender} from '../render/engine';
+import {C} from '../theme/theme';
+
+const Page=memo(function Page({photo,width,height}:{photo:Photo;width:number;height:number}){
+ const {w,h}=cropSize(photo.width,photo.height,photo.edit);
+ const scale=Math.min(width/w,height/h);
+ return <View style={[styles.page,{width,height}]}>
+  <PhotoRender uri={photo.preview} face={photo.face} depth={depthOf(photo)} edit={photo.edit}
+   sourceW={photo.width} sourceH={photo.height} width={w*scale} height={h*scale}/>
+ </View>;
+});
 
 export default function Captures(){
  const t=useTranslation();
  const {db}=useCatalog();
  const {openPhoto}=useEditing();
- const photos=useMemo(()=>db.photos.filter(isCapture),[db.photos]);
- const width=Math.floor((useWindowDimensions().width-24)/3);
- const press=useCallback((photo:Photo,from?:Origin)=>openPhoto(photo.id,undefined,from),[openPhoto]);
+ const {exportPhotos,exportBusy,exportJob,result,close}=usePhotoExport();
+ // Keep the pages in place while the camera finishes developing other shots.
+ const [ids]=useState(()=>db.photos.filter(isCapture).map(photoKey));
+ const photos=useMemo(()=>{
+  const byId=new Map(db.photos.map(photo=>[photo.id,photo]));
+  return ids.flatMap(id=>byId.get(id)??[]);
+ },[db.photos,ids]);
+ const [index,setIndex]=useState(0);
+ const current=Math.min(index,photos.length-1);
+ const photo=photos[current];
+ const {width}=useWindowDimensions();
+ const [height,setHeight]=useState(0);
+ const render=useCallback(({item}:{item:Photo})=><Page photo={item} width={width} height={height}/>,[width,height]);
+ const layout=useCallback((_:unknown,i:number)=>({length:width,offset:i*width,index:i}),[width]);
+ const [grid,setGrid]=useState(false);
+ const back=useCallback(()=>setGrid(false),[]);
+ const pick=useCallback((selected:Photo)=>{
+  setIndex(photos.indexOf(selected));
+  setGrid(false);
+ },[photos]);
+ if(grid&&photo)return <CaptureGrid photos={photos} back={back} press={pick}/>;
+ const actions=[
+  {icon:Pencil,label:t('Editar'),run:()=>openPhoto(photo.id)},
+  {icon:Share2,label:t('Compartir…'),run:()=>void exportPhotos([photo],true)},
+  {icon:Download,label:t('Guardar'),run:()=>void exportPhotos([photo])},
+ ];
  return <View style={s.screen}>
-  <Header title={t('Fotos tomadas')} back={()=>router.back()}/>
-  {photos.length?<FlatList data={photos} numColumns={3} keyExtractor={photoKey}
-   initialNumToRender={12} windowSize={5} contentContainerStyle={{paddingHorizontal:8,gap:4}} columnWrapperStyle={{gap:4}}
-   renderItem={({item,index})=><LibraryPhoto label={t('Captura {count}',{count:index+1})} photo={item} index={index} width={width} selecting={false} checked={false}
-    press={press}/>}/>:
-   <EmptyState icon={Camera} title={t('Todavía no hay capturas')} text={t('Aquí aparecerán las fotos que tomes con Granea.')}/>}
+  <Header title={photo?`${current+1} / ${photos.length}`:t('Fotos tomadas')} back={()=>router.back()}
+   right={photo&&<IconButton icon={LayoutGrid} label={t('Fotos tomadas')} onPress={()=>setGrid(true)}/>}/>
+  {photo?<>
+   <View style={styles.viewer} onLayout={event=>setHeight(event.nativeEvent.layout.height)}>
+    {height>0&&<FlatList key={width} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
+     data={photos} keyExtractor={photoKey} renderItem={render} getItemLayout={layout}
+     initialScrollIndex={current} initialNumToRender={2} windowSize={3} maxToRenderPerBatch={2}
+     onMomentumScrollEnd={event=>setIndex(Math.max(0,Math.round(event.nativeEvent.contentOffset.x/width)))}/>}
+   </View>
+   <View style={styles.actions}>
+    {actions.map(({icon:Icon,label,run})=><Press key={label} accessibilityRole="button" accessibilityLabel={label}
+     disabled={exportBusy} style={styles.action} onPress={run}>
+     <Icon size={23} color={C.paper}/><Txt size={13}>{label}</Txt>
+    </Press>)}
+   </View>
+   {(exportBusy||result)&&<ExportResultDialog result={result} preview={<ExportPreview photo={photo}/>}
+    close={result?close:()=>exportJob.current?.abort()}/>}
+  </>:<EmptyState icon={Camera} title={t('Todavía no hay capturas')} text={t('Aquí aparecerán las fotos que tomes con Granea.')}/>}
  </View>;
 }
+
+const styles=StyleSheet.create({
+ viewer:{flex:1,backgroundColor:C.black},
+ page:{alignItems:'center',justifyContent:'center'},
+ actions:{flexDirection:'row',paddingVertical:8},
+ action:{flex:1,alignItems:'center',gap:6,paddingVertical:10},
+});
