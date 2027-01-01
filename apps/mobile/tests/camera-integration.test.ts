@@ -17,3 +17,4 @@ test('a year in review saves every page once and cleans up when it stops',()=>in
 test('the camera permission step explains why and never tells people to allow it',()=>integration('camera-permission'));
 test('the front camera preview is upright on iOS and Android',()=>{integration('frame-orientation','ios');integration('frame-orientation','android');});
 test('Skia preview releases replaced images in the UI runtime',()=>integration('texture'));
+test('capture viewer upgrades only the selected page and discards stale previews',()=>integration('capture-preview'));

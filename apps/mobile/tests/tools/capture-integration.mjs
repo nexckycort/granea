@@ -154,7 +154,8 @@ const exportsSeen=[];
 let undo;
 mock.module('../../src/components/ui/haptics',()=>({haptic(){}}));
 mock.module('../../src/components/ui/toast',()=>({showToast:(_,action)=>{undo=action.onPress;}}));
-mock.module('react-native',()=>({View:'view',FlatList:'list',StyleSheet:{create:s=>s},useWindowDimensions:()=>({width:360})}));
+mock.module('expo-image-manipulator',()=>({SaveFormat:{PNG:'png'}}));
+mock.module('react-native',()=>({View:'view',FlatList:'list',StyleSheet:{create:s=>s},useWindowDimensions:()=>({width:360,scale:3})}));
 mock.module('lucide-react-native',()=>({Camera:1,Download:2,LayoutGrid:3,Pencil:4,Share2:5,Trash2:6}));
 mock.module('../../src/camera/capture-grid',()=>({CaptureGrid:'grid'}));
 mock.module('../../src/components/ui/empty-state',()=>({EmptyState:'empty'}));
@@ -174,8 +175,17 @@ function viewer(){
 viewer().page.onLayout({nativeEvent:{layout:{height:600}}});
 const list=viewer().page.children.props;
 assert.equal(list.data[0].id,'y');
+const pageSource=(list,index)=>{
+ const item={...list.data[index],preview:'preview.jpg'};
+ const page=list.renderItem({item,index});
+ return page.type(page.props).props.children.props;
+};
+assert.equal(pageSource(list,0).uri,list.data[0].uri);
+assert.equal(pageSource(list,0).fallback,'preview.jpg');
+assert.equal(pageSource(list,1).uri,'preview.jpg');
 const second=list.data[1].id;
 list.onMomentumScrollEnd({nativeEvent:{contentOffset:{x:360}}});
+assert.equal(pageSource(viewer().page.children.props,1).uri,list.data[1].uri);
 db={...db,photos:[{...db.photos[0],id:'late'},...db.photos]};
 viewer().press('Compartir…');
 viewer().press('Guardar');
