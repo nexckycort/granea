@@ -1,5 +1,6 @@
+import {useCaptureSource} from '../camera/capture-preview';
 import {CaptureGrid} from '../camera/capture-grid';
-import {router} from 'expo-router';
+import {router,useIsFocused} from 'expo-router';
 import {Camera,Download,LayoutGrid,Pencil,Share2,Trash2} from 'lucide-react-native';
 import {memo,useCallback,useMemo,useState} from 'react';
 import {FlatList,StyleSheet,View,useWindowDimensions} from 'react-native';
@@ -19,11 +20,13 @@ import {photoKey} from '../library/photo-cells';
 import {PhotoRender} from '../render/engine';
 import {C} from '../theme/theme';
 
-const Page=memo(function Page({photo,width,height}:{photo:Photo;width:number;height:number}){
+const Page=memo(function Page({photo,width,height,density,selected}:{density:number;selected:boolean;photo:Photo;width:number;height:number}){
  const {w,h}=cropSize(photo.width,photo.height,photo.edit);
  const scale=Math.min(width/w,height/h);
+ const source=useCaptureSource(photo,scale*density,selected);
+ const preview=source===photo.preview?undefined:photo.preview;
  return <View style={[styles.page,{width,height}]}>
-  <PhotoRender uri={photo.preview} face={photo.face} depth={depthOf(photo)} edit={photo.edit}
+  <PhotoRender uri={source} placeholder={preview} fallback={preview} face={photo.face} depth={depthOf(photo)} edit={photo.edit}
    sourceW={photo.width} sourceH={photo.height} width={w*scale} height={h*scale}/>
  </View>;
 });
@@ -43,9 +46,10 @@ export default function Captures(){
  const [index,setIndex]=useState(0);
  const current=Math.min(index,photos.length-1);
  const photo=photos[current];
- const {width}=useWindowDimensions();
+ const {width,scale:density}=useWindowDimensions();
+ const focused=useIsFocused();
  const [height,setHeight]=useState(0);
- const render=useCallback(({item}:{item:Photo})=><Page photo={item} width={width} height={height}/>,[width,height]);
+ const render=useCallback(({item,index:i}:{item:Photo;index:number})=><Page photo={item} density={density} selected={focused&&i===current} width={width} height={height}/>,[width,height,density,focused,current]);
  const layout=useCallback((_:unknown,i:number)=>({length:width,offset:i*width,index:i}),[width]);
  const [grid,setGrid]=useState(false);
  const back=useCallback(()=>setGrid(false),[]);

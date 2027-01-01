@@ -9,6 +9,8 @@ node scripts/e2e/android-camera-link.mjs
 node scripts/e2e/android-guides.mjs
 # Single-shot mode, non-private scene, at least one previous capture. Leaves a new photo in the test library.
 node scripts/e2e/android-capture.mjs
+# Two distinct night shots. Check shadow detail against the export on a release device (pending).
+node scripts/e2e/android-capture-quality.mjs
 node scripts/e2e/android-makeup.mjs
 # Needs a fresh install with only the samples, and camera permission not granted yet.
 node scripts/e2e/android-tabs.mjs
