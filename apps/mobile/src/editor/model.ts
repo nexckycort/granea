@@ -1,3 +1,4 @@
+import type {CropFrame} from './crop-frame';
 import type {Point} from '../selective/points';
 import type {PhotoStamp} from '../stamp/photo-stamp';
 import type {Composition} from '../composition/composition';
@@ -34,7 +35,7 @@ export type Edit = {
   temperature:number;tint:number;vibrance:number;saturation:number;clarity:number;sharpness:number;fade:number;grain:number;vignette:number;blur:number;
   luminanceCurve?:number[];
   curves:Record<Channel,number[]>; hsl:Record<ColorBand,[number,number,number]>;
-  crop:string; rotation:number; flip:boolean; straighten:number; perspective:number; masks?:LocalMask[];
+  crop:string; cropFrame?:CropFrame; rotation:number; flip:boolean; straighten:number; perspective:number; masks?:LocalMask[];
 };
 export const bands:ColorBand[]=['Rojo','Naranja','Amarillo','Verde','Cian','Azul','Violeta','Magenta'];
 export const bandColors=['#CE5141','#DD9154','#E5C653','#79AD62','#58A398','#568DC5','#805FC4','#C04F88'];
@@ -103,6 +104,7 @@ export function cropSize(width:number,height:number, edit:Edit){
  }
  const rotated=Math.abs(Math.round(edit.rotation/90))%2===1;
  const w=rotated?height:width,h=rotated?width:height;
+ if(edit.cropFrame)return {w:w*edit.cropFrame.w,h:h*edit.cropFrame.h,sourceW:w,sourceH:h};
  const [a,b]=edit.crop.split(':').map(Number); const ratio=a/b;
  if(!Number.isFinite(ratio)||ratio<=0)return {w,h,sourceW:w,sourceH:h};
  return {w:Math.min(w,h*ratio),h:Math.min(h,w/ratio),sourceW:w,sourceH:h};
@@ -114,8 +116,8 @@ export function addStep(photo:Photo,edit:Edit,name:string):Photo{
 }
 
 /** Framing and the second photo stay, so both sides of a comparison line up. */
-export function framedEdit({crop,rotation,flip,straighten,perspective,composition}:Edit):Edit{
- return {...freshEdit(),crop,rotation,flip,straighten,perspective,composition};
+export function framedEdit({crop,cropFrame,rotation,flip,straighten,perspective,composition}:Edit):Edit{
+ return {...freshEdit(),crop,cropFrame,rotation,flip,straighten,perspective,composition};
 }
 
 export function presetEdit(edit:Edit):Edit{
@@ -124,9 +126,9 @@ export function presetEdit(edit:Edit):Edit{
 
 export function photoRecipeEdit(current:Edit,recipe:Recipe):Edit{
  if(recipe.strength===0)return current;
- const {crop,rotation,flip,straighten,perspective,composition,stamp,masks}=current;
+ const {crop,cropFrame,rotation,flip,straighten,perspective,composition,stamp,masks}=current;
  const look=scaleRecipe(recipe.edit,recipe.strength??100);
- return {...look,lens:lensOnto(look.lens,current.lens),points:current.points,people:current.people,crop,rotation,flip,straighten,perspective,composition,stamp,masks};
+ return {...look,lens:lensOnto(look.lens,current.lens),points:current.points,people:current.people,crop,cropFrame,rotation,flip,straighten,perspective,composition,stamp,masks};
 }
 
 export function applyPhotoRecipe(photo:Photo,recipe:Recipe):Photo{
@@ -139,8 +141,8 @@ export function applyPhotoRecipe(photo:Photo,recipe:Recipe):Photo{
  * Makeup settings are part of the look and are pasted on the main face. The faces, and the retouching of other people, never leave their photo.
  */
 export function pastedEdit(current:Edit,copied:Edit):Edit{
- const {crop,rotation,flip,straighten,perspective,composition,stamp,masks}=current;
- return {...shareableEdit(copied),lens:lensOnto(copied.lens,current.lens),points:current.points,people:current.people,crop,rotation,flip,straighten,perspective,composition,stamp,masks};
+ const {crop,cropFrame,rotation,flip,straighten,perspective,composition,stamp,masks}=current;
+ return {...shareableEdit(copied),lens:lensOnto(copied.lens,current.lens),points:current.points,people:current.people,crop,cropFrame,rotation,flip,straighten,perspective,composition,stamp,masks};
 }
 
 export function pastePhotoEdit(photo:Photo,copied:Edit):Photo{

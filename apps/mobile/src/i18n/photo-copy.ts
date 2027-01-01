@@ -215,6 +215,7 @@ export const photoTranslations: Readonly<Record<string, string>> = {
   "Compartir GIF": "Share GIF",
   "Capas": "Layers",
   "Recorte": "Crop",
+  "Arrastra los bordes para recortar o el centro para mover": "Drag the edges to crop or the center to move",
   "Agregar efecto": "Add effect",
   "Cerrar biblioteca": "Close library",
   "Capas copiadas": "Layers copied",

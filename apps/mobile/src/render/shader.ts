@@ -4,6 +4,7 @@ import {line,type Edit, effective, cropSize, bands} from '../editor/model.ts';
 function buildShader(detail:boolean,masks:MaskKind='none'){return `
 uniform shader photo;
 uniform float2 size;
+uniform float2 cropOffset;
 uniform float4 geom; // crop source fractions, rotation radians, mirror
 uniform float4 geometry; // rotated aspect, original aspect, perspective, rotated height scale
 uniform float4 light; // exposure, contrast, highlights, shadows
@@ -74,7 +75,7 @@ float3 diagonalRing(float2 k,float r){
  return 1.-smoothstep(.0,.13,d);
 }
 float2 coords(float2 p){
- float2 q=(p/size-.5)*geom.xy;
+ float2 q=(p/size-.5)*geom.xy+cropOffset;
  q.x*=1.+geometry.z*q.y;
  q.x*=geom.w;
  q.x*=geometry.x;
@@ -145,7 +146,9 @@ export function uniforms(edit:Edit,w:number,h:number,sourceW:number,sourceH:numb
  const scale=1/(1+Math.abs(e.straighten)/28+Math.abs(e.perspective)/180);
  const n=(x:number)=>x/100;
  const cur=(c:number[])=>c.slice(0,4);
- const u:Record<string,number[]>={...pointUniforms(e.points),...masks,size:[w,h],geom:[r.w/r.sourceW*scale*fillX,r.h/r.sourceH*scale*fillY,a,e.flip?-1:1],geometry:[r.sourceW/r.sourceH,sourceW/sourceH,n(e.perspective),r.sourceH/sourceH],
+ const f=e.cropFrame;
+ const cropOffset=f?[(f.x+f.w/2-.5)*scale,(f.y+f.h/2-.5)*scale]:[0,0];
+ const u:Record<string,number[]>={cropOffset,...pointUniforms(e.points),...masks,size:[w,h],geom:[r.w/r.sourceW*scale*fillX,r.h/r.sourceH*scale*fillY,a,e.flip?-1:1],geometry:[r.sourceW/r.sourceH,sourceW/sourceH,n(e.perspective),r.sourceH/sourceH],
   light:[n(e.exposure)*2,n(e.contrast),n(e.highlights),n(e.shadows)],tone:[n(e.whites),n(e.blacks),n(e.temperature),n(e.tint)],color:[n(e.vibrance),n(e.saturation),n(e.fade),n(e.grain)],detail:[n(e.vignette),n(e.sharpness),n(e.blur),n(e.clarity)],
   curveLuma:cur(e.luminanceCurve??line),lumaEnd:[(e.luminanceCurve??line)[4]],curve0:cur(e.curves.RGB),curve1:cur(e.curves.R),curve2:cur(e.curves.G),curve3:cur(e.curves.B),ends:[e.curves.RGB[4],e.curves.R[4],e.curves.G[4],e.curves.B[4]]};
  bands.forEach((b,i)=>u['hsl'+i]=e.hsl[b].map(n));

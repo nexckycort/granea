@@ -8,7 +8,7 @@ export function portableRecipe(recipe:Recipe){
  return JSON.stringify({
   format:'granea-preset',version:1,name:recipe.name,category:recipe.category,
   description:recipe.description,strength:recipe.strength,
-  edit:{...presetEdit(recipe.edit),crop:'Libre',rotation:0,flip:false,straighten:0,perspective:0},
+  edit:{...presetEdit(recipe.edit),crop:'Libre',cropFrame:undefined,rotation:0,flip:false,straighten:0,perspective:0},
  },null,2);
 }
 
@@ -25,8 +25,8 @@ export function decodeRecipe(raw:string):Recipe{
 export function validateRecipe(value:unknown):Recipe{
  if(!isObject(value)||value.format!=='granea-preset'||value.version!==1||!isObject(value.edit)||
   typeof value.name!=='string'||!value.name.trim())throw new Error('Archivo de preset de Granea no válido o no admitido.');
- const {crop,rotation,flip,straighten,perspective}=freshEdit();
- const edit={...shareableEdit(decodeEdit(value.edit)??freshEdit()),points:undefined,composition:undefined,stamp:undefined,crop,rotation,flip,straighten,perspective};
+ const {crop,cropFrame,rotation,flip,straighten,perspective}=freshEdit();
+ const edit={...shareableEdit(decodeEdit(value.edit)??freshEdit()),points:undefined,composition:undefined,stamp:undefined,crop,cropFrame,rotation,flip,straighten,perspective};
  if(!fitsSpatialBudget(edit.layers??[],edit.eyes?.sharpness,edit.cleanup?.noise,edit.lens))throw new Error('Este preset combina demasiados efectos para este dispositivo.');
  return {id:uid(),name:value.name.trim().slice(0,80),description:typeof value.description==='string'?value.description.slice(0,160):'Imported preset',
   category:typeof value.category==='string'?value.category.trim().slice(0,40)||undefined:undefined,

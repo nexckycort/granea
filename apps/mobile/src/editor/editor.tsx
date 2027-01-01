@@ -41,7 +41,7 @@ import {PhotoLabel,SplitView} from './split-view';
 import {EditHud,useHud} from './edit-hud';
 import {barHeight,compareHeight,panelHeight,fit,presetSize,previewBox} from './preview-layout';
 import {historyLabel} from '../i18n/copy';
-import {ArrowLeft,Undo2,Redo2,Ellipsis,FlaskConical,Eye,SplitSquareHorizontal,RotateCcw,FlipHorizontal2,History,Bookmark,Heart,Copy,ClipboardPaste,Info} from 'lucide-react-native';
+import {ArrowLeft,Undo2,Redo2,Ellipsis,FlaskConical,Eye,SplitSquareHorizontal,RotateCcw,History,Bookmark,Heart,Copy,ClipboardPaste,Info} from 'lucide-react-native';
 import {PhotoBox} from './photo-box';
 import {CropGrid} from './photo-guides';
 import {useChrome,type Flight} from './flight';
@@ -49,7 +49,8 @@ import {useDiscard} from './use-discard';
 import Animated,{LayoutAnimationConfig} from 'react-native-reanimated';
 import {dur,enterPanel,exitPanel} from '../components/ui/motion';
 import {C} from '../theme/theme';
-import {cropChoices} from '../camera/capture-format';
+import {CropControls} from './crop-controls';
+import {centeredFrame} from './crop-frame';
 import {Edit,Photo,ColorBand,addStep,photoRecipeEdit,pastePhotoEdit,cropSize,freshEdit,type Recipe} from './model';
 import {PhotoRender,original} from '../render/engine';
 import {IconButton,Button,Chips,Group,Row,Sheet} from '../components/ui/ui';
@@ -120,16 +121,18 @@ export function Editor({flight,arrived=true,focused,photo,onSave,onBack,onExport
  };
  const undo=()=>{if(panel){draft.undo();hud.show(t('Deshacer'));}else move('undo');};
  const redoIt=()=>{if(panel){draft.redo();hud.show(t('Rehacer'));}else move('redo');};
- const crops=cropChoices(edit.crop,photo.cameraLook?.crop),geometry=cropSize(photo.width,photo.height,edit);const ratio=geometry.w/geometry.h;
+ const cropping=panel==='Recortar'||panel==='Perspectiva';
+ const selecting=cropping&&compare==='off';
+ const geometry=cropSize(photo.width,photo.height,edit);
+ const ratio=selecting?geometry.sourceW/geometry.sourceH:geometry.w/geometry.h;
  const {width:pw,height:ph}=fit(box,ratio);
  const room=previewBox(size,navHeight,panelH);
  const shrink=panel?fit(room,ratio).width/pw:1,lift=panel?(box.h-room.h)/2:0;
  const control=(k:NumKey,name:string,min=-100,max=100,format?:(v:number)=>string)=><AdjustmentSlider key={k} field={k} name={t(name)} value={edit[k]} change={change} min={min} max={max} format={format}/>;
- const cropping=panel==='Recortar'||panel==='Perspectiva';
  // Touches on the photo count over its whole frame, so tools that use them show it without the film around it.
  const placing=cropping||panel==='Lente'||panel==='Máscaras'||panel==='Maquillaje'||panel==='Ojos'||panel==='Composición';
- const shownEdit=React.useMemo(()=>placing?withoutFilm(edit):edit,[placing,edit]);
- const compareOriginal=sameFilm({...original,crop:edit.crop,rotation:edit.rotation,flip:edit.flip,straighten:edit.straighten,perspective:edit.perspective},shownEdit);
+ const shownEdit=React.useMemo(()=>selecting?withoutFilm({...edit,crop:'Libre',cropFrame:undefined}):placing?withoutFilm(edit):edit,[selecting,placing,edit]);
+ const compareOriginal=sameFilm({...original,crop:edit.crop,cropFrame:edit.cropFrame,rotation:edit.rotation,flip:edit.flip,straighten:edit.straighten,perspective:edit.perspective},shownEdit);
  const cameraName=cameras.find(camera=>camera.id===photo.cameraLook?.profile)?.name;
  const sliderBody=(content:React.ReactNode)=><ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{gap:4,paddingBottom:12}}>{content}</ScrollView>;
  function panelBody(){
@@ -146,14 +149,14 @@ export function Editor({flight,arrived=true,focused,photo,onSave,onBack,onExport
   if(panel==='Curvas')return <Curves edit={edit} set={change}/>;
   if(panel==='Detalles')return <DetailPanel edit={edit} change={change}/>;
   if(panel==='Película')return sliderBody(<>{control('grain','Grano',0)}{control('fade','Desvanecer',0)}{control('vignette','Viñeta',0)}</>);
-  if(panel==='Recortar'||panel==='Perspectiva')return sliderBody(<><Chips items={crops.items} value={crops.value} onChange={label=>change({crop:crops.crop(label)})}/>{control('straighten','Enderezar',-45,45,v=>v.toFixed(0)+'°')}{control('perspective','Perspectiva',-45,45)}<View style={{flexDirection:'row',justifyContent:'space-around'}}><IconButton icon={RotateCcw} label={t('Rotar 90 grados')} onPress={()=>change({rotation:(edit.rotation+90)%360})}/><IconButton icon={FlipHorizontal2} label={t('Voltear')} onPress={()=>change({flip:!edit.flip})}/><IconButton icon={Undo2} label={t('Restablecer recorte')} onPress={()=>change({rotation:0,flip:false,crop:'Libre',straighten:0,perspective:0})}/></View></>);
+  if(cropping)return sliderBody(<CropControls compare={()=>setCompare(c=>c==='split'?'off':'split')} edit={edit} captured={photo.cameraLook?.crop} change={change}/>);
   if(panel==='Lente')return <LensPanel edit={edit} depth={lens.depth} change={change} retry={lens.retry}/>;
   if(panel==='Máscaras')return <MaskPanel masks={masks}/>;
   return null;
  }
  const category=categoryOf(panel);
  // The mask and brush overlays use touches on the photo, so hold-to-compare stays off there.
- const previewTouch=compare!=='split'&&!masks.touching&&!(panel==='Composición'&&painting);
+ const previewTouch=!selecting&&compare!=='split'&&!masks.touching&&!(panel==='Composición'&&painting);
  return <View style={{flex:1}} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setSize(v=>v.width===width&&v.height===height?v:{width,height});}} {...draft.touches}>
  <Animated.View style={[{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:9,height:barHeight},chrome]}><IconButton icon={ArrowLeft} label={t('Volver')} onPress={focused?onBack:back}/><View style={{flexDirection:'row',gap:3}}><IconButton haptic="tap" icon={Undo2} label={t('Deshacer')} onPress={undo} disabled={panel?!draft.canUndo:history.length<2}/><IconButton haptic="tap" icon={Redo2} label={t('Rehacer')} onPress={redoIt} disabled={panel?!draft.canRedo:!redo.length}/></View><View style={{flexDirection:'row',alignItems:'center'}}>{focused?<Button onPress={()=>onExport(savePhoto())}>{t('Listo')}</Button>:<><IconButton icon={FlaskConical} label={t('Laboratorio')} onPress={()=>{commit();setStudio(true);}}/><QuickExport savePhoto={savePhoto} options={onExport}/><IconButton icon={Ellipsis} label={t('Más opciones')} onPress={()=>setMenu(true)}/></>}</View></Animated.View>
  <View style={{flex:1}}>
@@ -163,11 +166,11 @@ export function Editor({flight,arrived=true,focused,photo,onSave,onBack,onExport
  {compare==='split'&&<SplitView width={pw} height={ph}><PhotoRender uri={photo.preview} edit={compareOriginal} width={pw} height={ph} sourceW={photo.width} sourceH={photo.height}/></SplitView>}
  {compare==='off'&&panel==='Composición'&&painting&&edit.composition?.kind==='double-exposure'&&edit.composition.mask&&
   <CompositionBrush edit={edit} width={pw} height={ph} sourceWidth={photo.width} sourceHeight={photo.height} onChange={composition=>change({composition})}/>}
- {compare==='off'&&cropping&&<CropGrid width={pw} height={ph}/>}
+ {selecting&&<CropGrid width={pw} height={ph} shrink={shrink} frame={edit.cropFrame??centeredFrame(geometry)} locked={edit.crop!=='Libre'} onChange={cropFrame=>change({cropFrame})}/>}
  {compare==='off'&&<MaskCanvas masks={masks} photo={photo} edit={edit} width={pw} height={ph}/>}
  </PhotoBox>
  </View>
- {panel&&<Animated.View pointerEvents="box-none" style={[overlay.bar,{bottom:panelH+6},chrome]}><Appear delay={dur.exit}>
+ {panel&&!cropping&&<Animated.View pointerEvents="box-none" style={[overlay.bar,{bottom:panelH+6},chrome]}><Appear delay={dur.exit}>
   <View style={overlay.buttons}><IconButton icon={SplitSquareHorizontal} label={t('Comparar antes y después')} color={compare==='split'?C.amber:C.ink} onPress={()=>setCompare(c=>c==='split'?'off':'split')}/></View></Appear>
  </Animated.View>}
  <EditHud message={hud.message}/>

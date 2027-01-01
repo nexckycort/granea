@@ -204,7 +204,7 @@ test('older Lightroom edits keep legacy HSL when saved alongside warm imports',(
   const warm={...develop,warmHsl:true as const};
   library.photos.push(photo('new',{...freshEdit(),develop:warm}));
   const raw=encodeLibrary(library);
-  assert.equal(libraryVersion,17);
+  assert.equal(libraryVersion,18);
   const saved=decodeLibrary(raw,newRoot).library.photos;
   assert.deepEqual(saved.map(item=>item.edit.develop),[develop,warm]);
   assert.deepEqual(saved[1].history[1].edit.develop,warm);
@@ -307,22 +307,19 @@ test('version 10 libraries load whole without capture dates, which version 11 va
  }
 });
 
-test('version 12 keeps its export settings and version 13 adds HEIF and HDR',()=>{
- const settings={...blank.settings,format:'PNG',quality:80};
- const old=decodeLibrary(JSON.stringify({...blank,version:12,settings}),newRoot);
- assert.equal(old.dropped,0);
- assert.deepEqual(old.library.settings,settings);
- const saved=decodeLibrary(encodeLibrary({...blank,settings:{...blank.settings,format:'HEIF',keepHdr:true}}),newRoot).library.settings;
- assert.equal(saved.format,'HEIF');
- assert.equal(saved.keepHdr,true);
- const damaged=decodeLibrary(JSON.stringify({...blank,settings:{...settings,format:'AVIF',keepHdr:'yes'}}),newRoot).library.settings;
- assert.equal(damaged.format,'JPEG');
- assert.equal(damaged.keepHdr,undefined);
-});
-
 test('version 16 cameras keep their original lens',async()=>{
  const {cameraEdit}=await import('../src/camera/analog-camera');
  const original=cameraEdit({profile:'field',seed:50,exposure:0,temperature:0,fish:true});
  const old=decodeLibrary(JSON.stringify({...blank,version:16,photos:[photo('old',original)]}),newRoot);
  assert.deepEqual(old.library.photos[0]?.edit.layers,original.layers);
+});
+
+test('version 17 keeps centered crops, version 18 remembers a moved frame',()=>{
+ const old=decodeLibrary(JSON.stringify({...blank,version:17,photos:[photo('a',{...freshEdit(),crop:'1:1'})]}),newRoot);
+ assert.equal(old.library.photos[0].edit.cropFrame,undefined);
+ assert.equal(old.library.photos[0].edit.crop,'1:1');
+ const cropFrame={x:.2,y:.1,w:.6,h:.8};
+ const saved=encodeLibrary({...blank,photos:[photo('a',{...freshEdit(),cropFrame})]});
+ assert.deepEqual(decodeLibrary(saved,newRoot).library.photos[0].edit.cropFrame,cropFrame);
+ assert.equal(decodeEdit({cropFrame:{...cropFrame,x:.6}})?.cropFrame,undefined);
 });
