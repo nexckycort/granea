@@ -335,3 +335,12 @@ test('organic grain and camera lights look the same in a preview and a 4× expor
   assert.ok(a.every((value,i)=>Math.abs(value-b[i]!)<2),kind+' differs between sizes');
  }
 },60_000);
+
+test('preview and export sample the selected half of the source',()=>{
+ for(const width of [64,512]){
+  for(const x of [0,.5]){
+   const pixels=render({...freshEdit(),cropFrame:{x,y:0,w:.5,h:.5}},width,width,{stripes:1});
+   assert.equal(pixels[4*width/2],x===0?0:255);
+  }
+ }
+});

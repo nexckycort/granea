@@ -14,7 +14,7 @@ import {bounded,finite,isObject,oneOf,text} from '../lib/validate';
 
 export type Library={photos:Photo[];albums:Album[];recipes:Recipe[];settings:Settings;onboarded:boolean};
 export const blank:Library={photos:[],albums:[],recipes:[],settings:defaults,onboarded:false};
-export const libraryVersion=17;
+export const libraryVersion=18;
 export const maxHistory=80;
 /** Every photo file lives below this folder of the app's document directory. */
 export const photoFolder='granea-photos';

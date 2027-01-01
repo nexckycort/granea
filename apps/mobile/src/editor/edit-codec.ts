@@ -1,3 +1,4 @@
+import {readFrame} from './crop-frame';
 import {readPoints} from '../selective/points';
 import {validateComposition} from '../composition/composition';
 import {validateLayers} from '../layers/layers';
@@ -64,6 +65,8 @@ export function decodeEdit(value:unknown):Edit|undefined{
   straighten:bounded(value.straighten,-45,45,0),
   perspective:bounded(value.perspective,-45,45,0),
  };
+ const frame=readFrame(value.cropFrame);
+ if(frame)edit.cropFrame=frame;
  const luminance=curve(value.luminanceCurve);
  if(luminance)edit.luminanceCurve=luminance;
  const points=readPoints(value.points);

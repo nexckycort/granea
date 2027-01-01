@@ -1,6 +1,6 @@
 import {effective,freshEdit,type Edit} from '../editor/model';
 
-const geometry=['crop','rotation','flip','straighten','perspective'] as const;
+const geometry=['crop','cropFrame','rotation','flip','straighten','perspective'] as const;
 const tone=['exposure','contrast','highlights','shadows','whites','blacks','temperature','tint','vibrance','saturation'] as const;
 /** Beyond this the edit is a new rendering, and the gains measured for the original no longer describe it. */
 const modest=25;
@@ -22,8 +22,8 @@ export function gainMapEdit(edit:Edit):Edit|null{
   if(ignored.has(key)||absent(value))continue;
   if(JSON.stringify(value)!==JSON.stringify(neutral[key as keyof Edit]))return null;
  }
- const {crop,rotation,flip,straighten,perspective}=edit;
- return {...neutral,crop,rotation,flip,straighten,perspective};
+ const {crop,cropFrame,rotation,flip,straighten,perspective}=edit;
+ return {...neutral,crop,cropFrame,rotation,flip,straighten,perspective};
 }
 
 /** The map covers the whole photo, so another shape means it was read with a different orientation. */

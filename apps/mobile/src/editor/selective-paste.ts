@@ -12,7 +12,7 @@ export const pasteGroups={
  'Revelado importado':['develop'],
  'Maquillaje':['makeup'],
  'Ojos':['eyes'],
- 'Recorte y orientación':['crop','rotation','flip','straighten','perspective'],
+ 'Recorte y orientación':['crop','cropFrame','rotation','flip','straighten','perspective'],
 } as const satisfies Record<string,readonly (keyof Edit)[]>;
 export type PasteGroup=keyof typeof pasteGroups;
 export const groupNames=Object.keys(pasteGroups) as PasteGroup[];
