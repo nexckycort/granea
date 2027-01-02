@@ -36,7 +36,7 @@ export async function writePng(path: string, { width, height, data }: Pixels) {
 
 /** Codificador H.264 que recibe fotogramas JPEG en orden. */
 export function encoder(output: string, { overwrite = true, preset = 'fast' } = {}) {
-  const options = '-f image2pipe -framerate 30 -vcodec mjpeg -i - -vf scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p -colorspace bt709 -color_trc bt709 -color_primaries bt709 -c:v libx264 -threads 6 -crf 15 -movflags +faststart'
+  const options = '-f image2pipe -framerate 30 -vcodec mjpeg -i - -vf scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p -colorspace bt709 -color_trc bt709 -color_primaries bt709 -c:v libx264 -threads 6 -crf 15 -g 60 -movflags +faststart'
   const process = Bun.spawn(['ffmpeg', '-v', 'error', overwrite ? '-y' : '-n', ...options.split(' '), '-preset', preset, output], { stdin: 'pipe', stdout: 'inherit', stderr: 'inherit' })
   return {
     async write(frame: Uint8Array) {

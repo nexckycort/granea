@@ -1,5 +1,6 @@
 // Motor de demos con aparatos 3D: escena, poses, desenfoque de movimiento y portada. Todo depende solo del tiempo.
 import * as THREE from 'three'
+import { isCollecting } from './clips.ts'
 import { clamp, words as drawWords, type Line } from './motion.ts'
 import { canvasTexture, flat, type Body, type Point } from './shapes.ts'
 
@@ -196,7 +197,7 @@ export function createStage({ canvas, wide, shutter = 0.42 / 30, samples = 28 }:
   const quad = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(new THREE.PlaneGeometry(2, 2), accumulator)
   const quadScene = new THREE.Scene().add(quad)
   const quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  function accumulate(count: number, background: number, prepare: (index: number) => void) {
+  function accumulate(count: number, background: THREE.Color, prepare: (index: number) => void) {
     renderer.setClearColor(0, 1)
     renderer.setRenderTarget(sum)
     renderer.clear()
@@ -216,22 +217,23 @@ export function createStage({ canvas, wide, shutter = 0.42 / 30, samples = 28 }:
     renderer.render(quadScene, quadCamera)
   }
 
-  /** Dibuja el fotograma. `set` coloca la escena en cada instante mientras el obturador está abierto. */
-  function render3D(set: (time: number) => void, time: number) {
+  /** Dibuja el fotograma. `set` coloca la escena en cada instante mientras el obturador está abierto. `background` es un color, como '#CDFF3D'. */
+  function render3D(set: (time: number) => void, time: number, background = '#000') {
     // Cada plano levanta los suyos en `set`. Sin esto quedarían los del plano dibujado antes.
     for (const panel of panels) panel.visible = false
+    if (isCollecting()) return set(time)
     refresh()
-    accumulate(count, 0, i => set(time + ((i + 0.5) / count - 0.5) * shutter))
+    accumulate(count, new THREE.Color(background), i => set(time + ((i + 0.5) / count - 0.5) * shutter))
     g.drawImage(renderer.domElement, 0, 0, W, H)
   }
 
-  /** En vertical el título va arriba: funde a negro lo que pase por detrás. */
-  function shade(amount: number) {
+  /** En vertical el título va arriba: funde lo que pase por detrás hacia el color del fondo, en `r,g,b`. */
+  function shade(amount: number, color = '0,0,0') {
     if (wide || amount <= 0) return
     const gradient = g.createLinearGradient(0, 0, 0, H * 0.31)
-    gradient.addColorStop(0, `rgba(0,0,0,${0.96 * amount})`)
-    gradient.addColorStop(0.72, `rgba(0,0,0,${0.9 * amount})`)
-    gradient.addColorStop(1, 'rgba(0,0,0,0)')
+    gradient.addColorStop(0, `rgba(${color},${0.96 * amount})`)
+    gradient.addColorStop(0.72, `rgba(${color},${0.9 * amount})`)
+    gradient.addColorStop(1, `rgba(${color},0)`)
     g.fillStyle = gradient
     g.fillRect(0, 0, W, H * 0.31)
   }
@@ -283,7 +285,7 @@ export function createStage({ canvas, wide, shutter = 0.42 / 30, samples = 28 }:
     picture.height = H
     const c = picture.getContext('2d', { willReadFrequently: true })!
     const [black, white] = [0, 0xffffff].map(background => {
-      accumulate(25, background, i => camera.setViewOffset(W, H, ((i % 5) - 2) / 5, (Math.floor(i / 5) - 2) / 5, W, H))
+      accumulate(25, new THREE.Color(background), i => camera.setViewOffset(W, H, ((i % 5) - 2) / 5, (Math.floor(i / 5) - 2) / 5, W, H))
       c.drawImage(renderer.domElement, 0, 0, W, H)
       return c.getImageData(0, 0, W, H)
     }) as [ImageData, ImageData]

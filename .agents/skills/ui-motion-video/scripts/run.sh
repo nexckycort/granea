@@ -15,7 +15,7 @@ if [ "$name" = bun ]; then
   exec bun "$@"
 fi
 if [ -z "$name" ] || [ ! -f "$here/$name.ts" ]; then
-  printf 'Scripts: render-device, render, review, beats, cutout, granea-looks, serve\n' >&2
+  printf 'Scripts: render-device, render, review, beats, clip, splice, cutout, granea-looks, serve\n' >&2
   exit 1
 fi
 shift
