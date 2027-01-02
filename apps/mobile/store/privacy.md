@@ -24,7 +24,7 @@ The coordinates are stored with the photo in private storage while the photo sta
 
 This section applies from version 0.3.1. Granea works without a connection. When there is one, it contacts Nexo, evuo's own error reporting service, for the following:
 
-- **Error reports.** If something fails or the app closes because of an error, Granea sends the technical message and trace, the part of the app where it happened, the app version, the platform, the system version, and, on Android, the phone's manufacturer and model. File locations are removed before sending. Reports are on by default and can be turned off in Settings, under Help and feedback.
+- **Error reports.** If something fails or the app closes because of an error, Granea sends the technical message and trace, the part of the app where it happened, the app version, the platform, the system version, and, on Android, the phone's manufacturer and model. If the app closes suddenly, the report also includes the time, stays on your device, and is sent the next time you open Granea. File locations are removed before sending. Reports are on by default and can be turned off in Settings, under Help and feedback.
 - **Feedback.** If you request a feature or report a problem, evuo receives the text you write, the app version, the platform, the device details above, a summary of recent errors, and your email address only if you add it to get a reply.
 - **Configuration check.** When it starts, Granea asks Nexo for its configuration and includes the platform, app and build versions, update ID, channel, runtime version and a random installation ID to count installations using each release.
 

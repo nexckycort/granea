@@ -1,4 +1,5 @@
 import {createNexo} from '@nexckycort/nexo';
+import {reportNativeCrash} from '@nexckycort/nexo/react-native';
 import {isEmbeddedLaunch,updateId,runtimeVersion,channel} from 'expo-updates';
 import Constants from 'expo-constants';
 import {Directory,File,Paths} from 'expo-file-system';
@@ -54,6 +55,9 @@ export const nexo=createNexo({
  refreshIntervalMs:0,
  fetch:async(input,init)=>flags.passing(input,await fetch(input,typeof input==='string'&&typeof init?.body==='string'?{...init,body:scrubBody(input,init.body)}:init)),
 });
+
+// Reads and deletes the crash of the previous run. With reports off it is deleted without being sent.
+reportNativeCrash(nexo);
 
 /** For returns to the foreground, which also follow every picker, share sheet and permission dialog. */
 export function refreshStaleFlags(){

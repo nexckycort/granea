@@ -18,6 +18,15 @@ Failures on other people's phones were invisible, and there was no way to ask fo
 
 - The app is no longer provably offline from its permissions. A native library that opens its own sockets would not follow the network security configuration. The artifact check looks for the known uploaders only.
 - A blocked connection still resolves the host name and starts a TLS handshake, so Google could see the IP address of a phone if MediaPipe tries to report.
-- Native crashes are not captured. They appear in Play Console and App Store Connect.
+- Native crashes are captured since 2027-01-02, as described below. Before that they appeared only in Play Console and App Store Connect.
 - The store privacy forms and the privacy policy must describe error reports and feedback.
 - `granea-diagnostics/` holds pending reports and the choice. It is left out of backups on purpose.
+
+## Update 2027-01-02: native crashes
+
+`@nexckycort/nexo/react-native` saves the cause of a native crash on the device: signals on both systems, Java and Kotlin exceptions on Android, and Objective-C exceptions on iOS. `reportNativeCrash` in `src/diagnostics/nexo.ts` sends it the next time Granea opens, tagged `mechanism: native` and with the build that failed in `crashBuild`.
+
+- **The same rules as other reports.** The crash leaves through the same `fetch`, so `scrub.ts` removes file locations and quoted file names from it. With reports off it is deleted without being sent. The saved file is outside `granea-diagnostics/` and out of system backups.
+- **A native dependency.** It is in the fingerprint, so it needs a new build, and builds from before it do not receive later OTA updates. Without its native side the call does nothing.
+- **What is still missing.** Memory kills, ANR and watchdog kills appear only in the store consoles, which keep receiving every crash. Frames of C and C++ code are offsets and need the symbols of the same build.
+- **Which bundle failed.** The tags `updateId` and `runtimeVersion` describe the run that sends the report, which may have a newer OTA update than the one that crashed.
