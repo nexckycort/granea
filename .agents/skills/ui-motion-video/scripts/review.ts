@@ -26,5 +26,5 @@ const spikes = levels.flatMap((level, i) => {
   return Math.abs(before) > 10 && Math.abs(after) > 10 && before * after > 0 ? [i] : []
 })
 console.log('Fotogramas', levels.length, 'Cambios de brillo aislados (desde cero)', JSON.stringify(spikes))
-await run([...command, '-n', '-vf', `fps=20/${info.format.duration},scale=180:-2,tile=5x4`, '-frames:v', '1', sheet])
+await run([...command, '-y', '-vf', `fps=60/${info.format.duration},scale=240:-2,tile=10x6`, '-frames:v', '1', sheet])
 console.log(sheet)

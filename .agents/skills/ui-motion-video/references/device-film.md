@@ -13,7 +13,16 @@ These come from the Granea launch film (57 s, 95 beats at 100 BPM):
 5. **Speed up.** Show the first looks for two beats each and the last ones for one beat.
 6. **Close quietly** on a plain background with the icon, name, promise, and where to get it.
 
-Use two to five words per shot. Pair a roman line with a larger italic accent line. Keep type and phone on opposite sides in 16:9. In 9:16 put type above the phone and call `shade()` so whatever passes behind fades to black.
+The Trimo film (56 s, 120 beats at 128 BPM) adds these:
+
+- **Open with a problem people recognize.** A person hesitates on camera, each filler word is crossed out as it is said, and the next shot deletes them from the transcript. The first frame already shows a complete word.
+- **Put the logo on the drop.** Bring in its pieces one by one on the beat over a flat brand color, after darker shots. Save that background for one or two moments.
+- **Take the type animation from the logo.** Trimo's mark is cut by a diagonal, so its titles arrive in two halves along that line. Another brand needs another gesture.
+- **Use the feature as the transition.** Cuts on the beat teach beat cutting, silences collapse in a waveform, and each template opens inside the next one.
+- **Vary the people and the color.** Mix phone shots with full-bleed video of people, and give short series such as masks one brand color each.
+- **Finish with a fast list** of the features that did not get a shot, one per beat.
+
+Use two to five words per shot. Pair a roman line with a larger italic accent line. Keep type and phone on opposite sides in 16:9. In 9:16 put type above the phone and call `shade()` so whatever passes behind fades into the background. Pass the color for other backgrounds, as in `render3D(set, time, '#CDFF3D')` and `shade(1, '205,255,61')`.
 
 ## Devices
 
@@ -70,6 +79,20 @@ A recording of the real app gives exact type, spacing, and animations. Ask for o
 - **Missing states:** draw completed, success, or empty states on top of the real frame, copying sizes and colors from the store screenshots. Tell the user which states are recreated and which figures are samples.
 - **Cutouts:** illustrations on plain white can be keyed out by brightness. Place them on the brand color, or let one leave the phone on the cover.
 
+## Video clips
+
+Apps about video or people need real footage. `clip.ts` turns a range into JPEG frames, and `clips.ts` loads only the ones each instant asks for, so long scenes fit in memory and renders stay deterministic:
+
+```sh
+./motion clip original.mp4 dance 0.5 6   # media/dance, from second 0.5, 6 seconds
+```
+
+Call `await openClips()` in `window.ready`, then `cover(g, clip('dance', b * beat), 0, 0, W, H)`. `clip` returns `null` while the frames load: `cover` skips it, and code that reads pixels must return early when `isCollecting()` is true.
+
+- **License:** check it on the page of every clip, since free sites mix free and restricted ones. Delete the restricted ones and keep a list of sources.
+- **Brands:** look at the background at full size. `SHARP=mask.png ./motion clip …` blurs what the mask has in black. Check several frames, because the person moves and the mask does not.
+- **Framing:** check where the faces are before choosing a crop. Shapes such as hearts and stars hide more than a rectangle, so shrink or move the video until whole faces fit. Keep titles off faces, even if the two formats need different positions.
+
 ## Photos
 
 Use authorized photos with at least 2000 px on the long side. Save the author and link of each one in a credits file. Avoid visible brands, ads, and album covers. Crop 16:9 and 9:16 separately around the subject and check both.
@@ -88,6 +111,10 @@ Choose the music before fixing the timeline. `./motion beats song.mp3` prints th
 
 Synthesize shutters, wheel ticks, and sweeps at the same beats as the gestures. Lower the music under them with `sidechaincompress` and normalize to -14 LUFS with peaks at or below -1 dBTP. Also deliver a silent copy.
 
+- **Ending:** do not fade out the middle of a song. Cut on a bar to its real ending with a 12 ms crossfade, under the closing card.
+- **Credit:** a CC BY track needs its credit in the video or the description. If the silent copy is for the user's own music, render it without that credit, and tell the user that the version with sound still needs it.
+- **Handing over:** with a silent copy, give the tempo, the second of the drop, and the start of the closing card, so another song can be lined up.
+
 ## Cover
 
 Compose the cover as its own picture. A frame from the video with type over it looks flat in a feed.
@@ -95,7 +122,10 @@ Compose the cover as its own picture. A frame from the video with type over it l
 - **Idea:** let the subject break out of the phone. The photo sits in the interface, and a cutout of the person continues past the edges of the device with the same perspective. An object in front, such as a film strip, adds depth and hides where the cutout ends.
 - **Contrast:** keep the mood of the video. On a dark background, put a colored glow behind the phone so its black edges and the film strip stay visible, and use the brand accent for the key words. For Granea, use dark tones: the light cream version was rejected.
 - **Safe area:** at 1080 × 1920 the profile grid keeps the central 1080 × 1440, from y=240 to y=1680. Fit the title, face, and gesture inside it, then check the crop at 250 px wide.
-- **Photo:** choose one where the whole subject is in frame, with the head and elbows uncut. Remove brands from objects.
+- **Photo:** choose one where the whole subject is in frame, with the head and elbows uncut. Remove brands from objects. A frame of the video works too: prefer hands that reach toward the camera and a hat or hair that can pass over the top edge.
+- **Flat brand color:** when the brand has a bright color, it can fill the cover. A black phone and a dark subject stand out more on it than on black.
+- **Groups:** `KEEP="x,y x,y …" ./motion cutout …` keeps what is inside a contour, in photo pixels, to take one person out of a group. Outside the phone leave only the head, arms, and hands. Trace the hands at 200%.
+- **Both formats:** make a 16:9 cover for YouTube as well, with the title beside the phone and nothing important in the bottom right corner, where the duration goes.
 
 `window.cover` in `scene.ts` draws the background and title, poses the phone, and stacks the layers from back to front with their shadows. The person is a plane inside the 3D scene, so it always follows the phone's perspective. From the production folder:
 
@@ -109,6 +139,18 @@ Set the photo's x, y, and width in interface points, and use the same values in 
 
 The first cutout downloads a 214 MB model to `~/.cache/ui-motion-video`, or to `MODEL_DIR`. Rotate the photo upright before cutting it out. Inspect hair and edges at 200%.
 
+## Fix a finished video
+
+To change the ending, render only that part and join it without touching the rest:
+
+```sh
+./motion splice wide.mp4 1519                      # prints FROM=1505, the nearest keyframe before it
+FROM=1505 ./motion render-device wide tail.mp4
+./motion splice wide.mp4 1505 tail.mp4 wide-2.mp4  # keeps the original audio and checks every frame
+```
+
+If the delivered file was encoded again after the render, encode the tail with the same settings so the quality does not change at the join.
+
 ## Review
 
-Render a contact sheet of stills for each format before the full render, with frames from the middle of every transition. Look for type over the phone, exposed edges, reflections that hide the screen, and subjects cut by the crop. Then run `./motion review` on the final files. Cuts in a fast montage are not flashes, but keep full-frame changes under about three per second.
+Render a contact sheet of stills for each format before the full render, with frames from the middle of every transition. Look for type over the phone, exposed edges, reflections that hide the screen, subjects cut by the crop, and readable brands in the background. Take stills in the middle of each beat: on the beat itself, titles are still entering and look broken or missing. Then run `./motion review` on the final files. Cuts in a fast montage are not flashes, but keep full-frame changes under about three per second.

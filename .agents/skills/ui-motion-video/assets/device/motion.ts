@@ -11,8 +11,9 @@ export const out = (x: number) => 1 - (1 - clamp(x)) ** 4
 
 type Context = CanvasRenderingContext2D
 
-/** Dibuja la imagen recortada para llenar el rectángulo. `zoom` la amplía y `fx`, `fy` eligen el punto que se conserva. */
-export function cover(c: Context, image: HTMLImageElement, x: number, y: number, w: number, h: number, zoom = 1, fx = 0.5, fy = 0.5) {
+/** Dibuja la imagen recortada para llenar el rectángulo. Ignora un clip que aún no ha cargado. `zoom` la amplía y `fx`, `fy` eligen el punto que se conserva. */
+export function cover(c: Context, image: HTMLImageElement | ImageBitmap | null, x: number, y: number, w: number, h: number, zoom = 1, fx = 0.5, fy = 0.5) {
+  if (!image) return
   const scale = Math.max(w / image.width, h / image.height) * zoom
   const sw = w / scale
   const sh = h / scale

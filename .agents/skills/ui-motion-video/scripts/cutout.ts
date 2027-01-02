@@ -1,4 +1,5 @@
 // bun cutout.ts foto.jpg persona.png   Separa a la persona del fondo. Necesita onnxruntime-node en la carpeta de producción.
+// KEEP="x,y x,y x,y…" conserva solo lo que hay dentro de ese contorno, en píxeles de la foto: aísla a una persona de un grupo.
 // La primera vez descarga BiRefNet (214 MB, licencia MIT) en ~/.cache/ui-motion-video, o en MODEL_DIR.
 import { mkdir, rename } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -46,6 +47,33 @@ function blur(values: Float32Array, width: number, height: number, sigma: number
   return pass(pass(values, 1, width, width, height), width, 1, height, width)
 }
 
+/** Área de un contorno cerrado que se curva entre sus puntos. */
+function outline(text: string, width: number, height: number) {
+  const points = text.trim().split(/\s+/).map(point => point.split(',').map(Number) as [number, number])
+  if (points.length < 3 || points.some(point => point.length !== 2 || !point.every(Number.isFinite))) throw new Error('KEEP necesita tres puntos o más: "x,y x,y x,y"')
+  const at = (i: number) => points[(i + points.length) % points.length]!
+  const curve = points.flatMap((_, i) => {
+    const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+    const along = (j: 0 | 1, t: number) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t ** 2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3)
+    return Array.from({ length: 8 }, (_, k) => [along(0, k / 8), along(1, k / 8)] as const)
+  })
+  const area = new Float32Array(width * height)
+  for (let y = 0; y < height; y++) {
+    const crossings = curve
+      .flatMap(([x0, y0], i) => {
+        const [x1, y1] = curve[(i + 1) % curve.length]!
+        const middle = y + 0.5
+        return y0 <= middle !== y1 <= middle ? [x0 + ((middle - y0) / (y1 - y0)) * (x1 - x0)] : []
+      })
+      .sort((a, b) => a - b)
+    for (let i = 0; i + 1 < crossings.length; i += 2) {
+      const [from, to] = [crossings[i]!, crossings[i + 1]!].map(x => Math.min(width, Math.max(0, Math.round(x)))) as [number, number]
+      area.fill(1, y * width + from, y * width + to)
+    }
+  }
+  return blur(area, width, height, width / 1200)
+}
+
 const image = await readPixels(source)
 const { width, height } = image
 const pixels = width * height
@@ -82,5 +110,6 @@ for (let channel = 0; channel < 3; channel++) {
     data[i * 4 + channel] = Math.min(255, image.data[i * 3 + channel]! * (1 - edge) + (edge && (inner[i]! / weight[i]!) * edge))
   }
 }
-for (let i = 0; i < pixels; i++) data[i * 4 + 3] = clamp((mask[i]! / 255 - 0.12) / 0.8) * 255
+const kept = process.env.KEEP ? outline(process.env.KEEP, width, height) : undefined
+for (let i = 0; i < pixels; i++) data[i * 4 + 3] = clamp((mask[i]! / 255 - 0.12) / 0.8) * (kept?.[i] ?? 1) * 255
 await writePng(target, { width, height, data })
