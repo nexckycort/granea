@@ -61,6 +61,8 @@ After checks, CI generates a production fingerprint per platform. The first run 
 
 The production profile and updates share the `production` channel. **Promoting a binary to the public store also gives compatible public installations access to future main updates.** Older binaries without expo-updates cannot receive them. Check the channel mapping in EAS before promotion. Test by opening a fresh internal build offline, then online and restarting after an OTA download. Confirm a JS-only change keeps the runtime and a native plugin change triggers a build.
 
+Each launch looks for an update in the background without delaying the first screen (`fallbackToCacheTimeout: 0`). Returning to the app looks again, at most every 30 minutes. Once downloaded, `UpdateNotice` offers a restart on the library. Otherwise the update applies on the next launch. See [what was checked](ota-updates-coverage.md).
+
 For native releases, GitHub runs `eas build --local` on Ubuntu and macOS in parallel. Expo manages signing credentials and build numbers. The workflow verifies native modules before compilation and checks each signed binary before retaining it for 14 days.
 
 As each build passes, GitHub sends the AAB to Google Play internal testing and the IPA to TestFlight directly. Public release and review are separate store actions.
