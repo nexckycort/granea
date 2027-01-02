@@ -156,6 +156,8 @@ const baseTranslations: Readonly<Record<string, string>> = {
   "Sin identificador": "No ID",
   "Actualizaciones OTA desactivadas": "OTA updates disabled",
   "Actualización descargada": "Update downloaded",
+  "Actualización lista": "Update ready",
+  "Reiniciar": "Restart",
   "Cierra y vuelve a abrir Granea para aplicarla.": "Close and reopen Granea to apply it.",
   "Descargando actualización…": "Downloading update…",
   "Buscando actualizaciones…": "Checking for updates…",

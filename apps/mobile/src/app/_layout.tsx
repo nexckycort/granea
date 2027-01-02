@@ -25,6 +25,7 @@ import { BrowserProvider } from '../library/browser-provider';
 import { CatalogProvider, useCatalog } from '../library/catalog-provider';
 import { PresetSheet } from '../presets/preset-sheet';
 import { PresetDraftProvider } from '../presets/preset-draft-provider';
+import { UpdateNotice } from '../settings/update-notice';
 import { C } from '../theme/theme';
 import { WidgetBridge } from '../widget/widget-bridge';
 export const unstable_settings = { initialRouteName: 'index' };
@@ -72,6 +73,7 @@ function Navigation() {
       <ImportSheet />
       <IncomingPhotos />
       <WidgetBridge />
+      <UpdateNotice />
       <PresetSheet />
       <ScreenFlash />
     </SafeAreaView>
