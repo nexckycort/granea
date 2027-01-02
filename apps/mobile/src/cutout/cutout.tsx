@@ -1,6 +1,7 @@
-import {useCallback,useMemo,useRef,useState} from 'react';
+import {useCallback,useImperativeHandle,useMemo,useRef,useState,type RefObject} from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { showDialog, Modal } from '../components/ui/dialog';
+import {Appear} from '../components/ui/appear';
 import {showToast} from '../components/ui/toast';
 import {haptic} from '../components/ui/haptics';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -33,7 +34,7 @@ const tabs=['Máscara','Refinar','Fondo nuevo'] as const;
  * never changes it. The PNG goes to the photo library or, as a new copy, to `save`, which receives the URI
  * of a cache file it must copy before it resolves. The tool then calls `close`. A rejected `save` keeps the tool open with every correction.
  */
-export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];close:()=>void;save:(uri:string)=>Promise<void>}){
+export function Cutout({photo,photos,close,save,backRef}:{backRef?:RefObject<(()=>void)|null>;photo:Photo;photos:Photo[];close:()=>void;save:(uri:string)=>Promise<void>}){
  const t=useTranslation();
  const [tab,setTab]=useState<typeof tabs[number]>('Máscara');
  const [target,setTarget]=useState<Target>('Sujeto');
@@ -56,7 +57,7 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
   showDialog(t('No se pudo preparar el recorte.'),error instanceof Error?t(error.message):undefined);
   close();
  });
- const others=useMemo(()=>photos.filter(item=>item.id!==photo.id),[photos,photo.id]);
+ const others=useMemo(()=>tab==='Fondo nuevo'?photos.filter(item=>item.id!==photo.id):[],[tab,photos,photo.id]);
  const behindImage=useBackdrop(backdrop,()=>{
   showDialog(t('No se pudo abrir la foto de fondo.'));
   setBackdrop({kind:'none'});
@@ -71,6 +72,8 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
    {text:t('Cancelar'),style:'cancel'},{text:t('Descartar'),style:'destructive',onPress:close},
   ]);
  },[edits,close,t]);
+
+ useImperativeHandle(backRef??null,()=>dismiss,[dismiss]);
 
  function full(message:string){haptic('warn');showToast(message);}
  function choose(next:Target){
@@ -114,11 +117,12 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
   :t('Lo que se quitará aparece en rojo.');
  const method=!found?'':found.detected?t('Selección con un modelo que funciona en tu dispositivo, sin conexión. Revisa el pelo fino, las transparencias y los bordes con poco contraste.')
   :t('Selección por color y contraste, sin inteligencia artificial. Revisa el pelo, las transparencias y los bordes con poco contraste.');
- return <Modal visible animationType="slide" onRequestClose={dismiss}>
-  <SafeAreaView style={s.screen}>
-   <Header title={t('Recortar sujeto')} back={dismiss} right={busy||!ready?<ActivityIndicator color={C.amber}/>
-    :tab==='Fondo nuevo'?null:<IconButton icon={result?EyeOff:Eye} label={t(result?'Ver la máscara':'Ver el resultado')} onPress={()=>setResult(!result)}/>}/>
-   <View style={styles.stage} onLayout={event=>setArea(event.nativeEvent.layout)} pointerEvents={busy?'none':'auto'}>
+ const screen=<SafeAreaView style={s.screen}>
+   <Header title={t('Recortar sujeto')} back={dismiss} right={busy||(!ready&&found)?<ActivityIndicator color={C.amber}/>
+    :!ready||tab==='Fondo nuevo'?null:<IconButton icon={result?EyeOff:Eye} label={t(result?'Ver la máscara':'Ver el resultado')} onPress={()=>setResult(!result)}/>}/>
+   <View style={styles.stage} onLayout={({nativeEvent:{layout}})=>{
+    if(layout.width!==area.width||layout.height!==area.height)setArea(layout);
+   }} pointerEvents={busy?'none':'auto'}>
     {workspace&&found&&brush&&width>0?<CutoutCanvas workspace={workspace} mask={found.image} brush={brush} look={look} behind={behind}
      points={marks.points} target={target} tool={tab==='Refinar'?tool:null} width={width} height={height}
      onPoint={(point,reach)=>{
@@ -133,14 +137,15 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
      }}/>:<ActivityIndicator color={C.sand}/>}
    </View>
    <View style={styles.panel} pointerEvents={busy?'none':'auto'}>
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+    {/* Reserve the panel before mounting its animated controls, so the stage keeps its size. */}
+    {area.width>0?<ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
      {tab==='Máscara'?<MaskPanel options={options} target={target} keep={keep} note={note} method={method} onTarget={choose} onKeep={setKeep}>
        {automatic==='subject'&&person&&canDetectObject()?<Segments items={subjects} value={subject} onChange={setSubject}/>:null}
       </MaskPanel>
       :tab==='Refinar'?<RefinePanel tool={tool} edge={edge} canUndo={edits[base].past.length>0} onTool={setTool} onEdge={setEdge}
        onUndo={()=>setEdits(old=>undo(old,base))} onClear={()=>setEdits(old=>clearMarks(old,base))}/>
       :<BackdropPanel photos={others} backdrop={backdrop} size={size} onBackdrop={setBackdrop} onSize={setSize}/>}
-    </ScrollView>
+    </ScrollView>:<View style={styles.scroll}/>}
     <Segments underline items={tabs} value={tab} onChange={setTab}/>
     {busy?<Txt size={13} color={C.muted}>{t('Creando el PNG. Vuelve atrás para cancelar.')}</Txt>
      :<View style={styles.actions}>
@@ -148,8 +153,9 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
       <Button style={styles.action} disabled={!ready||empty} onPress={()=>void finish('gallery')}>{t('Guardar PNG')}</Button>
      </View>}
    </View>
-  </SafeAreaView>
- </Modal>;
+  </SafeAreaView>;
+ if(backRef)return <Appear style={s.screen}>{screen}</Appear>;
+ return <Modal visible animationType="slide" onRequestClose={dismiss}>{screen}</Modal>;
 }
 
 const styles=StyleSheet.create({

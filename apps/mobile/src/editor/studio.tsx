@@ -1,6 +1,6 @@
 import {FlattenCopy} from './flatten-copy';
 import {lazy,Suspense,useState,useRef} from 'react';
-import { ScrollView } from 'react-native';
+import {Platform,ScrollView} from 'react-native';
 import {showToast} from '../components/ui/toast';
 import {haptic} from '../components/ui/haptics';
 import {Aperture,Target,Camera,ChartColumn,Copy,Contrast,PanelsTopLeft,Scissors,Brush} from 'lucide-react-native';
@@ -32,13 +32,8 @@ export function Studio({photo,close,apply}:Props){
  const [tool,setTool]=useState<Tool>('menu');
  const [hasRaw]=useState(()=>!!findNegative(photo));
  const [flattening,setFlattening]=useState(false);
- const [visible,setVisible]=useState(true);
- const pending=useRef<Tool>('menu');
- function choose(next:Tool){
-  // The menu leaves first. iOS cannot present another modal before it has finished dismissing.
-  pending.current=next;
-  setVisible(false);
- }
+ const [pending,choose]=useState<Tool|null>(null);
+ const closeCutout=useRef<(()=>void)|null>(null);
  const collection=db.albums.find(item=>item.id===photo.albumId);
  const album=collection&&{
   name:collection.name,
@@ -70,7 +65,13 @@ export function Studio({photo,close,apply}:Props){
  }
  if(tool==='version')return <NameSheet title={t('Nueva versión')} placeholder={photo.name} onClose={close}
   onSave={name=>{if(!importBlocked())insert(version(photo,name));}}/>;
- if(tool==='menu')return <Sheet visible={visible} onDismiss={()=>setTool(pending.current)} title={t('Laboratorio')} onClose={()=>{if(!flattening)close();}}>
+ // Android stalls while replacing one dialog window with another. Keep the sheet's window
+ // through the handoff. iOS presents the full-screen modal after the sheet has dismissed.
+ const nextScreen=Platform.OS==='android'&&pending==='cutout'?{
+  content:<Suspense fallback={null}><Cutout photo={photo} photos={db.photos} close={close} save={save} backRef={closeCutout}/></Suspense>,
+  onClose:()=>{if(closeCutout.current)closeCutout.current();else close();},
+ }:undefined;
+ if(tool==='menu')return <Sheet visible={pending===null} nextScreen={nextScreen} onDismiss={()=>{if(pending)setTool(pending);}} title={t('Laboratorio')} onClose={()=>{if(!flattening)close();}}>
   <ScrollView pointerEvents={flattening?'none':'auto'}><Group>
    {photo.face&&(photo.edit.makeup||photo.edit.eyes||!!photo.edit.people?.length)?<FlattenCopy photo={photo} save={uri=>save(uri,true)} busy={flattening} setBusy={setFlattening}/>:null}
    {hasRaw&&<Row icon={Aperture} title={t('Revelado RAW')} onPress={()=>choose('raw')}/>}

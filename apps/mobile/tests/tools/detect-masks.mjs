@@ -96,3 +96,24 @@ native.segmentPeople=async()=>{throw new Error('no person detector');};
 assert.equal((await maskFinder(file,size)('subject')).confidence[5],255);
 native.segmentObject=async()=>{throw new Error('bad model');};
 assert.equal(await maskFinder(file,size)('subject'),undefined);
+
+// Reopening an unchanged preview reuses completed planes, not failures or an aborted scan.
+let scans=0;
+const reopen=(uri,shape=size,signal)=>maskFinder(async()=>uri,shape,signal,uri);
+native.segmentPeople=async(_uri,w,h)=>{scans++;return new Uint8Array(w*h*2).fill(250);};
+assert.equal((await reopen('one')('subject')).person,true);
+assert.equal((await reopen('one')('hair')).confidence[0],250);
+assert.equal(scans,1);
+await reopen('one',{width:3,height:4})('subject');
+await reopen('two')('subject');
+await reopen('one')('subject');
+assert.equal(scans,4);
+const aborted=new AbortController();
+const success=native.segmentPeople;
+native.segmentPeople=async()=>{aborted.abort();return new Uint8Array(24).fill(245);};
+assert.equal(await reopen('cancel',size,aborted.signal)('subject'),undefined);
+native.segmentPeople=async()=>{throw new Error('temporary');};
+assert.equal(await reopen('cancel')('subject'),undefined);
+native.segmentPeople=success;
+assert.equal((await reopen('cancel')('subject')).confidence[0],250);
+assert.equal(scans,5);

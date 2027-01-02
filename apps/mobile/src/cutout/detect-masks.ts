@@ -42,16 +42,31 @@ export async function detectHair(uri:string,photo:Size,edge=defaultEdge):Promise
 /** Returns the model's mask for a base, or `undefined` when the colour analysis has to do the work. */
 export type MaskFinder=(base:Base)=>Promise<(ConfidenceMask&{person?:true})|undefined>;
 
+// One unframed preview only. Keep completed byte planes, never photos, native models or pending work.
+type Scans=Partial<Record<SegmentName,ConfidenceMask[]>>;
+let last: {uri:string;size:Size;scans:Scans}|undefined;
+function scansFor(uri:string|undefined,size:Size){
+ if(!uri)return;
+ if(!last||last.uri!==uri||last.size.width!==size.width||last.size.height!==size.height){
+  last={uri,size,scans:{}};
+ }
+ return last.scans;
+}
+
 /** Finds the masks of the photo file `source` prepares, each model at most once. A failing model only costs the better mask. */
-export function maskFinder(source:()=>Promise<string>,size:Size,signal?:AbortSignal):MaskFinder{
+export function maskFinder(source:()=>Promise<string>,size:Size,signal?:AbortSignal,preview?:string):MaskFinder{
+ const scans=scansFor(preview,size);
  const attempt=async(name:SegmentName,run:(module:SegmentationModule,uri:string)=>Promise<unknown>)=>{
   const module=detector(name);
   if(!module||signal?.aborted)return [];
   try{
+   const cached=scans?.[name];
+   if(cached)return cached;
    const uri=await source();
    if(signal?.aborted)return [];
    const planes=readPlanes(await run(module,uri),size);
    if(signal?.aborted)return [];
+   if(scans&&uri===preview)scans[name]=planes;
    return planes;
   }catch{
    if(signal?.aborted)return [];
