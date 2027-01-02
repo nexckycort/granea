@@ -2,8 +2,8 @@ import {expect,test} from 'bun:test';
 import {existsSync,readFileSync} from 'node:fs';
 import path from 'node:path';
 import {createCanvasKit} from './fixtures/canvaskit';
-import {convincing,readPlanes,type ConfidenceMask} from '../src/cutout/confidence';
-import {baseOf,fitEdge,noEdits,sideOf,targets,togglePoint,type Base,type Point} from '../src/cutout/cutout-model';
+import {convincing,objectMask,readPlanes,type ConfidenceMask} from '../src/cutout/confidence';
+import {baseOf,fitEdge,hasMarks,noEdits,sideOf,targets,togglePoint,type Base,type Point} from '../src/cutout/cutout-model';
 import type {Raster} from '../src/cutout/mask-math';
 import {maskEdge,segmentation} from '../src/cutout/segment';
 
@@ -100,14 +100,47 @@ test('the native module bundles its models and offers what JavaScript asks for',
  const module=path.join(import.meta.dir,'../modules/granea-face-landmarks');
  const read=(file:string)=>readFileSync(path.join(module,file),'utf8');
  const android=read('android/src/main/java/cc/evuo/granea/face/GraneaFaceLandmarksModule.kt'),ios=read('ios/GraneaFaceLandmarksModule.swift');
- for(const name of ['Constant("segments")','AsyncFunction("segmentPeople")'])for(const source of [android,ios])expect(source).toContain(name);
+ for(const name of ['Constant("segments")','AsyncFunction("segmentPeople")','AsyncFunction("segmentObject")'])for(const source of [android,ios])expect(source).toContain(name);
  expect(android).toContain('AsyncFunction("segmentSky")');
- expect(android).toContain('listOf("person", "hair", "sky")');
- expect(ios).toContain('["person"]');
+ expect(android).toContain('listOf("person", "hair", "sky", "object")');
+ expect(ios).toContain('["person", "object"]');
+ expect(read('ios/GraneaFaceLandmarks.podspec')).toContain('GraneaSubject.mlmodel');
+ expect(existsSync(path.join(module,'ios/GraneaSubject.mlmodel'))).toBe(true);
  const models=[...read('android/src/main/java/cc/evuo/granea/face/PhotoSegmenter.kt').matchAll(/"(\w+\.tflite)"/g)].map(match=>match[1]!);
- expect(models).toEqual(['selfie_multiclass.tflite','sky.tflite','depth.tflite']);
+ expect(models).toEqual(['selfie_multiclass.tflite','subject.tflite','sky.tflite','depth.tflite']);
  for(const model of models){
   expect(existsSync(path.join(module,'android/src/main/assets',model))).toBe(true);
   expect(read('models/README.md')).toContain(model);
  }
+});
+
+test('the object detector finds the building, leaves the sky out and accepts corrections',()=>{
+ const object=objectMask([recorded('city-object')]);
+ expect(object).toBeDefined();
+ const result=segment(city,'subject',[],object);
+ expect(result.detected).toBe(true);
+ expect(inside(city,result.mask,.65,.6)).toBe(true);
+ expect(inside(city,result.mask,.2,.6)).toBe(false);
+ const corrected=segment(city,'subject',[{x:.65,y:.6,include:false}],object);
+ expect(inside(city,corrected.mask,.65,.6)).toBe(false);
+ expect(objectMask([recorded('waves-object')])).toBeUndefined();
+});
+
+test('a weak, flat, empty, nearly full or malformed saliency map falls back to color',()=>{
+ const plane=(...values:number[])=>({width:values.length,height:1,confidence:Uint8Array.from(values)});
+ const good=plane(0,255);
+ expect(objectMask([])).toBeUndefined();
+ expect(objectMask([good,good])).toBeUndefined();
+ for(const bad of [plane(0,180),plane(210,255),plane(0,0),plane(0,...Array(30).fill(255)),plane(255,...Array(150).fill(0))]){
+  expect(objectMask([bad])).toBeUndefined();
+ }
+});
+
+test('switching to the main object preserves corrections for the person and the background',()=>{
+ const mark={x:.3,y:.4,include:true};
+ const object=togglePoint(noEdits,'object',mark,{x:.1,y:.1});
+ expect(hasMarks(object)).toBe(true);
+ const changed=togglePoint(object,baseOf('Fondo'),{...mark,include:false},{x:.1,y:.1});
+ expect(changed.object.current.points).toEqual([mark]);
+ expect(changed.subject.current.points).toEqual([{...mark,include:false}]);
 });

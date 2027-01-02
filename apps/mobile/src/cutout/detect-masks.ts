@@ -1,12 +1,14 @@
 import {requireOptionalNativeModule} from 'expo';
-import {convincing,readPlanes,type ConfidenceMask} from './confidence';
+import {reportError} from '../lib/report-error';
+import {convincing,objectMask,readPlanes,type ConfidenceMask} from './confidence';
 import {fitEdge,type Base} from './cutout-model';
 import type {Size} from './cutout-shader';
 
-type SegmentName='person'|'hair'|'sky';
+type SegmentName='person'|'hair'|'sky'|'object';
 type SegmentationModule={
  segments?:readonly SegmentName[];
  segmentPeople(uri:string,width:number,height:number):Promise<unknown>;
+ segmentObject(uri:string,width:number,height:number):Promise<unknown>;
  segmentSky(uri:string,width:number,height:number):Promise<unknown>;
 };
 /** The models work at 256 px or less, so larger masks only make the steps between values smoother. */
@@ -21,6 +23,7 @@ function detector(name:SegmentName){
 
 /** False on iOS, where the system offers no hair detection, and in builds without the native module. */
 export const canDetectHair=()=>detector('hair')!==null;
+export const canDetectObject=()=>detector('object')!==null;
 
 /**
  * Finds hair on the device, without a network. `uri` is a local file and `photo` its pixel size. The mask
@@ -37,25 +40,38 @@ export async function detectHair(uri:string,photo:Size,edge=defaultEdge):Promise
 }
 
 /** Returns the model's mask for a base, or `undefined` when the colour analysis has to do the work. */
-export type MaskFinder=(base:Base)=>Promise<ConfidenceMask|undefined>;
+export type MaskFinder=(base:Base)=>Promise<(ConfidenceMask&{person?:true})|undefined>;
 
 /** Finds the masks of the photo file `source` prepares, each model at most once. A failing model only costs the better mask. */
-export function maskFinder(source:()=>Promise<string>,size:Size):MaskFinder{
+export function maskFinder(source:()=>Promise<string>,size:Size,signal?:AbortSignal):MaskFinder{
  const attempt=async(name:SegmentName,run:(module:SegmentationModule,uri:string)=>Promise<unknown>)=>{
   const module=detector(name);
-  if(!module)return [];
-  try{return readPlanes(await run(module,await source()),size);}
-  catch(error){
-   console.warn('Granea: segmentation failed',error instanceof Error?error.message:error);
+  if(!module||signal?.aborted)return [];
+  try{
+   const uri=await source();
+   if(signal?.aborted)return [];
+   const planes=readPlanes(await run(module,uri),size);
+   if(signal?.aborted)return [];
+   return planes;
+  }catch{
+   if(signal?.aborted)return [];
+   // Native errors may include the local path.
+   const error=new Error('La detección devolvió un resultado que no se puede leer.');
+   reportError('cutout-'+name,error);
+   console.warn('Granea:',name,error.message);
    return [];
   }
  };
  let people:Promise<ConfidenceMask[]>|undefined,sky:Promise<ConfidenceMask[]>|undefined;
+ let object:Promise<ConfidenceMask|undefined>|undefined;
+ const findObject=()=>object??=attempt('object',(module,uri)=>module.segmentObject(uri,size.width,size.height)).then(objectMask);
  return async base=>{
+  if(base==='object')return findObject();
   if(base==='sky')return (await (sky??=attempt('sky',(module,uri)=>module.segmentSky(uri,size.width,size.height)))).at(0);
   const [person,hair]=await (people??=attempt('person',(module,uri)=>module.segmentPeople(uri,size.width,size.height)));
-  // Without a person the subject can still be an object, which the colour analysis may find.
-  const found=base==='hair'?hair:person;
-  return found&&convincing(found)?found:undefined;
+  if(base==='hair')return hair&&convincing(hair)?hair:undefined;
+  if(person&&convincing(person))return {...person,person:true};
+  // A second scan is only useful when there is no convincing person. Share it across point corrections.
+  return findObject();
  };
 }

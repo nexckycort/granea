@@ -25,3 +25,18 @@ export function convincing(mask:ConfidenceMask){
  const {coverage,mean}=certainty(mask);
  return coverage>=.002&&mean>=.8;
 }
+
+/** Saliency is relative to the scene. Reject weak or nearly uniform maps before stretching their range. */
+export function objectMask(planes:ConfidenceMask[]):ConfidenceMask|undefined{
+ if(planes.length!==1)return;
+ const {width,height,confidence}=planes[0];
+ let low=255,high=0;
+ for(const value of confidence){
+  low=Math.min(low,value);
+  high=Math.max(high,value);
+ }
+ if(high-low<.35*255||high<.8*255)return;
+ const mask={width,height,confidence:confidence.map(value=>Math.round((value-low)*255/(high-low)))};
+ const {coverage,mean}=certainty(mask);
+ return coverage>=.01&&coverage<=.95&&mean>=.8?mask:undefined;
+}

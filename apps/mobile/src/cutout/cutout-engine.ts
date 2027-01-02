@@ -53,7 +53,7 @@ export async function openWorkspace(photo:Photo,signal?:AbortSignal):Promise<Wor
  // Strong looks hide people and skies from the models, so preserve only the framing.
  const source=async()=>(await (file??=editedFile({...photo,edit:framedEdit(photo.edit)},'Original',signal,previewEdge))).uri;
  const close=()=>{file?.then(item=>{if(item.exists)item.delete();}).catch(()=>{});};
- return {photo:image,guide,raster,find:maskFinder(source,{width:raster.width,height:raster.height}),close};
+ return {photo:image,guide,raster,find:maskFinder(source,{width:raster.width,height:raster.height},signal),close};
 }
 
 /** The small copy that is analysed, as pixels and as the image the shader compares colours with. */
@@ -65,13 +65,16 @@ function reduce(image:SkImage){
 export const readRaster=(image:SkImage,size:Size)=>rasterize(image,size,failed);
 
 /** Runs the segmentation in short slices. Resolves to undefined when a newer request replaced it. */
-export async function runSegmentation({raster,find}:Pick<Workspace,'raster'|'find'>,base:Base,points:readonly Point[],face:Photo['face'],signal:AbortSignal):Promise<Segmentation|undefined>{
- const steps=segmentation(raster,base,points,face,await find(base));
+export async function runSegmentation({raster,find}:Pick<Workspace,'raster'|'find'>,base:Base,points:readonly Point[],face:Photo['face'],signal:AbortSignal):Promise<(Segmentation&{person:boolean})|undefined>{
+ const detected=await find(base);
+ if(signal.aborted)return;
+ // A chosen object must not be drawn towards the detected face.
+ const object=base==='object',steps=segmentation(raster,object?'subject':base,points,object?null:face,detected);
  for(;;){
   await pause();
   if(signal.aborted)return;
   const step=steps.next();
-  if(step.done)return step.value;
+  if(step.done)return {...step.value,person:!!detected?.person};
  }
 }
 

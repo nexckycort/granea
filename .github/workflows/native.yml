@@ -82,3 +82,11 @@ jobs:
           export GRANEA_VISION_RESULTS="$RUNNER_TEMP/vision.json"
           "$RUNNER_TEMP/vision" assets/portrait.jpg assets/coast.jpg > "$GRANEA_VISION_RESULTS"
           bun test tests/image-quality.test.ts -t 'Apple Vision'
+      - name: Compile U²-NetP and check the building mask with Core ML
+        if: matrix.platform == 'ios'
+        run: |
+          module=modules/granea-face-landmarks/ios
+          sources=("$module/VisionFaceDetector.swift" "$module/SubjectSegmenter.swift")
+          xcrun --sdk iphoneos swiftc -target arm64-apple-ios16.0 -typecheck "${sources[@]}"
+          xcrun --sdk macosx swiftc -O "${sources[@]}" tests/subject/main.swift -o "$RUNNER_TEMP/subject"
+          "$RUNNER_TEMP/subject" "$module/GraneaSubject.mlmodel" assets/city.jpg

@@ -1,3 +1,8 @@
+U²-NetP by Xuebin Qin, Zichen Zhang, Chenyang Huang, Masood Dehghan, Osmar R. Zaiane and Martin Jagersand.
+https://github.com/xuebinqin/U-2-Net
+ONNX weights distributed by rembg (Daniel Gatis).
+https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+Converted by Granea to TFLite with a fixed 192 x 192 RGB input, channel normalization and a single saliency output.
 MediaPipe Selfie Multiclass (Google), converted to float16 weights.
 DeepLab v3 MobileNet v2 ADE20K (Google, TFLite conversion by Sayak Paul), modified to output sky probabilities at 129 pixels.
 Depth Anything V2 Small (Copyright 2024 Depth Anything V2 authors: Lihe Yang, Bingyi Kang, Zilong Huang, Zhen Zhao, Xiaogang Xu, Jiashi Feng, Hengshuang Zhao), converted to TFLite with a fixed input of 392 pixels, normalized output, and 4-bit and 8-bit weights.

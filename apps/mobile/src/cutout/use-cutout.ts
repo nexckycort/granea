@@ -6,7 +6,7 @@ import type {Base,Marks} from './cutout-model';
 import type {Segmentation} from './segment';
 import {reportError} from '../lib/report-error';
 
-type Found=Omit<Segmentation,'mask'>&{image:SkImage;points:Marks['points']};
+type Found=Omit<Segmentation,'mask'>&{person:boolean;image:SkImage;points:Marks['points']};
 
 /** Loads the edited photo once and keeps the mask of each base up to date with its control points. */
 export function useCutout(photo:Photo,base:Base,marks:Marks,onError:(error:unknown)=>void){
@@ -39,7 +39,7 @@ export function useCutout(photo:Photo,base:Base,marks:Marks,onError:(error:unkno
   return()=>controller.abort();
  },[workspace,ready,base,points,initial]);
  const brush=useMemo(()=>workspace?brushImage(strokes,{width:workspace.photo.width(),height:workspace.photo.height()}):null,[workspace,strokes]);
- return {workspace,found:current,ready,brush};
+ return {workspace,found:current,ready,brush,person:found.subject?.person};
 }
 
 /** Decodes the photo chosen as the new background, at preview size and with its own edits. */

@@ -37,7 +37,7 @@ const forbiddenManifestStrings=['android.permission.ACCESS_NETWORK_STATE','com.g
 const allowedHosts=['assets.eascdn.net','nexo.evuo.cc','u.expo.dev'].join();
 const requiredClasses=['Lcom/google/mediapipe/framework/Graph;'];
 // `libmediapipe_tasks_jni.so` links against `libLiteRt.so` since 1.5.0 and fails to load without it.
-const requiredFiles=['libmediapipe_tasks_jni.so','libLiteRt.so','assets/face_landmarker.task'];
+const requiredFiles=['libmediapipe_tasks_jni.so','libLiteRt.so','assets/face_landmarker.task','assets/subject.tflite'];
 
 /** Descriptors of the classes a dex file defines. References to classes defined elsewhere are not included. */
 export function definedClasses(dex:Uint8Array):string[]{
