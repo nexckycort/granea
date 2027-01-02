@@ -15,7 +15,7 @@ import {failureActions,requireGallery} from '../lib/permissions';
 import {addStroke,baseOf,clearMarks,hasMarks,noEdits,targets,togglePoint,undo,type Target} from './cutout-model';
 import {BackdropPanel,MaskPanel,RefinePanel,type OutputSize} from './cutout-panels';
 import {defaultEdge} from './cutout-shader';
-import {canDetectHair} from './detect-masks';
+import {canDetectHair,canDetectObject} from './detect-masks';
 import {useBackdrop,useCutout} from './use-cutout';
 import {reportError} from '../lib/report-error';
 
@@ -25,6 +25,7 @@ const emptyNotes:Record<Target,string>={
  Cabello:'No se encontró cabello. Márcalo en Refinar con un punto o con el pincel.',
  Cielo:'No se encontró cielo. Márcalo en Refinar con un punto o con el pincel.',
 };
+const subjects=['Personas','Objeto principal'] as const;
 const tabs=['Máscara','Refinar','Fondo nuevo'] as const;
 
 /**
@@ -47,9 +48,11 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
  const [busy,setBusy]=useState(false);
  const [area,setArea]=useState({width:0,height:0});
  const saving=useRef<AbortController|null>(null);
- const base=baseOf(target);
+ const [subject,setSubject]=useState<typeof subjects[number]>('Personas');
+ const automatic=baseOf(target);
+ const base=automatic==='subject'&&subject==='Objeto principal'?'object':automatic;
  const marks=edits[base].current;
- const {workspace,found,ready,brush}=useCutout(photo,base,marks,error=>{
+ const {workspace,found,ready,brush,person}=useCutout(photo,base,marks,error=>{
   showDialog(t('No se pudo preparar el recorte.'),error instanceof Error?t(error.message):undefined);
   close();
  });
@@ -131,7 +134,9 @@ export function Cutout({photo,photos,close,save}:{photo:Photo;photos:Photo[];clo
    </View>
    <View style={styles.panel} pointerEvents={busy?'none':'auto'}>
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-     {tab==='Máscara'?<MaskPanel options={options} target={target} keep={keep} note={note} method={method} onTarget={choose} onKeep={setKeep}/>
+     {tab==='Máscara'?<MaskPanel options={options} target={target} keep={keep} note={note} method={method} onTarget={choose} onKeep={setKeep}>
+       {automatic==='subject'&&person&&canDetectObject()?<Segments items={subjects} value={subject} onChange={setSubject}/>:null}
+      </MaskPanel>
       :tab==='Refinar'?<RefinePanel tool={tool} edge={edge} canUndo={edits[base].past.length>0} onTool={setTool} onEdge={setEdge}
        onUndo={()=>setEdits(old=>undo(old,base))} onClear={()=>setEdits(old=>clearMarks(old,base))}/>
       :<BackdropPanel photos={others} backdrop={backdrop} size={size} onBackdrop={setBackdrop} onSize={setSize}/>}

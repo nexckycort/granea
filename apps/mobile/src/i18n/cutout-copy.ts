@@ -5,6 +5,8 @@ export const cutoutCopy:Readonly<Record<string,string>>={
  'Refinar':'Refine',
  'Fondo nuevo':'New background',
  'Sujeto':'Subject',
+ 'Personas':'People',
+ 'Objeto principal':'Main object',
  'Cabello':'Hair',
  'Cielo':'Sky',
  'Fondo':'Background',

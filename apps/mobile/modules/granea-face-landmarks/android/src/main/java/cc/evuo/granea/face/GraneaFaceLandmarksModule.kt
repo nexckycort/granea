@@ -42,11 +42,14 @@ class GraneaFaceLandmarksModule : Module() {
       val path = localPath(uri)
       mapOf("faces" to FaceMeshDetector(applicationContext(), MAX_PEOPLE).use { it.detect(path) })
     }
-    // What the two functions below can find on this platform. iOS lists fewer.
-    Constant("segments") { listOf("person", "hair", "sky") }
+    // What the functions below can find on this platform. iOS lists fewer.
+    Constant("segments") { listOf("person", "hair", "sky", "object") }
     // The models are only needed while a tool opens, so they do not stay in memory.
     AsyncFunction("segmentPeople") { uri: String, width: Int, height: Int ->
       segment(Scene.PEOPLE, localPath(uri), width, height)
+    }
+    AsyncFunction("segmentObject") { uri: String, width: Int, height: Int ->
+      segment(Scene.OBJECT, localPath(uri), width, height)
     }
     AsyncFunction("segmentSky") { uri: String, width: Int, height: Int ->
       segment(Scene.SKY, localPath(uri), width, height)
@@ -115,6 +118,9 @@ class GraneaFaceLandmarksModule : Module() {
         val people = segment(Scene.PEOPLE, photo, CHECK_MASK, CHECK_MASK)
         val half = people.size / 2
         result.put("person", share(people.copyOfRange(0, half))).put("hair", share(people.copyOfRange(half, people.size)))
+        val subject = share(segment(Scene.OBJECT, photo, CHECK_MASK, CHECK_MASK))
+        check(subject in 30..80) { "Unexpected U²-NetP coverage: $subject" }
+        result.put("object", subject)
         result.put("sky", share(segment(Scene.SKY, photo, CHECK_MASK, CHECK_MASK)))
         result.put("depth", share(segment(Scene.DEPTH, photo, CHECK_MASK, CHECK_MASK)))
       } catch (error: Throwable) {

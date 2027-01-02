@@ -55,3 +55,44 @@ assert.equal(warnings.length,2);
 await assert.rejects(detectHair('file:///d.jpg',size),/broken/);
 // The same when the photo for the detectors cannot be prepared.
 assert.equal(await maskFinder(async()=>{throw new Error('render');},size)('subject'),undefined);
+
+// A distinct second pass only for subjects. A confident person wins, including on older builds.
+const objects=[];
+native={
+ segments:['person','hair','object'],
+ segmentPeople:async()=>Uint8Array.from([...plane(250),...plane(0)]),
+ segmentObject:async(...args)=>{
+  objects.push(args);
+  return Uint8Array.from([20,20,20,20,20,235,235,20,20,20,20,20]);
+ },
+};
+const file=async()=>'file:///object.jpg';
+const peopleFirst=maskFinder(file,size);
+assert.equal((await peopleFirst('subject')).confidence[0],250);
+assert.equal(await peopleFirst('hair'),undefined);
+assert.equal(await peopleFirst('sky'),undefined);
+assert.equal(objects.length,0);
+assert.equal((await peopleFirst('subject')).person,true);
+assert.equal((await peopleFirst('object')).confidence[5],255);
+assert.equal((await peopleFirst('subject')).confidence[0],250);
+assert.equal(objects.length,1);
+objects.length=0;
+
+native.segmentPeople=async()=>new Uint8Array(24);
+const findObject=maskFinder(file,size);
+const [first,second]=await Promise.all([findObject('subject'),findObject('subject')]);
+assert.equal(first,second);
+assert.equal(first.confidence[5],255);
+assert.equal(first.confidence[0],0);
+assert.equal(await findObject('subject'),first);
+assert.deepEqual(objects,[['file:///object.jpg',4,3]]);
+
+const controller=new AbortController();
+native.segmentPeople=async()=>{controller.abort();return new Uint8Array(24);};
+assert.equal(await maskFinder(file,size,controller.signal)('subject'),undefined);
+assert.equal(objects.length,1);
+
+native.segmentPeople=async()=>{throw new Error('no person detector');};
+assert.equal((await maskFinder(file,size)('subject')).confidence[5],255);
+native.segmentObject=async()=>{throw new Error('bad model');};
+assert.equal(await maskFinder(file,size)('subject'),undefined);

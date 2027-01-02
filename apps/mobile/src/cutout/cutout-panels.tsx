@@ -1,5 +1,5 @@
 import {depthOf} from '../lens/depth';
-import type {Dispatch} from 'react';
+import type {Dispatch,ReactNode} from 'react';
 import {FlatList,ScrollView,StyleSheet,View} from 'react-native';
 import {Press} from '../components/ui/press';
 import {Trash2,Undo2} from 'lucide-react-native';
@@ -14,9 +14,10 @@ import type {Target} from './cutout-model';
 import type {Edge} from './cutout-shader';
 
 const sides=['Conservar','Quitar'] as const;
-export function MaskPanel({options,target,keep,note,method,onTarget,onKeep}:{options:readonly Target[];target:Target;keep:boolean;note:string;method:string;onTarget:(target:Target)=>void;onKeep:(keep:boolean)=>void}){
+export function MaskPanel({options,target,keep,note,method,onTarget,onKeep,children}:{children:ReactNode;options:readonly Target[];target:Target;keep:boolean;note:string;method:string;onTarget:(target:Target)=>void;onKeep:(keep:boolean)=>void}){
  return <>
   <Segments items={options} value={target} onChange={onTarget}/>
+  {children}
   <Segments items={sides} value={keep?'Conservar':'Quitar'} onChange={side=>onKeep(side==='Conservar')}/>
   <Txt size={13} color={C.muted}>{note}</Txt>
   <Txt size={12} color={C.faint}>{method}</Txt>

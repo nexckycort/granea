@@ -180,7 +180,7 @@ test('every message of the tool has an English translation',()=>{
  const missing=new Set<string>();
  for(const file of readdirSync(directory)){
   const source=readFileSync(path.join(directory,file),'utf8');
-  const calls=[...source.matchAll(/\bt\(([^()]*?)\)|new Error\(([^()]*?)\)|(?:name:|kinds=|signs=|sides=|backdrops=|tabs=|targets=)([^}\]]*)/g)];
+  const calls=[...source.matchAll(/\bt\(([^()]*?)\)|new Error\(([^()]*?)\)|(?:name:|kinds=|signs=|sides=|backdrops=|tabs=|subjects=|targets=)([^}\]]*)/g)];
   for(const call of calls)for(const [,key] of (call[1]??call[2]??call[3]).matchAll(/(?<!=)'((?:[^'\\\n]|\\.)*)'/g)){
    if(/[A-Za-zÁ-ú]{2}/.test(key)&&key!=='Color'&&!Object.hasOwn(cutoutCopy,key)&&!hasTranslation(key))missing.add(file+': '+key);
   }

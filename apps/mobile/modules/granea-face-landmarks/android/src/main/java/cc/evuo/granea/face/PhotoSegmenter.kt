@@ -33,6 +33,7 @@ private const val SKY_SEED = 0.02f
 /** What a scan looks for. `planes` turns one pixel's class confidences into the confidences it returns. */
 internal enum class Scene(val model: String, val planes: List<(List<FloatArray>, Int) -> Float>) {
   PEOPLE("selfie_multiclass.tflite", listOf({ classes, i -> 1 - classes[BACKGROUND][i] }, { classes, i -> classes[HAIR][i] })),
+  OBJECT("subject.tflite", listOf({ classes, i -> classes[0][i] })),
   SKY("sky.tflite", listOf({ classes, i -> classes[0][i] })),
   // Its one class is not a confidence but the nearness of each place, as a share of the closest one.
   DEPTH("depth.tflite", listOf({ classes, i -> classes[0][i] }))

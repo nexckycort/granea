@@ -10,7 +10,8 @@ Pod::Spec.new do |s|
   s.platform = :ios, '16.0'
   s.static_framework = true
   s.dependency 'ExpoModulesCore'
-  s.frameworks = 'Vision', 'ImageIO', 'CoreVideo', 'AVFoundation'
+  s.frameworks = 'Vision', 'ImageIO', 'CoreVideo', 'AVFoundation', 'CoreML'
+  s.resource_bundles = { 'GraneaSegmentation' => ['GraneaSubject.mlmodel', 'SubjectLicense.txt'] }
   s.source_files = '**/*.swift'
   s.swift_version = '5.9'
 end

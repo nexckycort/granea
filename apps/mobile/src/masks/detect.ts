@@ -37,7 +37,7 @@ export async function detectArea(photo:Photo,edit:Edit,target:FoundKind,signal:A
   try{colors=readRaster(image,small);fine=readRaster(image,size);}finally{image.dispose();}
   if(signal.aborted)return null;
   const base=target==='Cielo'?'sky':'subject';
-  const result=await runSegmentation({raster:colors,find:maskFinder(async()=>file.uri,small)},base,[],rendered?null:photo.face,signal);
+  const result=await runSegmentation({raster:colors,find:maskFinder(async()=>file.uri,small,signal)},base,[],rendered?null:photo.face,signal);
   // Without a model, a doubtful subject is only a guess about what sits near the centre.
   if(!result||result.coverage<.002||(base==='subject'&&result.doubtful&&!result.detected))return null;
   const steps=refineEdges({...small,data:result.mask},colors,fine);

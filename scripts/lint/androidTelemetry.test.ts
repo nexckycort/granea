@@ -102,7 +102,7 @@ function dex(classes:string[],strings:string[]=[]){
 
 const face='Lcom/google/mediapipe/framework/Graph;';
 const stand='Lcom/google/android/datatransport/runtime/TransportRuntime;';
-const files=['lib/arm64-v8a/libmediapipe_tasks_jni.so','lib/arm64-v8a/libLiteRt.so','assets/face_landmarker.task'];
+const files=['lib/arm64-v8a/libmediapipe_tasks_jni.so','lib/arm64-v8a/libLiteRt.so','assets/face_landmarker.task','assets/subject.tflite'];
 const bytes=(...texts:string[])=>new TextEncoder().encode(texts.join('\0'));
 const library=(...texts:string[])=>[{name:files[0]!,bytes:bytes('ELF',...texts)}];
 
@@ -143,7 +143,7 @@ test('the artifact check rejects an open network, an uploader, and a missing det
  // The network configuration is what stops that client, so its absence fails whatever the libraries hold.
  expect(artifactProblems({...clean,networkConfigs:[],libraries:library(...clearcut)})).toHaveLength(1);
  expect(artifactProblems({...clean,files:[...files,'lib/x86_64/libmediapipe_tasks_jni.so']})).toHaveLength(1);
- expect(artifactProblems({...clean,dex:[dex(['La/b;'])],files:[]}).length).toBe(4);
+ expect(artifactProblems({...clean,dex:[dex(['La/b;'])],files:[]}).length).toBe(5);
 });
 
 test('the screen flash does not bring the permission to change system settings',()=>{

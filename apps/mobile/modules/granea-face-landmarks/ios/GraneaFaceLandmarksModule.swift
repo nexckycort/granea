@@ -12,9 +12,12 @@ public class GraneaFaceLandmarksModule: Module {
       try detectGraneaFaces(uri)
     }
     // Vision separates people, but it has no public request for hair or sky.
-    Constant("segments") { () -> [String] in ["person"] }
+    Constant("segments") { () -> [String] in ["person", "object"] }
     AsyncFunction("segmentPeople") { (uri: String, width: Int, height: Int) -> Data in
       try segmentGraneaPeople(uri, width: width, height: height)
+    }
+    AsyncFunction("segmentObject") { (uri: String, width: Int, height: Int) -> Data in
+      try segmentGraneaObject(uri, width: width, height: height)
     }
     Constant("depth") { () -> Bool in true }
     AsyncFunction("estimateDepth") { (uri: String, original: String, width: Int, height: Int) -> Data in
