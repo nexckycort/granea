@@ -2,7 +2,7 @@
   "expo": {
     "name": "Granea",
     "slug": "granea",
-    "version": "0.3.3",
+    "version": "0.3.4",
     "runtimeVersion": { "policy": "fingerprint" },
     "updates": {
       "url": "https://u.expo.dev/fe9091fb-04d6-4e31-b52b-5148b0d85f3e",

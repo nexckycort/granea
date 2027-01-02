@@ -224,7 +224,8 @@ jobs:
           [[ "$id" =~ ^[0-9]+$ ]]
           echo "https://github.com/$GITHUB_REPOSITORY/actions/runs/$id" >> "$GITHUB_STEP_SUMMARY"
           while true; do
-            outcome=$(gh api "$api/runs/$id" --jq '.conclusion // "pending"')
+            # A run can answer 404 right after its dispatch. The job timeout bounds the wait.
+            outcome=$(gh api "$api/runs/$id" --jq '.conclusion // "pending"') || outcome=pending
             case "$outcome" in
               success) exit 0 ;;
               pending) sleep 15 ;;
