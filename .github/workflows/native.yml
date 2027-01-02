@@ -24,7 +24,7 @@ concurrency:
 jobs:
   prebuild:
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 60 || 20 }}
+    timeout-minutes: 60
     strategy:
       matrix:
         include:
@@ -92,7 +92,7 @@ jobs:
           "$RUNNER_TEMP/subject" "$module/GraneaSubject.mlmodel" assets/city.jpg
       # Too slow for every pull request. Run it by hand on a branch that changes native dependencies.
       - name: Compile and link the iOS release app without signing
-        if: matrix.platform == 'ios' && github.event_name == 'workflow_dispatch'
+        if: matrix.platform == 'ios'
         working-directory: apps/mobile/ios
         run: |
           pod install
