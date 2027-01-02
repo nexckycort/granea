@@ -28,6 +28,8 @@ mock.module('@nexckycort/nexo',()=>({createNexo:({reportErrors,app,anonymousId})
  setErrorReporting:value=>{reportErrors=value;},
  captureException:()=>assert.equal(reportErrors,false),
 })}));
+const reported=[];
+mock.module('@nexckycort/nexo/react-native',()=>({reportNativeCrash:client=>{reported.push(client.isErrorReportingEnabled());}}));
 const {nexo,setErrorReports}=await import('../../src/diagnostics/nexo.ts');
 assert.equal(nexo.app.updateId,'test-ota');
 assert.equal(nexo.app.channel,'production');
@@ -39,6 +41,8 @@ full=true;
 setErrorReports(false);
 assert.equal(nexo.isErrorReportingEnabled(),false);
 const restart=await import('../../src/diagnostics/nexo.ts?restart');
+// Each start collects the crash of the previous run, after the client knows the choice.
+assert.deepEqual(reported,[true,false]);
 assert.equal(restart.nexo.isErrorReportingEnabled(),false);
 assert.throws(()=>restart.setErrorReports(true));
 assert.equal(restart.nexo.isErrorReportingEnabled(),false);
