@@ -43,6 +43,9 @@ export function useImageResult(uri:string|null|undefined){
  return uri?cache.peek(uri):undefined;
 }
 
+/** Borrow a preview already held by a mounted view. The caller must never dispose it. */
+export const cachedImage=cache.peek;
+
 export function useSharedImage(uri:string|null|undefined){
  return useImageResult(uri)??null;
 }

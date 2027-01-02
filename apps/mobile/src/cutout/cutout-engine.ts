@@ -13,7 +13,10 @@ import {coverCrop,fitEdge,type Base,type Point,type Stroke} from './cutout-model
 import {cutoutShaderSource,cutoutUniforms,type Look,type Size} from './cutout-shader';
 import {maskFinder,type MaskFinder} from './detect-masks';
 import type {Raster} from './mask-math';
-import {maskEdge,segmentation,type Segmentation} from './segment';
+import {previewPlan} from './preview-plan';
+import {cachedImage} from '../lib/image-cache';
+import {refineMask} from './automatic-mask';
+import {maskEdge,type Segmentation} from './segment';
 
 const previewEdge=1280;
 const brushEdge=1024;
@@ -46,20 +49,37 @@ export const loadPreview=(photo:Photo,signal?:AbortSignal)=>decodeEdited(photo,'
 export async function openWorkspace(photo:Photo,signal?:AbortSignal):Promise<Workspace>{
  // A shader the graphics driver rejects must fail here, where the error is shown, and not while drawing.
  cutoutEffect();
- const image=await loadPreview(photo,signal);
- checkExportSignal(signal);
- const {guide,raster}=reduce(image);
- let file:Promise<File>|undefined;
- // Strong looks hide people and skies from the models, so preserve only the framing.
- const source=async()=>(await (file??=editedFile({...photo,edit:framedEdit(photo.edit)},'Original',signal,previewEdge))).uri;
- const close=()=>{file?.then(item=>{if(item.exists)item.delete();}).catch(()=>{});};
- return {photo:image,guide,raster,find:maskFinder(source,{width:raster.width,height:raster.height},signal),close};
+ const plan=previewPlan(photo.edit);
+ // A repaired preview gets a new URI. Only cache scans of the immutable library file.
+ let preview=plan!=='render-frame'&&photo.preview!==photo.uri&&new File(photo.preview).exists?photo.preview:undefined;
+ const borrowed=plan==='reuse'&&preview?cachedImage(preview):undefined;
+ let image=borrowed;
+ if(!image&&plan==='reuse'&&preview){
+  try{image=await decode(new File(preview));}catch{preview=undefined;}
+ }
+ image??=await loadPreview(photo,signal);
+ try{
+  checkExportSignal(signal);
+  const {guide,raster}=reduce(image);
+  let file:Promise<File>|undefined;
+  const source=async()=>preview??(await (file??=editedFile({...photo,edit:framedEdit(photo.edit)},'Original',signal,previewEdge))).uri;
+  const close=()=>{file?.then(item=>{if(item.exists)item.delete();}).catch(()=>{});};
+  const find=maskFinder(source,{width:raster.width,height:raster.height},signal,preview);
+  return {photo:image,guide,raster,find,close};
+ }catch(error){if(!borrowed)image.dispose();throw error;}
 }
+
+// Each SkImage is immutable. When the editor releases it, its small analysis copy can go too.
+const reductions=new WeakMap<SkImage,Pick<Workspace,'raster'|'guide'>>();
 
 /** The small copy that is analysed, as pixels and as the image the shader compares colours with. */
 function reduce(image:SkImage){
+ const previous=reductions.get(image);
+ if(previous)return previous;
  const raster=readRaster(image,fitEdge(image.width(),image.height(),maskEdge));
- return {guide:opaqueImage(raster.pixels,raster,failed),raster};
+ const copy={guide:opaqueImage(raster.pixels,raster,failed),raster};
+ reductions.set(image,copy);
+ return copy;
 }
 
 export const readRaster=(image:SkImage,size:Size)=>rasterize(image,size,failed);
@@ -68,8 +88,7 @@ export const readRaster=(image:SkImage,size:Size)=>rasterize(image,size,failed);
 export async function runSegmentation({raster,find}:Pick<Workspace,'raster'|'find'>,base:Base,points:readonly Point[],face:Photo['face'],signal:AbortSignal):Promise<(Segmentation&{person:boolean})|undefined>{
  const detected=await find(base);
  if(signal.aborted)return;
- // A chosen object must not be drawn towards the detected face.
- const object=base==='object',steps=segmentation(raster,object?'subject':base,points,object?null:face,detected);
+ const steps=refineMask(raster,base,points,face,detected);
  for(;;){
   await pause();
   if(signal.aborted)return;

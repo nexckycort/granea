@@ -11,14 +11,17 @@ import {Modal} from './dialog';
 import {dur,ease,spring} from './motion';
 import {IconButton,Title} from './ui';
 
-type Props={visible:boolean;/** Runs once the sheet has finished coming up. */onEntered?:()=>void;onDismiss?:()=>void;title:string;onClose:()=>void;children:ReactNode};
+type Props={
+ /** Keep this window for the next screen after the panel has slid out. */
+ nextScreen?:{content:ReactNode;onClose:()=>void};
+ visible:boolean;/** Runs once the sheet has finished coming up. */onEntered?:()=>void;onDismiss?:()=>void;title:string;onClose:()=>void;children:ReactNode};
 type Motion={enter:()=>void;/** Slides the panel out, then calls `done`. */leave:(done:()=>void)=>void};
 
 /**
  * The scrim fades with the native window while only the panel slides, so no shade travels across the screen.
  * The window stays until the panel has left, also when the owner closes the sheet by clearing `visible`.
  */
-export function Sheet({visible,title,onClose,onEntered,onDismiss,children}:Props){
+export function Sheet({visible,title,onClose,onEntered,onDismiss,children,nextScreen}:Props){
  const [open,setOpen]=useState(visible);
  if(visible&&!open)setOpen(true);
  const motion=useRef<Motion>(null);
@@ -32,9 +35,9 @@ export function Sheet({visible,title,onClose,onEntered,onDismiss,children}:Props
  // React Native reports the dismissal of a modal on iOS only.
  const wasOpen=useRef(false),dismissed=useLatest(onDismiss);
  useEffect(()=>{
-  if(wasOpen.current&&!open&&Platform.OS!=='ios')dismissed.current?.();
+  if(wasOpen.current&&!open&&!nextScreen&&Platform.OS!=='ios')dismissed.current?.();
   wasOpen.current=open;
- },[open,dismissed]);
+ },[open,dismissed,nextScreen]);
  const close=()=>{
   if(!motion.current){onClose();return;}
   motion.current.leave(()=>{
@@ -43,10 +46,10 @@ export function Sheet({visible,title,onClose,onEntered,onDismiss,children}:Props
    setTimeout(()=>{if(latest.current.visible)motion.current?.enter();},50);
   });
  };
- return <Modal visible={open} leaving={!visible} onDismiss={onDismiss} transparent animationType="fade" onRequestClose={close}>
-  <View style={styles.root} pointerEvents={visible?'auto':'none'}>
+ return <Modal visible={open||!!nextScreen} leaving={!visible&&!nextScreen} onDismiss={onDismiss} transparent animationType="fade" onRequestClose={nextScreen?.onClose??close}>
+  {!open&&nextScreen?nextScreen.content:<View style={styles.root} pointerEvents={visible?'auto':'none'}>
    <Body visible={visible} motion={motion} title={title} close={close} onEntered={onEntered}>{children}</Body>
-  </View>
+  </View>}
  </Modal>;
 }
 
