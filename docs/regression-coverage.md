@@ -38,6 +38,8 @@ GRANEA_JPEG=photo.jpg GRANEA_SIZE=6144x8192 ANDROID_SERIAL=serial node scripts/e
 GRANEA_CLEAR_DATA=yes ANDROID_SERIAL=serial node scripts/e2e/android-backup.mjs
 # A build with a Nexo development key (EXPO_PUBLIC_NEXO_KEY). Sends one message to that environment.
 node scripts/e2e/android-feedback.mjs
+# Only an emulator that allows adb root. Closes the app with a signal.
+ANDROID_SERIAL=serial node scripts/e2e/android-native-crash.mjs
 # Only an emulator that allows adb root. Leaves the library as it was.
 ANDROID_SERIAL=serial node scripts/e2e/android-stale-cache.mjs
 # Android 14 or later. Import the Ultra HDR photo that make-ultra-hdr.mjs writes, without edits or signature. Saves three copies to the gallery.
@@ -58,7 +60,6 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 | First makeup look or lipstick #58 | CanvasKit pixel rendering in image-quality.test.ts | android-makeup.mjs passed on Xiaomi 2107113SG | Repeat on 14T Pro GPU |
 | Release landmark detection with R8 | releaseFaceCheck.test.ts checks wiring | test:release-face on release emulator | Separate from routine CI |
 | Camera return #71 | Partial. CameraScreen passes the captured photo to editing with routing mocked | android-capture.mjs passed on Xiaomi 2107113SG | Repeat on iOS |
-| Failures on other phones were invisible, and there was no way to ask for a feature | diagnostics.test.ts runs the installed Nexo SDK and checks what leaves the phone: areas, removed file names, no identifier, and the limit per failure. androidTelemetry.test.ts checks the network configuration and the artifact check | android-feedback.mjs passed on an Android 37 emulator with a release build. A temporary probe in that build reached Nexo and was refused by play.googleapis.com, another HTTPS host and a cleartext one | iOS, a render failure on a device, and MediaPipe's own reporter against the blocked network |
 | App Review 5.1.1(iv): the button before the camera request said “Allow camera access” | camera-permission-integration.mjs renders the step in Spanish and English, answers yes and no, and checks that every camera screen uses it | Missing. device.mjs needs the camera permission granted | Fresh install on iPhone and iPad: camera, photo booth and QR scanner |
 | Android native buffers and portable shaders #17 | Partial. CanvasKit shader tests | Partial. Camera preview opens on device | Buffer stability and pixel fidelity |
 | Library upgrade #26 | Partial. library-codec.test.ts validates migrations | Missing | Upgrade a populated installation |
@@ -98,7 +99,7 @@ Scope: all 24 commits titled `fix` on main through a426d49, plus the build 17 de
 
 For every new user-visible regression, reproduce the failure in a device flow and add a focused integration test. Record which checks were actually run. Never run a live store submission as a routine test.
 
-Other rows: [camera, lights, looks, photo details, album, widget and lens](regression-coverage-camera.md), [export size, memory, HEIF and HDR](regression-coverage-export.md), [painted masks](regression-coverage-masks.md), and [retouch](regression-coverage-retouch.md).
+Other rows: [error reports](regression-coverage-diagnostics.md), [camera, lights, looks, photo details, album, widget and lens](regression-coverage-camera.md), [export size, memory, HEIF and HDR](regression-coverage-export.md), [painted masks](regression-coverage-masks.md), and [retouch](regression-coverage-retouch.md).
 
 ### Unified Collages and 2026 Recap
 
