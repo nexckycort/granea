@@ -135,6 +135,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash ../../scripts/release/ota-revision.sh
+      # Metro keys entries by file content and the EXPO_PUBLIC_ values they use, so other commits' entries are safe.
+      - name: Restore the Metro cache
+        if: steps.revision.outputs.current == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/metro-cache
+          key: metro-production-${{ github.sha }}
+          restore-keys: metro-production-
       - name: Publish compatible updates
         id: publish
         if: steps.revision.outputs.current == 'true'
@@ -143,13 +151,29 @@ jobs:
           EXPO_PUBLIC_NEXO_KEY: ${{ vars.NEXO_KEY }}
           ANDROID: ${{ needs.decide.outputs.android }}
           IOS: ${{ needs.decide.outputs.ios }}
+          EXPO_METRO_CACHE_RESTORE_DIR: /tmp/metro-restored
+          EXPO_METRO_CACHE_OUTPUT_DIR: /tmp/metro-cache
         run: |
           [[ "$EXPO_PUBLIC_NEXO_KEY" == pk_prod_* ]] || exit 1
           target=all
           if [[ "$ANDROID" != update ]]; then target=ios; fi
           if [[ "$IOS" != update ]]; then target=android; fi
-          eas update --platform "$target" --channel production --environment production --message "main $GITHUB_SHA" --non-interactive --json | tee "$RUNNER_TEMP/update.json"
+          # Only the entries this export uses reach the output, so the saved cache doesn't grow with every commit.
+          mkdir -p /tmp/metro-cache
+          mv /tmp/metro-cache /tmp/metro-restored
+          mkdir /tmp/metro-cache
+          platforms="--platform $target"
+          if [ "$target" = all ]; then platforms="--platform ios --platform android"; fi
+          # `eas update --environment` always clears the Metro cache, so the export runs apart.
+          EXPO_NO_DOTENV=1 eas env:exec production "pnpm exec expo export --output-dir dist --source-maps --dump-assetmap $platforms" --non-interactive
+          eas update --platform "$target" --channel production --environment production --skip-bundler --input-dir dist --message "main $GITHUB_SHA" --non-interactive --json | tee "$RUNNER_TEMP/update.json"
           echo "published=true" >> "$GITHUB_OUTPUT"
+      - name: Save the Metro cache
+        if: steps.publish.outputs.published == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/metro-cache
+          key: metro-production-${{ github.sha }}
       - name: Report published updates to Nexo
         if: steps.publish.outputs.published == 'true'
         continue-on-error: true
